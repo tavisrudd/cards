@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime
 import fcntl
 import json
@@ -110,6 +111,18 @@ def links(lane: Path) -> dict[str, str]:
                 raise ValueError(f"wrong status target: {link}")
             result[link.name] = state
     return result
+
+
+@contextmanager
+def lane_lock(lane: Path):
+    """Serialize card edits that also change lane symlinks or log files."""
+    descriptor = os.open(lane / "index.org", os.O_RDONLY)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(descriptor, fcntl.LOCK_UN)
+        os.close(descriptor)
 
 
 def sequence(lane: Path) -> list[str]:
@@ -405,27 +418,29 @@ def main() -> None:
         if args.command in ("set", "clock-in", "clock-out"):
             if args.note and ("\n" in args.note or "\r" in args.note):
                 raise SystemExit("--note must be one line")
-            if args.command == "set":
-                if data["todo"] == "DONE" and args.state != "done":
-                    raise SystemExit("reopening a completed card requires a separate reviewed edit")
-                if args.state == "done" and not args.note:
-                    raise SystemExit("closing a card requires --note with its result or report")
-                if args.state == "done" and re.search(r"^CLOCK: \[[^\n]+\]$", Path(data["path"]).read_text(), re.M):
-                    raise SystemExit("close the open clock before completing the card")
-                todo = {"active": "STARTED", "next": "TODO", "waiting": "WAITING", "done": "DONE"}[args.state]
-                edit_with_emacs(data, "set", args, todo)
-                update_links(lane, task_id, "next" if args.state == "waiting" else args.state)
-                if args.state in ("active", "done"):
-                    remove_from_sequence(lane, task_id)
-                if args.state == "done":
-                    append_archive(lane, task_id, args.note)
-                print(f"{task_id} → {args.state}")
-            else:
-                if data["todo"] == "DONE":
-                    raise SystemExit("cannot clock a completed card")
-                edit_with_emacs(data, args.command, args)
-                print(f"{task_id} {args.command}")
-            print(check(root, lane_name, lane, cards(root), links(lane)))
+            with lane_lock(lane):
+                data = card(Path(data["path"]))
+                if args.command == "set":
+                    if data["todo"] == "DONE" and args.state != "done":
+                        raise SystemExit("reopening a completed card requires a separate reviewed edit")
+                    if args.state == "done" and not args.note:
+                        raise SystemExit("closing a card requires --note with its result or report")
+                    if args.state == "done" and re.search(r"^CLOCK: \[[^\n]+\]$", Path(data["path"]).read_text(), re.M):
+                        raise SystemExit("close the open clock before completing the card")
+                    todo = {"active": "STARTED", "next": "TODO", "waiting": "WAITING", "done": "DONE"}[args.state]
+                    edit_with_emacs(data, "set", args, todo)
+                    update_links(lane, task_id, "next" if args.state == "waiting" else args.state)
+                    if args.state in ("active", "done"):
+                        remove_from_sequence(lane, task_id)
+                    if args.state == "done":
+                        append_archive(lane, task_id, args.note)
+                    print(f"{task_id} → {args.state}")
+                else:
+                    if data["todo"] == "DONE":
+                        raise SystemExit("cannot clock a completed card")
+                    edit_with_emacs(data, args.command, args)
+                    print(f"{task_id} {args.command}")
+                print(check(root, lane_name, lane, cards(root), links(lane)))
             return
         state = states.get(task_id, "done" if data["todo"] == "DONE" else "unlinked")
         print(json.dumps({**data, "state": state}, ensure_ascii=False, indent=2))

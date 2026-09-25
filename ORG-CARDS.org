@@ -59,7 +59,8 @@ operator can fill its gate and commit the card before dispatch.
 =c set C123 active|next|waiting|done --session-id ID --agent NAME= uses
 Org's TODO API through =dss-org-agent= and records context in =LOGBOOK=.
 The CLI then moves the symlink, removes an activated or completed card from
-the forward rank, and appends a one-line archive entry on completion. A
+the forward rank, and appends a one-line archive entry on completion. It
+serializes writes within a lane. A
 closeout requires =--note= naming the result or report. Keep task evidence
 and next steps in the card folder, not the lane entry.
 
@@ -68,6 +69,9 @@ dated =LOGBOOK= context. They do not start a background timer. Both require
 explicit observed =--session-id= and =--agent=; optional =--turn-id=,
 =--model=, and =--effort= are recorded when known. The same session must
 close its open clock. Avoid invented provenance.
+
+Batch Emacs uses UUIDv7 where =uuidgen --time-v7= is available. On macOS it
+uses the system =uuidgen= fallback while retaining the =org:= ID prefix.
 
 For a pinned link use the user's =file-rev:= form, with =~= in the path:
 

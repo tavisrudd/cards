@@ -10,6 +10,12 @@
       org-clock-into-drawer "CLOCK"
       make-backup-files nil)
 
+;; util-linux supplies UUIDv7 on Linux.  macOS's uuidgen can still provide a
+;; unique Org ID, although it lacks the time-v7 flag.
+(unless (and (executable-find "uuidgen")
+             (eq 0 (call-process "uuidgen" nil nil nil "--time-v7")))
+  (setq org-id-uuid-program "uuidgen"))
+
 (add-to-list 'load-path (expand-file-name "~/.emacs.d/lisp"))
 
 (defun agent/org-stamp-file (file)
