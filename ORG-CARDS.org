@@ -40,8 +40,9 @@ and card stamping do not require it. A project supplies its own =AGENTS.md=,
 =notes/= layout, and =notes/scripts/allocate_codex_task_ids.py= allocator.
 
 =c= finds its project by walking up from the current directory to =AGENTS.md=
-and =notes/=. Pass =--root PATH= to select one explicitly. =c= gives lane
-status; =c C123= or =c 123= gives a card summary. =c route C123= and
+and =notes/=. Pass =--root PATH= to select one explicitly. Interactive =c=
+opens the finder; with no terminal it gives lane status. =c C123= or =c 123=
+gives a card summary. =c route C123= and
 =c path C123= resolve a card without guessing its lane. =c lanes=,
 =c next=, =c list=, and =c check= support bounded lane queries.
 Pass =--lane NAME= for lane-wide commands when several lanes exist.
@@ -51,6 +52,33 @@ commits only its ledger. =c new TITLE --origin TEXT --session-id ID
 --agent NAME= reserves an ID, commits the ledger, creates a stamped Org card,
 and adds a =next/= symlink. The new contract remains uncommitted so the
 operator can fill its gate and commit the card before dispatch.
+
+* Interactive finder
+:PROPERTIES:
+:ID:       org:01a0da91-51bb-740e-b81d-845ef23de076
+:ADDED:    [2026-09-25 Fri 14:55]
+:END:
+
+=c find [QUERY]= (or =c f=) opens a project-scoped fuzzy card picker. =c=
+opens it by default in a terminal. =--lane NAME= and =--state active|next|done=
+narrow the list. Cards appear with active first, then explicitly ranked next,
+unranked next, and completed cards. The picker uses =fzf= supplied by the Nix
+package. =Enter= prints the selected card path; =Alt-Enter= opens it in
+=$EDITOR=. =Ctrl-S= shows session mentions, =Ctrl-G= commits, and =Ctrl-F=
+files. =Esc= in a related view returns to the cards. =Ctrl-A= opens =asg='s
+live session picker in a selected configured project. =Alt-P= toggles a
+preview; =Ctrl-P= moves it.
+
+=c related C123 sessions|commits|files --json= offers the same relations to
+scripts. Commit results include messages containing the exact C ID and
+card-path history; each result identifies its source. File results include
+current card files, existing Org =file:= targets in the card entry, and
+existing project files changed by C-ID commit messages. Session results are
+exact C-ID mentions from =asg= in the current project. A lane may set
+=ASG_IMPORTED_PROJECTS= under its =* meta= properties to include explicitly
+listed former project paths; the CLI resolves them through =asg +projects=.
+This supports migrated cards without searching other projects globally.
+Session matches are mentions, so inspect the preview to confirm relevance.
 
 * Logged transitions and clocks
 :PROPERTIES:

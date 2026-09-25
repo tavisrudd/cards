@@ -341,7 +341,7 @@ def main() -> None:
         else:
             break
     if first == len(argv):
-        argv.insert(first, "status")
+        argv.insert(first, "find" if sys.stdin.isatty() else "status")
     elif CARD_RE.fullmatch(argv[first].upper()) or NUMBER_RE.fullmatch(argv[first]):
         argv.insert(first, "show")
     parser = argparse.ArgumentParser(description=__doc__)
@@ -354,6 +354,13 @@ def main() -> None:
     listing.add_argument("--limit", type=int, default=20)
     sub.add_parser("status", help="state counts")
     sub.add_parser("next", help="ranked shortlist and unranked open cards")
+    finder = sub.add_parser("find", aliases=["f"], help="interactive card and related-record finder")
+    finder.add_argument("query", nargs="*", help="initial fuzzy card query")
+    finder.add_argument("--state", choices=("active", "next", "done", "all"), default="all")
+    relation = sub.add_parser("related", help="list project-scoped records related to one card")
+    relation.add_argument("card_id")
+    relation.add_argument("kind", choices=("sessions", "commits", "files"))
+    relation.add_argument("--json", action="store_true")
     show = sub.add_parser("show", help="one card summary")
     show.add_argument("card_id")
     path = sub.add_parser("path", help="print one card's absolute path")
@@ -386,6 +393,29 @@ def main() -> None:
             print(f"{name}\t{sum(s == 'active' for s in state.values())} active\t{sum(s == 'next' for s in state.values())} next")
         return
     all_cards = cards(root)
+    if args.command in ("find", "f"):
+        from card_finder import browse
+        browse(root, args.lane, args.state, " ".join(args.query))
+        return
+    if args.command == "related":
+        from card_finder import related
+        task_id = normalize_card_id(args.card_id)
+        if task_id not in all_cards:
+            raise ValueError(f"unknown card: {task_id}")
+        if args.lane and all_cards[task_id]["lane"] != args.lane:
+            raise ValueError(f"{task_id} belongs to {all_cards[task_id]['lane']}")
+        rows = related(root, task_id, args.kind)
+        if args.json:
+            print(json.dumps(rows, ensure_ascii=False, indent=2))
+        else:
+            for row in rows:
+                if args.kind == "sessions":
+                    print(f"{row['locator']}\t{row['date']}\t{row['project']}\t{row['summary']}")
+                elif args.kind == "commits":
+                    print(f"{row['sha'][:10]}\t{row['date']}\t{row['source']}\t{row['subject']}")
+                else:
+                    print(f"{row['path']}\t{row['source']}\t{row['via']}")
+        return
     if args.command in ("show", "path", "route", "set", "clock-in", "clock-out") and not args.lane:
         task_id = normalize_card_id(args.card_id)
         if task_id not in all_cards:
