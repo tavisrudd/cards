@@ -1,0 +1,1 @@
+{"axiom_audit":{"expected":[],"observed":[],"status":"synthetic-placeholder"},"claim":"cor:example-terminal","coverage":"conditional_deduction","example_only":true,"external_premises":["geometric_comparison"],"terminal":"Example.PaperInterface.conditionalConclusion","trust_route":"kernel_checked_deduction_from_typed_premises"}

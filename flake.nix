@@ -1,0 +1,22 @@
+{
+  description = "Project-local Org C-card CLI";
+
+  inputs.nixpkgs.url = "nixpkgs";
+
+  outputs = { self, nixpkgs }:
+    let
+      systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in {
+      packages = forAllSystems (pkgs:
+        let
+          c = pkgs.writeShellScriptBin "c" ''
+            export C_AGENT_INIT="${./emacs/agent-init.el}"
+            exec "${pkgs.python3}/bin/python3" "${./bin/cards.py}" "$@"
+          '';
+        in {
+          inherit c;
+          default = c;
+        });
+    };
+}

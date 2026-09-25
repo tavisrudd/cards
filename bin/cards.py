@@ -1,0 +1,463 @@
+#!/usr/bin/env python3
+"""Read project-local Org C cards and lane status symlinks."""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+
+CARD_RE = re.compile(r"C[0-9]+$")
+HEAD_RE = re.compile(r"^\* (TODO|STARTED|WAITING|DONE) (C[0-9]+) [—-] (.+)$", re.M)
+PROP_RE = re.compile(r"^:([A-Z_]+):[ \t]*(.*)$", re.M)
+ID_RE = re.compile(r"\bC[0-9]+\b")
+ORG_HEADING_RE = re.compile(r"^\*+ [^\n]+$", re.M)
+
+
+def heading_ids(path: Path) -> list[str]:
+    text = path.read_text()
+    headings = list(ORG_HEADING_RE.finditer(text))
+    if not headings:
+        raise ValueError(f"no Org headings: {path}")
+    ids = []
+    for index, heading in enumerate(headings):
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
+        section = text[heading.end():end]
+        props = re.match(r"\n:PROPERTIES:\n(.*?)^:END:$", section, re.M | re.S)
+        values = dict(PROP_RE.findall(props.group(1))) if props else {}
+        if not values.get("ID") or not values.get("ADDED"):
+            raise ValueError(f"heading lacks ID or ADDED: {path}: {heading.group()}")
+        ids.append(values["ID"])
+    return ids
+
+
+def root_from(path: Path) -> Path:
+    for candidate in (path, *path.parents):
+        if (candidate / "notes").is_dir() and (candidate / "AGENTS.md").is_file():
+            return candidate
+    raise ValueError("no project root with notes/ and AGENTS.md; pass --root")
+
+
+def lane_from(root: Path, name: str | None) -> tuple[str, Path]:
+    notes = root / "notes"
+    if name:
+        lane = notes / name
+        if not (lane / "index.org").is_file():
+            raise ValueError(f"no lane entry: {lane / 'index.org'}")
+        return name, lane
+    lanes = [p for p in notes.iterdir() if p.is_dir() and (p / "index.org").is_file() and (p / "active").is_dir() and (p / "next").is_dir()]
+    if len(lanes) != 1:
+        raise ValueError("select a lane with --lane")
+    return lanes[0].name, lanes[0]
+
+
+def lane_names(root: Path) -> list[str]:
+    notes = root / "notes"
+    return sorted(p.name for p in notes.iterdir() if p.is_dir() and
+                  (p / "index.org").is_file() and (p / "active").is_dir() and (p / "next").is_dir())
+
+
+def card(path: Path) -> dict[str, str]:
+    heading_ids(path)
+    text = path.read_text()
+    match = HEAD_RE.search(text)
+    if match is None or match.group(2) != path.parent.name:
+        raise ValueError(f"bad card heading: {path}")
+    state, task_id, title = match.groups()
+    meta = text.split("\n* meta\n", 1)
+    if len(meta) != 2:
+        raise ValueError(f"missing * meta: {path}")
+    props = dict(PROP_RE.findall(meta[1].split(":END:", 1)[0]))
+    if props.get("CARD_ID") != task_id or not props.get("LANE"):
+        raise ValueError(f"bad card properties: {path}")
+    tail = text[match.end():].split("\n** ", 1)[0]
+    heading_props = dict(PROP_RE.findall(tail.split(":END:", 1)[0]))
+    if not heading_props.get("ID"):
+        raise ValueError(f"missing heading ID: {path}")
+    tail = re.sub(r"\A\s*:PROPERTIES:.*?:END:\s*", "", tail, flags=re.S)
+    tail = re.sub(r"^:(?:CLOCK|LOGBOOK):\n.*?^:END:\n?", "", tail, flags=re.M | re.S)
+    summary = " ".join(line.strip() for line in tail.splitlines() if line.strip())
+    return {"id": task_id, "org_id": heading_props["ID"], "todo": state, "title": title, "summary": summary, "lane": props["LANE"], "mode": props.get("MODE", ""), "path": str(path)}
+
+
+def cards(root: Path) -> dict[str, dict[str, str]]:
+    result = {}
+    for directory in (root / "notes").iterdir():
+        if directory.is_dir() and CARD_RE.fullmatch(directory.name):
+            index = directory / "index.org"
+            if not index.is_file():
+                raise ValueError(f"missing card: {index}")
+            result[directory.name] = card(index)
+    return result
+
+
+def links(lane: Path) -> dict[str, str]:
+    result = {}
+    for state in ("active", "next"):
+        for link in (lane / state).iterdir():
+            if not CARD_RE.fullmatch(link.name) or not link.is_symlink():
+                raise ValueError(f"unexpected status entry: {link}")
+            if link.name in result:
+                raise ValueError(f"duplicate status link: {link.name}")
+            if link.resolve() != (lane.parent / link.name).resolve():
+                raise ValueError(f"wrong status target: {link}")
+            result[link.name] = state
+    return result
+
+
+def sequence(lane: Path) -> list[str]:
+    path = lane / "sequence.org"
+    if not path.is_file():
+        return []
+    text = path.read_text().split("\n* meta\n", 1)[0]
+    ordered = []
+    for line in text.splitlines():
+        if not line.startswith("- "):
+            continue
+        match = ID_RE.search(line)
+        if match:
+            ordered.append(match.group())
+    if len(ordered) != len(set(ordered)):
+        raise ValueError("duplicate C ID in sequence")
+    return ordered
+
+
+def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str, str]], states: dict[str, str]) -> str:
+    ids = []
+    for name in ("index.org", "sequence.org", "archive-log.org"):
+        ids.extend(heading_ids(lane / name))
+    for data in all_cards.values():
+        ids.extend(heading_ids(Path(data["path"])))
+    if len(ids) != len(set(ids)):
+        raise ValueError("duplicate Org heading ID in live cards or lane entries")
+    for task_id, data in all_cards.items():
+        if data["lane"] != lane_name:
+            continue
+        linked = task_id in states
+        if data["todo"] != "DONE" and not linked:
+            raise ValueError(f"open card has no status link: {task_id}")
+        if data["todo"] == "DONE" and linked:
+            raise ValueError(f"closed card has status link: {task_id}")
+        if linked and data["todo"] == "STARTED" and states[task_id] != "active":
+            raise ValueError(f"STARTED card is not active: {task_id}")
+        if linked and data["todo"] in ("TODO", "WAITING") and states[task_id] != "next":
+            raise ValueError(f"TODO/WAITING card is not in next: {task_id}")
+    for task_id in states:
+        if task_id not in all_cards or all_cards[task_id]["lane"] != lane_name:
+            raise ValueError(f"status link has no lane card: {task_id}")
+    ranked = sequence(lane)
+    for task_id in ranked:
+        if states.get(task_id) != "next":
+            raise ValueError(f"ranked card is not in next/: {task_id}")
+    count = sum(data["lane"] == lane_name for data in all_cards.values())
+    return f"PASS {lane_name}: {count} cards, {sum(s == 'active' for s in states.values())} active, {sum(s == 'next' for s in states.values())} next, {len(ranked)} ranked"
+
+
+def edit_with_emacs(data: dict[str, str], action: str, args: argparse.Namespace, todo: str = "") -> None:
+    init = Path(os.environ.get("C_AGENT_INIT", Path(__file__).resolve().parent.parent / "emacs" / "agent-init.el"))
+    if not init.is_file():
+        raise ValueError(f"missing batch Org init: {init}")
+    env = os.environ.copy()
+    env.update({
+        "C_ACTION": action,
+        "C_FILE": data["path"],
+        "C_ORG_ID": data["org_id"],
+        "C_TODO": todo,
+        "C_SESSION_ID": args.session_id,
+        "C_AGENT": args.agent,
+        "C_NOTE": args.note or "",
+    })
+    for arg, key in (("turn_id", "C_TURN_ID"), ("model", "C_MODEL"), ("effort", "C_EFFORT")):
+        if getattr(args, arg):
+            env[key] = getattr(args, arg)
+        else:
+            env.pop(key, None)
+    run = subprocess.run(
+        [os.environ.get("C_EMACS_BIN", "emacs"), "-Q", "--batch", "-l", str(init), "--eval", "(agent/org-cli)"],
+        env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    )
+    if run.returncode:
+        raise ValueError(run.stderr.strip().splitlines()[-1] if run.stderr.strip() else "batch Org edit failed")
+
+
+def update_links(lane: Path, task_id: str, state: str) -> None:
+    active, next_ = lane / "active" / task_id, lane / "next" / task_id
+    wanted = active if state == "active" else next_ if state == "next" else None
+    for link in (active, next_):
+        if link == wanted:
+            continue
+        if link.is_symlink():
+            link.unlink()
+    if wanted is not None and not wanted.is_symlink():
+        wanted.symlink_to(Path("..") / ".." / task_id, target_is_directory=True)
+
+
+def remove_from_sequence(lane: Path, task_id: str) -> None:
+    path = lane / "sequence.org"
+    old = path.read_text()
+    lines = old.splitlines(keepends=True)
+    kept = [line for line in lines if not (line.startswith("- ") and ID_RE.search(line) and ID_RE.search(line).group() == task_id)]
+    if len(kept) != len(lines):
+        path.write_text("".join(kept))
+
+
+def append_archive(lane: Path, task_id: str, note: str) -> None:
+    path = lane / "archive-log.org"
+    text = path.read_text()
+    line = f"- [{datetime.now().strftime('%Y-%m-%d %a %H:%M')}] [[file:../{task_id}/index.org][{task_id}]] — {note}\n"
+    if re.search(rf"^\s*- \[[^\n]+\] \[\[file:../{re.escape(task_id)}/index\.org\]", text, re.M):
+        return
+    marker = "\n* meta\n"
+    if marker not in text:
+        raise ValueError(f"missing * meta: {path}")
+    path.write_text(text.replace(marker, "\n" + line + marker, 1))
+
+
+def add_context_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--session-id", required=True, help="actual agent/session identifier")
+    parser.add_argument("--agent", required=True, help="agent or person performing the change")
+    parser.add_argument("--turn-id")
+    parser.add_argument("--model")
+    parser.add_argument("--effort")
+    parser.add_argument("--note", help="one-line reason or work description")
+
+
+def allocate(root: Path, lane_name: str, count: int, purpose: str) -> dict:
+    script = root / "notes" / "scripts" / "allocate_codex_task_ids.py"
+    ledger = root / "notes" / "codex-task-id-allocations.json"
+    if not script.is_file() or not ledger.is_file():
+        raise ValueError("project has no C allocator or ledger")
+    common = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=root,
+                            text=True, capture_output=True, check=True).stdout.strip()
+    common_dir = Path(common) if Path(common).is_absolute() else root / common
+    descriptor = os.open(common_dir / "c-allocate-commit.lock", os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        status = subprocess.run(["git", "status", "--porcelain=v1", "--", str(ledger)],
+                                cwd=root, text=True, capture_output=True, check=True)
+        if status.stdout.strip():
+            raise ValueError("allocation ledger is dirty; commit or resolve it first")
+        run = subprocess.run([sys.executable, str(script), "reserve", "--count", str(count),
+                              "--lane", lane_name, "--purpose", purpose, "--json"],
+                             cwd=root, text=True, capture_output=True, check=True)
+        reservation = json.loads(run.stdout)
+        subprocess.run(["git", "commit", "--only", "-m",
+                        f"Reserve C{reservation['first']}" +
+                        (f"-C{reservation['last']}" if count > 1 else "") +
+                        f" for {lane_name}", "--", str(ledger)],
+                       cwd=root, text=True, capture_output=True, check=True)
+        return reservation
+    finally:
+        fcntl.flock(descriptor, fcntl.LOCK_UN)
+        os.close(descriptor)
+
+
+def create_card(root: Path, lane_name: str, task_id: str, title: str,
+                origin: str, agent: str, session_id: str) -> Path:
+    if any("\n" in field or "\r" in field for field in (title, origin, agent, session_id)):
+        raise ValueError("card fields must be one line")
+    folder = root / "notes" / task_id
+    folder.mkdir()
+    path = folder / "index.org"
+    path.write_text(f"""#+title: {task_id} — {title}
+#+date: {datetime.now().strftime('%Y-%m-%d')}
+#+TODO: TODO STARTED WAITING | DONE
+#+startup: overview
+
+* TODO {task_id} — {title}
+
+** Goal
+
+{title}
+
+** Scope and gate
+
+- [ ] Define allowed paths and acceptance evidence before implementation.
+
+** Next step
+
+- [ ] Define the first concrete action.
+
+* meta
+:PROPERTIES:
+:CARD_ID:  {task_id}
+:LANE:     {lane_name}
+:MODE:     CONTRACT
+:ORIGIN:   {origin}
+:CREATED_BY: {agent}
+:SESSION_ID: {session_id}
+:END:
+
+Keep task notes under the relevant TODO subheading. Add reports and pinned
+=file-rev:= links here as work proceeds.
+""")
+    init = Path(os.environ.get("C_AGENT_INIT", Path(__file__).resolve().parent.parent / "emacs" / "agent-init.el"))
+    env = {**os.environ, "C_FILE": str(path)}
+    run = subprocess.run([os.environ.get("C_EMACS_BIN", "emacs"), "-Q", "--batch",
+                          "-l", str(init), "--eval", "(agent/org-stamp-cli)"],
+                         env=env, text=True, capture_output=True)
+    if run.returncode:
+        raise ValueError(f"Org stamp failed for reserved {task_id}: {run.stderr.strip()}")
+    update_links(root / "notes" / lane_name, task_id, "next")
+    return path
+
+
+def main() -> None:
+    argv = sys.argv[1:]
+    first = 0
+    while first < len(argv):
+        if argv[first] in ("--root", "--lane"):
+            first += 2
+        elif argv[first].startswith(("--root=", "--lane=")):
+            first += 1
+        else:
+            break
+    if first == len(argv):
+        argv.insert(first, "status")
+    elif CARD_RE.fullmatch(argv[first].upper()):
+        argv.insert(first, "show")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, help="project root; defaults to the current project's root")
+    parser.add_argument("--lane", help="lane alias; optional when there is one lane")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("lanes", help="list the project's lane aliases")
+    listing = sub.add_parser("list", help="short card/state listing")
+    listing.add_argument("--state", choices=("active", "next", "done", "all"), default="all")
+    listing.add_argument("--limit", type=int, default=20)
+    sub.add_parser("status", help="state counts")
+    sub.add_parser("next", help="ranked shortlist and unranked open cards")
+    show = sub.add_parser("show", help="one card summary")
+    show.add_argument("card_id")
+    path = sub.add_parser("path", help="print one card's absolute path")
+    path.add_argument("card_id")
+    route = sub.add_parser("route", help="print a card's owning lane and status")
+    route.add_argument("card_id")
+    sub.add_parser("check", help="validate cards, status links and sequence")
+    reservation = sub.add_parser("allocate", help="reserve and commit one or more C IDs")
+    reservation.add_argument("--count", type=int, default=1)
+    reservation.add_argument("--purpose", required=True)
+    new = sub.add_parser("new", help="reserve an ID and create a next/ Org card")
+    new.add_argument("title")
+    new.add_argument("--purpose", help="allocator purpose; defaults to title")
+    new.add_argument("--origin", required=True, help="source or reason for this task")
+    add_context_options(new)
+    set_state = sub.add_parser("set", help="logged Org transition and lane symlink update")
+    set_state.add_argument("card_id")
+    set_state.add_argument("state", choices=("active", "next", "waiting", "done"))
+    add_context_options(set_state)
+    for action in ("clock-in", "clock-out"):
+        clock = sub.add_parser(action, help=f"write a {action} drawer entry and context log")
+        clock.add_argument("card_id")
+        add_context_options(clock)
+    args = parser.parse_args(argv)
+    root = root_from((args.root or Path.cwd()).resolve())
+    if args.command == "lanes":
+        for name in lane_names(root):
+            lane = root / "notes" / name
+            state = links(lane)
+            print(f"{name}\t{sum(s == 'active' for s in state.values())} active\t{sum(s == 'next' for s in state.values())} next")
+        return
+    all_cards = cards(root)
+    if args.command in ("show", "path", "route", "set", "clock-in", "clock-out") and not args.lane:
+        task_id = args.card_id.upper()
+        if task_id not in all_cards:
+            raise SystemExit(f"unknown card: {task_id}")
+        lane_name, lane = lane_from(root, all_cards[task_id]["lane"])
+    else:
+        lane_name, lane = lane_from(root, args.lane)
+    states = links(lane)
+    if args.command == "allocate":
+        result = allocate(root, lane_name, args.count, args.purpose)
+        print(f"RESERVED C{result['first']}" + (f"-C{result['last']}" if args.count > 1 else "") + " (ledger committed)")
+        return
+    if args.command == "new":
+        result = allocate(root, lane_name, 1, args.purpose or args.title)
+        task_id = f"C{result['first']}"
+        path = create_card(root, lane_name, task_id, args.title, args.origin, args.agent, args.session_id)
+        print(f"CREATED {task_id} {path} (complete the contract, then commit the card and link)")
+        return
+    if args.command == "check":
+        print(check(root, lane_name, lane, all_cards, states))
+        return
+    if args.command == "status":
+        print(check(root, lane_name, lane, all_cards, states))
+        return
+    if args.command in ("show", "path", "route", "set", "clock-in", "clock-out"):
+        task_id = args.card_id.upper()
+        if task_id not in all_cards:
+            raise SystemExit(f"unknown card: {task_id}")
+        data = all_cards[task_id]
+        if data["lane"] != lane_name:
+            raise SystemExit(f"{task_id} belongs to {data['lane']}")
+        if args.command == "path":
+            print(data["path"])
+            return
+        if args.command == "route":
+            print(f"{task_id}\t{lane_name}\t{states.get(task_id, 'done' if data['todo'] == 'DONE' else 'unlinked')}")
+            return
+        if args.command in ("set", "clock-in", "clock-out"):
+            if args.note and ("\n" in args.note or "\r" in args.note):
+                raise SystemExit("--note must be one line")
+            if args.command == "set":
+                if data["todo"] == "DONE" and args.state != "done":
+                    raise SystemExit("reopening a completed card requires a separate reviewed edit")
+                if args.state == "done" and not args.note:
+                    raise SystemExit("closing a card requires --note with its result or report")
+                if args.state == "done" and re.search(r"^CLOCK: \[[^\n]+\]$", Path(data["path"]).read_text(), re.M):
+                    raise SystemExit("close the open clock before completing the card")
+                todo = {"active": "STARTED", "next": "TODO", "waiting": "WAITING", "done": "DONE"}[args.state]
+                edit_with_emacs(data, "set", args, todo)
+                update_links(lane, task_id, "next" if args.state == "waiting" else args.state)
+                if args.state in ("active", "done"):
+                    remove_from_sequence(lane, task_id)
+                if args.state == "done":
+                    append_archive(lane, task_id, args.note)
+                print(f"{task_id} → {args.state}")
+            else:
+                if data["todo"] == "DONE":
+                    raise SystemExit("cannot clock a completed card")
+                edit_with_emacs(data, args.command, args)
+                print(f"{task_id} {args.command}")
+            print(check(root, lane_name, lane, cards(root), links(lane)))
+            return
+        state = states.get(task_id, "done" if data["todo"] == "DONE" else "unlinked")
+        print(json.dumps({**data, "state": state}, ensure_ascii=False, indent=2))
+        return
+    if args.command == "next":
+        ranked = sequence(lane)
+        for rank, task_id in enumerate(ranked, 1):
+            print(f"{rank}. {task_id}\t{all_cards[task_id]['title']}")
+        unranked = sorted((task_id for task_id, state in states.items() if state == "next" and task_id not in ranked), key=lambda x: int(x[1:]))
+        print(f"unranked next: {len(unranked)}")
+        for task_id in unranked[:20]:
+            print(f"  {task_id}\t{all_cards[task_id]['title']}")
+        return
+    selected = []
+    for task_id, data in all_cards.items():
+        if data["lane"] != lane_name:
+            continue
+        state = states.get(task_id, "done" if data["todo"] == "DONE" else "unlinked")
+        if args.state in ("all", state):
+            selected.append((state, int(task_id[1:]), task_id, data["title"]))
+    order = {"active": 0, "next": 1, "done": 2, "unlinked": 3}
+    for state, _, task_id, title in sorted(selected, key=lambda x: (order[x[0]], x[1]))[: args.limit]:
+        print(f"{state.upper():6} {task_id:6} {title}")
+    if len(selected) > args.limit:
+        print(f"… {len(selected) - args.limit} more; use --limit to show more")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or "").strip().splitlines()
+        raise SystemExit(f"c: {detail[-1] if detail else exc}") from None
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"c: {exc}") from None

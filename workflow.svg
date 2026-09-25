@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="690" viewBox="0 0 1200 690" role="img" aria-labelledby="title desc">
+  <title id="title">Reproducible research workflow</title>
+  <desc id="desc">A bounded question is routed to owned work, implemented as formal or executable artifacts, passed through correctness and trust gates, recorded with reproducible evidence, and released as a public artifact. Discovery and literature review feed the process under separate boundaries.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.14"/>
+    </filter>
+    <style>
+      .box { stroke: #334155; stroke-width: 2; rx: 16; filter: url(#shadow); }
+      .title { font: 700 19px system-ui, sans-serif; fill: #0f172a; }
+      .text { font: 15px system-ui, sans-serif; fill: #334155; }
+      .small { font: 13px system-ui, sans-serif; fill: #475569; }
+      .arrow { stroke: #334155; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+      .dashed { stroke-dasharray: 8 7; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="690" fill="#f8fafc"/>
+  <text x="60" y="55" class="title" font-size="28">One claim · one owner · one replayable chain</text>
+  <text x="60" y="84" class="text">The public artifact carries the mathematics and evidence; internal routing remains disposable.</text>
+
+  <rect class="box" x="60" y="135" width="190" height="105" fill="#dbeafe"/>
+  <text x="155" y="170" text-anchor="middle" class="title">Bounded question</text>
+  <text x="155" y="197" text-anchor="middle" class="text">scope · owner · gate</text>
+  <text x="155" y="220" text-anchor="middle" class="small">domain and negative rule</text>
+
+  <rect class="box" x="310" y="135" width="190" height="105" fill="#e0e7ff"/>
+  <text x="405" y="170" text-anchor="middle" class="title">Owned work</text>
+  <text x="405" y="197" text-anchor="middle" class="text">lane · task record</text>
+  <text x="405" y="220" text-anchor="middle" class="small">handoff is current state</text>
+
+  <rect class="box" x="560" y="135" width="190" height="105" fill="#ede9fe"/>
+  <text x="655" y="170" text-anchor="middle" class="title">Artifact</text>
+  <text x="655" y="197" text-anchor="middle" class="text">Lean · code · generator</text>
+  <text x="655" y="220" text-anchor="middle" class="small">stable semantics and names</text>
+
+  <rect class="box" x="810" y="135" width="190" height="105" fill="#fae8ff"/>
+  <text x="905" y="170" text-anchor="middle" class="title">Gates</text>
+  <text x="905" y="197" text-anchor="middle" class="text">correctness · trust · perf</text>
+  <text x="905" y="220" text-anchor="middle" class="small">review the closure</text>
+
+  <rect class="box" x="935" y="370" width="205" height="115" fill="#dcfce7"/>
+  <text x="1037" y="405" text-anchor="middle" class="title">Evidence bundle</text>
+  <text x="1037" y="432" text-anchor="middle" class="text">report + script + output</text>
+  <text x="1037" y="455" text-anchor="middle" class="small">command · SHA-256 · limits</text>
+
+  <rect class="box" x="595" y="370" width="205" height="115" fill="#fef3c7"/>
+  <text x="697" y="405" text-anchor="middle" class="title">Claim map</text>
+  <text x="697" y="432" text-anchor="middle" class="text">coverage · terminals</text>
+  <text x="697" y="455" text-anchor="middle" class="small">sources · evidence · digests</text>
+
+  <rect class="box" x="280" y="370" width="205" height="115" fill="#fee2e2"/>
+  <text x="382" y="405" text-anchor="middle" class="title">Dated record</text>
+  <text x="382" y="432" text-anchor="middle" class="text">conclusion · history</text>
+  <text x="382" y="455" text-anchor="middle" class="small">archive and next frontier</text>
+
+  <rect class="box" x="60" y="370" width="155" height="115" fill="#f1f5f9"/>
+  <text x="137" y="405" text-anchor="middle" class="title">Public release</text>
+  <text x="137" y="432" text-anchor="middle" class="text">clean clone</text>
+  <text x="137" y="455" text-anchor="middle" class="small">README + verify</text>
+
+  <path class="arrow" d="M250 187 H310"/>
+  <path class="arrow" d="M500 187 H560"/>
+  <path class="arrow" d="M750 187 H810"/>
+  <path class="arrow" d="M905 240 C905 300 800 330 710 370"/>
+  <path class="arrow" d="M810 427 H935"/>
+  <path class="arrow" d="M935 485 C750 550 520 550 485 475"/>
+  <path class="arrow" d="M280 427 H215"/>
+  <path class="arrow" d="M595 427 H485"/>
+
+  <rect x="60" y="575" width="1080" height="60" rx="14" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+  <text x="85" y="602" class="title">Separate guardrails</text>
+  <text x="250" y="602" class="text">Literature audit: pinned sources, read depth, coverage, one home for novelty.</text>
+  <text x="250" y="623" class="text">Discovery log: incidental leads only; promotion requires normal task allocation.</text>
+  <path class="arrow dashed" d="M155 240 V370"/>
+  <path class="arrow dashed" d="M1000 240 V370"/>
+</svg>

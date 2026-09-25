@@ -1,0 +1,101 @@
+#+title: Org C cards and lane queues
+#+date: 2026-09-25
+#+startup: overview
+
+* Layout
+:PROPERTIES:
+:ID:       org:01a0da6b-ce44-71cb-88b9-c41b4f1fc08c
+:ADDED:    [2026-09-25 Fri 14:14]
+:END:
+
+Each project has =notes/C<ID>/index.org= as the canonical C-card entry and
+=notes/<lane>/index.org= as the stable lane entry. The card's =* meta= heading
+contains =CARD_ID=, =LANE=, =MODE=, and origin properties. Every heading has
+an Org =ID= and =ADDED= property. Use TODO states on actionable headings,
+=- [ ]= for acceptance steps, and Org Babel blocks for replay commands.
+
+Lane =active/= and =next/= contain Git-tracked symlinks to card directories.
+The card's top TODO state agrees with the symlink: =STARTED= in =active/=,
+=TODO= or =WAITING= in =next/=, and =DONE= with no status link. The lane
+=sequence.org= names only explicitly ranked next cards in forward order.
+Unranked next cards remain open. =sequence.org= never records prior orders or
+completed work; task reports and the lane =archive-log.org= do that.
+
+* CLI and allocation
+:PROPERTIES:
+:ID:       org:01a0da6b-ce4c-7557-8b5e-ebb36f15e4d7
+:ADDED:    [2026-09-25 Fri 14:14]
+:END:
+
+Install the CLI as one Nix profile element:
+
+#+begin_src sh
+nix profile add "path:$HOME/src/agentic-workflow#c"
+#+end_src
+
+The package supplies =c=, Python, and a minimal batch Emacs init; =emacs=
+must be available on =PATH= for mutating commands. For logged
+TODO changes, the init loads the user's =dss-org-agent.el=; read-only queries
+and card stamping do not require it. A project supplies its own =AGENTS.md=,
+=notes/= layout, and =notes/scripts/allocate_codex_task_ids.py= allocator.
+
+=c= gives lane status; =c C123= gives a card summary. =c route C123= and
+=c path C123= resolve a card without guessing its lane. =c lanes=,
+=c next=, =c list=, and =c check= support bounded lane queries.
+Pass =--lane NAME= for lane-wide commands when several lanes exist.
+
+=c allocate --purpose TEXT= calls the repository's atomic allocator and
+commits only its ledger. =c new TITLE --origin TEXT --session-id ID
+--agent NAME= reserves an ID, commits the ledger, creates a stamped Org card,
+and adds a =next/= symlink. The new contract remains uncommitted so the
+operator can fill its gate and commit the card before dispatch.
+
+* Logged transitions and clocks
+:PROPERTIES:
+:ID:       org:01a0da6b-ce50-7e3c-906b-51d787a70df7
+:ADDED:    [2026-09-25 Fri 14:14]
+:END:
+
+=c set C123 active|next|waiting|done --session-id ID --agent NAME= uses
+Org's TODO API through =dss-org-agent= and records context in =LOGBOOK=.
+The CLI then moves the symlink, removes an activated or completed card from
+the forward rank, and appends a one-line archive entry on completion. A
+closeout requires =--note= naming the result or report. Keep task evidence
+and next steps in the card folder, not the lane entry.
+
+=c clock-in= and =c clock-out= write standard Org =CLOCK= drawer lines plus
+dated =LOGBOOK= context. They do not start a background timer. Both require
+explicit observed =--session-id= and =--agent=; optional =--turn-id=,
+=--model=, and =--effort= are recorded when known. The same session must
+close its open clock. Avoid invented provenance.
+
+For a pinned link use the user's =file-rev:= form, with =~= in the path:
+
+#+begin_example
+[[file-rev:<revision>:~/src/project/notes/C123/report.org][report]]
+#+end_example
+
+* Migration
+:PROPERTIES:
+:ID:       org:01a0da6b-ce55-72c8-9ede-230dc4268b1b
+:ADDED:    [2026-09-25 Fri 14:14]
+:END:
+
+Move legacy files into card or lane folders in a pure-move commit so
+=git log --follow= retains their provenance. Keep an old-to-new path map and
+temporary compatibility symlinks where current links require them. Create
+Org cards from existing task records without treating an old queue snapshot
+as a new completion. Route sessions to the new card/lane entry only after
+card IDs, statuses, symlinks, and backlinks have been checked.
+
+* meta
+:PROPERTIES:
+:KIND:     workflow-profile
+:SCOPE:    shared
+:ID:       org:01a0da6b-ce5a-7794-9c3a-31fd0ec75187
+:ADDED:    [2026-09-25 Fri 14:14]
+:END:
+
+This profile supersedes Markdown card and lane routing filename examples in
+the general workflow guide for projects adopting the Org CLI. The broader
+evidence and research principles remain applicable.
