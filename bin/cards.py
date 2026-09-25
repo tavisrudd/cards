@@ -16,10 +16,18 @@ import sys
 
 
 CARD_RE = re.compile(r"C[0-9]+$")
+NUMBER_RE = re.compile(r"[0-9]+$")
 HEAD_RE = re.compile(r"^\* (TODO|STARTED|WAITING|DONE) (C[0-9]+) [—-] (.+)$", re.M)
 PROP_RE = re.compile(r"^:([A-Z_]+):[ \t]*(.*)$", re.M)
 ID_RE = re.compile(r"\bC[0-9]+\b")
 ORG_HEADING_RE = re.compile(r"^\*+ [^\n]+$", re.M)
+
+
+def normalize_card_id(value: str) -> str:
+    task_id = f"C{value}" if NUMBER_RE.fullmatch(value) else value.upper()
+    if not CARD_RE.fullmatch(task_id):
+        raise ValueError(f"invalid card ID: {value}")
+    return task_id
 
 
 def heading_ids(path: Path) -> list[str]:
@@ -334,7 +342,7 @@ def main() -> None:
             break
     if first == len(argv):
         argv.insert(first, "status")
-    elif CARD_RE.fullmatch(argv[first].upper()):
+    elif CARD_RE.fullmatch(argv[first].upper()) or NUMBER_RE.fullmatch(argv[first]):
         argv.insert(first, "show")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, help="project root; defaults to the current project's root")
@@ -379,7 +387,7 @@ def main() -> None:
         return
     all_cards = cards(root)
     if args.command in ("show", "path", "route", "set", "clock-in", "clock-out") and not args.lane:
-        task_id = args.card_id.upper()
+        task_id = normalize_card_id(args.card_id)
         if task_id not in all_cards:
             raise SystemExit(f"unknown card: {task_id}")
         lane_name, lane = lane_from(root, all_cards[task_id]["lane"])
@@ -403,7 +411,7 @@ def main() -> None:
         print(check(root, lane_name, lane, all_cards, states))
         return
     if args.command in ("show", "path", "route", "set", "clock-in", "clock-out"):
-        task_id = args.card_id.upper()
+        task_id = normalize_card_id(args.card_id)
         if task_id not in all_cards:
             raise SystemExit(f"unknown card: {task_id}")
         data = all_cards[task_id]

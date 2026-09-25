@@ -39,7 +39,9 @@ TODO changes, the init loads the user's =dss-org-agent.el=; read-only queries
 and card stamping do not require it. A project supplies its own =AGENTS.md=,
 =notes/= layout, and =notes/scripts/allocate_codex_task_ids.py= allocator.
 
-=c= gives lane status; =c C123= gives a card summary. =c route C123= and
+=c= finds its project by walking up from the current directory to =AGENTS.md=
+and =notes/=. Pass =--root PATH= to select one explicitly. =c= gives lane
+status; =c C123= or =c 123= gives a card summary. =c route C123= and
 =c path C123= resolve a card without guessing its lane. =c lanes=,
 =c next=, =c list=, and =c check= support bounded lane queries.
 Pass =--lane NAME= for lane-wide commands when several lanes exist.
