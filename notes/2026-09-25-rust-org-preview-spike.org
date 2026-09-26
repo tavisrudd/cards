@@ -179,6 +179,37 @@ Long paths truncate from the left so their leaf headings remain visible.
 The picker supports path search and live preview. Consult's additional
 priority, TODO, and heading-level narrowing are not implemented here.
 
+** DONE Explorer search, outline, mouse and link polish
+:PROPERTIES:
+:ID:       org:01a0dbed-f5dd-7651-ab5d-58d0ce61df36
+:ADDED:    [2026-09-25 Fri 21:16]
+:END:
+
+The [[file-rev:bf9152a:~/src/agentic-workflow/spikes/org-preview/src/tui.rs][explorer revision]] labels line search =Isearch=, adds gray line numbers to
+the contents and candidate panes, preserves Org colors in matching lines, and
+highlights the selected document line. The heading picker shows its result
+index, colors ancestor path segments by outline level, and aligns TODO states
+at the right edge. Both prompts handle =M-b=, =M-f=, and =M-d=.
+
+Line search reads the fully expanded render so matches under folded entries
+can be found. It reveals matching ancestors while searching; cancelling
+restores the original fold set. Mouse capture supports wheel scrolling,
+click-to-select, link hover targets, and click-to-follow through
+=org-link-open-from-string= in a running Emacs server. The renderer now parses
+markup in link descriptions before applying link color, so link labels such
+as =Readout::decode= appear without literal emphasis delimiters. It also
+recognizes =CANCELLED= as a completed TODO state.
+
+- [X] Test nested folded matches, query refinement and cancellation.
+- [X] Test word editing in both search modes, outline colors, line highlight,
+  mouse scrolling and candidate selection, and visible link hit positions.
+- [X] Check the real C1219 link description, PTY prompts and ANSI colors.
+- [X] Run 23 Rust tests, 18 Python tests, Clippy, and =nix build .#c=.
+
+Link following uses the user's configured Emacs Org handlers and requires an
+Emacs server. The explorer remains read-only and renders the entry snapshot
+captured when it opens.
+
 * TODO Follow-up coverage
 :PROPERTIES:
 :ID:       org:01a0db44-8798-7353-8f52-7a34cd8cf5a4
