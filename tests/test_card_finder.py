@@ -220,6 +220,20 @@ class FinderTests(unittest.TestCase):
         self.assertIn("Begin work", text)
         self.assertEqual(cards.card(path)["todo"], "STARTED")
 
+    def test_card_clock_attaches_to_metadata_without_a_wrapper_task(self):
+        path = cards.create_card(self.root, "lane", "C13", "New contract",
+                                 "origin", "Codex", "session:test")
+        args = SimpleNamespace(session_id="session:test", agent="Codex",
+                               note="Bounded review", turn_id=None, model=None,
+                               effort=None)
+        cards.edit_with_emacs(cards.card(path), "clock-in", args)
+        cards.edit_with_emacs(cards.card(path), "clock-out", args)
+        meta = path.read_text().split("\n* Context", 1)[0]
+        self.assertIn(":CLOCK:\nCLOCK: [", meta)
+        self.assertIn("Clock-in", meta)
+        self.assertIn("Clock-out", meta)
+        self.assertNotIn("* TODO C13", path.read_text())
+
     def test_missing_asg_is_empty(self):
         with patch.object(card_finder.shutil, "which", return_value=None):
             self.assertEqual(card_finder.related_sessions(self.root, "C12"), [])
