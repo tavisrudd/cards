@@ -110,8 +110,9 @@ color headings, TODO states, checkboxes, and links using the current Emacs
 =doom-vibrant= palette and local Org face overrides. Heading and list bullets
 follow the user's =org-superstar= settings, and entry bodies follow the
 =org-indent= depth. Babel source blocks have a muted frame and language-aware
-syntax colors. Org table columns align automatically; cells wrap within the
-preview width, with a subdued =↳= beside continuation lines. =c find=
+syntax colors. Org table columns align automatically, including short =|-=
+separators; cells wrap within the preview width, with a subdued =↳= beside
+continuation lines. Adjacent tables retain one visible blank row. =c find=
 reports an error if the native renderer is
 unavailable. Org mutations still use batch Emacs.
 
@@ -161,8 +162,9 @@ navigation is available while its result pane is open. In either search prompt,
 results under it; clicking a line or result selects it. Hovering a rendered
 Org link displays its target, and clicking its label follows the link through
 the running Emacs server and the user's Org link handlers. =d= toggles Org
-property and log drawers while retaining the current outline folds. =?= shows
-all keys.
+property and log drawers while retaining the current outline folds. For large
+files, drawer and heading-fold changes show the current viewport first while
+the complete view finishes in the background. =?= shows all keys.
 The explorer reads the file
 when opened; changes made in Emacs appear the next time it opens.
 
