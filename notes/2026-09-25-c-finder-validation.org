@@ -1,0 +1,90 @@
+#+title: C finder validation
+#+date: 2026-09-25
+#+TODO: TODO STARTED WAITING | DONE
+#+startup: overview
+
+* DONE Correctness
+:PROPERTIES:
+:ID:       org:01a0db13-a375-76da-9e20-f225f9bca57b
+:ADDED:    [2026-09-25 Fri 17:18]
+:END:
+
+The five initial contract tests and the cache-isolation regression test pass.
+They cover exact C-ID commit matching, card-path provenance, linked and
+commit-touched files, rejection of paths outside the project, declared
+imported-session scope, missing =asg=, narrow-terminal layout, =Ctrl-G= exit,
+and packaged =bat= cache isolation. The installed CLI passes =c check= on the
+Ergodis project: 138 cards, 13 active, 26 next, zero ranked.
+
+The file results for C1215, C1016, and C1190 had identical sorted JSON
+hashes before and after batching Git reads. The installed CLI found 11
+historical C1017 sessions in the declared Othello/rust scope. Its exact
+=a70679e4:92= session preview now renders without a =bat= cache error.
+
+#+begin_src sh
+python3 -m unittest discover -s tests -p 'test_card_finder.py' -q
+c --root ~/src/ergodis-private check
+c --root ~/src/ergodis-private related C1017 sessions --json
+#+end_src
+
+* DONE Terminal UX
+:PROPERTIES:
+:ID:       org:01a0db13-a37e-7d3f-9b00-dc9b02eb5023
+:ADDED:    [2026-09-25 Fri 17:18]
+:END:
+
+Pseudo-terminal checks at 80 and 120 columns exercised card selection,
+session, commit, and file pickers; query editing with =Ctrl-A=, =Ctrl-F=,
+and =Ctrl-K=; =Ctrl-G= exit from both card and nested pickers; =Alt-G= commit
+lookup; =Alt-F= file lookup; and =Alt-A= session scope selection. =Alt-/=
+opened a full-screen view from both a card and a session; =Ctrl-G= returned
+to the picker. The installed C1017 session, file, and C1215 commit previews
+all displayed ANSI color without a =bat= error. =git-forgit show= opened and
+exited cleanly for a selected C1215 commit. Narrow screens show the preview
+below the list.
+
+* DONE Lookup and preview latency
+:PROPERTIES:
+:ID:       org:01a0db13-a385-75b3-bbce-678483a1140b
+:ADDED:    [2026-09-25 Fri 17:18]
+:END:
+
+These are five warm local NixOS samples per command, measured from process
+start. Values are milliseconds; they are UI latency observations, not an A/B
+CPU or instruction-count claim.
+
+| Operation                  | Median before | Median after | After max |
+|----------------------------+---------------+--------------+-----------|
+| C1016 related files        |         408.4 |        167.5 |     181.8 |
+| C1215 related files        |         187.3 |        150.1 |     173.2 |
+| C1215 related commits      |         135.2 |        126.3 |     142.7 |
+| C1215 related sessions     |         127.6 |        136.5 |     142.1 |
+| C1017 file preview         |             — |         74.6 |      75.9 |
+| C1017 session preview      |             — |         86.7 |      92.5 |
+| C1215 full commit preview  |             — |        106.2 |     114.1 |
+
+The C1016 file-view change comes from grouping 107 Git commit reads into
+batches of at most 32. The commit preview now renders a full diff through
+the configured =delta-preview= pager, matching forgit's preview path.
+
+* Boundaries
+:PROPERTIES:
+:ID:       org:01a0db13-a38a-705c-8058-0caf1d8c53b1
+:ADDED:    [2026-09-25 Fri 17:18]
+:END:
+
+The finder reports exact C-ID *mentions* in sessions; a mention can be a
+roadmap reference rather than work on that card. =asg= only returns sessions
+it has indexed. Commit and file relations currently use the detected Git
+repository; the original Othello/rust scope applies to sessions only.
+
+* meta
+:PROPERTIES:
+:KIND:     validation-report
+:SOURCE_REV: a2ec4c51b23559d847ae9320beb55d6297c6ebd7
+:ID:       org:01a0db13-a390-74c0-9404-68decd3b4f6a
+:ADDED:    [2026-09-25 Fri 17:18]
+:END:
+
+Source: [[file-rev:a2ec4c5:~/src/agentic-workflow/bin/card_finder.py][finder]];
+[[file-rev:a2ec4c5:~/src/agentic-workflow/tests/test_card_finder.py][contract tests]].
