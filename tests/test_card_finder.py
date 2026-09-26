@@ -184,9 +184,9 @@ class FinderTests(unittest.TestCase):
         with patch.object(card_finder.shutil, "which", return_value=None):
             self.assertEqual(card_finder.related_sessions(self.root, "C12"), [])
 
-    def test_picker_uses_bottom_preview_on_narrow_terminal(self):
+    def test_picker_uses_adaptive_bottom_preview_on_narrow_terminal(self):
         def fake_run(args, **_kwargs):
-            self.assertIn("--preview-window=bottom:50%:wrap", args)
+            self.assertIn("--preview-window=bottom:18:wrap", args)
             self.assertIn("--bind=ctrl-a:beginning-of-line", args)
             self.assertIn("--bind=ctrl-f:forward-char", args)
             self.assertIn("--bind=ctrl-k:kill-line", args)
@@ -201,7 +201,7 @@ class FinderTests(unittest.TestCase):
                                                 "cards> ", "header", "preview", "C12"),
                              ("C12", "", "C12"))
 
-    def test_files_picker_gives_unused_list_height_to_preview(self):
+    def test_all_pickers_give_unused_list_height_to_preview(self):
         seen = []
 
         def fake_run(args, **_kwargs):
@@ -213,7 +213,7 @@ class FinderTests(unittest.TestCase):
              patch.object(card_finder.subprocess, "run", side_effect=fake_run):
             for count in (1, 7, 20):
                 card_finder._pick([f"file-{index}" for index in range(count)],
-                                  "files> ", "header", "preview", file_preview=True)
+                                  "files> ", "header", "preview")
         for args, expected in zip(seen, ("bottom:34:wrap", "bottom:28:wrap", "bottom:25:wrap")):
             self.assertIn(f"--preview-window={expected}", args)
 
@@ -227,7 +227,37 @@ class FinderTests(unittest.TestCase):
         editor.assert_called_once_with(self.root / "notes/C12/index.org")
         self.assertEqual(picker.call_count, 2)
         self.assertEqual(picker.call_args_list[1].kwargs["query"], "index")
-        self.assertTrue(picker.call_args_list[1].kwargs["file_preview"])
+        self.assertIn("alt-v", picker.call_args_list[1].kwargs["keys"])
+
+    def test_org_explorer_returns_to_files_and_rejects_non_org_files(self):
+        relation = [{"path": "notes/C12/index.org", "source": "card", "via": ""}]
+        selections = [("index", "alt-v", "notes/C12/index.org"), None]
+        with patch.object(card_finder, "related", return_value=relation), \
+             patch.object(card_finder, "_pick", side_effect=selections) as picker, \
+             patch.object(card_finder, "open_org_explorer") as explorer:
+            self.assertFalse(card_finder._pick_related(self.root, "C12", "files"))
+        explorer.assert_called_once_with(self.root, self.root / "notes/C12/index.org")
+        self.assertEqual(picker.call_args_list[1].kwargs["query"], "index")
+
+        binary = Path(self.temp.name) / "native"
+        binary.write_text("#!/bin/sh\nexit 0\n")
+        binary.chmod(0o755)
+        with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": str(binary)}), \
+             patch.object(card_finder.subprocess, "run") as run:
+            card_finder.open_org_explorer(self.root, self.root / "notes/C12/index.org")
+            run.assert_called_once_with([str(binary), "--tui",
+                                         str(self.root / "notes/C12/index.org")], check=True)
+            with self.assertRaisesRegex(ValueError, "requires an .org file"):
+                card_finder.open_org_explorer(self.root, self.root / "src/shared.py")
+
+    def test_org_command_resolves_card_id_and_rejects_external_path(self):
+        with patch.object(sys, "argv", ["c", "--root", str(self.root), "org", "12"]), \
+             patch.object(card_finder, "open_org_explorer") as explorer:
+            cards.main()
+        explorer.assert_called_once_with(self.root, self.root / "notes/C12/index.org")
+        with patch.object(sys, "argv", ["c", "--root", str(self.root), "org", "../outside.txt"]):
+            with self.assertRaisesRegex(ValueError, "outside this project"):
+                cards.main()
 
     def test_commit_picker_shows_only_date_and_subject(self):
         sha = "a" * 40
@@ -246,7 +276,22 @@ class FinderTests(unittest.TestCase):
              patch.object(card_finder.subprocess, "run", side_effect=fake_run), \
              contextlib.redirect_stdout(output):
             self.assertTrue(card_finder._pick_related(self.root, "C12", "commits"))
-        self.assertEqual(output.getvalue(), sha + "\n")
+        self.assertEqual(output.getvalue(), sha[:10] + "\n")
+
+    def test_commit_open_uses_isolated_bat_cache(self):
+        sha = "a" * 40
+        commit = {"sha": sha, "date": "2026-09-25", "source": "message",
+                  "subject": "C12 finish", "epoch": "1"}
+        with patch.dict(os.environ, {"C_BAT_CACHE_HOME": "/isolated-bat",
+                                    "XDG_CACHE_HOME": "/user-cache"}), \
+             patch.object(card_finder, "related", return_value=[commit]), \
+             patch.object(card_finder, "_pick", return_value=("", "alt-enter", sha)), \
+             patch.object(card_finder.shutil, "which", return_value="git-forgit"), \
+             patch.object(card_finder.subprocess, "run") as run:
+            self.assertFalse(card_finder._pick_related(self.root, "C12", "commits"))
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], ["git-forgit", "show", sha[:10]])
+        self.assertEqual(run.call_args.kwargs["env"]["XDG_CACHE_HOME"], "/isolated-bat")
 
     @unittest.skipUnless(shutil.which("fzf"), "fzf unavailable")
     def test_commit_search_ignores_hidden_sha(self):

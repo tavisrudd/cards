@@ -381,6 +381,8 @@ def main() -> None:
     finder = sub.add_parser("find", aliases=["f"], help="interactive card and related-record finder")
     finder.add_argument("query", nargs="*", help="initial fuzzy card query")
     finder.add_argument("--state", choices=("active", "next", "done", "all"), default="all")
+    explorer = sub.add_parser("org", help="browse a project Org file in the native explorer")
+    explorer.add_argument("file", help="project-relative .org path or C card ID")
     relation = sub.add_parser("related", help="list project-scoped records related to one card")
     relation.add_argument("card_id")
     relation.add_argument("kind", choices=("sessions", "commits", "files"))
@@ -415,6 +417,13 @@ def main() -> None:
             lane = root / "notes" / name
             state = links(lane)
             print(f"{name}\t{sum(s == 'active' for s in state.values())} active\t{sum(s == 'next' for s in state.values())} next")
+        return
+    if args.command == "org":
+        from card_finder import open_org_explorer
+        target = (root / "notes" / normalize_card_id(args.file) / "index.org"
+                  if CARD_RE.fullmatch(args.file.upper()) or NUMBER_RE.fullmatch(args.file)
+                  else root / args.file)
+        open_org_explorer(root, target)
         return
     all_cards = cards(root)
     if args.command in ("find", "f"):

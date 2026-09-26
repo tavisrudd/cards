@@ -194,20 +194,16 @@ def _full_preview_command(preview: str) -> str:
 
 def _pick(rows: list[str], prompt: str, header: str, preview: str,
           query: str = "", keys: str = "alt-enter",
-          fields: str = "1,2,3,4", file_preview: bool = False) -> tuple[str, str, str] | None:
+          fields: str = "1,2,3,4") -> tuple[str, str, str] | None:
     if not rows:
         return None
     if not shutil.which("fzf"):
         raise ValueError("fzf is required for c find")
     terminal = shutil.get_terminal_size()
-    if file_preview:
-        list_rows = min(10, len(rows))
-        preview_rows = max(5, terminal.lines - list_rows - 5)
-        preview_layout = f"bottom:{preview_rows}:wrap"
-        preview_cycle = f"bottom:{preview_rows}|right:60%"
-    else:
-        preview_layout = "bottom:50%:wrap" if terminal.columns < 110 else "right:60%:wrap"
-        preview_cycle = "bottom:50%|right:60%"
+    list_rows = min(10, len(rows))
+    preview_rows = max(5, terminal.lines - list_rows - 5)
+    preview_layout = f"bottom:{preview_rows}:wrap"
+    preview_cycle = f"bottom:{preview_rows}|right:60%"
     run = subprocess.run([
         "fzf", "--ansi", "--border", "--layout=reverse", "--height=100%",
         "--no-multi", "--delimiter=\t", f"--with-nth={fields}",
@@ -294,27 +290,35 @@ def _pick_related(root: Path, task_id: str, kind: str) -> bool:
     else:
         items = ["\t".join((row["path"], row["source"], row["via"], "")) for row in rows]
         preview = _preview_command(root, "preview-file")
-        keys = "alt-enter"
+        keys = "alt-enter,alt-v"
     query = ""
     while True:
         picked = _pick(items, f"{kind} {task_id}> ",
-                       "ENTER output · Alt-Enter open · Esc cards · Ctrl-G exit" +
+                       "ENTER output · Alt-Enter edit · Esc cards · Ctrl-G exit" +
+                       (" · Alt-V Org explorer" if kind == "files" else "") +
                        (" · Alt-A asg search" if kind == "sessions" else ""),
                        preview, query=query, keys=keys,
-                       fields="2" if kind == "commits" else "1,2,3,4",
-                       file_preview=kind == "files")
+                       fields="2" if kind == "commits" else "1,2,3,4")
         if picked is None:
             return False
         query, key, value = picked
+        if key == "alt-v" and kind == "files":
+            try:
+                open_org_explorer(root, root / value)
+            except ValueError as exc:
+                print(f"c find: {exc}", file=sys.stderr)
+            continue
         if key == "alt-enter":
             if kind == "files":
                 _editor(root / value)
                 continue
             if kind == "commits":
                 if shutil.which("git-forgit"):
-                    subprocess.run(["git-forgit", "show", value], cwd=root, check=True)
+                    subprocess.run(["git-forgit", "show", value[:10]], cwd=root,
+                                   env=_bat_env(), check=True)
                 else:
-                    subprocess.run(["git", "show", "--color=always", value], cwd=root, check=True)
+                    subprocess.run(["git", "show", "--color=always", "--abbrev-commit",
+                                    value[:10]], cwd=root, check=True)
             else:
                 subprocess.run(["asg", "+show", value], cwd=root, check=True)
             return False
@@ -328,6 +332,8 @@ def _pick_related(root: Path, task_id: str, kind: str) -> bool:
             return False
         if kind == "files":
             print(root / value)
+        elif kind == "commits":
+            print(value[:10])
         else:
             print(value)
         return True
@@ -376,9 +382,9 @@ def browse(root: Path, lane_filter: str | None = None,
         raise ValueError("native Org preview is unavailable; install c-org-preview")
     while True:
         picked = _pick(rows, "cards> ",
-                       "ENTER card path · Ctrl-S sessions · Alt-G commits · Alt-F files · Alt-A asg · Ctrl-G exit · Alt-/ full preview",
+                       "ENTER card path · Ctrl-S sessions · Alt-G commits · Alt-F files · Alt-V Org explorer · Alt-A asg · Ctrl-G exit · Alt-/ full preview",
                        _preview_command(root, "preview-card"), query,
-                       keys="ctrl-s,alt-g,alt-f,alt-a,alt-enter")
+                       keys="ctrl-s,alt-g,alt-f,alt-v,alt-a,alt-enter")
         if picked is None:
             return
         query, key, task_id = picked
@@ -393,6 +399,9 @@ def browse(root: Path, lane_filter: str | None = None,
                 return
             continue
         path = root / "notes" / task_id / "index.org"
+        if key == "alt-v":
+            open_org_explorer(root, path)
+            continue
         if key == "alt-enter":
             _editor(path)
             return
@@ -413,6 +422,19 @@ def _rust_preview_bin() -> str | None:
     if configured is not None:
         return configured if Path(configured).is_file() and os.access(configured, os.X_OK) else None
     return shutil.which("c-org-preview")
+
+
+def open_org_explorer(root: Path, path: Path) -> None:
+    """Open a project-local Org file in the native read-only explorer."""
+    target = path.resolve()
+    if not target.is_file() or not target.is_relative_to(root.resolve()):
+        raise ValueError("Org file is outside this project or missing")
+    if target.suffix.lower() != ".org":
+        raise ValueError(f"Org explorer requires an .org file: {target}")
+    binary = _rust_preview_bin()
+    if binary is None:
+        raise ValueError("native Org preview is unavailable; install c-org-preview")
+    subprocess.run([binary, "--tui", str(target)], check=True)
 
 
 def _rust_preview_text(path: Path, width: int) -> str:
@@ -449,7 +471,7 @@ def preview_commit(root: Path, sha: str) -> None:
     context = os.environ.get("FORGIT_PREVIEW_CONTEXT", "3")
     if not context.isdigit() or int(context) > 100:
         context = "3"
-    command = ["git", "show", "--color=always", f"-U{context}",
+    command = ["git", "show", "--color=always", "--abbrev-commit", f"-U{context}",
                "--format=fuller", sha]
     if os.environ.get("FORGIT_SHOW_PAGER") == "delta-preview" and shutil.which("delta-preview"):
         with subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE) as shown:
