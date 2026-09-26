@@ -164,7 +164,9 @@ Org link displays its target, and clicking its label follows the link through
 the running Emacs server and the user's Org link handlers. =d= toggles Org
 property and log drawers while retaining the current outline folds. For large
 files, drawer and heading-fold changes show the current viewport first while
-the complete view finishes in the background. =?= shows all keys.
+the complete view finishes in the background. Line, page, wheel, and click
+movement remain available during that refresh. Folding from inside an entry
+selects its heading. =?= shows all keys.
 The explorer reads the file
 when opened; changes made in Emacs appear the next time it opens.
 
