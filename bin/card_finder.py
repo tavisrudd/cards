@@ -194,19 +194,27 @@ def _full_preview_command(preview: str) -> str:
 
 def _pick(rows: list[str], prompt: str, header: str, preview: str,
           query: str = "", keys: str = "alt-enter",
-          fields: str = "1,2,3,4") -> tuple[str, str, str] | None:
+          fields: str = "1,2,3,4", file_preview: bool = False) -> tuple[str, str, str] | None:
     if not rows:
         return None
     if not shutil.which("fzf"):
         raise ValueError("fzf is required for c find")
-    preview_layout = "bottom:50%:wrap" if shutil.get_terminal_size().columns < 110 else "right:60%:wrap"
+    terminal = shutil.get_terminal_size()
+    if file_preview:
+        list_rows = min(10, len(rows))
+        preview_rows = max(5, terminal.lines - list_rows - 5)
+        preview_layout = f"bottom:{preview_rows}:wrap"
+        preview_cycle = f"bottom:{preview_rows}|right:60%"
+    else:
+        preview_layout = "bottom:50%:wrap" if terminal.columns < 110 else "right:60%:wrap"
+        preview_cycle = "bottom:50%|right:60%"
     run = subprocess.run([
         "fzf", "--ansi", "--border", "--layout=reverse", "--height=100%",
         "--no-multi", "--delimiter=\t", f"--with-nth={fields}",
         "--prompt", prompt, "--header", header, "--preview", preview,
         f"--preview-window={preview_layout}", "--bind=alt-p:toggle-preview",
         "--bind=alt-/:execute(" + _full_preview_command(preview) + ")",
-        "--bind=ctrl-p:change-preview-window(bottom:50%|right:60%)",
+        f"--bind=ctrl-p:change-preview-window({preview_cycle})",
         "--bind=ctrl-a:beginning-of-line", "--bind=ctrl-f:forward-char",
         "--bind=ctrl-k:kill-line",
         f"--expect=ctrl-g,{keys}",
@@ -290,7 +298,8 @@ def _pick_related(root: Path, task_id: str, kind: str) -> bool:
     picked = _pick(items, f"{kind} {task_id}> ",
                    "ENTER output · Alt-Enter open · Esc cards · Ctrl-G exit" +
                    (" · Alt-A asg search" if kind == "sessions" else ""),
-                   preview, keys=keys, fields="2" if kind == "commits" else "1,2,3,4")
+                   preview, keys=keys, fields="2" if kind == "commits" else "1,2,3,4",
+                   file_preview=kind == "files")
     if picked is None:
         return False
     _, key, value = picked

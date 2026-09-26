@@ -201,6 +201,22 @@ class FinderTests(unittest.TestCase):
                                                 "cards> ", "header", "preview", "C12"),
                              ("C12", "", "C12"))
 
+    def test_files_picker_gives_unused_list_height_to_preview(self):
+        seen = []
+
+        def fake_run(args, **_kwargs):
+            seen.append(args)
+            return subprocess.CompletedProcess(args, 1, "", "")
+
+        with patch.object(card_finder.shutil, "which", return_value="fzf"), \
+             patch.object(card_finder.shutil, "get_terminal_size", return_value=os.terminal_size((120, 40))), \
+             patch.object(card_finder.subprocess, "run", side_effect=fake_run):
+            for count in (1, 7, 20):
+                card_finder._pick([f"file-{index}" for index in range(count)],
+                                  "files> ", "header", "preview", file_preview=True)
+        for args, expected in zip(seen, ("bottom:34:wrap", "bottom:28:wrap", "bottom:25:wrap")):
+            self.assertIn(f"--preview-window={expected}", args)
+
     def test_commit_picker_shows_only_date_and_subject(self):
         sha = "a" * 40
         commit = {"sha": sha, "date": "2026-09-25", "source": "message",
