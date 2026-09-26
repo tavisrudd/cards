@@ -162,6 +162,27 @@ class FinderTests(unittest.TestCase):
             full = card_finder._full_preview_command(command.replace("{1}", rel))
             self.assertEqual(subprocess.run(["sh", "-n", "-c", full]).returncode, 0)
 
+    def test_meta_slash_uses_org_explorer_for_selected_org_file(self):
+        binary = Path(self.temp.name) / "c-org-preview"
+        binary.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
+        binary.chmod(0o755)
+        with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": str(binary)}):
+            command = card_finder._full_preview_command("printf pager", self.root)
+            selected = command.replace("{1}", "'notes/C12/index.org'")
+            run = subprocess.run(["sh", "-c", selected], capture_output=True,
+                                 text=True, check=True)
+        self.assertEqual(run.stdout.splitlines(),
+                         ["--tui", str(self.root / "notes/C12/index.org")])
+        self.assertEqual(subprocess.run(["sh", "-n", "-c", command]).returncode, 0)
+
+        with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": str(binary)}):
+            card_command = card_finder._full_preview_command("printf pager", self.root,
+                                                             org_card=True)
+            card_run = subprocess.run(["sh", "-c", card_command.replace("{1}", "'C12'")],
+                                      capture_output=True, text=True, check=True)
+        self.assertEqual(card_run.stdout.splitlines(),
+                         ["--tui", str(self.root / "notes/C12/index.org")])
+
     def test_org_preview_has_no_fallback_when_native_binary_is_missing(self):
         missing = str(Path(self.temp.name) / "missing-native-preview")
         with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": missing}):

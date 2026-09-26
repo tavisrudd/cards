@@ -186,15 +186,26 @@ def _preview_command(root: Path, action: str, *fixed: str) -> str:
     return prefix + " {1}"
 
 
-def _full_preview_command(preview: str) -> str:
+def _full_preview_command(preview: str, org_root: Path | None = None,
+                          org_card: bool = False) -> str:
     lesskey = Path(__file__).with_name("c-lesskey")
-    return ("( export C_FULL_PREVIEW=1; " + preview + " ) | less -Rc~ --lesskey-src=" +
-            shlex.quote(str(lesskey)))
+    pager = ("( export C_FULL_PREVIEW=1; " + preview + " ) | less -Rc~ --lesskey-src=" +
+             shlex.quote(str(lesskey)))
+    if org_root is None:
+        return pager
+    native = _rust_preview_bin()
+    if native is None:
+        raise ValueError("native Org preview is unavailable; install c-org-preview")
+    if org_card:
+        return shlex.quote(native) + " --tui " + shlex.quote(str(org_root / "notes")) + "/{1}/index.org"
+    explorer = shlex.quote(native) + " --tui " + shlex.quote(str(org_root)) + "/{1}"
+    return f"case {{1}} in *.org) {explorer} ;; *) {pager} ;; esac"
 
 
 def _pick(rows: list[str], prompt: str, header: str, preview: str,
           query: str = "", keys: str = "alt-enter",
-          fields: str = "1,2,3,4") -> tuple[str, str, str] | None:
+          fields: str = "1,2,3,4", org_root: Path | None = None,
+          org_card: bool = False) -> tuple[str, str, str] | None:
     if not rows:
         return None
     if not shutil.which("fzf"):
@@ -209,7 +220,7 @@ def _pick(rows: list[str], prompt: str, header: str, preview: str,
         "--no-multi", "--delimiter=\t", f"--with-nth={fields}",
         "--prompt", prompt, "--header", header, "--preview", preview,
         f"--preview-window={preview_layout}", "--bind=alt-p:toggle-preview",
-        "--bind=alt-/:execute(" + _full_preview_command(preview) + ")",
+        "--bind=alt-/:execute(" + _full_preview_command(preview, org_root, org_card) + ")",
         f"--bind=ctrl-p:change-preview-window({preview_cycle})",
         "--bind=ctrl-a:beginning-of-line", "--bind=ctrl-f:forward-char",
         "--bind=ctrl-k:kill-line",
@@ -295,10 +306,11 @@ def _pick_related(root: Path, task_id: str, kind: str) -> bool:
     while True:
         picked = _pick(items, f"{kind} {task_id}> ",
                        "ENTER output · Alt-Enter edit · Esc cards · Ctrl-G exit" +
-                       (" · Alt-V Org explorer" if kind == "files" else "") +
+                       (" · Alt-V/M-/ Org explorer" if kind == "files" else "") +
                        (" · Alt-A asg search" if kind == "sessions" else ""),
                        preview, query=query, keys=keys,
-                       fields="2" if kind == "commits" else "1,2,3,4")
+                       fields="2" if kind == "commits" else "1,2,3,4",
+                       org_root=root if kind == "files" else None)
         if picked is None:
             return False
         query, key, value = picked
@@ -382,9 +394,10 @@ def browse(root: Path, lane_filter: str | None = None,
         raise ValueError("native Org preview is unavailable; install c-org-preview")
     while True:
         picked = _pick(rows, "cards> ",
-                       "ENTER card path · Ctrl-S sessions · Alt-G commits · Alt-F files · Alt-V Org explorer · Alt-A asg · Ctrl-G exit · Alt-/ full preview",
+                       "ENTER card path · Ctrl-S sessions · Alt-G commits · Alt-F files · Alt-V/M-/ Org explorer · Alt-A asg · Ctrl-G exit",
                        _preview_command(root, "preview-card"), query,
-                       keys="ctrl-s,alt-g,alt-f,alt-v,alt-a,alt-enter")
+                       keys="ctrl-s,alt-g,alt-f,alt-v,alt-a,alt-enter",
+                       org_root=root, org_card=True)
         if picked is None:
             return
         query, key, task_id = picked

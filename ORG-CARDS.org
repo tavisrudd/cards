@@ -46,7 +46,10 @@ Install the CLI as one Nix profile element:
 nix profile add "path:$HOME/src/agentic-workflow#c"
 #+end_src
 
-The package supplies =c=, Python, and a minimal batch Emacs init; =emacs=
+The package supplies =c=, =org-view=, =ov=, Python, and a minimal batch Emacs
+init. =org-view FILE= or =ov FILE= opens the interactive Org explorer from any
+directory, including outside a =c= project. =--print= writes a colored preview
+to stdout; =--plain= writes uncolored text. =emacs=
 must be available on =PATH= for mutating commands. For logged
 TODO changes, the init loads the user's =dss-org-agent.el=; read-only queries
 and card stamping do not require it. A project supplies its own =AGENTS.md=,
@@ -82,8 +85,10 @@ files. =Esc= in a related view returns to the cards; =Ctrl-G= exits from
 any picker. =Ctrl-A= moves to the start of the query, =Ctrl-F= moves forward
 one character, =Ctrl-K= kills the rest of the query, and =Alt-A= opens
 =asg='s live session picker in a selected configured project. =Alt-P= toggles
-the ANSI-colored preview; =Ctrl-P= moves it; =Alt-/= opens it full-screen in
-=less=, with =Ctrl-G=, =Alt-/=, or =q= returning to the picker. Every picker
+the ANSI-colored preview; =Ctrl-P= moves it. =Alt-/= opens the native Org
+explorer for a card or selected Org file; in the explorer =Alt-/= exits back
+to the picker. For other file types and related views, =Alt-/= opens the full
+preview in =less=. Every picker
 starts with its preview below the list, using the available height after up
 to ten result rows. =Alt-Enter= edits a
 file and returns to the files view with its search query. =Alt-V= opens an
@@ -110,21 +115,25 @@ unavailable. Org mutations still use batch Emacs.
 Org document in the same explorer. Paths are relative to the project root.
 The explorer shows the document title and a project-relative path; paths
 outside a project use =~/= for the home directory. It hides drawers and metadata,
-and retains the preview's Org colors. A highlighted current line and muted
+and retains the preview's Org colors. When drawers are shown, delimiters,
+property keys, values, and timestamps use the corresponding Emacs Org colors.
+A highlighted current line and muted
 modeline mark position; line-number columns are hidden. =j/k= or arrows scroll,
 =C-l= cycles the current line through center, top, and bottom. =Tab= and
 =Shift-Tab= move through headings, =u= moves to the parent, and =Enter= folds
 the current entry. =M-t= opens a heading-tree picker with slash-separated
 ancestor paths, live document preview, and search over heading paths. Its
 candidate set includes headings inside folded entries; selecting one reveals
-its ancestors. The candidate list grows to fit the matches, capped at half
-the terminal height. =Enter= accepts the heading; =Esc/C-g= restores the earlier
+its ancestors. The selected heading is centered in the content pane when
+space permits. The candidate list grows to fit the matches, capped at half
+the terminal height. =Enter= accepts the heading; =Esc/C-g/M-t= restores the earlier
 cursor and fold state. The picker colors outline segments by depth, puts TODO
 states at the right edge, and shows the selected/total count. =/= or =C-s=
 starts forward incremental search; =C-r= starts backward search. Isearch opens
 with an empty result pane; matches appear as soon as text is entered. The
 bottom pane lists matching rendered lines with Org colors while
-the selected match stays highlighted in the document. Search reveals matching
+the selected match stays highlighted and centered in the document when space
+permits. Search reveals matching
 text in folded entries; cancellation restores the original folds.
 Space-separated query words match in order.
 Use =Up/Down= or =C-n/C-p= to choose a match; =C-s/C-r= move to the next or
