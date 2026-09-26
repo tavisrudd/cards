@@ -102,6 +102,39 @@ and produced ANSI color. The current native command took 0.93 ms median over
 Python subcommand took 45.29 ms median over 30 runs; =fzf= calls the binary
 directly for cards and Org files.
 
+* DONE Interactive explorer and finder follow-up
+:PROPERTIES:
+:ID:       org:01a0db8e-6a47-7e46-8e82-39c061fe9281
+:ADDED:    [2026-09-25 Fri 19:32]
+:END:
+
+The [[file-rev:dd0c9bc:~/src/agentic-workflow/spikes/org-preview/src/tui.rs][native explorer]] adds read-only folding, outline movement, incremental
+search, and a title/path header over the same colored renderer. Inline Org
+emphasis uses the theme's code, verbatim, bold, italic, underline, and strike
+faces. =c org C1190= or =c org notes/path/file.org= opens a project-local
+document; =Alt-V= opens it from the card or files picker.
+
+The [[file-rev:dd0c9bc:~/src/agentic-workflow/bin/card_finder.py][finder]] now starts every mode with a bottom preview, leaving space for up to
+ten rows and giving unused list height to the preview. Files-view =Alt-Enter=
+returns to the files view with its query after the editor exits. Commit-view
+=Alt-Enter= passes the packaged =bat= cache isolation into =git-forgit=,
+avoiding the user's incompatible cache. Commit prompts and selection output
+use short SHAs; the relation JSON retains the full SHA.
+
+- [X] Run 11 Rust tests, 18 Python tests, formatting, and Clippy.
+- [X] Build =.#c= with Nix and upgrade the installed =c= profile element.
+- [X] In a PTY, check TUI heading movement, folding, search, help, and clean
+  =Ctrl-G= exit; check the files picker reopens after =Alt-Enter=.
+- [X] Enter =git-forgit show= from a commit picker with the isolated cache.
+  The packaged =bat= also rendered an Org file with that cache setting.
+- [ ] Verify the TUI and adaptive picker layouts on macOS and ARM hosts; this
+  run was on x86-64 Linux. The surrounding Python =c= CLI uses =fcntl= and
+  has no Windows package target yet.
+
+The explorer renders the file snapshot taken on entry. Its Org formatting is
+purpose-built for readable previews, not a complete Emacs renderer; the
+follow-up coverage below tracks additional constructs.
+
 * TODO Follow-up coverage
 :PROPERTIES:
 :ID:       org:01a0db44-8798-7353-8f52-7a34cd8cf5a4
