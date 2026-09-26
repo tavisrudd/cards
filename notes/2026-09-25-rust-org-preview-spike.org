@@ -140,6 +140,25 @@ The explorer renders the file snapshot taken on entry. Its Org formatting is
 purpose-built for readable previews, not a complete Emacs renderer; the
 follow-up coverage below tracks additional constructs.
 
+** DONE Swiper-style explorer search
+:PROPERTIES:
+:ID:       org:01a0db98-9a38-7934-bb6f-03a727cc67da
+:ADDED:    [2026-09-25 Fri 19:43]
+:END:
+
+The [[file-rev:732f95d:~/src/agentic-workflow/spikes/org-preview/src/tui.rs][search view]] now puts live matching rendered lines in a bottom candidate
+pane with line numbers. Moving through candidates keeps the chosen line in
+the document above. The user's Swiper palette informs the blue backgrounds
+for other hits, red background for the selected hit, and dark selected row.
+Space-separated words match in order without interpreting regular expressions.
+
+- [X] =C-s= and =C-r= start search; inside search they select the next or
+  previous candidate and update direction. Arrows and =C-n/C-p= also select.
+- [X] =Enter= accepts the selected match and leaves the document cursor there.
+  =Esc/C-g= cancels and restores the earlier cursor; =C-g= outside search exits.
+- [X] Check candidate colors and Enter behavior in a PTY; run 14 Rust tests,
+  18 Python tests, Clippy, and =nix build .#c=.
+
 * TODO Follow-up coverage
 :PROPERTIES:
 :ID:       org:01a0db44-8798-7353-8f52-7a34cd8cf5a4
