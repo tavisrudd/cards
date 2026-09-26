@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 
 from cards import PROP_RE, card, cards, lane_names, links, normalize_card_id, sequence
 
@@ -380,21 +382,123 @@ def browse(root: Path, lane_filter: str | None = None,
         return
 
 
+def _org_preview_width() -> int:
+    try:
+        columns = int(os.environ.get("FZF_PREVIEW_COLUMNS", "80"))
+    except ValueError:
+        columns = 80
+    return max(40, min(120, columns - 4))
+
+
+def _org_preview_text(path: Path, width: int) -> str:
+    emacs = shutil.which(os.environ.get("C_EMACS_BIN", "emacs"))
+    script = Path(os.environ.get(
+        "C_ORG_PREVIEW_EL", Path(__file__).resolve().parent.parent / "emacs" / "org-preview.el"))
+    if not emacs or not script.is_file():
+        raise ValueError("batch Emacs Org preview is unavailable")
+    source = path.read_bytes()
+    fingerprint = hashlib.sha256(source + script.read_bytes() + str(Path(emacs).resolve()).encode()).hexdigest()
+    key = hashlib.sha256(f"{path.resolve()}\0{width}".encode()).hexdigest()
+    cache_home = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")).expanduser()
+    if not cache_home.is_absolute():
+        cache_home = Path.home() / ".cache"
+    cache_dir = cache_home / "c" / "org-preview"
+    cache_path = cache_dir / key
+    try:
+        cached = json.loads(cache_path.read_text())
+        if cached.get("fingerprint") == fingerprint and isinstance(cached.get("text"), str):
+            return cached["text"]
+    except (OSError, ValueError, TypeError):
+        pass
+    env = os.environ.copy()
+    env.update(C_ORG_FILE=str(path), C_ORG_WIDTH=str(width))
+    try:
+        run = subprocess.run([emacs, "-Q", "--batch", "-l", str(script),
+                              "--eval", "(c/org-preview-cli)"], env=env, text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Org export timed out") from exc
+    if run.returncode:
+        raise ValueError(run.stderr.strip().splitlines()[-1] if run.stderr.strip() else "Org export failed")
+    if not run.stdout.strip():
+        raise ValueError("Org export was empty")
+    try:
+        cache_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=cache_dir,
+                                         prefix=".preview-", delete=False) as temp:
+            json.dump({"fingerprint": fingerprint, "text": run.stdout}, temp)
+            temp_path = Path(temp.name)
+        os.replace(temp_path, cache_path)
+    except OSError:
+        if "temp_path" in locals():
+            temp_path.unlink(missing_ok=True)
+    return run.stdout
+
+
+def _color_org_ascii(rendered: str) -> list[str]:
+    lines = rendered.splitlines()
+    colored = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        next_line = lines[index + 1].strip() if index + 1 < len(lines) else ""
+        if line.strip() and re.fullmatch(r"[=~\-]{3,}", next_line):
+            style = "1;36" if next_line.startswith("=") else "1;34"
+            state = re.match(r"(TODO|STARTED|WAITING|DONE)\b", line)
+            if state:
+                state_style = {"TODO": "33", "STARTED": "36", "WAITING": "33", "DONE": "32"}[state.group(1)]
+                line = f"\x1b[{state_style}m{state.group(1)}\x1b[{style}m" + line[state.end():]
+            colored.append(f"\x1b[{style}m{line}\x1b[0m")
+            index += 2
+            continue
+        if re.match(r"^\s*- \[[ X-]\]", line):
+            style = "32" if "[X]" in line else "33"
+            colored.append(f"\x1b[{style}m{line}\x1b[0m")
+        elif line.lstrip().startswith("(<file:") or line.lstrip().startswith("(<file-rev:"):
+            colored.append(f"\x1b[2m{line}\x1b[0m")
+        else:
+            colored.append(re.sub(r"\[[^\]\n]+\]",
+                                  lambda match: f"\x1b[36m{match.group()}\x1b[0m", line))
+        index += 1
+    return colored
+
+
+def _plain_org_fallback(path: Path) -> str:
+    output = []
+    drawer = False
+    meta = False
+    for line in path.read_text().splitlines():
+        if line == "* meta":
+            meta = True
+            continue
+        if meta and line.startswith("* "):
+            meta = False
+        if meta or line.startswith("#+"):
+            continue
+        if line in (":PROPERTIES:", ":LOGBOOK:", ":CLOCK:"):
+            drawer = True
+            continue
+        if drawer and line == ":END:":
+            drawer = False
+            continue
+        if not drawer:
+            output.append(line)
+    return "\n".join(output)
+
+
 def preview_card(root: Path, task_id: str) -> None:
-    data = card(root / "notes" / task_id / "index.org")
-    print(f"\x1b[1;36m{task_id}  {data['todo']}  {data['lane']}\x1b[0m\n{data['title']}\n")
-    lines = (root / "notes" / task_id / "index.org").read_text().splitlines()
+    path = root / "notes" / task_id / "index.org"
+    data = card(path)
+    print(f"\x1b[1;36m{task_id}  {data['todo']}  {data['lane']}\x1b[0m\n", flush=True)
+    try:
+        lines = _color_org_ascii(_org_preview_text(path, _org_preview_width()))
+    except (OSError, ValueError) as exc:
+        print(f"\x1b[33mOrg export unavailable: {exc}\x1b[0m")
+        lines = _plain_org_fallback(path).splitlines()
     if os.environ.get("C_FULL_PREVIEW") != "1":
         lines = lines[:100]
     for line in lines:
-        if line.startswith("* "):
-            print(f"\x1b[1;34m{line}\x1b[0m")
-        elif line.startswith("** "):
-            print(f"\x1b[36m{line}\x1b[0m")
-        elif line.startswith(":"):
-            print(f"\x1b[2m{line}\x1b[0m")
-        else:
-            print(line)
+        print(line)
 
 
 def preview_commit(root: Path, sha: str) -> None:

@@ -1,8 +1,11 @@
 """Contract tests for project-scoped C-card relations."""
 
 from pathlib import Path
+import contextlib
+import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -133,6 +136,49 @@ class FinderTests(unittest.TestCase):
         with patch.dict(card_finder.os.environ, {"C_BAT_CACHE_HOME": "/isolated-bat",
                                                "XDG_CACHE_HOME": "/user-cache"}):
             self.assertEqual(card_finder._bat_env()["XDG_CACHE_HOME"], "/isolated-bat")
+
+    @unittest.skipUnless(shutil.which("emacs"), "batch Emacs unavailable")
+    def test_org_preview_hides_metadata_and_never_evaluates_babel(self):
+        path = self.root / "notes" / "C12" / "index.org"
+        sentinel = Path(self.temp.name) / "babel-executed"
+        path.write_text(
+            "* TODO C12 — scoped lookup\n"
+            ":PROPERTIES:\n:ID: org:card\n:END:\n"
+            ":LOGBOOK:\n- State \"TODO\" from \"WAITING\"\n"
+            "CLOCK: [2026-09-25 Fri 10:00]--[2026-09-25 Fri 10:01] =>  0:01\n:END:\n"
+            "** TODO Action\n- [ ] Pending\n- [X] Finished\n"
+            "#+begin_src sh :results output\n"
+            f"touch {sentinel}\n"
+            "#+end_src\n"
+            "* meta\n:PROPERTIES:\n:CARD_ID: C12\n:LANE: lane\n:END:\n"
+            "Hidden accounting text.\n")
+        cache = Path(self.temp.name) / "cache"
+        with patch.dict(os.environ, {"XDG_CACHE_HOME": str(cache)}):
+            first = card_finder._org_preview_text(path, 72)
+            self.assertIn("TODO Action", first)
+            self.assertIn("[ ] Pending", first)
+            self.assertIn("[X] Finished", first)
+            self.assertNotIn(":PROPERTIES:", first)
+            self.assertNotIn("LOGBOOK", first)
+            self.assertNotIn("CLOCK:", first)
+            self.assertNotIn("Hidden accounting text", first)
+            self.assertFalse(sentinel.exists())
+            with patch.object(card_finder.subprocess, "run", side_effect=AssertionError("cache miss")):
+                self.assertEqual(card_finder._org_preview_text(path, 72), first)
+            path.write_text(path.read_text().replace("* meta\n", "New action detail.\n* meta\n"))
+            self.assertIn("New action detail", card_finder._org_preview_text(path, 72))
+
+    @unittest.skipUnless(shutil.which("emacs"), "batch Emacs unavailable")
+    def test_card_preview_preserves_color_and_hides_meta(self):
+        output = io.StringIO()
+        with patch.dict(os.environ, {"XDG_CACHE_HOME": str(Path(self.temp.name) / "cache")}):
+            with contextlib.redirect_stdout(output):
+                card_finder.preview_card(self.root, "C12")
+        rendered = output.getvalue()
+        self.assertIn("\x1b[", rendered)
+        self.assertIn("scoped lookup", rendered)
+        self.assertNotIn(":PROPERTIES:", rendered)
+        self.assertNotIn("* meta", rendered)
 
 
 if __name__ == "__main__":
