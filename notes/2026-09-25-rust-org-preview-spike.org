@@ -159,6 +159,26 @@ Space-separated words match in order without interpreting regular expressions.
 - [X] Check candidate colors and Enter behavior in a PTY; run 14 Rust tests,
   18 Python tests, Clippy, and =nix build .#c=.
 
+** DONE Heading tree picker
+:PROPERTIES:
+:ID:       org:01a0dbb2-332e-78ef-9c59-bf3a5cb8d4a3
+:ADDED:    [2026-09-25 Fri 20:11]
+:END:
+
+The [[file-rev:0ad04bc:~/src/agentic-workflow/spikes/org-preview/src/tui.rs][heading picker]] replaces =zM/zR= with =M-t=. It follows the
+slash-separated ancestor path and live-preview behavior of
+[[https://github.com/minad/consult/blob/main/README.org][consult-org-heading]]. The candidates include headings under folded
+ancestors. Preview opens only the selected heading's ancestors; =Esc/C-g=
+restores the cursor and fold set, while =Enter= stays at the heading.
+Long paths truncate from the left so their leaf headings remain visible.
+
+- [X] Verify =M-t=, live filtering, leaf visibility, and =Enter= in a PTY.
+- [X] Test preview and cancellation through one and two folded ancestors.
+- [X] Run 17 Rust tests, 18 Python tests, Clippy, and =nix build .#c=.
+
+The picker supports path search and live preview. Consult's additional
+priority, TODO, and heading-level narrowing are not implemented here.
+
 * TODO Follow-up coverage
 :PROPERTIES:
 :ID:       org:01a0db44-8798-7353-8f52-7a34cd8cf5a4
