@@ -23,12 +23,16 @@ Each project has =notes/C<ID>/index.org= as the canonical C-card entry and
 =notes/<lane>/index.org= as the stable lane entry. New cards put their file
 settings and properties in a top =* COMMENT meta= heading. Legacy bottom
 =* meta= headings remain readable. The metadata properties
-contain =CARD_ID=, =LANE=, =MODE=, and origin properties. Every heading has
+contain =CARD_ID=, =LANE=, =TODO_STATE=, =MODE=, and origin properties. The
+metadata =TODO_STATE= is the card's state. The title is a file keyword; a
+non-task =* Context= heading precedes top-level TODO task headings. Avoid a
+wrapper TODO heading that repeats the title or nests all work below it. Every heading has
 an Org =ID= and =ADDED= property. Use TODO states on actionable headings,
-=- [ ]= for acceptance steps, and Org Babel blocks for replay commands.
+=- [ ]= only for a real short checklist within a task, and Org Babel blocks
+for replay commands.
 
 Lane =active/= and =next/= contain Git-tracked symlinks to card directories.
-The card's top TODO state agrees with the symlink: =STARTED= in =active/=,
+The card's metadata =TODO_STATE= agrees with the symlink: =STARTED= in =active/=,
 =TODO= or =WAITING= in =next/=, and =DONE= with no status link. The lane
 =sequence.org= names only explicitly ranked next cards in forward order.
 Unranked next cards remain open. =sequence.org= never records prior orders or

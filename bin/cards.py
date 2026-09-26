@@ -95,21 +95,35 @@ def lane_names(root: Path) -> list[str]:
 def card(path: Path) -> dict[str, str]:
     heading_ids(path)
     text = path.read_text()
-    match = HEAD_RE.search(text)
-    if match is None or match.group(2) != path.parent.name:
-        raise ValueError(f"bad card heading: {path}")
-    state, task_id, title = match.groups()
     props = meta_properties(text)
+    task_id = path.parent.name
     if props.get("CARD_ID") != task_id or not props.get("LANE"):
         raise ValueError(f"bad card properties: {path}")
-    tail = text[match.end():].split("\n** ", 1)[0]
-    heading_props = dict(PROP_RE.findall(tail.split(":END:", 1)[0]))
-    if not heading_props.get("ID"):
-        raise ValueError(f"missing heading ID: {path}")
+    if state := props.get("TODO_STATE"):
+        if state not in ("TODO", "STARTED", "WAITING", "DONE"):
+            raise ValueError(f"bad card TODO_STATE: {path}: {state}")
+        title_match = re.search(r"^#\+title:[ \t]*(.+)$", text, re.M | re.I)
+        context = re.search(r"^\* Context[ \t]*$", text, re.M)
+        if title_match is None or context is None or not props.get("ID"):
+            raise ValueError(f"card needs a title, Context and metadata ID: {path}")
+        title = re.sub(rf"^{re.escape(task_id)}\s*[—-]\s*", "", title_match.group(1))
+        tail = text[context.end():].split("\n* ", 1)[0]
+        org_id = props["ID"]
+    else:
+        # Historical card layouts remain readable while each project migrates.
+        match = HEAD_RE.search(text)
+        if match is None or match.group(2) != task_id:
+            raise ValueError(f"bad card heading: {path}")
+        state, _, title = match.groups()
+        tail = text[match.end():].split("\n** ", 1)[0]
+        heading_props = dict(PROP_RE.findall(tail.split(":END:", 1)[0]))
+        if not heading_props.get("ID"):
+            raise ValueError(f"missing heading ID: {path}")
+        org_id = heading_props["ID"]
     tail = re.sub(r"\A\s*:PROPERTIES:.*?:END:\s*", "", tail, flags=re.S)
     tail = re.sub(r"^:(?:CLOCK|LOGBOOK):\n.*?^:END:\n?", "", tail, flags=re.M | re.S)
     summary = " ".join(line.strip() for line in tail.splitlines() if line.strip())
-    return {"id": task_id, "org_id": heading_props["ID"], "todo": state, "title": title, "summary": summary, "lane": props["LANE"], "mode": props.get("MODE", ""), "path": str(path)}
+    return {"id": task_id, "org_id": org_id, "todo": state, "title": title, "summary": summary, "lane": props["LANE"], "mode": props.get("MODE", ""), "path": str(path)}
 
 
 def cards(root: Path) -> dict[str, dict[str, str]]:
@@ -316,6 +330,7 @@ def create_card(root: Path, lane_name: str, task_id: str, title: str,
 :PROPERTIES:
 :CARD_ID:  {task_id}
 :LANE:     {lane_name}
+:TODO_STATE: TODO
 :MODE:     CONTRACT
 :ORIGIN:   {origin}
 :CREATED_BY: {agent}
@@ -326,21 +341,19 @@ def create_card(root: Path, lane_name: str, task_id: str, title: str,
 #+TODO: TODO STARTED WAITING | DONE
 #+startup: overview
 
-* TODO {task_id} — {title}
-
-** Goal
+* Context
 
 {title}
 
-** Scope and gate
+* Scope and gate
 
-- [ ] Define allowed paths and acceptance evidence before implementation.
+Define allowed paths and acceptance evidence before implementation.
 
-** Next step
+* TODO First action
 
-- [ ] Define the first concrete action.
+Define the first concrete action and its stopping condition.
 
-Keep task notes under the relevant TODO subheading. Add reports and pinned
+Keep task notes under the relevant TODO heading. Add reports and pinned
 =file-rev:= links here as work proceeds.
 """)
     init = Path(os.environ.get("C_AGENT_INIT", Path(__file__).resolve().parent.parent / "emacs" / "agent-init.el"))

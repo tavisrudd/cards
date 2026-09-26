@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -197,9 +198,27 @@ class FinderTests(unittest.TestCase):
                                  "origin", "test-agent", "session:test")
         self.assertTrue(path.read_text().startswith("* COMMENT meta\n:PROPERTIES:"))
         self.assertIn("#+TODO: TODO STARTED WAITING | DONE", path.read_text())
-        self.assertEqual(len(cards.heading_ids(path)), 5)
+        self.assertEqual(len(cards.heading_ids(path)), 4)
+        self.assertEqual(cards.meta_properties(path.read_text())["TODO_STATE"], "TODO")
+        self.assertIn("* Context\n", path.read_text())
+        self.assertIn("* TODO First action\n", path.read_text())
+        self.assertNotIn("* TODO C13", path.read_text())
+        self.assertEqual(cards.card(path)["todo"], "TODO")
         self.assertEqual(cards.card(path)["lane"], "lane")
         self.assertTrue((self.root / "notes" / "lane" / "next" / "C13").is_symlink())
+
+    def test_card_state_transition_logs_on_metadata_heading(self):
+        path = cards.create_card(self.root, "lane", "C13", "New contract",
+                                 "origin", "Codex", "session:test")
+        args = SimpleNamespace(session_id="session:test", agent="Codex",
+                               note="Begin work", turn_id=None, model=None,
+                               effort=None)
+        cards.edit_with_emacs(cards.card(path), "set", args, "STARTED")
+        text = path.read_text()
+        self.assertEqual(cards.meta_properties(text)["TODO_STATE"], "STARTED")
+        self.assertIn("Card state TODO → STARTED", text)
+        self.assertIn("Begin work", text)
+        self.assertEqual(cards.card(path)["todo"], "STARTED")
 
     def test_missing_asg_is_empty(self):
         with patch.object(card_finder.shutil, "which", return_value=None):
