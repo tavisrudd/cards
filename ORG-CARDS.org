@@ -1,6 +1,17 @@
+* COMMENT meta
+:PROPERTIES:
+:KIND:     workflow-profile
+:SCOPE:    shared
+:ID:       org:01a0da6b-ce5a-7794-9c3a-31fd0ec75187
+:ADDED:    [2026-09-25 Fri 14:14]
+:END:
 #+title: Org C cards and lane queues
 #+date: 2026-09-25
 #+startup: overview
+
+This profile supersedes Markdown card and lane routing filename examples in
+the general workflow guide for projects adopting the Org CLI. The broader
+evidence and research principles remain applicable.
 
 * Layout
 :PROPERTIES:
@@ -9,8 +20,10 @@
 :END:
 
 Each project has =notes/C<ID>/index.org= as the canonical C-card entry and
-=notes/<lane>/index.org= as the stable lane entry. The card's =* meta= heading
-contains =CARD_ID=, =LANE=, =MODE=, and origin properties. Every heading has
+=notes/<lane>/index.org= as the stable lane entry. New cards put their file
+settings and properties in a top =* COMMENT meta= heading. Legacy bottom
+=* meta= headings remain readable. The metadata properties
+contain =CARD_ID=, =LANE=, =MODE=, and origin properties. Every heading has
 an Org =ID= and =ADDED= property. Use TODO states on actionable headings,
 =- [ ]= for acceptance steps, and Org Babel blocks for replay commands.
 
@@ -75,13 +88,13 @@ preview below the list. The package supplies =bat= for colored file previews
 and isolates its syntax cache from the user's =bat= installation. When
 =FORGIT_SHOW_PAGER=delta-preview= is configured, commit previews use the same
 pager and full diff as forgit; =Alt-Enter= opens =git-forgit show= when present.
-Card previews use Emacs Org export to hide drawers and =* meta=, retain
-TODO/checklist structure, and render ANSI headings and links. A private local
-cache under =${XDG_CACHE_HOME:-~/.cache}/c/org-preview/= avoids repeating the
-export until the card, renderer, Emacs executable, or preview width changes.
-While =c find= is open, it starts a private Emacs daemon and uses =emacsclient=
-for uncached card previews. The daemon stops when the finder exits. If the
-daemon is unavailable, previews fall back to the batch export.
+Card and ordinary Org file previews use the packaged =c-org-preview= Rust
+renderer to hide drawers and metadata, retain TODO/checklist structure, and
+color headings, TODO states, checkboxes, and links using the current Emacs
+=doom-vibrant= palette and local Org face overrides. Heading and list bullets
+follow the user's =org-superstar= settings, and entry bodies follow the
+=org-indent= depth. =c find= reports an error if the native renderer is
+unavailable. Org mutations still use batch Emacs.
 
 =c related C123 sessions|commits|files --json= offers the same relations to
 scripts. Commit results include messages containing the exact C ID and
@@ -89,7 +102,7 @@ card-path history; each result identifies its source. File results include
 current card files, existing Org =file:= targets in the card entry, and
 existing project files changed by C-ID commit messages. Session results are
 exact C-ID mentions from =asg= in the current project. A lane may set
-=ASG_IMPORTED_PROJECTS= under its =* meta= properties to include explicitly
+=ASG_IMPORTED_PROJECTS= under its metadata properties to include explicitly
 listed former project paths; the CLI resolves them through =asg +projects=.
 This supports migrated cards without searching other projects globally.
 Session matches are mentions, so inspect the preview to confirm relevance.
@@ -135,15 +148,3 @@ temporary compatibility symlinks where current links require them. Create
 Org cards from existing task records without treating an old queue snapshot
 as a new completion. Route sessions to the new card/lane entry only after
 card IDs, statuses, symlinks, and backlinks have been checked.
-
-* meta
-:PROPERTIES:
-:KIND:     workflow-profile
-:SCOPE:    shared
-:ID:       org:01a0da6b-ce5a-7794-9c3a-31fd0ec75187
-:ADDED:    [2026-09-25 Fri 14:14]
-:END:
-
-This profile supersedes Markdown card and lane routing filename examples in
-the general workflow guide for projects adopting the Org CLI. The broader
-evidence and research principles remain applicable.

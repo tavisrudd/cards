@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
 import card_finder  # noqa: E402
+import cards  # noqa: E402
 
 
 class FinderTests(unittest.TestCase):
@@ -103,6 +104,82 @@ class FinderTests(unittest.TestCase):
                          {"current", "old"})
         self.assertTrue(all(args[-1] == r"/\bC12\b/" for args in search_calls))
 
+    def test_top_comment_metadata_remains_routable_and_ranked(self):
+        lane = self.root / "notes" / "lane"
+        card_path = self.root / "notes" / "C12" / "index.org"
+        card_path.write_text(
+            "* COMMENT meta\n:PROPERTIES:\n:CARD_ID: C12\n:LANE: lane\n"
+            ":ID: org:meta\n:ADDED: [2026-09-25 Fri]\n:END:\n"
+            "#+title: C12\n#+TODO: TODO STARTED WAITING | DONE\n"
+            "* TODO C12 — scoped lookup\n:PROPERTIES:\n:ID: org:card\n"
+            ":ADDED: [2026-09-25 Fri]\n:END:\nVisible summary.\n")
+        (lane / "sequence.org").write_text(
+            "* COMMENT meta\n:PROPERTIES:\n:ID: org:seqmeta\n"
+            ":ADDED: [2026-09-25 Fri]\n:END:\n"
+            "- C999 metadata is not queue order\n"
+            "* Sequence\n:PROPERTIES:\n:ID: org:seq\n:ADDED: [2026-09-25 Fri]\n"
+            ":END:\n- C12 — first\n")
+        (lane / "index.org").write_text(
+            "* COMMENT meta\n:PROPERTIES:\n:ASG_IMPORTED_PROJECTS: ~/old\n"
+            ":ID: org:lanemeta\n:ADDED: [2026-09-25 Fri]\n:END:\n"
+            "* Lane\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-09-25 Fri]\n:END:\n")
+        data = cards.card(card_path)
+        self.assertEqual((data["id"], data["lane"], data["summary"]),
+                         ("C12", "lane", "Visible summary."))
+        self.assertEqual(cards.sequence(lane), ["C12"])
+        self.assertEqual(cards.meta_properties((lane / "index.org").read_text())
+                         ["ASG_IMPORTED_PROJECTS"], "~/old")
+
+    def test_archive_append_stays_outside_top_comment_meta(self):
+        lane = self.root / "notes" / "lane"
+        archive = lane / "archive-log.org"
+        archive.write_text("* COMMENT meta\n:PROPERTIES:\n:KIND: archive\n:END:\n"
+                           "* Archive\nExisting body.\n")
+        cards.append_archive(lane, "C12", "done")
+        content = archive.read_text()
+        self.assertLess(content.index("* Archive"), content.index("[[file:../C12/index.org][C12]]"))
+        self.assertEqual(content.count("[[file:../C12/index.org][C12]]"), 1)
+        cards.append_archive(lane, "C12", "done")
+        self.assertEqual(archive.read_text(), content)
+
+    def test_native_preview_command_uses_rust_for_cards_and_org_files(self):
+        binary = Path(self.temp.name) / "c-org-preview"
+        binary.write_text("#!/bin/sh\nprintf '\\033[36m%s\\033[0m\\n' \"$1\"\n")
+        binary.chmod(0o755)
+        org = self.root / "notes" / "C12" / "index.org"
+        with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": str(binary)}):
+            command = card_finder._preview_command(self.root, "preview-card")
+            run = subprocess.run(["sh", "-c", command.replace("{1}", "C12")],
+                                 capture_output=True, text=True, check=True)
+            self.assertIn(str(org), run.stdout)
+            self.assertIn("\x1b[36m", run.stdout)
+            rel = "notes/C12/index.org"
+            command = card_finder._preview_command(self.root, "preview-file")
+            run = subprocess.run(["sh", "-c", command.replace("{1}", rel)],
+                                 capture_output=True, text=True, check=True)
+            self.assertIn(str(org), run.stdout)
+            self.assertIn("\x1b[36m", run.stdout)
+            full = card_finder._full_preview_command(command.replace("{1}", rel))
+            self.assertEqual(subprocess.run(["sh", "-n", "-c", full]).returncode, 0)
+
+    def test_org_preview_has_no_fallback_when_native_binary_is_missing(self):
+        missing = str(Path(self.temp.name) / "missing-native-preview")
+        with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": missing}):
+            with self.assertRaisesRegex(ValueError, "native Org preview is unavailable"):
+                card_finder._preview_command(self.root, "preview-card")
+            with self.assertRaisesRegex(ValueError, "native Org preview is unavailable"):
+                card_finder.preview_file(self.root, "notes/C12/index.org")
+
+    @unittest.skipUnless(shutil.which("emacs"), "batch Emacs unavailable")
+    def test_created_card_stamps_top_comment_meta(self):
+        path = cards.create_card(self.root, "lane", "C13", "New contract",
+                                 "origin", "test-agent", "session:test")
+        self.assertTrue(path.read_text().startswith("* COMMENT meta\n:PROPERTIES:"))
+        self.assertIn("#+TODO: TODO STARTED WAITING | DONE", path.read_text())
+        self.assertEqual(len(cards.heading_ids(path)), 5)
+        self.assertEqual(cards.card(path)["lane"], "lane")
+        self.assertTrue((self.root / "notes" / "lane" / "next" / "C13").is_symlink())
+
     def test_missing_asg_is_empty(self):
         with patch.object(card_finder.shutil, "which", return_value=None):
             self.assertEqual(card_finder.related_sessions(self.root, "C12"), [])
@@ -167,74 +244,6 @@ class FinderTests(unittest.TestCase):
                                                "XDG_CACHE_HOME": "/user-cache"}):
             self.assertEqual(card_finder._bat_env()["XDG_CACHE_HOME"], "/isolated-bat")
 
-    @unittest.skipUnless(shutil.which("emacs"), "batch Emacs unavailable")
-    def test_org_preview_hides_metadata_and_never_evaluates_babel(self):
-        path = self.root / "notes" / "C12" / "index.org"
-        sentinel = Path(self.temp.name) / "babel-executed"
-        path.write_text(
-            "* TODO C12 — scoped lookup\n"
-            ":PROPERTIES:\n:ID: org:card\n:END:\n"
-            ":LOGBOOK:\n- State \"TODO\" from \"WAITING\"\n"
-            "CLOCK: [2026-09-25 Fri 10:00]--[2026-09-25 Fri 10:01] =>  0:01\n:END:\n"
-            "** TODO Action\n- [ ] Pending\n- [X] Finished\n"
-            "#+begin_src sh :results output\n"
-            f"touch {sentinel}\n"
-            "#+end_src\n"
-            "* meta\n:PROPERTIES:\n:CARD_ID: C12\n:LANE: lane\n:END:\n"
-            "Hidden accounting text.\n")
-        cache = Path(self.temp.name) / "cache"
-        with patch.dict(os.environ, {"XDG_CACHE_HOME": str(cache)}):
-            first = card_finder._org_preview_text(path, 72)
-            self.assertIn("TODO Action", first)
-            self.assertIn("[ ] Pending", first)
-            self.assertIn("[X] Finished", first)
-            self.assertNotIn(":PROPERTIES:", first)
-            self.assertNotIn("LOGBOOK", first)
-            self.assertNotIn("CLOCK:", first)
-            self.assertNotIn("Hidden accounting text", first)
-            self.assertFalse(sentinel.exists())
-            with patch.object(card_finder.subprocess, "run", side_effect=AssertionError("cache miss")):
-                self.assertEqual(card_finder._org_preview_text(path, 72), first)
-            path.write_text(path.read_text().replace("* meta\n", "New action detail.\n* meta\n"))
-            self.assertIn("New action detail", card_finder._org_preview_text(path, 72))
-
-    @unittest.skipUnless(shutil.which("emacs"), "batch Emacs unavailable")
-    def test_card_preview_preserves_color_and_hides_meta(self):
-        output = io.StringIO()
-        with patch.dict(os.environ, {"XDG_CACHE_HOME": str(Path(self.temp.name) / "cache")}):
-            with contextlib.redirect_stdout(output):
-                card_finder.preview_card(self.root, "C12")
-        rendered = output.getvalue()
-        self.assertIn("\x1b[", rendered)
-        self.assertIn("scoped lookup", rendered)
-        self.assertNotIn("C12  TODO  lane", rendered)
-        self.assertNotIn(":PROPERTIES:", rendered)
-        self.assertNotIn("* meta", rendered)
-
-    @unittest.skipUnless(shutil.which("emacs") and shutil.which("emacsclient"),
-                         "Emacs daemon tools unavailable")
-    def test_preview_daemon_reuses_renderer_and_stops(self):
-        path = self.root / "notes" / "C12" / "index.org"
-        with patch.dict(os.environ, {"XDG_CACHE_HOME": str(Path(self.temp.name) / "batch-cache")}):
-            batch = card_finder._org_preview_text(path, 72)
-        calls = []
-        original_run = subprocess.run
-
-        def recorded_run(args, **kwargs):
-            calls.append(Path(args[0]).name)
-            return original_run(args, **kwargs)
-
-        with patch.dict(os.environ, {"XDG_CACHE_HOME": str(Path(self.temp.name) / "daemon-cache")}):
-            with card_finder._preview_daemon():
-                server = os.environ.get("C_ORG_PREVIEW_SERVER")
-                self.assertTrue(server)
-                with patch.object(card_finder.subprocess, "run", side_effect=recorded_run):
-                    self.assertEqual(card_finder._org_preview_text(path, 72), batch)
-        self.assertEqual(calls, ["emacsclient"])
-        self.assertNotIn("C_ORG_PREVIEW_SERVER", os.environ)
-        probe = original_run(["emacsclient", "-s", server, "--eval", "t"],
-                             capture_output=True, text=True, timeout=3)
-        self.assertNotEqual(probe.returncode, 0)
 
 
 if __name__ == "__main__":

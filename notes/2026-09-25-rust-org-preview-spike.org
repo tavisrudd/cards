@@ -1,0 +1,126 @@
+* COMMENT meta
+:PROPERTIES:
+:KIND:     spike-report
+:STATUS:   complete
+:SCOPE:    shared-c-cli
+:ID:       org:01a0db42-2b63-79f8-ac9e-585eb6cacb9e
+:ADDED:    [2026-09-25 Fri 18:09]
+:END:
+#+title: Rust Org preview spike and adoption
+#+date: 2026-09-25
+#+startup: overview
+
+* DONE Result
+:PROPERTIES:
+:ID:       org:01a0db42-2b6b-7021-9923-0266920041a5
+:ADDED:    [2026-09-25 Fri 18:09]
+:END:
+
+An isolated Rust CLI using =orgize 0.10.0-alpha.10= can render the sampled C
+card and ordinary Org document much faster than the current preview command.
+It is now packaged as =c-org-preview= and used by =c find= for card and Org
+file previews. The source began as the [[file-rev:f8909bd7b112:~/src/agentic-workflow/spikes/org-preview/src/main.rs][prototype]], with a
+[[file-rev:f8909bd7b112:~/src/agentic-workflow/spikes/org-preview/bench.py][replay script]] and pinned [[file-rev:f8909bd7b112:~/src/agentic-workflow/spikes/org-preview/Cargo.lock][dependencies]].
+
+The parser supplies structural ranges for headings, drawers, keywords, and
+inline markup. The renderer hides drawers and either top-level metadata layout,
+retains TODO states and checklists, displays link labels and targets, wraps
+paragraphs, and adds ANSI color to headings, checklists, and source blocks.
+Its Org outline colors match the user's =doom-vibrant= theme and local
+=outline-2= override. TODO faces, link labels, Org Superstar heading/list
+bullets, and Org Indent body spacing follow the user's Emacs settings.
+It never evaluates source blocks. A synthetic adversarial unit test covers a
+property drawer, LOGBOOK, literal Org syntax inside a source block, a
+=file-rev:= link, a checklist, and a hidden =* meta= subtree.
+
+The renderer does not yet match Emacs export for every Org construct. Org
+previews now require the native binary and report an explicit error if it is
+unavailable or fails.
+
+* DONE Evidence
+:PROPERTIES:
+:ID:       org:01a0db42-2b71-748c-b0b4-771e864ffa12
+:ADDED:    [2026-09-25 Fri 18:09]
+:END:
+
+The checked corpus was [[file-rev:152c62e6ce1e:~/src/ergodis-private/notes/C1190/index.org][C1190]], [[file-rev:f8909bd7b112:~/src/agentic-workflow/ORG-CARDS.org][ORG-CARDS.org]],
+and the 1,517-line, 140,369-byte [[file-rev:1c96b58ddb59:~/src/othello/notes/2026-09-22-ergodis-architectural-review.org][Ergodis architectural review]]. On
+the first two, Rust and Emacs both retained the sampled headings, all link
+labels, and one checklist; the Rust output hid property/log drawers and
+=* meta=. Rust produced 20 versus 30 lines for C1190 and 105 versus 130
+lines for ORG-CARDS.org. Those differences include layout and block styling;
+the check does not establish full export equivalence. ANSI color was present
+in both Rust sample previews.
+
+The large review preview had no visible property drawers or raw bracket links
+and completed in a median 6.59 ms over 20 full-process runs (range
+4.64–7.16 ms). Emacs batch export of that file did not complete within a
+40-second limit, so no exact large-file parity comparison was possible.
+
+Measured end-to-end wall times on this host, with the C1190 card:
+
+| Path | Median | Samples | Scope |
+|-
+| Rust CLI | 0.86 ms | 50 | launch, parse, render, capture |
+| Python cached preview | 38.67 ms | 30 | existing card preview, warm cache |
+| Emacs daemon preview | 68.35 ms | 5 | later uncached preview commands |
+| Emacs batch export | 264.66 ms | 5 | standalone export |
+
+The daemon took 262.9 ms to start, and its first uncached preview took
+339.14 ms. The Rust process rendered ORG-CARDS.org 1,000 times in 105.49 ms
+inside one process. These are local timing samples, not portable performance
+guarantees. The release binary is about 1.03 MB.
+
+Replay:
+
+#+begin_src sh :eval never
+cd ~/src/agentic-workflow/spikes/org-preview
+cargo test
+cargo build --release
+python3 bench.py ~/src/ergodis-private/notes/C1190/index.org ~/src/agentic-workflow/ORG-CARDS.org
+#+end_src
+
+* DONE Integration and verification
+:PROPERTIES:
+:ID:       org:01a0db42-2b76-73ed-b18b-cf4abe141b47
+:ADDED:    [2026-09-25 Fri 18:09]
+:END:
+
+The Nix =c= package now includes =c-org-preview=, and the installed
+=~/.nix-profile/bin/c= points to it. =c find C1190= showed the colored native
+card preview. =Alt-/= opened that preview in =less=; =Alt-F= showed the
+project-scoped files, including a native =index.org= preview, and =Alt-/=
+opened that file preview in =less=. =Ctrl-G= exited the picker. The CLI
+does not start Emacs for previews. An absent or failing native binary produces
+an explicit error.
+
+Rust unit tests passed (4), Python CLI tests passed (13), and =nix build .#c=
+passed on x86-64 Linux. A replay on C1190 and this project's ORG-CARDS.org
+retained all sampled link labels and checklists, hid drawers and metadata,
+and produced ANSI color. The current native command took 0.93 ms median over
+50 full-process C1190 previews. Invoking the native preview through the
+Python subcommand took 45.29 ms median over 30 runs; =fzf= calls the binary
+directly for cards and Org files.
+
+* TODO Follow-up coverage
+:PROPERTIES:
+:ID:       org:01a0db44-8798-7353-8f52-7a34cd8cf5a4
+:ADDED:    [2026-09-25 Fri 18:11]
+:END:
+
+- [ ] Compare the renderer with Emacs on tables, nested lists, timestamps,
+  planning lines, footnotes, export blocks, examples, and non-ASCII links.
+- [ ] Review other Org faces and any future Emacs theme changes against the
+  pinned terminal palette; the renderer does not load Emacs face settings.
+- [X] Verify colored and full-screen previews in =fzf= and =less= for both
+  card and ordinary =.org= file selections on this host.
+- [X] Build the package on x86-64 Linux.
+- [ ] Build and test on macOS and ARM hosts. The Nix flake declares x86-64
+  and ARM Linux and macOS platforms; no other host was available here.
+- [X] Wire native previews for cards and =.org= files, with no Emacs fallback.
+
+The prototype uses the current =orgize= alpha because its AST exposes
+checklist markers; the stable 0.9 list-item representation still marks
+checkbox support as TODO. The alpha's low-level syntax tree is explicitly
+subject to structural change, so dependency pinning and regression tests are
+needed. The spike deliberately leaves Org mutations in Emacs.

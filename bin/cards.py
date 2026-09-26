@@ -21,6 +21,25 @@ HEAD_RE = re.compile(r"^\* (TODO|STARTED|WAITING|DONE) (C[0-9]+) [—-] (.+)$", 
 PROP_RE = re.compile(r"^:([A-Z_]+):[ \t]*(.*)$", re.M)
 ID_RE = re.compile(r"\bC[0-9]+\b")
 ORG_HEADING_RE = re.compile(r"^\*+ [^\n]+$", re.M)
+META_HEADING_RE = re.compile(r"^\* (?:COMMENT )?meta[ \t]*$", re.M)
+
+
+def meta_span(text: str) -> tuple[int, int]:
+    """Locate a top-level metadata subtree in either supported layout."""
+    match = META_HEADING_RE.search(text)
+    if match is None:
+        raise ValueError("missing * COMMENT meta or * meta")
+    following = re.search(r"^\* ", text[match.end():], re.M)
+    return match.start(), match.end() + following.start() if following else len(text)
+
+
+def meta_properties(text: str) -> dict[str, str]:
+    start, end = meta_span(text)
+    section = text[start:end]
+    drawer = re.search(r"^:PROPERTIES:\n(.*?)^:END:$", section, re.M | re.S)
+    if drawer is None:
+        raise ValueError("metadata heading has no properties")
+    return dict(PROP_RE.findall(drawer.group(1)))
 
 
 def normalize_card_id(value: str) -> str:
@@ -80,10 +99,7 @@ def card(path: Path) -> dict[str, str]:
     if match is None or match.group(2) != path.parent.name:
         raise ValueError(f"bad card heading: {path}")
     state, task_id, title = match.groups()
-    meta = text.split("\n* meta\n", 1)
-    if len(meta) != 2:
-        raise ValueError(f"missing * meta: {path}")
-    props = dict(PROP_RE.findall(meta[1].split(":END:", 1)[0]))
+    props = meta_properties(text)
     if props.get("CARD_ID") != task_id or not props.get("LANE"):
         raise ValueError(f"bad card properties: {path}")
     tail = text[match.end():].split("\n** ", 1)[0]
@@ -137,7 +153,12 @@ def sequence(lane: Path) -> list[str]:
     path = lane / "sequence.org"
     if not path.is_file():
         return []
-    text = path.read_text().split("\n* meta\n", 1)[0]
+    text = path.read_text()
+    try:
+        start, end = meta_span(text)
+        text = text[:start] + text[end:]
+    except ValueError:
+        pass
     ordered = []
     for line in text.splitlines():
         if not line.startswith("- "):
@@ -235,10 +256,14 @@ def append_archive(lane: Path, task_id: str, note: str) -> None:
     line = f"- [{datetime.now().strftime('%Y-%m-%d %a %H:%M')}] [[file:../{task_id}/index.org][{task_id}]] — {note}\n"
     if re.search(rf"^\s*- \[[^\n]+\] \[\[file:../{re.escape(task_id)}/index\.org\]", text, re.M):
         return
-    marker = "\n* meta\n"
-    if marker not in text:
-        raise ValueError(f"missing * meta: {path}")
-    path.write_text(text.replace(marker, "\n" + line + marker, 1))
+    start, end = meta_span(text)
+    if start == 0:
+        # Metadata precedes the archive body; append within the body's last heading.
+        if end == len(text):
+            raise ValueError(f"archive has no body heading: {path}")
+        path.write_text(text.rstrip("\n") + "\n" + line)
+    else:
+        path.write_text(text[:start].rstrip("\n") + "\n" + line + text[start:])
 
 
 def add_context_options(parser: argparse.ArgumentParser) -> None:
@@ -287,7 +312,16 @@ def create_card(root: Path, lane_name: str, task_id: str, title: str,
     folder = root / "notes" / task_id
     folder.mkdir()
     path = folder / "index.org"
-    path.write_text(f"""#+title: {task_id} — {title}
+    path.write_text(f"""* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  {task_id}
+:LANE:     {lane_name}
+:MODE:     CONTRACT
+:ORIGIN:   {origin}
+:CREATED_BY: {agent}
+:SESSION_ID: {session_id}
+:END:
+#+title: {task_id} — {title}
 #+date: {datetime.now().strftime('%Y-%m-%d')}
 #+TODO: TODO STARTED WAITING | DONE
 #+startup: overview
@@ -305,16 +339,6 @@ def create_card(root: Path, lane_name: str, task_id: str, title: str,
 ** Next step
 
 - [ ] Define the first concrete action.
-
-* meta
-:PROPERTIES:
-:CARD_ID:  {task_id}
-:LANE:     {lane_name}
-:MODE:     CONTRACT
-:ORIGIN:   {origin}
-:CREATED_BY: {agent}
-:SESSION_ID: {session_id}
-:END:
 
 Keep task notes under the relevant TODO subheading. Add reports and pinned
 =file-rev:= links here as work proceeds.

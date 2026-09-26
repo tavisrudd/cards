@@ -2,24 +2,17 @@
 
 from __future__ import annotations
 
-import base64
-import binascii
-from contextlib import contextmanager
 from datetime import datetime
-import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import shlex
 import shutil
-import secrets
 import subprocess
 import sys
-import tempfile
-import time
 
-from cards import PROP_RE, card, cards, lane_names, links, normalize_card_id, sequence
+from cards import card, cards, lane_names, links, meta_properties, normalize_card_id, sequence
 
 
 COMMIT_LIMIT = 120
@@ -123,11 +116,7 @@ def session_projects(root: Path, task_id: str) -> list[str]:
     projects = [indexed.get(str(root), str(root))]
     lane_name = card(root / "notes" / task_id / "index.org")["lane"]
     lane_file = root / "notes" / lane_name / "index.org"
-    text = lane_file.read_text()
-    if "\n* meta\n" not in text:
-        raise ValueError(f"missing * meta: {lane_file}")
-    meta = text.split("\n* meta\n", 1)[1].split(":END:", 1)[0]
-    value = dict(PROP_RE.findall(meta)).get("ASG_IMPORTED_PROJECTS", "")
+    value = meta_properties(lane_file.read_text()).get("ASG_IMPORTED_PROJECTS", "")
     for source in (part.strip() for part in value.split(",")):
         if not source:
             continue
@@ -186,12 +175,20 @@ def related(root: Path, task_id: str, kind: str) -> list[dict[str, str]]:
 def _preview_command(root: Path, action: str, *fixed: str) -> str:
     prefix = shlex.join([sys.executable, str(Path(__file__).resolve()),
                          "--root", str(root), action, *fixed])
+    native = _rust_preview_bin()
+    if action == "preview-card":
+        if native is None:
+            raise ValueError("native Org preview is unavailable; install c-org-preview")
+        return shlex.quote(native) + " " + shlex.quote(str(root / "notes")) + "/{1}/index.org"
+    if action == "preview-file" and native:
+        org = shlex.quote(native) + " " + shlex.quote(str(root)) + "/{1}"
+        return f"case {{1}} in *.org) {org} ;; *) {prefix} {{1}} ;; esac"
     return prefix + " {1}"
 
 
 def _full_preview_command(preview: str) -> str:
     lesskey = Path(__file__).with_name("c-lesskey")
-    return ("C_FULL_PREVIEW=1 " + preview + " | less -Rc~ --lesskey-src=" +
+    return ("( export C_FULL_PREVIEW=1; " + preview + " ) | less -Rc~ --lesskey-src=" +
             shlex.quote(str(lesskey)))
 
 
@@ -348,67 +345,6 @@ def _asg_live(root: Path, task_id: str) -> bool:
     return False
 
 
-@contextmanager
-def _preview_daemon():
-    """Keep one private Emacs daemon alive for this finder session."""
-    previous = os.environ.pop("C_ORG_PREVIEW_SERVER", None)
-    emacs = shutil.which(os.environ.get("C_EMACS_BIN", "emacs"))
-    client = shutil.which(os.environ.get("C_EMACSCLIENT_BIN", "emacsclient"))
-    script = Path(os.environ.get(
-        "C_ORG_PREVIEW_EL", Path(__file__).resolve().parent.parent / "emacs" / "org-preview.el"))
-    server = f"c-preview-{os.getpid()}-{secrets.token_hex(8)}"
-    process = None
-    try:
-        if emacs and client and script.is_file():
-            try:
-                process = subprocess.Popen([emacs, "-Q", f"--fg-daemon={server}",
-                                           "-l", str(script)],
-                                           stdin=subprocess.DEVNULL,
-                                           stdout=subprocess.DEVNULL,
-                                           stderr=subprocess.DEVNULL)
-                deadline = time.monotonic() + 3
-                while process.poll() is None and time.monotonic() < deadline:
-                    try:
-                        probe = subprocess.run([client, "-s", server, "--eval", "t"],
-                                               stdout=subprocess.DEVNULL,
-                                               stderr=subprocess.DEVNULL, timeout=1)
-                        if probe.returncode == 0:
-                            os.environ["C_ORG_PREVIEW_SERVER"] = server
-                            break
-                    except (OSError, subprocess.TimeoutExpired):
-                        pass
-                    time.sleep(0.05)
-            except OSError:
-                pass
-        yield
-    finally:
-        if process is not None and process.poll() is None:
-            try:
-                subprocess.run([client, "-s", server, "--eval", "(kill-emacs)"],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                               timeout=2, check=False)
-            except (OSError, subprocess.TimeoutExpired):
-                pass
-            try:
-                process.wait(timeout=2)
-            except subprocess.TimeoutExpired:
-                try:
-                    process.terminate()
-                except ProcessLookupError:
-                    pass
-                try:
-                    process.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    try:
-                        process.kill()
-                    except ProcessLookupError:
-                        pass
-                    process.wait()
-        os.environ.pop("C_ORG_PREVIEW_SERVER", None)
-        if previous is not None:
-            os.environ["C_ORG_PREVIEW_SERVER"] = previous
-
-
 def browse(root: Path, lane_filter: str | None = None,
            state_filter: str = "all", query: str = "") -> None:
     """Browse this project's cards; open related views only on demand."""
@@ -423,31 +359,32 @@ def browse(root: Path, lane_filter: str | None = None,
     if not rows:
         print("No cards in this scope", file=sys.stderr)
         return
-    with _preview_daemon():
-        while True:
-            picked = _pick(rows, "cards> ",
-                           "ENTER card path · Ctrl-S sessions · Alt-G commits · Alt-F files · Alt-A asg · Ctrl-G exit · Alt-/ full preview",
-                           _preview_command(root, "preview-card"), query,
-                           keys="ctrl-s,alt-g,alt-f,alt-a,alt-enter")
-            if picked is None:
-                return
-            query, key, task_id = picked
-            task_id = normalize_card_id(task_id)
-            if key == "alt-a":
-                if _asg_live(root, task_id):
-                    return
-                continue
-            if key in ("ctrl-s", "alt-g", "alt-f"):
-                kind = {"ctrl-s": "sessions", "alt-g": "commits", "alt-f": "files"}[key]
-                if _pick_related(root, task_id, kind):
-                    return
-                continue
-            path = root / "notes" / task_id / "index.org"
-            if key == "alt-enter":
-                _editor(path)
-                return
-            print(path)
+    if _rust_preview_bin() is None:
+        raise ValueError("native Org preview is unavailable; install c-org-preview")
+    while True:
+        picked = _pick(rows, "cards> ",
+                       "ENTER card path · Ctrl-S sessions · Alt-G commits · Alt-F files · Alt-A asg · Ctrl-G exit · Alt-/ full preview",
+                       _preview_command(root, "preview-card"), query,
+                       keys="ctrl-s,alt-g,alt-f,alt-a,alt-enter")
+        if picked is None:
             return
+        query, key, task_id = picked
+        task_id = normalize_card_id(task_id)
+        if key == "alt-a":
+            if _asg_live(root, task_id):
+                return
+            continue
+        if key in ("ctrl-s", "alt-g", "alt-f"):
+            kind = {"ctrl-s": "sessions", "alt-g": "commits", "alt-f": "files"}[key]
+            if _pick_related(root, task_id, kind):
+                return
+            continue
+        path = root / "notes" / task_id / "index.org"
+        if key == "alt-enter":
+            _editor(path)
+            return
+        print(path)
+        return
 
 
 def _org_preview_width() -> int:
@@ -458,131 +395,35 @@ def _org_preview_width() -> int:
     return max(40, min(120, columns - 4))
 
 
-def _org_preview_from_daemon(path: Path, width: int) -> str | None:
-    server = os.environ.get("C_ORG_PREVIEW_SERVER")
-    client = shutil.which(os.environ.get("C_EMACSCLIENT_BIN", "emacsclient"))
-    if not server or not client:
-        return None
-    encoded = base64.b64encode(str(path).encode("utf-8")).decode("ascii")
-    expression = f'(c/org-preview-encoded "{encoded}" {width})'
+def _rust_preview_bin() -> str | None:
+    configured = os.environ.get("C_ORG_PREVIEW_RUST")
+    if configured is not None:
+        return configured if Path(configured).is_file() and os.access(configured, os.X_OK) else None
+    return shutil.which("c-org-preview")
+
+
+def _rust_preview_text(path: Path, width: int) -> str:
+    binary = _rust_preview_bin()
+    if not binary:
+        raise ValueError("native Org preview is unavailable; install c-org-preview")
     try:
-        run = subprocess.run([client, "-s", server, "--eval", expression],
+        run = subprocess.run([binary, str(path), "--width", str(width)],
                              text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                             timeout=5)
-        if run.returncode == 0:
-            return base64.b64decode(json.loads(run.stdout), validate=True).decode("utf-8")
-    except (OSError, ValueError, TypeError, UnicodeError, binascii.Error,
-            subprocess.TimeoutExpired):
-        pass
-    return None
+                             timeout=3)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"native Org preview failed: {exc}") from exc
+    if run.returncode or not run.stdout.strip():
+        raise ValueError(run.stderr.strip() or "native Org preview returned empty output")
+    return run.stdout
 
 
-def _org_preview_text(path: Path, width: int) -> str:
-    emacs = shutil.which(os.environ.get("C_EMACS_BIN", "emacs"))
-    script = Path(os.environ.get(
-        "C_ORG_PREVIEW_EL", Path(__file__).resolve().parent.parent / "emacs" / "org-preview.el"))
-    if not emacs or not script.is_file():
-        raise ValueError("batch Emacs Org preview is unavailable")
-    source = path.read_bytes()
-    fingerprint = hashlib.sha256(source + script.read_bytes() + str(Path(emacs).resolve()).encode()).hexdigest()
-    key = hashlib.sha256(f"{path.resolve()}\0{width}".encode()).hexdigest()
-    cache_home = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")).expanduser()
-    if not cache_home.is_absolute():
-        cache_home = Path.home() / ".cache"
-    cache_dir = cache_home / "c" / "org-preview"
-    cache_path = cache_dir / key
-    try:
-        cached = json.loads(cache_path.read_text())
-        if cached.get("fingerprint") == fingerprint and isinstance(cached.get("text"), str):
-            return cached["text"]
-    except (OSError, ValueError, TypeError):
-        pass
-    rendered = _org_preview_from_daemon(path, width)
-    if rendered is None:
-        env = os.environ.copy()
-        env.update(C_ORG_FILE=str(path), C_ORG_WIDTH=str(width))
-        try:
-            run = subprocess.run([emacs, "-Q", "--batch", "-l", str(script),
-                                  "--eval", "(c/org-preview-cli)"], env=env, text=True,
-                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
-        except subprocess.TimeoutExpired as exc:
-            raise ValueError("Org export timed out") from exc
-        if run.returncode:
-            raise ValueError(run.stderr.strip().splitlines()[-1] if run.stderr.strip() else "Org export failed")
-        rendered = run.stdout
-    if not rendered.strip():
-        raise ValueError("Org export was empty")
-    try:
-        cache_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=cache_dir,
-                                         prefix=".preview-", delete=False) as temp:
-            json.dump({"fingerprint": fingerprint, "text": rendered}, temp)
-            temp_path = Path(temp.name)
-        os.replace(temp_path, cache_path)
-    except OSError:
-        if "temp_path" in locals():
-            temp_path.unlink(missing_ok=True)
-    return rendered
-
-
-def _color_org_ascii(rendered: str) -> list[str]:
-    lines = rendered.splitlines()
-    colored = []
-    index = 0
-    while index < len(lines):
-        line = lines[index]
-        next_line = lines[index + 1].strip() if index + 1 < len(lines) else ""
-        if line.strip() and re.fullmatch(r"[=~\-]{3,}", next_line):
-            style = "1;36" if next_line.startswith("=") else "1;34"
-            state = re.match(r"(TODO|STARTED|WAITING|DONE)\b", line)
-            if state:
-                state_style = {"TODO": "33", "STARTED": "36", "WAITING": "33", "DONE": "32"}[state.group(1)]
-                line = f"\x1b[{state_style}m{state.group(1)}\x1b[{style}m" + line[state.end():]
-            colored.append(f"\x1b[{style}m{line}\x1b[0m")
-            index += 2
-            continue
-        if re.match(r"^\s*- \[[ X-]\]", line):
-            style = "32" if "[X]" in line else "33"
-            colored.append(f"\x1b[{style}m{line}\x1b[0m")
-        elif line.lstrip().startswith("(<file:") or line.lstrip().startswith("(<file-rev:"):
-            colored.append(f"\x1b[2m{line}\x1b[0m")
-        else:
-            colored.append(re.sub(r"\[[^\]\n]+\]",
-                                  lambda match: f"\x1b[36m{match.group()}\x1b[0m", line))
-        index += 1
-    return colored
-
-
-def _plain_org_fallback(path: Path) -> str:
-    output = []
-    drawer = False
-    meta = False
-    for line in path.read_text().splitlines():
-        if line == "* meta":
-            meta = True
-            continue
-        if meta and line.startswith("* "):
-            meta = False
-        if meta or line.startswith("#+"):
-            continue
-        if line in (":PROPERTIES:", ":LOGBOOK:", ":CLOCK:"):
-            drawer = True
-            continue
-        if drawer and line == ":END:":
-            drawer = False
-            continue
-        if not drawer:
-            output.append(line)
-    return "\n".join(output)
+def _formatted_org_lines(path: Path) -> list[str]:
+    return _rust_preview_text(path, _org_preview_width()).splitlines()
 
 
 def preview_card(root: Path, task_id: str) -> None:
     path = root / "notes" / task_id / "index.org"
-    try:
-        lines = _color_org_ascii(_org_preview_text(path, _org_preview_width()))
-    except (OSError, ValueError) as exc:
-        print(f"\x1b[33mOrg export unavailable: {exc}\x1b[0m")
-        lines = _plain_org_fallback(path).splitlines()
+    lines = _formatted_org_lines(path)
     if os.environ.get("C_FULL_PREVIEW") != "1":
         lines = lines[:100]
     for line in lines:
@@ -612,8 +453,12 @@ def preview_file(root: Path, relative: str) -> None:
     path = (root / relative).resolve()
     if not path.is_file() or not path.is_relative_to(root.resolve()):
         raise ValueError("file is outside this project or missing")
-    print(f"\x1b[1;36m{path}\x1b[0m", flush=True)
     full = os.environ.get("C_FULL_PREVIEW") == "1"
+    if path.suffix == ".org":
+        lines = _formatted_org_lines(path)
+        print("\n".join(lines if full else lines[:120]))
+        return
+    print(f"\x1b[1;36m{path}\x1b[0m", flush=True)
     if path.suffix == ".ipynb" and shutil.which("fzf-preview"):
         subprocess.run(["fzf-preview", str(path)], check=False)
     elif shutil.which("bat"):
