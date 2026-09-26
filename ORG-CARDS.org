@@ -116,8 +116,9 @@ candidate set includes headings inside folded entries; selecting one reveals
 its ancestors. =Enter= accepts the heading; =Esc/C-g= restores the earlier
 cursor and fold state. The picker colors outline segments by depth, puts TODO
 states at the right edge, and shows the selected/total count. =/= or =C-s=
-starts forward incremental search; =C-r= starts backward search. The bottom
-pane lists matching rendered lines with Org colors while
+starts forward incremental search; =C-r= starts backward search. Isearch opens
+with an empty result pane; matches appear as soon as text is entered. The
+bottom pane lists matching rendered lines with Org colors while
 the selected match stays highlighted in the document. Search reveals matching
 text in folded entries; cancellation restores the original folds.
 Space-separated query words match in order.
