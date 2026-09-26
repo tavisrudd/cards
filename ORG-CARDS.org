@@ -117,8 +117,10 @@ unavailable. Org mutations still use batch Emacs.
 
 =c org C123=, =c org 123=, or =c org notes/path/file.org= opens a project-local
 Org document in the same explorer. Paths are relative to the project root.
-The explorer shows the document title and a project-relative path; paths
-outside a project use =~/= for the home directory. It hides drawers and metadata,
+The explorer shows an explicit =#+title:= when present and a project-relative
+path with the file's local modification time at the right; files without an
+explicit title use the path alone. Paths outside a project use =~/= for the
+home directory. It hides drawers and metadata,
 and retains the preview's Org colors. When drawers are shown, delimiters,
 property keys, values, and timestamps use the corresponding Emacs Org colors.
 A highlighted current line and muted
