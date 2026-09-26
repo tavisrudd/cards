@@ -108,10 +108,16 @@ Org document in the same explorer. Paths are relative to the project root.
 The explorer shows the document title and path, hides drawers and metadata,
 and retains the preview's Org colors. =j/k= or arrows scroll, =Tab= and
 =Shift-Tab= move through headings, =u= moves to the parent, =Enter= folds the
-current entry, and =zM/zR= fold top-level entries or expand all. =/= starts
-incremental search, =n/N= repeat it, =?= shows all keys, and =q=, =Esc=,
-or =Ctrl-G= exits. It reads the file when opened; changes made in Emacs appear
-the next time it opens.
+current entry, and =zM/zR= fold top-level entries or expand all. =/= or =C-s=
+starts forward Swiper-style search; =C-r= starts backward search. The bottom
+pane lists matching rendered lines with line numbers while the selected match
+stays visible in the document. Space-separated query words match in order.
+Use =Up/Down= or =C-n/C-p= to choose a match; =C-s/C-r= move to the next or
+previous match and set direction. =Enter= accepts the selected match and
+leaves the document cursor there. =Esc= or =C-g= cancels an active search and
+restores the previous cursor; outside search they exit the explorer. =n/N=
+repeat an accepted search, and =?= shows all keys. The explorer reads the file
+when opened; changes made in Emacs appear the next time it opens.
 
 =c related C123 sessions|commits|files --json= offers the same relations to
 scripts. Commit results include messages containing the exact C ID and
