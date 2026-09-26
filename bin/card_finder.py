@@ -178,7 +178,7 @@ def _preview_command(root: Path, action: str, *fixed: str) -> str:
     native = _rust_preview_bin()
     if action == "preview-card":
         if native is None:
-            raise ValueError("native Org preview is unavailable; install c-org-preview")
+            raise ValueError("native Org preview is unavailable; install org-view")
         return shlex.quote(native) + " " + shlex.quote(str(root / "notes")) + "/{1}/index.org"
     if action == "preview-file" and native:
         org = shlex.quote(native) + " " + shlex.quote(str(root)) + "/{1}"
@@ -195,7 +195,7 @@ def _full_preview_command(preview: str, org_root: Path | None = None,
         return pager
     native = _rust_preview_bin()
     if native is None:
-        raise ValueError("native Org preview is unavailable; install c-org-preview")
+        raise ValueError("native Org preview is unavailable; install org-view")
     if org_card:
         return shlex.quote(native) + " --tui " + shlex.quote(str(org_root / "notes")) + "/{1}/index.org"
     explorer = shlex.quote(native) + " --tui " + shlex.quote(str(org_root)) + "/{1}"
@@ -392,7 +392,7 @@ def browse(root: Path, lane_filter: str | None = None,
         print("No cards in this scope", file=sys.stderr)
         return
     if _rust_preview_bin() is None:
-        raise ValueError("native Org preview is unavailable; install c-org-preview")
+        raise ValueError("native Org preview is unavailable; install org-view")
     while True:
         picked = _pick(rows, "cards> ",
                        "ENTER card path · Ctrl-S sessions · Alt-G commits · Alt-F files · Alt-V/M-/ Org explorer · Alt-A asg · Ctrl-G exit",
@@ -435,7 +435,7 @@ def _rust_preview_bin() -> str | None:
     configured = os.environ.get("C_ORG_PREVIEW_RUST")
     if configured is not None:
         return configured if Path(configured).is_file() and os.access(configured, os.X_OK) else None
-    return shutil.which("c-org-preview")
+    return shutil.which("org-view") or shutil.which("c-org-preview")
 
 
 def open_org_explorer(root: Path, path: Path) -> None:
@@ -447,14 +447,14 @@ def open_org_explorer(root: Path, path: Path) -> None:
         raise ValueError(f"Org explorer requires an .org file: {target}")
     binary = _rust_preview_bin()
     if binary is None:
-        raise ValueError("native Org preview is unavailable; install c-org-preview")
+        raise ValueError("native Org preview is unavailable; install org-view")
     subprocess.run([binary, "--tui", str(target)], check=True)
 
 
 def _rust_preview_text(path: Path, width: int) -> str:
     binary = _rust_preview_bin()
     if not binary:
-        raise ValueError("native Org preview is unavailable; install c-org-preview")
+        raise ValueError("native Org preview is unavailable; install org-view")
     try:
         run = subprocess.run([binary, str(path), "--width", str(width)],
                              text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
