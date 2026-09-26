@@ -294,6 +294,79 @@ and 32.87 ms for a colored source-block document. The ~33 ms colored-block
 startup is Syntect syntax/theme initialization; further optimization is
 possible if source-heavy documents become a frequent preview bottleneck.
 
+** DONE Drawer faces, search placement, and standalone viewer
+:PROPERTIES:
+:ID:       org:01a0dc4c-a2b5-7ef7-b99e-94b35c908d56
+:ADDED:    [2026-09-25 Fri 23:00]
+:END:
+
+The [[file-rev:1282603:~/src/agentic-workflow/spikes/org-preview/src/main.rs][drawer renderer]] uses the active Emacs Org faces when =d= reveals drawers:
+=org-drawer= for delimiters, =org-special-keyword= for keys, =org-property-value=
+for values, and =org-date= for timestamps. The face colors were read from the
+running Emacs server. The rest of a log drawer keeps its ordinary text color;
+=CLOCK:= receives the special-keyword color.
+
+In the [[file-rev:1282603:~/src/agentic-workflow/spikes/org-preview/src/tui.rs][explorer]], selecting a heading or text-search result centers that source
+line in the content pane when possible, including near EOF. Pressing =M-t=
+again clears heading search and restores its starting cursor, folds, and
+viewport position while leaving the picker open.
+=C-g= and =Esc= cancel either search mode through the same path. =M-/= exits
+the explorer.
+
+The [[file-rev:1282603:~/src/agentic-workflow/bin/card_finder.py][finder]] uses =M-/= to open the native explorer for cards and selected
+=.org= files, then returns to the same picker after it exits. Other selected
+file types and relation views retain the full =less= preview. The
+[[file-rev:1282603:~/src/agentic-workflow/flake.nix][Nix package]] places =org-view= and =ov= on =PATH=. Each opens the viewer by
+default from any directory without requiring a =c= project. The Rust CLI
+uses pinned Clap 4.6.7; =--print= writes colored text and =--plain= writes
+uncolored text.
+
+- [X] Run 42 Rust tests, Clippy, and 19 Python tests.
+- [X] Build =nix .#c= with the new aliases and Clap dependency.
+- [X] Upgrade the installed =c= profile and smoke-test both aliases and
+  interactive keys outside a =c= project.
+
+** DONE Full-width blocks, Org faces, and picker viewport
+:PROPERTIES:
+:ADDED:    [2026-09-25 Fri 23:15]
+:ID:       org:01a0dc5c-d184-7d2e-970e-fd575e51a5a8
+:END:
+
+The [[file-rev:283b104:~/src/agentic-workflow/spikes/org-preview/src/main.rs][renderer]] no longer caps source frames at 96 columns or the static
+preview at 120 columns. The [[file-rev:283b104:~/src/agentic-workflow/bin/card_finder.py][finder]] also passes the available preview width
+through without a 120-column cap. A source line stays on one visual row when
+it fits the viewport. A real overflow wraps within the frame and marks each
+continuation with a muted =↳=. Other =#+begin_...= blocks, including example,
+quote, verse, export, center, comment and special blocks, use the same frame;
+only source blocks invoke syntax highlighting. Literal tables inside blocks
+stay literal.
+
+=#+RESULTS:= now appears in the Emacs =org-meta-line= color, colon-prefixed
+fixed-width output uses =org-code= color, and active/inactive timestamps use
+=org-date= color. Block frame delimiters use the =org-block-begin-line= face
+color. These colors were checked against the running Emacs server.
+
+The [[file-rev:283b104:~/src/agentic-workflow/bin/card_finder.py][files picker]] budgets enough space for up to ten file rows above its
+bottom preview, giving unused rows back to the preview. In the
+[[file-rev:283b104:~/src/agentic-workflow/spikes/org-preview/src/tui.rs][explorer]], a second =M-t= clears the heading query and restores the
+original cursor, folds, and viewport position while keeping heading search
+open. =Esc= and =C-g= still cancel the search.
+
+The [[file-rev:61843fc:~/src/agentic-workflow/spikes/org-preview/src/tui.rs][outline alignment follow-up]] removes the TUI's two-column marker gutter,
+which shifted every body and heading right of Emacs. The selected row remains
+visible through its full-line highlight. Child headings now render their
+leading Org stars at the =org-hide= face color, and DONE ticks use each
+outline level's color instead of the gray completed-heading face. The
+[[file-rev:61843fc:~/src/agentic-workflow/spikes/org-preview/src/main.rs][C1221 sample]] was compared against the user's Emacs and viewer captures.
+
+- [X] Run 45 Rust tests, Clippy, and 20 Python tests.
+- [X] Build and install the Nix =c= package.
+- [X] Launch =ov= from =/tmp= in a PTY and exit with =M-/=; run =org-view=
+  and =ov= static previews from =/tmp=, including a 180-column frame and
+  result/date face checks.
+- [X] Re-run 45 Rust tests and Clippy after the outline alignment change;
+  rebuild and upgrade the installed Nix profile.
+
 * TODO Follow-up coverage
 :PROPERTIES:
 :ID:       org:01a0db44-8798-7353-8f52-7a34cd8cf5a4
