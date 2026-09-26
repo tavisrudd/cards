@@ -106,8 +106,9 @@ unavailable. Org mutations still use batch Emacs.
 =c org C123=, =c org 123=, or =c org notes/path/file.org= opens a project-local
 Org document in the same explorer. Paths are relative to the project root.
 The explorer shows the document title and path, hides drawers and metadata,
-and retains the preview's Org colors. Gray line numbers and a highlighted
-current line mark position. =j/k= or arrows scroll, =Tab= and
+and retains the preview's Org colors. A highlighted current line and muted
+modeline mark position; line-number columns are hidden. =j/k= or arrows scroll,
+=C-l= cycles the current line through center, top, and bottom. =Tab= and
 =Shift-Tab= move through headings, =u= moves to the parent, and =Enter= folds
 the current entry. =M-t= opens a heading-tree picker with slash-separated
 ancestor paths, live document preview, and search over heading paths. Its
@@ -116,15 +117,17 @@ its ancestors. =Enter= accepts the heading; =Esc/C-g= restores the earlier
 cursor and fold state. The picker colors outline segments by depth, puts TODO
 states at the right edge, and shows the selected/total count. =/= or =C-s=
 starts forward incremental search; =C-r= starts backward search. The bottom
-pane lists matching rendered lines with Org colors and gray line numbers while
+pane lists matching rendered lines with Org colors while
 the selected match stays highlighted in the document. Search reveals matching
 text in folded entries; cancellation restores the original folds.
 Space-separated query words match in order.
 Use =Up/Down= or =C-n/C-p= to choose a match; =C-s/C-r= move to the next or
-previous match and set direction. =Enter= accepts the selected match and
-leaves the document cursor there. =Esc= or =C-g= cancels an active search and
-restores the previous cursor; outside search they exit the explorer. =n/N=
-repeat an accepted search. In either search prompt, =M-b/M-f= move by words and
+previous match and set direction. =Enter= accepts the selected match, clears
+search highlights, and leaves the document cursor there. =Esc= or =C-g=
+cancels an active search and
+restores the previous cursor; outside search they exit the explorer. Search
+navigation is available while its result pane is open. In either search prompt,
+=M-b/M-f= move by words and
 =M-d= deletes the next word. Mouse wheel scrolls the document or search
 results under it; clicking a line or result selects it. Hovering a rendered
 Org link displays its target, and clicking its label follows the link through
