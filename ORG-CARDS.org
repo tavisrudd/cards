@@ -120,11 +120,15 @@ Org document in the same explorer. Paths are relative to the project root.
 The explorer shows an explicit =#+title:= when present and a project-relative
 path with the file's local modification time at the right; files without an
 explicit title use the path alone. Paths outside a project use =~/= for the
-home directory. It hides drawers and metadata,
-and retains the preview's Org colors. When drawers are shown, delimiters,
+home directory. It hides drawers, metadata, and =COMMENT= entries until =d=
+reveals them. Large files show an
+initial complete-line section while later sections are prepared in the
+background; the current location and heading search survive each update.
+The explorer retains the preview's Org colors. When drawers are shown, delimiters,
 property keys, values, and timestamps use the corresponding Emacs Org colors.
 A highlighted current line and muted
 modeline mark position; line-number columns are hidden. =j/k= or arrows scroll,
+=Space= pages down, =PageUp= pages back, and =Enter= folds the current heading.
 =C-l= cycles the current line through center, top, and bottom. =Tab= and
 =Shift-Tab= move through headings, =u= moves to the parent, and =Enter= folds
 the current entry. =M-t= opens a heading-tree picker with slash-separated
