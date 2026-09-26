@@ -57,6 +57,22 @@ to stdout; =--plain= writes uncolored text. =--jump N= opens at raw source
 line N, =--jump org:UUID= opens at an Org ID, and =--jump "heading words"=
 opens at the first matching heading using the explorer's Orderless matching.
 Use =line:=, =id:=, or =heading:= prefixes to disambiguate a target.
+=heading: * words= matches level one, =heading: ** words= level two,
+=heading: >** words= levels deeper than two, and =heading: <*** words=
+levels shallower than three. Depth-qualified matching uses the heading's own
+text. =--tree= prints the full outline with Org IDs and exits; it is plain text
+by default. =--jump TARGET --zoom= opens the selected heading's subtree in the
+interactive contents view. Add =--print= to print the subtree contents instead;
+piped output is plain text for tools such as =rg=. In the interactive explorer,
+=t= shows the full heading tree, =z= narrows the contents view to the selected
+subtree (including from the tree), and =w= widens it. In the tree, =/=, =C-s=,
+and =C-r= search headings without leaving tree mode.
+
+#+begin_src sh
+ov notes/C1222/index.org --tree
+ov notes/C1222/index.org --jump 'id:org:df000234-e59d-4ebf-a5ce-014ec721d294' --zoom --print | rg Proof
+#+end_src
+
 =--search "words"= opens with C-s search active and the query entered.
 =--jump= and =--search= also make =c-org-preview= interactive, and are mutually
 exclusive. =emacs=
@@ -136,6 +152,11 @@ property keys, values, and timestamps use the corresponding Emacs Org colors.
 A highlighted current line and muted
 modeline mark position; line-number columns are hidden. =j/k= or arrows scroll,
 =Space= pages down, =PageUp= pages back, and =Enter= folds the current heading.
+=t= switches to a full heading-only tree while retaining the contents view;
+the tree includes headings under folded entries and shows their Org IDs.
+=z= narrows the tree to the selected heading and its descendants; =w= widens
+back to the full tree. =t= or =Enter= returns to contents at the selected
+heading, revealing folded ancestors when needed.
 =C-l= cycles the current line through center, top, and bottom. =Tab= and
 =Shift-Tab= move through headings, =u= moves to the parent, and =Enter= folds
 the current entry. =M-t= opens a heading-tree picker with slash-separated
