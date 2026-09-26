@@ -13,9 +13,30 @@
         "type": "indirect"
       }
     },
+    "org-view": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1790412920,
+        "narHash": "sha256-aQB4Wtq5aLjQPkdjkPc8y42etoOJCrcjcck3sQI+AIo=",
+        "ref": "refs/heads/main",
+        "rev": "7637cbe1cf95c737be2f545c7389c5c704881e09",
+        "revCount": 28,
+        "type": "git",
+        "url": "file:///home/tavis/src/org-view"
+      },
+      "original": {
+        "type": "git",
+        "url": "file:///home/tavis/src/org-view"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "org-view": "org-view"
       }
     }
   },

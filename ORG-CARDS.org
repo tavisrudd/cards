@@ -50,13 +50,16 @@ Install the CLI as one Nix profile element:
 nix profile add "path:$HOME/src/agentic-workflow#c"
 #+end_src
 
-The package supplies =c=, =org-view=, =ov=, Python, and a minimal batch Emacs
-init. =org-view FILE= or =ov FILE= opens the interactive Org explorer from any
+The package supplies =c=, the standalone =org-view= and =ov= dependency from
+=~/src/org-view=, Python, and a minimal batch Emacs init. =org-view FILE= or
+=ov FILE= opens the interactive Org explorer from any
 directory, including outside a =c= project. =--print= writes a colored preview
 to stdout; =--plain= writes uncolored text. =--jump N= opens at raw source
 line N, =--jump org:UUID= opens at an Org ID, and =--jump "heading words"=
 opens at the first matching heading using the explorer's Orderless matching.
 Use =--jump '<<anchor>>'= to jump to a named Org target.
+Given a directory, =ov DIR --jump 'id:ORG-ID'= uses =rg= to find the owning
+Org file and checks for duplicate IDs.
 Use =line:=, =id:=, or =heading:= prefixes to disambiguate a target.
 =heading: * words= matches level one, =heading: ** words= level two,
 =heading: >** words= levels deeper than two, and =heading: <*** words=
@@ -127,7 +130,7 @@ and isolates its syntax cache from the user's =bat= installation. When
 pager and full diff as forgit; =Alt-Enter= opens =git-forgit show= when present.
 Commit pickers show the date and subject; opening or printing a selected
 commit uses a short SHA. The full SHA remains in the relation JSON data.
-Card and ordinary Org file previews use the packaged =c-org-preview= Rust
+Card and ordinary Org file previews use the packaged =org-view= Rust
 renderer to hide drawers and metadata, retain TODO/checklist structure, and
 color headings, TODO states, checkboxes, and links using the current Emacs
 =doom-vibrant= palette and local Org face overrides. Heading and list bullets
