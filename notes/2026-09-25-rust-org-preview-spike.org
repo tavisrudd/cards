@@ -69,7 +69,8 @@ Measured end-to-end wall times on this host, with the C1190 card:
 The daemon took 262.9 ms to start, and its first uncached preview took
 339.14 ms. The Rust process rendered ORG-CARDS.org 1,000 times in 105.49 ms
 inside one process. These are local timing samples, not portable performance
-guarantees. The release binary is about 1.03 MB.
+guarantees. The initial release binary was about 1.03 MB, before Syntect was
+added for source-block highlighting.
 
 Replay:
 
@@ -252,13 +253,54 @@ picker still lists headings immediately.
 - [X] Check the empty, typed, and cleared states in a PTY.
 - [X] Run 28 Rust tests, 18 Python tests, Clippy, and =nix build .#c=.
 
+** DONE Highlight Babel blocks and wrap wide tables
+:PROPERTIES:
+:ID:       org:01a0dc3a-dd42-7653-b348-26bd3849ae9e
+:ADDED:    [2026-09-25 Fri 22:40]
+:END:
+
+The [[file-rev:3ee6e5f:~/src/agentic-workflow/spikes/org-preview/src/main.rs][renderer]] now gives =#+begin_src= blocks a muted frame and language-aware
+syntax colors. Syntect uses its pure Rust =fancy-regex= backend and a pinned
+syntax/theme bundle. Plain output skips highlighter initialization. Source
+lines are wrapped inside the frame and retain their source-line mapping.
+
+Org tables now align their columns using rendered cell widths. The
+[[file-rev:ea6fb4f:~/src/agentic-workflow/spikes/org-preview/src/main.rs][wide-table follow-up]] allocates column widths inside the viewport and wraps
+cell contents by words where possible. A muted =↳= gutter sigil marks visual
+continuations. Table rows, separators, numeric cells, ANSI-styled inline Org
+markup, and source-line mapping have focused regression coverage.
+
+The [[file-rev:3ee6e5f:~/src/agentic-workflow/spikes/org-preview/src/tui.rs][explorer]] now uses up to half the terminal height for =M-t= heading
+candidates and has =d= to show or hide Org drawers. The =* COMMENT meta=
+subtree stays hidden. Toggling drawers keeps the fold set and moves the cursor
+to the same source line, or the next visible one if it was inside a hidden
+drawer.
+
+The [[file-rev:363038b:~/src/agentic-workflow/spikes/org-preview/src/main.rs][header update]] displays a path relative to the nearest project root
+(a Git root or =notes/= plus =AGENTS.md=). Files outside a project abbreviate
+the home directory with =~/=. The static preview and interactive explorer use
+the same path formatter.
+
+- [X] Run 36 Rust tests, Clippy, and 18 Python CLI tests.
+- [X] Build the Nix =c= package and verify the installed renderer on a wide
+  table and a source block.
+- [X] Install the package with =nix profile upgrade c=.
+- [X] Exercise the installed TUI in a PTY: =d= revealed a property drawer,
+  =M-t= listed all 19 headings in a 40-row terminal, and =q= exited.
+
+Twelve installed-binary full-process samples had medians of 1.10 ms for a
+colored card without source blocks, 0.97 ms for a plain source-block document,
+and 32.87 ms for a colored source-block document. The ~33 ms colored-block
+startup is Syntect syntax/theme initialization; further optimization is
+possible if source-heavy documents become a frequent preview bottleneck.
+
 * TODO Follow-up coverage
 :PROPERTIES:
 :ID:       org:01a0db44-8798-7353-8f52-7a34cd8cf5a4
 :ADDED:    [2026-09-25 Fri 18:11]
 :END:
 
-- [ ] Compare the renderer with Emacs on tables, nested lists, timestamps,
+- [ ] Compare table content retention with Emacs, along with nested lists, timestamps,
   planning lines, footnotes, export blocks, examples, and non-ASCII links.
 - [ ] Review other Org faces and any future Emacs theme changes against the
   pinned terminal palette; the renderer does not load Emacs face settings.

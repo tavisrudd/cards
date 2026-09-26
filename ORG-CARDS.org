@@ -100,12 +100,16 @@ renderer to hide drawers and metadata, retain TODO/checklist structure, and
 color headings, TODO states, checkboxes, and links using the current Emacs
 =doom-vibrant= palette and local Org face overrides. Heading and list bullets
 follow the user's =org-superstar= settings, and entry bodies follow the
-=org-indent= depth. =c find= reports an error if the native renderer is
+=org-indent= depth. Babel source blocks have a muted frame and language-aware
+syntax colors. Org table columns align automatically; cells wrap within the
+preview width, with a subdued =↳= beside continuation lines. =c find=
+reports an error if the native renderer is
 unavailable. Org mutations still use batch Emacs.
 
 =c org C123=, =c org 123=, or =c org notes/path/file.org= opens a project-local
 Org document in the same explorer. Paths are relative to the project root.
-The explorer shows the document title and path, hides drawers and metadata,
+The explorer shows the document title and a project-relative path; paths
+outside a project use =~/= for the home directory. It hides drawers and metadata,
 and retains the preview's Org colors. A highlighted current line and muted
 modeline mark position; line-number columns are hidden. =j/k= or arrows scroll,
 =C-l= cycles the current line through center, top, and bottom. =Tab= and
@@ -113,7 +117,8 @@ modeline mark position; line-number columns are hidden. =j/k= or arrows scroll,
 the current entry. =M-t= opens a heading-tree picker with slash-separated
 ancestor paths, live document preview, and search over heading paths. Its
 candidate set includes headings inside folded entries; selecting one reveals
-its ancestors. =Enter= accepts the heading; =Esc/C-g= restores the earlier
+its ancestors. The candidate list grows to fit the matches, capped at half
+the terminal height. =Enter= accepts the heading; =Esc/C-g= restores the earlier
 cursor and fold state. The picker colors outline segments by depth, puts TODO
 states at the right edge, and shows the selected/total count. =/= or =C-s=
 starts forward incremental search; =C-r= starts backward search. Isearch opens
@@ -132,7 +137,9 @@ navigation is available while its result pane is open. In either search prompt,
 =M-d= deletes the next word. Mouse wheel scrolls the document or search
 results under it; clicking a line or result selects it. Hovering a rendered
 Org link displays its target, and clicking its label follows the link through
-the running Emacs server and the user's Org link handlers. =?= shows all keys.
+the running Emacs server and the user's Org link handlers. =d= toggles Org
+property and log drawers while retaining the current outline folds. =?= shows
+all keys.
 The explorer reads the file
 when opened; changes made in Emacs appear the next time it opens.
 
