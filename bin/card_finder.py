@@ -21,6 +21,10 @@ SESSION_LIMIT = 100
 SHA_RE = re.compile(r"[0-9a-f]{7,40}\Z")
 
 
+class FinderExit(Exception):
+    """The user requested to leave the finder from any picker depth."""
+
+
 def git(root: Path, *args: str) -> str:
     result = subprocess.run(["git", *args], cwd=root, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -76,13 +80,20 @@ def related_files(root: Path, task_id: str,
                     result.setdefault(rel, {"path": rel, "source": "card-link", "via": ""})
     labeled = [row for row in (commits if commits is not None else related_commits(root, task_id))
                if "message" in row["source"].split(",")]
-    for row in labeled[:COMMIT_LIMIT]:
-        for rel in git(root, "show", "--format=", "--name-only", row["sha"]).splitlines():
-            if not rel or rel in result or rel.startswith("/") or ".." in Path(rel).parts:
+    for start in range(0, min(len(labeled), COMMIT_LIMIT), 32):
+        batch = labeled[start:start + 32]
+        known_shas = {row["sha"] for row in batch}
+        current_sha = ""
+        for rel in git(root, "show", "--format=%x1f%H", "--name-only",
+                       *(row["sha"] for row in batch)).splitlines():
+            if rel.startswith("\x1f") and rel[1:] in known_shas:
+                current_sha = rel[1:]
+                continue
+            if not current_sha or not rel or rel in result or rel.startswith("/") or ".." in Path(rel).parts:
                 continue
             path = root / rel
             if path.is_file() and path.resolve().is_relative_to(root.resolve()):
-                result[rel] = {"path": rel, "source": "commit", "via": row["sha"][:10]}
+                result[rel] = {"path": rel, "source": "commit", "via": current_sha[:10]}
             if len(result) >= FILE_LIMIT:
                 break
         if len(result) >= FILE_LIMIT:
@@ -177,20 +188,24 @@ def _pick(rows: list[str], prompt: str, header: str, preview: str,
         return None
     if not shutil.which("fzf"):
         raise ValueError("fzf is required for c find")
+    preview_layout = "bottom:50%:wrap" if shutil.get_terminal_size().columns < 110 else "right:60%:wrap"
     run = subprocess.run([
         "fzf", "--ansi", "--border", "--layout=reverse", "--height=100%",
         "--no-multi", "--delimiter=\t", "--with-nth=1,2,3,4", "--nth=1,2,3,4",
         "--prompt", prompt, "--header", header, "--preview", preview,
-        "--preview-window=right:60%:wrap", "--bind=alt-p:toggle-preview",
+        f"--preview-window={preview_layout}", "--bind=alt-p:toggle-preview",
         "--bind=ctrl-p:change-preview-window(bottom:50%|right:60%)",
-        f"--expect={keys}", "--print-query", "--query", query,
+        "--bind=ctrl-a:beginning-of-line", f"--expect=ctrl-g,{keys}",
+        "--print-query", "--query", query,
     ], input="\n".join(rows) + "\n", text=True,
        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    lines = run.stdout.splitlines()
+    if len(lines) >= 2 and lines[1] == "ctrl-g":
+        raise FinderExit
     if run.returncode in (1, 130):
         return None
     if run.returncode:
         raise ValueError(run.stderr.strip().splitlines()[-1] if run.stderr.strip() else "fzf failed")
-    lines = run.stdout.splitlines()
     if len(lines) < 3:
         return None
     return lines[0], lines[1], lines[2].split("\t", 1)[0]
@@ -233,13 +248,16 @@ def _editor(path: Path) -> None:
 def _pick_related(root: Path, task_id: str, kind: str) -> bool:
     rows = related(root, task_id, kind)
     if not rows:
-        suffix = " (asg has no matching indexed sessions in this project's configured scope)" if kind == "sessions" else ""
+        suffix = ""
+        if kind == "sessions":
+            suffix = (" (asg is not available on PATH)" if not shutil.which("asg") else
+                      " (asg has no matching indexed sessions in this project's configured scope)")
         print(f"No related {kind} for {task_id}{suffix}", file=sys.stderr)
         return False
     if kind == "sessions":
         items = ["\t".join((row["locator"], row["date"], row["project"], row["summary"])) for row in rows]
         preview = _preview_command(root, "preview-session", task_id)
-        keys = "alt-enter,ctrl-a"
+        keys = "alt-enter,alt-a"
     elif kind == "commits":
         items = ["\t".join((row["sha"], row["date"], row["source"], row["subject"])) for row in rows]
         preview = _preview_command(root, "preview-commit")
@@ -249,8 +267,8 @@ def _pick_related(root: Path, task_id: str, kind: str) -> bool:
         preview = _preview_command(root, "preview-file")
         keys = "alt-enter"
     picked = _pick(items, f"{kind} {task_id}> ",
-                   "ENTER output · Alt-Enter open · Esc cards" +
-                   (" · Ctrl-A asg search" if kind == "sessions" else ""),
+                   "ENTER output · Alt-Enter open · Esc cards · Ctrl-G exit" +
+                   (" · Alt-A asg search" if kind == "sessions" else ""),
                    preview, keys=keys)
     if picked is None:
         return False
@@ -263,7 +281,7 @@ def _pick_related(root: Path, task_id: str, kind: str) -> bool:
         else:
             subprocess.run(["asg", "+show", value], cwd=root, check=True)
         return False
-    if key == "ctrl-a" and kind == "sessions":
+    if key == "alt-a" and kind == "sessions":
         project = next(row["project"] for row in rows if row["locator"] == value)
         run = subprocess.run(["asg", "+tui", "--project", project, task_id],
                              cwd=root, text=True, stdout=subprocess.PIPE)
@@ -319,19 +337,19 @@ def browse(root: Path, lane_filter: str | None = None,
         return
     while True:
         picked = _pick(rows, "cards> ",
-                       "ENTER card path · Ctrl-S sessions · Ctrl-G commits · Ctrl-F files · Ctrl-A asg · Alt-Enter edit · Alt-P preview",
+                       "ENTER card path · Ctrl-S sessions · Alt-G commits · Ctrl-F files · Alt-A asg · Ctrl-G exit · Alt-Enter edit · Alt-P preview",
                        _preview_command(root, "preview-card"), query,
-                       keys="ctrl-s,ctrl-g,ctrl-f,ctrl-a,alt-enter")
+                       keys="ctrl-s,alt-g,ctrl-f,alt-a,alt-enter")
         if picked is None:
             return
         query, key, task_id = picked
         task_id = normalize_card_id(task_id)
-        if key == "ctrl-a":
+        if key == "alt-a":
             if _asg_live(root, task_id):
                 return
             continue
-        if key in ("ctrl-s", "ctrl-g", "ctrl-f"):
-            kind = {"ctrl-s": "sessions", "ctrl-g": "commits", "ctrl-f": "files"}[key]
+        if key in ("ctrl-s", "alt-g", "ctrl-f"):
+            kind = {"ctrl-s": "sessions", "alt-g": "commits", "ctrl-f": "files"}[key]
             if _pick_related(root, task_id, kind):
                 return
             continue
@@ -345,15 +363,23 @@ def browse(root: Path, lane_filter: str | None = None,
 
 def preview_card(root: Path, task_id: str) -> None:
     data = card(root / "notes" / task_id / "index.org")
-    print(f"{task_id}  {data['todo']}  {data['lane']}\n{data['title']}\n")
+    print(f"\x1b[1;36m{task_id}  {data['todo']}  {data['lane']}\x1b[0m\n{data['title']}\n")
     for line in (root / "notes" / task_id / "index.org").read_text().splitlines()[:100]:
-        print(line)
+        if line.startswith("* "):
+            print(f"\x1b[1;34m{line}\x1b[0m")
+        elif line.startswith("** "):
+            print(f"\x1b[36m{line}\x1b[0m")
+        elif line.startswith(":"):
+            print(f"\x1b[2m{line}\x1b[0m")
+        else:
+            print(line)
 
 
 def preview_commit(root: Path, sha: str) -> None:
     if not SHA_RE.fullmatch(sha):
         raise ValueError("invalid commit")
-    output = git(root, "show", "--format=fuller", "--stat", "--no-renames", sha)
+    output = git(root, "-c", "color.ui=always", "show", "--color=always",
+                 "--format=fuller", "--stat", "--no-renames", sha)
     print("\n".join(output.splitlines()[:100]))
 
 
@@ -361,11 +387,14 @@ def preview_file(root: Path, relative: str) -> None:
     path = (root / relative).resolve()
     if not path.is_file() or not path.is_relative_to(root.resolve()):
         raise ValueError("file is outside this project or missing")
-    if shutil.which("fzf-preview"):
+    print(f"\x1b[1;36m{path}\x1b[0m", flush=True)
+    if path.suffix == ".ipynb" and shutil.which("fzf-preview"):
         subprocess.run(["fzf-preview", str(path)], check=False)
     elif shutil.which("bat"):
-        subprocess.run(["bat", "--style=plain", "--color=always",
+        subprocess.run(["bat", "--style=plain", "--color=always", "--paging=never",
                         "--line-range=1:120", "--", str(path)], check=False)
+    elif shutil.which("fzf-preview"):
+        subprocess.run(["fzf-preview", str(path)], check=False)
     else:
         print("\n".join(path.read_text(errors="replace").splitlines()[:120]))
 
@@ -381,7 +410,15 @@ def preview_session(root: Path, task_id: str, locator: str) -> None:
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if run.returncode:
         raise ValueError(run.stderr.strip().splitlines()[-1] if run.stderr.strip() else "asg preview failed")
-    print("\n".join(run.stdout.splitlines()[:120]))
+    print(f"\x1b[1;36m{task_id}  {locator}\x1b[0m", flush=True)
+    excerpt = "\n".join(run.stdout.splitlines()[:120]) + "\n"
+    if "\x1b[" in excerpt:
+        print(excerpt, end="")
+    elif shutil.which("bat"):
+        subprocess.run(["bat", "--style=plain", "--color=always", "--paging=never",
+                        "--language=markdown", "--"], input=excerpt, text=True, check=False)
+    else:
+        print(excerpt, end="")
 
 
 def main() -> None:

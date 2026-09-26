@@ -1,0 +1,131 @@
+"""Contract tests for project-scoped C-card relations."""
+
+from pathlib import Path
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
+import card_finder  # noqa: E402
+
+
+class FinderTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / "project"
+        self.root.mkdir()
+        lane = self.root / "notes" / "lane"
+        card = self.root / "notes" / "C12"
+        (lane / "active").mkdir(parents=True)
+        (lane / "next").mkdir()
+        card.mkdir()
+        (self.root / "src").mkdir()
+        (self.root / "AGENTS.md").write_text("Project guide\n")
+        (lane / "index.org").write_text("* Lane\n* meta\n:PROPERTIES:\n:ASG_IMPORTED_PROJECTS: " +
+                                               str(Path(self.temp.name) / "old-project") + "\n:END:\n")
+        (lane / "sequence.org").write_text("* Sequence\n")
+        (card / "index.org").write_text(
+            "* TODO C12 — scoped lookup\n:PROPERTIES:\n:ID: org:card\n:ADDED: [2026-09-25 Fri]\n:END:\n"
+            "[[file:../../src/linked.py][linked]]\n[[file:../../../outside.txt][outside]]\n"
+            "* meta\n:PROPERTIES:\n:CARD_ID: C12\n:LANE: lane\n:ID: org:meta\n:ADDED: [2026-09-25 Fri]\n:END:\n")
+        (self.root / "src" / "shared.py").write_text("shared\n")
+        (self.root / "src" / "linked.py").write_text("linked\n")
+        (Path(self.temp.name) / "outside.txt").write_text("outside\n")
+        self.git("init", "-q")
+        self.git("add", "AGENTS.md", "notes", "src")
+        self.commit("Base files")
+
+    def git(self, *args):
+        return subprocess.run(["git", *args], cwd=self.root, check=True,
+                              text=True, capture_output=True).stdout
+
+    def commit(self, message):
+        self.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                 "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
+                 "commit", "-qm", message)
+
+    def test_exact_commit_id_and_file_scope(self):
+        (self.root / "src" / "shared.py").write_text("unrelated change\n")
+        self.git("add", "src/shared.py")
+        self.commit("C123 unrelated change")
+        (self.root / "src" / "target.py").write_text("target\n")
+        self.git("add", "src/target.py")
+        self.commit("C12 target change")
+        (self.root / "notes" / "C12" / "index.org").write_text(
+            (self.root / "notes" / "C12" / "index.org").read_text() + "\nCard clarification\n")
+        self.git("add", "notes/C12/index.org")
+        self.commit("Clarify card")
+
+        commits = card_finder.related_commits(self.root, "C12")
+        self.assertEqual({row["subject"] for row in commits},
+                         {"C12 target change", "Clarify card", "Base files"})
+        files = {row["path"]: row["source"] for row in card_finder.related_files(self.root, "C12", commits)}
+        self.assertEqual(files["notes/C12/index.org"], "card")
+        self.assertEqual(files["src/linked.py"], "card-link")
+        self.assertEqual(files["src/target.py"], "commit")
+        self.assertNotIn("src/shared.py", files)
+        self.assertNotIn("outside.txt", files)
+
+    def test_session_scope_includes_declared_history_only(self):
+        current = str(self.root)
+        old = str(Path(self.temp.name) / "old-project")
+        calls = []
+
+        def fake_run(args, **_kwargs):
+            calls.append(args)
+            if args[1] == "+projects":
+                data = [{"path": current, "name": "current"}, {"path": old, "name": "old"}]
+            else:
+                project = args[args.index("--project") + 1]
+                data = {"matches": [{"short_id": f"codex:{project}", "project": project,
+                                     "agent": "codex", "ordinal": 4, "msg_timestamp": 100,
+                                     "snippet": "C12 exact mention"},
+                                    {"short_id": "codex:foreign", "project": "foreign",
+                                     "ordinal": 8, "msg_timestamp": 200,
+                                     "snippet": "C12 foreign mention"}]}
+            return subprocess.CompletedProcess(args, 0, json.dumps(data), "")
+
+        with patch.object(card_finder.shutil, "which", return_value="asg"), \
+             patch.object(card_finder.subprocess, "run", side_effect=fake_run):
+            rows = card_finder.related_sessions(self.root, "C12")
+        self.assertEqual({row["project"] for row in rows}, {"current", "old"})
+        search_calls = [args for args in calls if args[1] == "+search"]
+        self.assertEqual({args[args.index("--project") + 1] for args in search_calls},
+                         {"current", "old"})
+        self.assertTrue(all(args[-1] == r"/\bC12\b/" for args in search_calls))
+
+    def test_missing_asg_is_empty(self):
+        with patch.object(card_finder.shutil, "which", return_value=None):
+            self.assertEqual(card_finder.related_sessions(self.root, "C12"), [])
+
+    def test_picker_uses_bottom_preview_on_narrow_terminal(self):
+        def fake_run(args, **_kwargs):
+            self.assertIn("--preview-window=bottom:50%:wrap", args)
+            self.assertIn("--bind=ctrl-a:beginning-of-line", args)
+            self.assertIn("--expect=ctrl-g,alt-enter", args)
+            return subprocess.CompletedProcess(args, 0, "C12\n\nC12\tTODO\tcard\tsummary\n", "")
+
+        with patch.object(card_finder.shutil, "which", return_value="fzf"), \
+             patch.object(card_finder.shutil, "get_terminal_size", return_value=os.terminal_size((80, 24))), \
+             patch.object(card_finder.subprocess, "run", side_effect=fake_run):
+            self.assertEqual(card_finder._pick(["C12\tTODO\tcard\tsummary"],
+                                                "cards> ", "header", "preview", "C12"),
+                             ("C12", "", "C12"))
+
+    def test_ctrl_g_exits_even_without_a_selected_row(self):
+        with patch.object(card_finder.shutil, "which", return_value="fzf"), \
+             patch.object(card_finder.subprocess, "run", return_value=subprocess.CompletedProcess(
+                 ["fzf"], 1, "missing\nctrl-g\n", "")):
+            with self.assertRaises(card_finder.FinderExit):
+                card_finder._pick(["C12\tTODO\tcard\tsummary"],
+                                  "cards> ", "header", "preview", "missing")
+
+
+if __name__ == "__main__":
+    unittest.main()

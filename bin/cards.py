@@ -394,8 +394,11 @@ def main() -> None:
         return
     all_cards = cards(root)
     if args.command in ("find", "f"):
-        from card_finder import browse
-        browse(root, args.lane, args.state, " ".join(args.query))
+        from card_finder import browse, FinderExit
+        try:
+            browse(root, args.lane, args.state, " ".join(args.query))
+        except FinderExit:
+            pass
         return
     if args.command == "related":
         from card_finder import related

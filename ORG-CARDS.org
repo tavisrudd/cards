@@ -64,10 +64,12 @@ opens it by default in a terminal. =--lane NAME= and =--state active|next|done=
 narrow the list. Cards appear with active first, then explicitly ranked next,
 unranked next, and completed cards. The picker uses =fzf= supplied by the Nix
 package. =Enter= prints the selected card path; =Alt-Enter= opens it in
-=$EDITOR=. =Ctrl-S= shows session mentions, =Ctrl-G= commits, and =Ctrl-F=
-files. =Esc= in a related view returns to the cards. =Ctrl-A= opens =asg='s
-live session picker in a selected configured project. =Alt-P= toggles a
-preview; =Ctrl-P= moves it.
+=$EDITOR=. =Ctrl-S= shows session mentions, =Alt-G= commits, and =Ctrl-F=
+files. =Esc= in a related view returns to the cards; =Ctrl-G= exits from
+any picker. =Ctrl-A= moves to the start of the query, and =Alt-A= opens
+=asg='s live session picker in a selected configured project. =Alt-P= toggles
+the ANSI-colored preview; =Ctrl-P= moves it. Narrow terminals place the
+preview below the list. The package supplies =bat= for colored file previews.
 
 =c related C123 sessions|commits|files --json= offers the same relations to
 scripts. Commit results include messages containing the exact C ID and

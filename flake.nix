@@ -12,7 +12,7 @@
         let
           c = pkgs.writeShellScriptBin "c" ''
             export C_AGENT_INIT="${./emacs/agent-init.el}"
-            export PATH="${pkgs.fzf}/bin:$PATH"
+            export PATH="${pkgs.fzf}/bin:${pkgs.bat}/bin:$PATH"
             exec "${pkgs.python3}/bin/python3" "${./bin}/cards.py" "$@"
           '';
         in {
