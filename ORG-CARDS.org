@@ -127,6 +127,10 @@ modeline mark position; line-number columns are hidden. =j/k= or arrows scroll,
 =Shift-Tab= move through headings, =u= moves to the parent, and =Enter= folds
 the current entry. =M-t= opens a heading-tree picker with slash-separated
 ancestor paths, live document preview, and search over heading paths. Its
+space-separated components match in any order, including TODO states; for
+example, =TODO xx yy= finds a heading shown as =xx yy ... TODO=. Literal,
+regexp, and word-prefix styles
+are available, matching the configured Emacs Orderless styles. The
 candidate set includes headings inside folded entries; selecting one reveals
 its ancestors. The selected heading is centered in the content pane when
 space permits. The candidate list grows to fit the matches, capped at half
