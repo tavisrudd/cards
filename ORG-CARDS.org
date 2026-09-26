@@ -107,8 +107,12 @@ unavailable. Org mutations still use batch Emacs.
 Org document in the same explorer. Paths are relative to the project root.
 The explorer shows the document title and path, hides drawers and metadata,
 and retains the preview's Org colors. =j/k= or arrows scroll, =Tab= and
-=Shift-Tab= move through headings, =u= moves to the parent, =Enter= folds the
-current entry, and =zM/zR= fold top-level entries or expand all. =/= or =C-s=
+=Shift-Tab= move through headings, =u= moves to the parent, and =Enter= folds
+the current entry. =M-t= opens a heading-tree picker with slash-separated
+ancestor paths, live document preview, and search over heading paths. Its
+candidate set includes headings inside folded entries; selecting one reveals
+its ancestors. =Enter= accepts the heading; =Esc/C-g= restores the earlier
+cursor and fold state. =/= or =C-s=
 starts forward Swiper-style search; =C-r= starts backward search. The bottom
 pane lists matching rendered lines with line numbers while the selected match
 stays visible in the document. Space-separated query words match in order.
