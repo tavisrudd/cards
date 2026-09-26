@@ -131,6 +131,11 @@ use short SHAs; the relation JSON retains the full SHA.
   run was on x86-64 Linux. The surrounding Python =c= CLI uses =fcntl= and
   has no Windows package target yet.
 
+The installed release renderer's median full-process time over 20 local runs
+was 0.78 ms for the 1,792-byte C1190 card and 7.49 ms for the 140,369-byte
+architectural review. These samples include launch, parsing, formatting,
+and output to =/dev/null=; they are local responsiveness checks.
+
 The explorer renders the file snapshot taken on entry. Its Org formatting is
 purpose-built for readable previews, not a complete Emacs renderer; the
 follow-up coverage below tracks additional constructs.
