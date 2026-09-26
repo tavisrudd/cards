@@ -295,38 +295,42 @@ def _pick_related(root: Path, task_id: str, kind: str) -> bool:
         items = ["\t".join((row["path"], row["source"], row["via"], "")) for row in rows]
         preview = _preview_command(root, "preview-file")
         keys = "alt-enter"
-    picked = _pick(items, f"{kind} {task_id}> ",
-                   "ENTER output · Alt-Enter open · Esc cards · Ctrl-G exit" +
-                   (" · Alt-A asg search" if kind == "sessions" else ""),
-                   preview, keys=keys, fields="2" if kind == "commits" else "1,2,3,4",
-                   file_preview=kind == "files")
-    if picked is None:
-        return False
-    _, key, value = picked
-    if key == "alt-enter":
-        if kind == "files":
-            _editor(root / value)
-        elif kind == "commits":
-            if shutil.which("git-forgit"):
-                subprocess.run(["git-forgit", "show", value], cwd=root, check=True)
+    query = ""
+    while True:
+        picked = _pick(items, f"{kind} {task_id}> ",
+                       "ENTER output · Alt-Enter open · Esc cards · Ctrl-G exit" +
+                       (" · Alt-A asg search" if kind == "sessions" else ""),
+                       preview, query=query, keys=keys,
+                       fields="2" if kind == "commits" else "1,2,3,4",
+                       file_preview=kind == "files")
+        if picked is None:
+            return False
+        query, key, value = picked
+        if key == "alt-enter":
+            if kind == "files":
+                _editor(root / value)
+                continue
+            if kind == "commits":
+                if shutil.which("git-forgit"):
+                    subprocess.run(["git-forgit", "show", value], cwd=root, check=True)
+                else:
+                    subprocess.run(["git", "show", "--color=always", value], cwd=root, check=True)
             else:
-                subprocess.run(["git", "show", "--color=always", value], cwd=root, check=True)
+                subprocess.run(["asg", "+show", value], cwd=root, check=True)
+            return False
+        if key == "alt-a" and kind == "sessions":
+            project = next(row["project"] for row in rows if row["locator"] == value)
+            run = subprocess.run(["asg", "+tui", "--project", project, task_id],
+                                 cwd=root, text=True, stdout=subprocess.PIPE)
+            if run.returncode == 0 and run.stdout.strip():
+                print(run.stdout.strip())
+                return True
+            return False
+        if kind == "files":
+            print(root / value)
         else:
-            subprocess.run(["asg", "+show", value], cwd=root, check=True)
-        return False
-    if key == "alt-a" and kind == "sessions":
-        project = next(row["project"] for row in rows if row["locator"] == value)
-        run = subprocess.run(["asg", "+tui", "--project", project, task_id],
-                             cwd=root, text=True, stdout=subprocess.PIPE)
-        if run.returncode == 0 and run.stdout.strip():
-            print(run.stdout.strip())
-            return True
-        return False
-    if kind == "files":
-        print(root / value)
-    else:
-        print(value)
-    return True
+            print(value)
+        return True
 
 
 def _asg_live(root: Path, task_id: str) -> bool:

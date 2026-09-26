@@ -217,6 +217,18 @@ class FinderTests(unittest.TestCase):
         for args, expected in zip(seen, ("bottom:34:wrap", "bottom:28:wrap", "bottom:25:wrap")):
             self.assertIn(f"--preview-window={expected}", args)
 
+    def test_opening_file_in_editor_returns_to_files_with_query(self):
+        relation = [{"path": "notes/C12/index.org", "source": "card", "via": ""}]
+        selections = [("index", "alt-enter", "notes/C12/index.org"), None]
+        with patch.object(card_finder, "related", return_value=relation), \
+             patch.object(card_finder, "_pick", side_effect=selections) as picker, \
+             patch.object(card_finder, "_editor") as editor:
+            self.assertFalse(card_finder._pick_related(self.root, "C12", "files"))
+        editor.assert_called_once_with(self.root / "notes/C12/index.org")
+        self.assertEqual(picker.call_count, 2)
+        self.assertEqual(picker.call_args_list[1].kwargs["query"], "index")
+        self.assertTrue(picker.call_args_list[1].kwargs["file_preview"])
+
     def test_commit_picker_shows_only_date_and_subject(self):
         sha = "a" * 40
         commit = {"sha": sha, "date": "2026-09-25", "source": "message",
