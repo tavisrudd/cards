@@ -212,7 +212,8 @@ def _pick(rows: list[str], prompt: str, header: str, preview: str,
         raise ValueError("fzf is required for c find")
     terminal = shutil.get_terminal_size()
     list_rows = min(10, len(rows))
-    preview_rows = max(5, terminal.lines - list_rows - 5)
+    # fzf uses seven rows for its border, prompt, header, info, and preview border.
+    preview_rows = max(5, terminal.lines - list_rows - 7)
     preview_layout = f"bottom:{preview_rows}:wrap"
     preview_cycle = f"bottom:{preview_rows}|right:60%"
     run = subprocess.run([
@@ -427,7 +428,7 @@ def _org_preview_width() -> int:
         columns = int(os.environ.get("FZF_PREVIEW_COLUMNS", "80"))
     except ValueError:
         columns = 80
-    return max(40, min(120, columns - 4))
+    return max(12, columns - 4)
 
 
 def _rust_preview_bin() -> str | None:

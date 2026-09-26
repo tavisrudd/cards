@@ -207,7 +207,7 @@ class FinderTests(unittest.TestCase):
 
     def test_picker_uses_adaptive_bottom_preview_on_narrow_terminal(self):
         def fake_run(args, **_kwargs):
-            self.assertIn("--preview-window=bottom:18:wrap", args)
+            self.assertIn("--preview-window=bottom:16:wrap", args)
             self.assertIn("--bind=ctrl-a:beginning-of-line", args)
             self.assertIn("--bind=ctrl-f:forward-char", args)
             self.assertIn("--bind=ctrl-k:kill-line", args)
@@ -235,8 +235,12 @@ class FinderTests(unittest.TestCase):
             for count in (1, 7, 20):
                 card_finder._pick([f"file-{index}" for index in range(count)],
                                   "files> ", "header", "preview")
-        for args, expected in zip(seen, ("bottom:34:wrap", "bottom:28:wrap", "bottom:25:wrap")):
+        for args, expected in zip(seen, ("bottom:32:wrap", "bottom:26:wrap", "bottom:23:wrap")):
             self.assertIn(f"--preview-window={expected}", args)
+
+    def test_org_preview_width_uses_the_available_columns(self):
+        with patch.dict(os.environ, {"FZF_PREVIEW_COLUMNS": "180"}):
+            self.assertEqual(card_finder._org_preview_width(), 176)
 
     def test_opening_file_in_editor_returns_to_files_with_query(self):
         relation = [{"path": "notes/C12/index.org", "source": "card", "via": ""}]
