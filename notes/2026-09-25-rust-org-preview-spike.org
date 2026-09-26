@@ -210,6 +210,32 @@ Link following uses the user's configured Emacs Org handlers and requires an
 Emacs server. The explorer remains read-only and renders the entry snapshot
 captured when it opens.
 
+** DONE Source position and subdued explorer modeline
+:PROPERTIES:
+:ID:       org:01a0dbfb-14a0-7197-a133-e75d59ae59bc
+:ADDED:    [2026-09-25 Fri 21:31]
+:END:
+
+The heading picker used source-file line numbers while the document gutter
+numbered rendered rows, so wrapping made the two disagree. The
+[[file-rev:fdb437c:~/src/agentic-workflow/spikes/org-preview/src/main.rs][renderer revision]] retains source-line positions for the compact modeline.
+At the user's request, the [[file-rev:fdb437c:~/src/agentic-workflow/spikes/org-preview/src/tui.rs][explorer]] now hides number columns in both the
+document and search result panes. The footer uses a dark charcoal background,
+muted gray text, and restrained green and blue accents. =C-l= cycles the
+current line through middle, top, and bottom positions; other navigation
+resets that cycle.
+
+=Enter= in either search mode closes its result pane. Text-search highlights
+clear immediately, and the accepted text query is no longer retained for
+invisible =n/N= navigation. The current document line remains highlighted as
+the normal selection.
+
+- [X] Test source positions through hidden metadata and wrapped source lines.
+- [X] Test =C-l= recenter cycling, navigation reset, and muted footer width.
+- [X] Check the C1221 document in a PTY: no number gutters, dark footer, and
+  search highlights clearing after =Enter=.
+- [X] Run 27 Rust tests, 18 Python tests, Clippy, and =nix build .#c=.
+
 * TODO Follow-up coverage
 :PROPERTIES:
 :ID:       org:01a0db44-8798-7353-8f52-7a34cd8cf5a4
