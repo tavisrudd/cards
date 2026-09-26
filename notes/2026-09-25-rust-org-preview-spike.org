@@ -236,6 +236,22 @@ the normal selection.
   search highlights clearing after =Enter=.
 - [X] Run 27 Rust tests, 18 Python tests, Clippy, and =nix build .#c=.
 
+** DONE Delay Isearch result preview until input
+:PROPERTIES:
+:ID:       org:01a0dbff-4ea3-7387-8877-9c72ef106e7c
+:ADDED:    [2026-09-25 Fri 21:35]
+:END:
+
+The [[file-rev:4aa5744:~/src/agentic-workflow/spikes/org-preview/src/tui.rs][Isearch update]] opens with only its prompt and the document viewport.
+Typing the first character creates the matching-line pane. Clearing the query
+removes the pane and returns the cursor to its search origin. The heading tree
+picker still lists headings immediately.
+
+- [X] Test initial empty results, first-character results, clear-to-empty,
+  cursor restoration, and unchanged heading-picker startup.
+- [X] Check the empty, typed, and cleared states in a PTY.
+- [X] Run 28 Rust tests, 18 Python tests, Clippy, and =nix build .#c=.
+
 * TODO Follow-up coverage
 :PROPERTIES:
 :ID:       org:01a0db44-8798-7353-8f52-7a34cd8cf5a4
