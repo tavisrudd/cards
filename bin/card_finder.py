@@ -191,7 +191,8 @@ def _full_preview_command(preview: str) -> str:
 
 
 def _pick(rows: list[str], prompt: str, header: str, preview: str,
-          query: str = "", keys: str = "alt-enter") -> tuple[str, str, str] | None:
+          query: str = "", keys: str = "alt-enter",
+          fields: str = "1,2,3,4") -> tuple[str, str, str] | None:
     if not rows:
         return None
     if not shutil.which("fzf"):
@@ -199,7 +200,7 @@ def _pick(rows: list[str], prompt: str, header: str, preview: str,
     preview_layout = "bottom:50%:wrap" if shutil.get_terminal_size().columns < 110 else "right:60%:wrap"
     run = subprocess.run([
         "fzf", "--ansi", "--border", "--layout=reverse", "--height=100%",
-        "--no-multi", "--delimiter=\t", "--with-nth=1,2,3,4", "--nth=1,2,3,4",
+        "--no-multi", "--delimiter=\t", f"--with-nth={fields}",
         "--prompt", prompt, "--header", header, "--preview", preview,
         f"--preview-window={preview_layout}", "--bind=alt-p:toggle-preview",
         "--bind=alt-/:execute(" + _full_preview_command(preview) + ")",
@@ -277,7 +278,7 @@ def _pick_related(root: Path, task_id: str, kind: str) -> bool:
         preview = _preview_command(root, "preview-session", task_id)
         keys = "alt-enter,alt-a"
     elif kind == "commits":
-        items = ["\t".join((row["sha"], row["date"], row["source"], row["subject"])) for row in rows]
+        items = [f'{row["sha"]}\t{row["date"]} - {row["subject"]}' for row in rows]
         preview = _preview_command(root, "preview-commit")
         keys = "alt-enter"
     else:
@@ -287,7 +288,7 @@ def _pick_related(root: Path, task_id: str, kind: str) -> bool:
     picked = _pick(items, f"{kind} {task_id}> ",
                    "ENTER output · Alt-Enter open · Esc cards · Ctrl-G exit" +
                    (" · Alt-A asg search" if kind == "sessions" else ""),
-                   preview, keys=keys)
+                   preview, keys=keys, fields="2" if kind == "commits" else "1,2,3,4")
     if picked is None:
         return False
     _, key, value = picked
@@ -488,8 +489,6 @@ def _plain_org_fallback(path: Path) -> str:
 
 def preview_card(root: Path, task_id: str) -> None:
     path = root / "notes" / task_id / "index.org"
-    data = card(path)
-    print(f"\x1b[1;36m{task_id}  {data['todo']}  {data['lane']}\x1b[0m\n", flush=True)
     try:
         lines = _color_org_ascii(_org_preview_text(path, _org_preview_width()))
     except (OSError, ValueError) as exc:

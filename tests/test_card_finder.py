@@ -124,6 +124,36 @@ class FinderTests(unittest.TestCase):
                                                 "cards> ", "header", "preview", "C12"),
                              ("C12", "", "C12"))
 
+    def test_commit_picker_shows_only_date_and_subject(self):
+        sha = "a" * 40
+        commit = {"sha": sha, "date": "2026-09-25", "source": "message",
+                  "subject": "C12 finish", "epoch": "1"}
+        def fake_run(args, **kwargs):
+            self.assertIn("--with-nth=2", args)
+            self.assertFalse(any(arg.startswith("--nth=") for arg in args))
+            self.assertEqual(kwargs["input"], f"{sha}\t2026-09-25 - C12 finish\n")
+            return subprocess.CompletedProcess(args, 0,
+                                               f"\n\n{sha}\t2026-09-25 - C12 finish\n", "")
+
+        output = io.StringIO()
+        with patch.object(card_finder, "related", return_value=[commit]), \
+             patch.object(card_finder.shutil, "which", return_value="fzf"), \
+             patch.object(card_finder.subprocess, "run", side_effect=fake_run), \
+             contextlib.redirect_stdout(output):
+            self.assertTrue(card_finder._pick_related(self.root, "C12", "commits"))
+        self.assertEqual(output.getvalue(), sha + "\n")
+
+    @unittest.skipUnless(shutil.which("fzf"), "fzf unavailable")
+    def test_commit_search_ignores_hidden_sha(self):
+        row = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t2026-09-25 - C12 finish\n"
+        args = ["fzf", "--delimiter=\t", "--with-nth=2"]
+        visible = subprocess.run([*args, "--filter=C12"], input=row, text=True,
+                                 capture_output=True, check=True)
+        hidden = subprocess.run([*args, "--filter=aaaaaaaa"], input=row, text=True,
+                                capture_output=True)
+        self.assertEqual(visible.stdout, row)
+        self.assertEqual(hidden.stdout, "")
+
     def test_ctrl_g_exits_even_without_a_selected_row(self):
         with patch.object(card_finder.shutil, "which", return_value="fzf"), \
              patch.object(card_finder.subprocess, "run", return_value=subprocess.CompletedProcess(
@@ -177,6 +207,7 @@ class FinderTests(unittest.TestCase):
         rendered = output.getvalue()
         self.assertIn("\x1b[", rendered)
         self.assertIn("scoped lookup", rendered)
+        self.assertNotIn("C12  TODO  lane", rendered)
         self.assertNotIn(":PROPERTIES:", rendered)
         self.assertNotIn("* meta", rendered)
 
