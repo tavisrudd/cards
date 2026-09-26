@@ -69,7 +69,10 @@ files. =Esc= in a related view returns to the cards; =Ctrl-G= exits from
 any picker. =Ctrl-A= moves to the start of the query, and =Alt-A= opens
 =asg='s live session picker in a selected configured project. =Alt-P= toggles
 the ANSI-colored preview; =Ctrl-P= moves it. Narrow terminals place the
-preview below the list. The package supplies =bat= for colored file previews.
+preview below the list. The package supplies =bat= for colored file previews
+and isolates its syntax cache from the user's =bat= installation. When
+=FORGIT_SHOW_PAGER=delta-preview= is configured, commit previews use the same
+pager and full diff as forgit; =Alt-Enter= opens =git-forgit show= when present.
 
 =c related C123 sessions|commits|files --json= offers the same relations to
 scripts. Commit results include messages containing the exact C ID and

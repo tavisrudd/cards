@@ -245,6 +245,13 @@ def _editor(path: Path) -> None:
     subprocess.run([*editor, str(path)], check=True)
 
 
+def _bat_env() -> dict[str, str]:
+    env = os.environ.copy()
+    if cache_home := env.get("C_BAT_CACHE_HOME"):
+        env["XDG_CACHE_HOME"] = cache_home
+    return env
+
+
 def _pick_related(root: Path, task_id: str, kind: str) -> bool:
     rows = related(root, task_id, kind)
     if not rows:
@@ -277,7 +284,10 @@ def _pick_related(root: Path, task_id: str, kind: str) -> bool:
         if kind == "files":
             _editor(root / value)
         elif kind == "commits":
-            subprocess.run(["git", "show", value], cwd=root, check=True)
+            if shutil.which("git-forgit"):
+                subprocess.run(["git-forgit", "show", value], cwd=root, check=True)
+            else:
+                subprocess.run(["git", "show", "--color=always", value], cwd=root, check=True)
         else:
             subprocess.run(["asg", "+show", value], cwd=root, check=True)
         return False
@@ -378,9 +388,20 @@ def preview_card(root: Path, task_id: str) -> None:
 def preview_commit(root: Path, sha: str) -> None:
     if not SHA_RE.fullmatch(sha):
         raise ValueError("invalid commit")
-    output = git(root, "-c", "color.ui=always", "show", "--color=always",
-                 "--format=fuller", "--stat", "--no-renames", sha)
-    print("\n".join(output.splitlines()[:100]))
+    context = os.environ.get("FORGIT_PREVIEW_CONTEXT", "3")
+    if not context.isdigit() or int(context) > 100:
+        context = "3"
+    command = ["git", "show", "--color=always", f"-U{context}",
+               "--format=fuller", sha]
+    if os.environ.get("FORGIT_SHOW_PAGER") == "delta-preview" and shutil.which("delta-preview"):
+        with subprocess.Popen(command, cwd=root, stdout=subprocess.PIPE) as shown:
+            assert shown.stdout is not None
+            subprocess.run(["delta-preview"], stdin=shown.stdout, cwd=root,
+                           env=_bat_env(), check=False)
+            shown.stdout.close()
+            shown.wait()
+    else:
+        subprocess.run(command, cwd=root, check=False)
 
 
 def preview_file(root: Path, relative: str) -> None:
@@ -392,7 +413,7 @@ def preview_file(root: Path, relative: str) -> None:
         subprocess.run(["fzf-preview", str(path)], check=False)
     elif shutil.which("bat"):
         subprocess.run(["bat", "--style=plain", "--color=always", "--paging=never",
-                        "--line-range=1:120", "--", str(path)], check=False)
+                        "--line-range=1:120", "--", str(path)], env=_bat_env(), check=False)
     elif shutil.which("fzf-preview"):
         subprocess.run(["fzf-preview", str(path)], check=False)
     else:
@@ -416,7 +437,8 @@ def preview_session(root: Path, task_id: str, locator: str) -> None:
         print(excerpt, end="")
     elif shutil.which("bat"):
         subprocess.run(["bat", "--style=plain", "--color=always", "--paging=never",
-                        "--language=markdown", "--"], input=excerpt, text=True, check=False)
+                        "--language=markdown", "--"], input=excerpt, text=True,
+                       env=_bat_env(), check=False)
     else:
         print(excerpt, end="")
 

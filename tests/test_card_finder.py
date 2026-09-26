@@ -126,6 +126,11 @@ class FinderTests(unittest.TestCase):
                 card_finder._pick(["C12\tTODO\tcard\tsummary"],
                                   "cards> ", "header", "preview", "missing")
 
+    def test_packaged_bat_uses_its_own_cache(self):
+        with patch.dict(card_finder.os.environ, {"C_BAT_CACHE_HOME": "/isolated-bat",
+                                               "XDG_CACHE_HOME": "/user-cache"}):
+            self.assertEqual(card_finder._bat_env()["XDG_CACHE_HOME"], "/isolated-bat")
+
 
 if __name__ == "__main__":
     unittest.main()
