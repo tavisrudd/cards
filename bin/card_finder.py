@@ -182,6 +182,12 @@ def _preview_command(root: Path, action: str, *fixed: str) -> str:
     return prefix + " {1}"
 
 
+def _full_preview_command(preview: str) -> str:
+    lesskey = Path(__file__).with_name("c-lesskey")
+    return ("C_FULL_PREVIEW=1 " + preview + " | less -Rc~ --lesskey-src=" +
+            shlex.quote(str(lesskey)))
+
+
 def _pick(rows: list[str], prompt: str, header: str, preview: str,
           query: str = "", keys: str = "alt-enter") -> tuple[str, str, str] | None:
     if not rows:
@@ -194,8 +200,11 @@ def _pick(rows: list[str], prompt: str, header: str, preview: str,
         "--no-multi", "--delimiter=\t", "--with-nth=1,2,3,4", "--nth=1,2,3,4",
         "--prompt", prompt, "--header", header, "--preview", preview,
         f"--preview-window={preview_layout}", "--bind=alt-p:toggle-preview",
+        "--bind=alt-/:execute(" + _full_preview_command(preview) + ")",
         "--bind=ctrl-p:change-preview-window(bottom:50%|right:60%)",
-        "--bind=ctrl-a:beginning-of-line", f"--expect=ctrl-g,{keys}",
+        "--bind=ctrl-a:beginning-of-line", "--bind=ctrl-f:forward-char",
+        "--bind=ctrl-k:kill-line",
+        f"--expect=ctrl-g,{keys}",
         "--print-query", "--query", query,
     ], input="\n".join(rows) + "\n", text=True,
        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -347,9 +356,9 @@ def browse(root: Path, lane_filter: str | None = None,
         return
     while True:
         picked = _pick(rows, "cards> ",
-                       "ENTER card path · Ctrl-S sessions · Alt-G commits · Ctrl-F files · Alt-A asg · Ctrl-G exit · Alt-Enter edit · Alt-P preview",
+                       "ENTER card path · Ctrl-S sessions · Alt-G commits · Alt-F files · Alt-A asg · Ctrl-G exit · Alt-/ full preview",
                        _preview_command(root, "preview-card"), query,
-                       keys="ctrl-s,alt-g,ctrl-f,alt-a,alt-enter")
+                       keys="ctrl-s,alt-g,alt-f,alt-a,alt-enter")
         if picked is None:
             return
         query, key, task_id = picked
@@ -358,8 +367,8 @@ def browse(root: Path, lane_filter: str | None = None,
             if _asg_live(root, task_id):
                 return
             continue
-        if key in ("ctrl-s", "alt-g", "ctrl-f"):
-            kind = {"ctrl-s": "sessions", "alt-g": "commits", "ctrl-f": "files"}[key]
+        if key in ("ctrl-s", "alt-g", "alt-f"):
+            kind = {"ctrl-s": "sessions", "alt-g": "commits", "alt-f": "files"}[key]
             if _pick_related(root, task_id, kind):
                 return
             continue
@@ -374,7 +383,10 @@ def browse(root: Path, lane_filter: str | None = None,
 def preview_card(root: Path, task_id: str) -> None:
     data = card(root / "notes" / task_id / "index.org")
     print(f"\x1b[1;36m{task_id}  {data['todo']}  {data['lane']}\x1b[0m\n{data['title']}\n")
-    for line in (root / "notes" / task_id / "index.org").read_text().splitlines()[:100]:
+    lines = (root / "notes" / task_id / "index.org").read_text().splitlines()
+    if os.environ.get("C_FULL_PREVIEW") != "1":
+        lines = lines[:100]
+    for line in lines:
         if line.startswith("* "):
             print(f"\x1b[1;34m{line}\x1b[0m")
         elif line.startswith("** "):
@@ -409,11 +421,14 @@ def preview_file(root: Path, relative: str) -> None:
     if not path.is_file() or not path.is_relative_to(root.resolve()):
         raise ValueError("file is outside this project or missing")
     print(f"\x1b[1;36m{path}\x1b[0m", flush=True)
+    full = os.environ.get("C_FULL_PREVIEW") == "1"
     if path.suffix == ".ipynb" and shutil.which("fzf-preview"):
         subprocess.run(["fzf-preview", str(path)], check=False)
     elif shutil.which("bat"):
-        subprocess.run(["bat", "--style=plain", "--color=always", "--paging=never",
-                        "--line-range=1:120", "--", str(path)], env=_bat_env(), check=False)
+        command = ["bat", "--style=plain", "--color=always", "--paging=never"]
+        if not full:
+            command.append("--line-range=1:120")
+        subprocess.run([*command, "--", str(path)], env=_bat_env(), check=False)
     elif shutil.which("fzf-preview"):
         subprocess.run(["fzf-preview", str(path)], check=False)
     else:
@@ -426,6 +441,11 @@ def preview_session(root: Path, task_id: str, locator: str) -> None:
     session, _, ordinal = locator.rpartition(":")
     if not ordinal.isdigit():
         raise ValueError("session locator lacks an ordinal")
+    if os.environ.get("C_FULL_PREVIEW") == "1":
+        subprocess.run(["asg", "+show", locator, "--search", task_id,
+                        "--search-selected-msg-only", "--color", "always"],
+                       cwd=root, env=_bat_env(), check=False)
+        return
     run = subprocess.run(["asg", "+show", f"{session}:{ordinal}-{ordinal}",
                           "--search", task_id], cwd=root, text=True,
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)

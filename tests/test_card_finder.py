@@ -108,6 +108,9 @@ class FinderTests(unittest.TestCase):
         def fake_run(args, **_kwargs):
             self.assertIn("--preview-window=bottom:50%:wrap", args)
             self.assertIn("--bind=ctrl-a:beginning-of-line", args)
+            self.assertIn("--bind=ctrl-f:forward-char", args)
+            self.assertIn("--bind=ctrl-k:kill-line", args)
+            self.assertTrue(any(x.startswith("--bind=alt-/:execute(") for x in args))
             self.assertIn("--expect=ctrl-g,alt-enter", args)
             return subprocess.CompletedProcess(args, 0, "C12\n\nC12\tTODO\tcard\tsummary\n", "")
 

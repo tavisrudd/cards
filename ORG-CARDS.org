@@ -64,11 +64,13 @@ opens it by default in a terminal. =--lane NAME= and =--state active|next|done=
 narrow the list. Cards appear with active first, then explicitly ranked next,
 unranked next, and completed cards. The picker uses =fzf= supplied by the Nix
 package. =Enter= prints the selected card path; =Alt-Enter= opens it in
-=$EDITOR=. =Ctrl-S= shows session mentions, =Alt-G= commits, and =Ctrl-F=
+=$EDITOR=. =Ctrl-S= shows session mentions, =Alt-G= commits, and =Alt-F=
 files. =Esc= in a related view returns to the cards; =Ctrl-G= exits from
-any picker. =Ctrl-A= moves to the start of the query, and =Alt-A= opens
+any picker. =Ctrl-A= moves to the start of the query, =Ctrl-F= moves forward
+one character, =Ctrl-K= kills the rest of the query, and =Alt-A= opens
 =asg='s live session picker in a selected configured project. =Alt-P= toggles
-the ANSI-colored preview; =Ctrl-P= moves it. Narrow terminals place the
+the ANSI-colored preview; =Ctrl-P= moves it; =Alt-/= opens it full-screen in
+=less=, with =Ctrl-G=, =Alt-/=, or =q= returning to the picker. Narrow terminals place the
 preview below the list. The package supplies =bat= for colored file previews
 and isolates its syntax cache from the user's =bat= installation. When
 =FORGIT_SHOW_PAGER=delta-preview= is configured, commit previews use the same
