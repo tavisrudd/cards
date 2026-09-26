@@ -211,6 +211,31 @@ class FinderTests(unittest.TestCase):
         self.assertNotIn(":PROPERTIES:", rendered)
         self.assertNotIn("* meta", rendered)
 
+    @unittest.skipUnless(shutil.which("emacs") and shutil.which("emacsclient"),
+                         "Emacs daemon tools unavailable")
+    def test_preview_daemon_reuses_renderer_and_stops(self):
+        path = self.root / "notes" / "C12" / "index.org"
+        with patch.dict(os.environ, {"XDG_CACHE_HOME": str(Path(self.temp.name) / "batch-cache")}):
+            batch = card_finder._org_preview_text(path, 72)
+        calls = []
+        original_run = subprocess.run
+
+        def recorded_run(args, **kwargs):
+            calls.append(Path(args[0]).name)
+            return original_run(args, **kwargs)
+
+        with patch.dict(os.environ, {"XDG_CACHE_HOME": str(Path(self.temp.name) / "daemon-cache")}):
+            with card_finder._preview_daemon():
+                server = os.environ.get("C_ORG_PREVIEW_SERVER")
+                self.assertTrue(server)
+                with patch.object(card_finder.subprocess, "run", side_effect=recorded_run):
+                    self.assertEqual(card_finder._org_preview_text(path, 72), batch)
+        self.assertEqual(calls, ["emacsclient"])
+        self.assertNotIn("C_ORG_PREVIEW_SERVER", os.environ)
+        probe = original_run(["emacsclient", "-s", server, "--eval", "t"],
+                             capture_output=True, text=True, timeout=3)
+        self.assertNotEqual(probe.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

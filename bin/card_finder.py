@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+from contextlib import contextmanager
 from datetime import datetime
 import hashlib
 import json
@@ -10,9 +13,11 @@ from pathlib import Path
 import re
 import shlex
 import shutil
+import secrets
 import subprocess
 import sys
 import tempfile
+import time
 
 from cards import PROP_RE, card, cards, lane_names, links, normalize_card_id, sequence
 
@@ -343,6 +348,67 @@ def _asg_live(root: Path, task_id: str) -> bool:
     return False
 
 
+@contextmanager
+def _preview_daemon():
+    """Keep one private Emacs daemon alive for this finder session."""
+    previous = os.environ.pop("C_ORG_PREVIEW_SERVER", None)
+    emacs = shutil.which(os.environ.get("C_EMACS_BIN", "emacs"))
+    client = shutil.which(os.environ.get("C_EMACSCLIENT_BIN", "emacsclient"))
+    script = Path(os.environ.get(
+        "C_ORG_PREVIEW_EL", Path(__file__).resolve().parent.parent / "emacs" / "org-preview.el"))
+    server = f"c-preview-{os.getpid()}-{secrets.token_hex(8)}"
+    process = None
+    try:
+        if emacs and client and script.is_file():
+            try:
+                process = subprocess.Popen([emacs, "-Q", f"--fg-daemon={server}",
+                                           "-l", str(script)],
+                                           stdin=subprocess.DEVNULL,
+                                           stdout=subprocess.DEVNULL,
+                                           stderr=subprocess.DEVNULL)
+                deadline = time.monotonic() + 3
+                while process.poll() is None and time.monotonic() < deadline:
+                    try:
+                        probe = subprocess.run([client, "-s", server, "--eval", "t"],
+                                               stdout=subprocess.DEVNULL,
+                                               stderr=subprocess.DEVNULL, timeout=1)
+                        if probe.returncode == 0:
+                            os.environ["C_ORG_PREVIEW_SERVER"] = server
+                            break
+                    except (OSError, subprocess.TimeoutExpired):
+                        pass
+                    time.sleep(0.05)
+            except OSError:
+                pass
+        yield
+    finally:
+        if process is not None and process.poll() is None:
+            try:
+                subprocess.run([client, "-s", server, "--eval", "(kill-emacs)"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               timeout=2, check=False)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                try:
+                    process.terminate()
+                except ProcessLookupError:
+                    pass
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    try:
+                        process.kill()
+                    except ProcessLookupError:
+                        pass
+                    process.wait()
+        os.environ.pop("C_ORG_PREVIEW_SERVER", None)
+        if previous is not None:
+            os.environ["C_ORG_PREVIEW_SERVER"] = previous
+
+
 def browse(root: Path, lane_filter: str | None = None,
            state_filter: str = "all", query: str = "") -> None:
     """Browse this project's cards; open related views only on demand."""
@@ -357,30 +423,31 @@ def browse(root: Path, lane_filter: str | None = None,
     if not rows:
         print("No cards in this scope", file=sys.stderr)
         return
-    while True:
-        picked = _pick(rows, "cards> ",
-                       "ENTER card path · Ctrl-S sessions · Alt-G commits · Alt-F files · Alt-A asg · Ctrl-G exit · Alt-/ full preview",
-                       _preview_command(root, "preview-card"), query,
-                       keys="ctrl-s,alt-g,alt-f,alt-a,alt-enter")
-        if picked is None:
-            return
-        query, key, task_id = picked
-        task_id = normalize_card_id(task_id)
-        if key == "alt-a":
-            if _asg_live(root, task_id):
+    with _preview_daemon():
+        while True:
+            picked = _pick(rows, "cards> ",
+                           "ENTER card path · Ctrl-S sessions · Alt-G commits · Alt-F files · Alt-A asg · Ctrl-G exit · Alt-/ full preview",
+                           _preview_command(root, "preview-card"), query,
+                           keys="ctrl-s,alt-g,alt-f,alt-a,alt-enter")
+            if picked is None:
                 return
-            continue
-        if key in ("ctrl-s", "alt-g", "alt-f"):
-            kind = {"ctrl-s": "sessions", "alt-g": "commits", "alt-f": "files"}[key]
-            if _pick_related(root, task_id, kind):
+            query, key, task_id = picked
+            task_id = normalize_card_id(task_id)
+            if key == "alt-a":
+                if _asg_live(root, task_id):
+                    return
+                continue
+            if key in ("ctrl-s", "alt-g", "alt-f"):
+                kind = {"ctrl-s": "sessions", "alt-g": "commits", "alt-f": "files"}[key]
+                if _pick_related(root, task_id, kind):
+                    return
+                continue
+            path = root / "notes" / task_id / "index.org"
+            if key == "alt-enter":
+                _editor(path)
                 return
-            continue
-        path = root / "notes" / task_id / "index.org"
-        if key == "alt-enter":
-            _editor(path)
+            print(path)
             return
-        print(path)
-        return
 
 
 def _org_preview_width() -> int:
@@ -389,6 +456,25 @@ def _org_preview_width() -> int:
     except ValueError:
         columns = 80
     return max(40, min(120, columns - 4))
+
+
+def _org_preview_from_daemon(path: Path, width: int) -> str | None:
+    server = os.environ.get("C_ORG_PREVIEW_SERVER")
+    client = shutil.which(os.environ.get("C_EMACSCLIENT_BIN", "emacsclient"))
+    if not server or not client:
+        return None
+    encoded = base64.b64encode(str(path).encode("utf-8")).decode("ascii")
+    expression = f'(c/org-preview-encoded "{encoded}" {width})'
+    try:
+        run = subprocess.run([client, "-s", server, "--eval", expression],
+                             text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             timeout=5)
+        if run.returncode == 0:
+            return base64.b64decode(json.loads(run.stdout), validate=True).decode("utf-8")
+    except (OSError, ValueError, TypeError, UnicodeError, binascii.Error,
+            subprocess.TimeoutExpired):
+        pass
+    return None
 
 
 def _org_preview_text(path: Path, width: int) -> str:
@@ -411,29 +497,32 @@ def _org_preview_text(path: Path, width: int) -> str:
             return cached["text"]
     except (OSError, ValueError, TypeError):
         pass
-    env = os.environ.copy()
-    env.update(C_ORG_FILE=str(path), C_ORG_WIDTH=str(width))
-    try:
-        run = subprocess.run([emacs, "-Q", "--batch", "-l", str(script),
-                              "--eval", "(c/org-preview-cli)"], env=env, text=True,
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
-    except subprocess.TimeoutExpired as exc:
-        raise ValueError("Org export timed out") from exc
-    if run.returncode:
-        raise ValueError(run.stderr.strip().splitlines()[-1] if run.stderr.strip() else "Org export failed")
-    if not run.stdout.strip():
+    rendered = _org_preview_from_daemon(path, width)
+    if rendered is None:
+        env = os.environ.copy()
+        env.update(C_ORG_FILE=str(path), C_ORG_WIDTH=str(width))
+        try:
+            run = subprocess.run([emacs, "-Q", "--batch", "-l", str(script),
+                                  "--eval", "(c/org-preview-cli)"], env=env, text=True,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=10)
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError("Org export timed out") from exc
+        if run.returncode:
+            raise ValueError(run.stderr.strip().splitlines()[-1] if run.stderr.strip() else "Org export failed")
+        rendered = run.stdout
+    if not rendered.strip():
         raise ValueError("Org export was empty")
     try:
         cache_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=cache_dir,
                                          prefix=".preview-", delete=False) as temp:
-            json.dump({"fingerprint": fingerprint, "text": run.stdout}, temp)
+            json.dump({"fingerprint": fingerprint, "text": rendered}, temp)
             temp_path = Path(temp.name)
         os.replace(temp_path, cache_path)
     except OSError:
         if "temp_path" in locals():
             temp_path.unlink(missing_ok=True)
-    return run.stdout
+    return rendered
 
 
 def _color_org_ascii(rendered: str) -> list[str]:

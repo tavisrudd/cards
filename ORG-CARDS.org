@@ -75,10 +75,13 @@ preview below the list. The package supplies =bat= for colored file previews
 and isolates its syntax cache from the user's =bat= installation. When
 =FORGIT_SHOW_PAGER=delta-preview= is configured, commit previews use the same
 pager and full diff as forgit; =Alt-Enter= opens =git-forgit show= when present.
-Card previews use batch Emacs Org export to hide drawers and =* meta=, retain
+Card previews use Emacs Org export to hide drawers and =* meta=, retain
 TODO/checklist structure, and render ANSI headings and links. A private local
 cache under =${XDG_CACHE_HOME:-~/.cache}/c/org-preview/= avoids repeating the
 export until the card, renderer, Emacs executable, or preview width changes.
+While =c find= is open, it starts a private Emacs daemon and uses =emacsclient=
+for uncached card previews. The daemon stops when the finder exits. If the
+daemon is unavailable, previews fall back to the batch export.
 
 =c related C123 sessions|commits|files --json= offers the same relations to
 scripts. Commit results include messages containing the exact C ID and
