@@ -20,11 +20,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1790485105,
-        "narHash": "sha256-92IubfG/wkXTfypcGf7XMmjWbhWUW3QX0sRJW3fgxiI=",
+        "lastModified": 1790485648,
+        "narHash": "sha256-GLz7sQpjTUYen78sb/UMuWbK1ajrAH3dIAEJIJ4unak=",
         "ref": "refs/heads/main",
-        "rev": "dc8f63e8701c0a397a2f7a67cd8a003eff3c4319",
-        "revCount": 77,
+        "rev": "e77a7926932ca721a5658c1fbd5c042d29a68f7e",
+        "revCount": 78,
         "type": "git",
         "url": "file:///home/tavis/src/org-view"
       },
