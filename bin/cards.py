@@ -264,11 +264,28 @@ def remove_from_sequence(lane: Path, task_id: str) -> None:
         path.write_text("".join(kept))
 
 
+def card_link_target(lane: Path, task_id: str) -> str:
+    """Link target for a card: file-rev pinned to HEAD, or file: outside Git."""
+    card = lane.parent / task_id / "index.org"
+    try:
+        sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=lane,
+                             text=True, capture_output=True, check=True).stdout.strip()
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=lane,
+                             text=True, capture_output=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return f"file:../{task_id}/index.org"
+    rel = card.resolve().relative_to(Path(top).resolve()).as_posix()
+    return f"file-rev:{sha}:{rel}"
+
+
 def append_archive(lane: Path, task_id: str, note: str) -> None:
     path = lane / "archive-log.org"
     text = path.read_text()
-    line = f"- [{datetime.now().strftime('%Y-%m-%d %a %H:%M')}] [[file:../{task_id}/index.org][{task_id}]] — {note}\n"
-    if re.search(rf"^\s*- \[[^\n]+\] \[\[file:../{re.escape(task_id)}/index\.org\]", text, re.M):
+    line = (f"- [{datetime.now().strftime('%Y-%m-%d %a %H:%M')}] "
+            f"[[{card_link_target(lane, task_id)}][{task_id}]] — {note}\n")
+    card = re.escape(task_id)
+    if re.search(rf"^\s*- \[[^\n]+\] \[\[(?:file:\.\./{card}|file-rev:[0-9a-f]+:[^\]\n]*/{card})/index\.org\]",
+                 text, re.M):
         return
     start, end = meta_span(text)
     if start == 0:

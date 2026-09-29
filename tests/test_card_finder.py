@@ -38,9 +38,11 @@ class FinderTests(unittest.TestCase):
         (card / "index.org").write_text(
             "* TODO C12 — scoped lookup\n:PROPERTIES:\n:ID: org:card\n:ADDED: [2026-09-25 Fri]\n:END:\n"
             "[[file:../../src/linked.py][linked]]\n[[file:../../../outside.txt][outside]]\n"
+            "[[file-rev:abc1234:src/revlinked.py::12][revlinked]]\n"
             "* meta\n:PROPERTIES:\n:CARD_ID: C12\n:LANE: lane\n:ID: org:meta\n:ADDED: [2026-09-25 Fri]\n:END:\n")
         (self.root / "src" / "shared.py").write_text("shared\n")
         (self.root / "src" / "linked.py").write_text("linked\n")
+        (self.root / "src" / "revlinked.py").write_text("revlinked\n")
         (Path(self.temp.name) / "outside.txt").write_text("outside\n")
         self.git("init", "-q")
         self.git("add", "AGENTS.md", "notes", "src")
@@ -73,6 +75,7 @@ class FinderTests(unittest.TestCase):
         files = {row["path"]: row["source"] for row in card_finder.related_files(self.root, "C12", commits)}
         self.assertEqual(files["notes/C12/index.org"], "card")
         self.assertEqual(files["src/linked.py"], "card-link")
+        self.assertEqual(files["src/revlinked.py"], "card-link")
         self.assertEqual(files["src/target.py"], "commit")
         self.assertNotIn("src/shared.py", files)
         self.assertNotIn("outside.txt", files)
@@ -138,10 +141,21 @@ class FinderTests(unittest.TestCase):
                            "* Archive\nExisting body.\n")
         cards.append_archive(lane, "C12", "done")
         content = archive.read_text()
-        self.assertLess(content.index("* Archive"), content.index("[[file:../C12/index.org][C12]]"))
-        self.assertEqual(content.count("[[file:../C12/index.org][C12]]"), 1)
+        sha = self.git("rev-parse", "--short", "HEAD").strip()
+        link = f"[[file-rev:{sha}:notes/C12/index.org][C12]]"
+        self.assertLess(content.index("* Archive"), content.index(link))
+        self.assertEqual(content.count(link), 1)
         cards.append_archive(lane, "C12", "done")
         self.assertEqual(archive.read_text(), content)
+
+    def test_archive_recognises_older_file_links(self):
+        lane = self.root / "notes" / "lane"
+        archive = lane / "archive-log.org"
+        archive.write_text("* Archive\n- [2026-09-25 Fri 10:00] [[file:../C12/index.org][C12]] — done\n"
+                           "* meta\n:PROPERTIES:\n:KIND: archive\n:END:\n")
+        before = archive.read_text()
+        cards.append_archive(lane, "C12", "again")
+        self.assertEqual(archive.read_text(), before)
 
     def test_native_preview_command_uses_rust_for_cards_and_org_files(self):
         binary = Path(self.temp.name) / "c-org-preview"

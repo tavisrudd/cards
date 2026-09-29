@@ -73,8 +73,19 @@ def related_files(root: Path, task_id: str,
                 result[rel] = {"path": rel, "source": "card", "via": ""}
         index = folder / "index.org"
         if index.is_file():
-            for target in re.findall(r"\[\[file:([^]\n]+)", index.read_text()):
-                linked = (folder / target.split("::", 1)[0]).resolve()
+            text = index.read_text()
+            targets = [folder / target.split("::", 1)[0]
+                       for target in re.findall(r"\[\[file:([^]\n]+)", text)]
+            # file-rev:SHA:PATH is repository-relative unless absolute or ~/.
+            try:
+                top = git(root, "rev-parse", "--show-toplevel").strip() or str(root)
+            except ValueError:
+                top = str(root)
+            for target in re.findall(r"\[\[file-rev:[0-9a-fA-F]+:([^]\n]+)", text):
+                path = Path(target.split("::", 1)[0]).expanduser()
+                targets.append(path if path.is_absolute() else Path(top) / path)
+            for target in targets:
+                linked = target.resolve()
                 if linked.is_file() and linked.is_relative_to(root.resolve()):
                     rel = linked.relative_to(root.resolve()).as_posix()
                     result.setdefault(rel, {"path": rel, "source": "card-link", "via": ""})
