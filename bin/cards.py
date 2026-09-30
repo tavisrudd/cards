@@ -489,9 +489,34 @@ def clock_many(root: Path, all_cards: dict, args: argparse.Namespace, context) -
                 edit_with_emacs(data, args.command, args)
             receipt = check(root, lane_name, lane, cards(root), links(lane))
             if args.verbose:
-                print(receipt)
+                print("* Check :: " + receipt)
     update_clock_window(root, context)
-    print(f"{compact_card_ids(task_ids)} {args.command}")
+    print(f"- {compact_card_ids(task_ids)} {args.command}")
+
+
+
+def status(root: Path, all_cards: dict, selected_lane: str | None = None) -> str:
+    """Compact Org lane overview; validation receipts belong to check."""
+    output = []
+    for name in ([selected_lane] if selected_lane else lane_names(root)):
+        _, lane = lane_from(root, name)
+        states = links(lane)
+        ranked = [task_id for task_id in sequence(lane) if states.get(task_id) == "next"]
+        unranked = sorted((task_id for task_id, state in states.items()
+                           if state == "next" and task_id not in ranked),
+                          key=lambda value: int(value[1:]))
+        pending = ranked + unranked
+        active = sum(state == "active" for state in states.values())
+        rows = [f"* {name} :: active:{active} next:{len(pending)} ranked:{len(ranked)}"]
+        for task_id in pending[:5]:
+            if task_id not in all_cards or all_cards[task_id]["lane"] != name:
+                raise ValueError(f"status link has no lane card: {task_id}")
+            data = all_cards[task_id]
+            rows.append(f"- [[id:{data['org_id']}][{task_id}]] {data['title']}")
+        if len(pending) > 5:
+            rows.append("- ...")
+        output.append("\n".join(rows))
+    return "\n\n".join(output)
 
 
 def main() -> None:
@@ -520,7 +545,7 @@ def main() -> None:
     listing = sub.add_parser("list", help="short card/state listing")
     listing.add_argument("--state", choices=("active", "next", "done", "all"), default="all")
     listing.add_argument("--limit", type=int, default=20)
-    sub.add_parser("status", help="state counts")
+    sub.add_parser("status", help="Org lane counts and the first five next cards")
     sub.add_parser("next", help="ranked shortlist and unranked open cards")
     finder = sub.add_parser("find", aliases=["f"], help="interactive card and related-record finder")
     finder.add_argument("query", nargs="*", help="initial fuzzy card query")
@@ -584,7 +609,7 @@ def main() -> None:
         for name in lane_names(root):
             lane = root / "notes" / name
             state = links(lane)
-            print(f"{name}\t{sum(s == 'active' for s in state.values())} active\t{sum(s == 'next' for s in state.values())} next")
+            print(f"* {name} :: active:{sum(s == 'active' for s in state.values())} next:{sum(s == 'next' for s in state.values())} ranked:{len(sequence(lane))}")
         return
     if args.command == "org":
         from card_finder import open_org_explorer
@@ -612,6 +637,9 @@ def main() -> None:
             print(work_packet(root, selected, args.chars, not args.no_links))
         return
     all_cards = cards(root)
+    if args.command == "status":
+        print(status(root, all_cards, args.lane))
+        return
     if args.command in ("clock-in", "clock-out"):
         clock_many(root, all_cards, args, context)
         return
@@ -633,13 +661,14 @@ def main() -> None:
         if args.json:
             print(json.dumps(rows, ensure_ascii=False, indent=2))
         else:
+            print(f"* {task_id} :: {args.kind}:{len(rows)}")
             for row in rows:
                 if args.kind == "sessions":
-                    print(f"{row['locator']}\t{row['date']}\t{row['project']}\t{row['summary']}")
+                    print(f"- {row['locator']} | {row['date']} | {row['project']} | {row['summary']}")
                 elif args.kind == "commits":
-                    print(f"{row['sha'][:10]}\t{row['date']}\t{row['source']}\t{row['subject']}")
+                    print(f"- {row['sha'][:10]} | {row['date']} | {row['source']} | {row['subject']}")
                 else:
-                    print(f"{row['path']}\t{row['source']}\t{row['via']}")
+                    print(f"- [[file:{row['path']}]] | {row['source']} | {row['via']}")
         return
     if args.command in ("show", "path", "route", "set", "clock-in", "clock-out") and not args.lane:
         task_id = normalize_card_id(args.card_id)
@@ -651,19 +680,16 @@ def main() -> None:
     states = links(lane)
     if args.command == "allocate":
         result = allocate(root, lane_name, args.count, args.purpose)
-        print(f"RESERVED C{result['first']}" + (f"-C{result['last']}" if args.count > 1 else "") + " (ledger committed)")
+        print(f"- RESERVED C{result['first']}" + (f"-C{result['last']}" if args.count > 1 else "") + " (ledger committed)")
         return
     if args.command == "new":
         result = allocate(root, lane_name, 1, args.purpose or args.title)
         task_id = f"C{result['first']}"
         path = create_card(root, lane_name, task_id, args.title, args.origin, args.agent, args.session_id)
-        print(f"{task_id} created")
+        print(f"- {task_id} created")
         return
     if args.command == "check":
-        print(check(root, lane_name, lane, all_cards, states))
-        return
-    if args.command == "status":
-        print(check(root, lane_name, lane, all_cards, states))
+        print("* Check :: " + check(root, lane_name, lane, all_cards, states))
         return
     if args.command in ("show", "path", "route", "set", "clock-in", "clock-out"):
         task_id = normalize_card_id(args.card_id)
@@ -676,7 +702,7 @@ def main() -> None:
             print(data["path"])
             return
         if args.command == "route":
-            print(f"{task_id}\t{lane_name}\t{states.get(task_id, 'done' if data['todo'] == 'DONE' else 'unlinked')}")
+            print(f"* {task_id} | {lane_name} | {states.get(task_id, 'done' if data['todo'] == 'DONE' else 'unlinked')}")
             return
         if args.command in ("set", "clock-in", "clock-out"):
             if args.note and ("\n" in args.note or "\r" in args.note):
@@ -697,27 +723,32 @@ def main() -> None:
                         remove_from_sequence(lane, task_id)
                     if args.state == "done":
                         append_archive(lane, task_id, args.note)
-                    print(f"{task_id} → {args.state}")
+                    print(f"- {task_id} → {args.state}")
                 else:
                     if data["todo"] == "DONE":
                         raise SystemExit("cannot clock a completed card")
                     edit_with_emacs(data, args.command, args)
-                    print(f"{task_id} {args.command}")
+                    print(f"- {task_id} {args.command}")
                 receipt = check(root, lane_name, lane, cards(root), links(lane))
                 if args.verbose:
-                    print(receipt)
+                    print("* Check :: " + receipt)
             return
         state = states.get(task_id, "done" if data["todo"] == "DONE" else "unlinked")
         print(json.dumps({**data, "state": state}, ensure_ascii=False, indent=2))
         return
     if args.command == "next":
         ranked = sequence(lane)
+        print(f"* {lane_name} :: ranked:{len(ranked)}")
         for rank, task_id in enumerate(ranked, 1):
-            print(f"{rank}. {task_id}\t{all_cards[task_id]['title']}")
+            data = all_cards[task_id]
+            print(f"{rank}. [[id:{data['org_id']}][{task_id}]] {data['title']}")
         unranked = sorted((task_id for task_id, state in states.items() if state == "next" and task_id not in ranked), key=lambda x: int(x[1:]))
-        print(f"unranked next: {len(unranked)}")
+        print(f"** Unranked :: next:{len(unranked)}")
         for task_id in unranked[:20]:
-            print(f"  {task_id}\t{all_cards[task_id]['title']}")
+            data = all_cards[task_id]
+            print(f"- [[id:{data['org_id']}][{task_id}]] {data['title']}")
+        if len(unranked) > 20:
+            print("** omitted\n- More unranked cards; c list --state next")
         return
     selected = []
     for task_id, data in all_cards.items():
@@ -727,10 +758,11 @@ def main() -> None:
         if args.state in ("all", state):
             selected.append((state, int(task_id[1:]), task_id, data["title"]))
     order = {"active": 0, "next": 1, "done": 2, "unlinked": 3}
+    print(f"* {lane_name} :: cards:{len(selected)}")
     for state, _, task_id, title in sorted(selected, key=lambda x: (order[x[0]], x[1]))[: args.limit]:
-        print(f"{state.upper():6} {task_id:6} {title}")
+        print(f"- [[id:{all_cards[task_id]['org_id']}][{task_id}]] {state} | {title}")
     if len(selected) > args.limit:
-        print(f"… {len(selected) - args.limit} more; use --limit to show more")
+        print(f"** omitted\n- {len(selected) - args.limit} cards; increase --limit")
 
 
 if __name__ == "__main__":

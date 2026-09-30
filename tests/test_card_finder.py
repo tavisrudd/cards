@@ -269,7 +269,7 @@ class FinderTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as output:
             cards.clock_many(self.root, cards.cards(self.root), args, ctx)
             cards.clock_many(self.root, cards.cards(self.root), args, ctx)
-        self.assertEqual(output.getvalue(), "C13-14 clock-in\nC13-14 clock-in\n")
+        self.assertEqual(output.getvalue(), "- C13-14 clock-in\n- C13-14 clock-in\n")
         path = self.root / "notes/C13/index.org"
         text = path.read_text()
         self.assertEqual(text.count("Clock-in"), 1)
@@ -283,6 +283,30 @@ class FinderTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             cards.clock_many(self.root, cards.cards(self.root), args, ctx)
         self.assertNotIn("CLOCK_SESSION_ID", path.read_text())
+
+    def test_status_is_org_ranked_first_and_bounded(self):
+        for number in range(13, 20):
+            cards.create_card(self.root, "lane", f"C{number}", f"Task {number}",
+                              "origin", "test", "observed")
+        lane = self.root / "notes/lane"
+        (lane / "sequence.org").write_text("* Sequence\n- C19\n- C17\n")
+        data = cards.cards(self.root)
+        result = cards.status(self.root, data)
+        rows = result.splitlines()
+        self.assertEqual(rows[0], "* lane :: active:0 next:7 ranked:2")
+        self.assertEqual(len(rows), 7)
+        self.assertIn("][C19]]", rows[1])
+        self.assertIn("][C17]]", rows[2])
+        self.assertIn("][C13]]", rows[3])
+        self.assertEqual(rows[-1], "- ...")
+        self.assertNotIn("PASS", result)
+        second = self.root / "notes/other"
+        (second / "active").mkdir(parents=True)
+        (second / "next").mkdir()
+        (second / "index.org").write_text("* Other\n")
+        (second / "sequence.org").write_text("* Sequence\n")
+        self.assertIn("* other :: active:0 next:0 ranked:0", cards.status(self.root, data))
+        self.assertNotIn("* other", cards.status(self.root, data, "lane"))
 
     def test_missing_asg_is_empty(self):
         with patch.object(card_finder.shutil, "which", return_value=None):

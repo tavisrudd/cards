@@ -204,6 +204,7 @@ Next task body.
         (project/'notes/lane/active').mkdir(parents=True)
         (project/'notes/lane/next').mkdir()
         (project/'notes/lane/index.org').write_text('* Lane\n')
+        (project/'notes/lane/sequence.org').write_text('* Sequence\n')
         (project/'AGENTS.md').write_text('Guide\n')
         for card in ('C1','C2'):
             cards.create_card(project,'lane',card,'Packet CLI','origin','test','test-session')
@@ -215,3 +216,13 @@ Next task body.
         run=subprocess.run([sys.executable,str(cli),'--root',str(project),'C1','--json'],text=True,capture_output=True)
         self.assertEqual(run.returncode,0,run.stderr)
         self.assertIn('"org_id"',run.stdout)
+        for command in (['status'], ['lanes'], ['next'], ['list', '--limit', '1'], ['route', 'C1']):
+            with self.subTest(command=command):
+                run=subprocess.run([sys.executable,str(cli),'--root',str(project),*command],
+                                   text=True,capture_output=True)
+                self.assertEqual(run.returncode,0,run.stderr)
+                self.assertTrue(run.stdout.startswith('* '), run.stdout)
+                self.assertNotIn('PASS',run.stdout)
+        run=subprocess.run([sys.executable,str(cli),'--root',str(project),'path','C1'],
+                           text=True,capture_output=True,check=True)
+        self.assertEqual(run.stdout.strip(),str(project/'notes/C1/index.org'))

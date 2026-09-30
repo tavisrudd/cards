@@ -110,6 +110,15 @@ without a source-file argument. Several links share a budget (default 6000);
 in an editor or browser. =c route C123= and
 =c path C123= resolve a card without guessing its lane. =c lanes=,
 =c next=, =c list=, and =c check= support bounded lane queries.
+=c status= shows every lane as =* lane :: active:n next:n ranked:n=,
+followed by an Org list of up to five next cards (ranked first, then unranked
+by C ID), with =- ...= when more remain. =--lane= restricts this overview.
+Only =c check= emits a =PASS= validation receipt (under =* Check ::=).
+Human-facing =lanes=, =next=, =list=, =route= and =related= outputs use Org
+headings and lists; card references are ID links. Mutation receipts are one
+Org list item. =path= and =agent= remain plain values, and explicit =--json=
+outputs and the Claude hook retain JSON. Finder and explorer commands are
+interactive.
 Pass =--lane NAME= for lane-wide commands when several lanes exist.
 
 =c allocate --purpose TEXT= calls the repository's atomic allocator and
