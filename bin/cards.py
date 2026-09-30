@@ -512,7 +512,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None) -> str
             if task_id not in all_cards or all_cards[task_id]["lane"] != name:
                 raise ValueError(f"status link has no lane card: {task_id}")
             data = all_cards[task_id]
-            rows.append(f"- [[id:{data['org_id']}][{task_id}]] {data['title']}")
+            rows.append(f"- {task_id} {data['title']}")
         if len(pending) > 5:
             rows.append("- ...")
         output.append("\n".join(rows))
@@ -741,12 +741,12 @@ def main() -> None:
         print(f"* {lane_name} :: ranked:{len(ranked)}")
         for rank, task_id in enumerate(ranked, 1):
             data = all_cards[task_id]
-            print(f"{rank}. [[id:{data['org_id']}][{task_id}]] {data['title']}")
+            print(f"{rank}. {task_id} {data['title']}")
         unranked = sorted((task_id for task_id, state in states.items() if state == "next" and task_id not in ranked), key=lambda x: int(x[1:]))
         print(f"** Unranked :: next:{len(unranked)}")
         for task_id in unranked[:20]:
             data = all_cards[task_id]
-            print(f"- [[id:{data['org_id']}][{task_id}]] {data['title']}")
+            print(f"- {task_id} {data['title']}")
         if len(unranked) > 20:
             print("** omitted\n- More unranked cards; c list --state next")
         return
@@ -760,7 +760,7 @@ def main() -> None:
     order = {"active": 0, "next": 1, "done": 2, "unlinked": 3}
     print(f"* {lane_name} :: cards:{len(selected)}")
     for state, _, task_id, title in sorted(selected, key=lambda x: (order[x[0]], x[1]))[: args.limit]:
-        print(f"- [[id:{all_cards[task_id]['org_id']}][{task_id}]] {state} | {title}")
+        print(f"- {task_id} {state} | {title}")
     if len(selected) > args.limit:
         print(f"** omitted\n- {len(selected) - args.limit} cards; increase --limit")
 

@@ -295,9 +295,9 @@ class FinderTests(unittest.TestCase):
         rows = result.splitlines()
         self.assertEqual(rows[0], "* lane :: active:0 next:7 ranked:2")
         self.assertEqual(len(rows), 7)
-        self.assertIn("][C19]]", rows[1])
-        self.assertIn("][C17]]", rows[2])
-        self.assertIn("][C13]]", rows[3])
+        self.assertEqual(rows[1], "- C19 Task 19")
+        self.assertEqual(rows[2], "- C17 Task 17")
+        self.assertEqual(rows[3], "- C13 Task 13")
         self.assertEqual(rows[-1], "- ...")
         self.assertNotIn("PASS", result)
         second = self.root / "notes/other"
