@@ -89,7 +89,8 @@ and =notes/=. Pass =--root PATH= to select one explicitly. Interactive =c=
 opens the finder; with no terminal it gives lane status. =c C123= or =c 123=
 prints a bounded working packet: scope and gate, Context, the current
 STARTED task (otherwise the first open task), nested notes, and an outline of
-other open tasks. Bookkeeping drawers and completed-task bodies are omitted.
+other open tasks. Bookkeeping drawers, metadata subtrees (=* COMMENT meta=) and completed-task
+bodies are omitted. Metadata headings are also excluded from peek outlines.
 =c C123 C124= batches cards under one shared =--chars= budget (default 12000).
 =c brief C123= is an alias; =--json= retains the metadata output and
 =--no-links= disables automatic one-level local Org reference expansion.

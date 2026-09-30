@@ -200,17 +200,25 @@ class Packet:
         raise ValueError('reference is not a local Org ID or file link')
 
     def excerpt(self, path, section):
+        if section.title in ('meta', 'COMMENT meta'):
+            return '[Metadata subtree omitted.]'
         rows = self.cache[(path, section.revision)] if section.revision else self.read(path)
         index = rows.index(section)
         body = '\n'.join(section.body)
         children = []
+        metadata_level = None
         for child in rows[index + 1:]:
             if section.level and child.level <= section.level:
                 break
+            if metadata_level is not None and child.level > metadata_level:
+                continue
+            metadata_level = child.level if child.title in ('meta', 'COMMENT meta') else None
+            if metadata_level is not None:
+                continue
             children.append(heading(path, child, self.root))
         output = heading(path, section, self.root) + '\n\n' + (render(body) if body.strip() else '')
         if children:
-            output += '\n\nChild outline (bodies omitted):\n' + '\n'.join(children)
+            output += '\n\nTree:\n' + '\n'.join(children)
         return output.strip()
 
     def card(self, data: dict, limit: int) -> str:
@@ -246,7 +254,7 @@ class Packet:
             chunks.append(heading(path, section, self.root) + '\n\n' + (render(body) if body.strip() else ''))
         others = [s for s in tasks if s not in selected]
         if others:
-            chunks.append('Other open tasks (bodies omitted):\n' + '\n'.join(
+            chunks.append('Open tasks:\n' + '\n'.join(
                 heading(path, s, self.root) for s in others))
         completed = sum(s.state in ('DONE', 'CANCELLED') for s in rows)
         if completed:

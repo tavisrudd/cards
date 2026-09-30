@@ -108,13 +108,24 @@ Next task body.
         self.assertNotIn('Working copy', result)
         self.assertIn('@' + revision, cp.file_header(path, self.root, section.revision))
 
+    def test_metadata_subtrees_hidden_from_peek_outline(self):
+        self.target.write_text('* COMMENT meta\nPrivate bookkeeping.\n** Internal\nHidden body.\n* Visible\nPublic body.\n')
+        packet = cp.Packet(self.root, 12000, True)
+        path, section = packet.resolve('file:../../report.org', self.path)
+        result = packet.excerpt(path, section)
+        self.assertIn('* Visible', result)
+        self.assertNotIn('COMMENT meta', result)
+        self.assertNotIn('Internal', result)
+        metadata = packet.read(path)[1]
+        self.assertEqual(packet.excerpt(path, metadata), '[Metadata subtree omitted.]')
+
     def test_current_task_context_and_linked_finding(self):
         result=cp.work_packet(self.root,[self.data])
         for content in ['Current task body','Keep nested decisions','acceptance criteria','Fix this important defect','id:current','id:finding','https://example.com']:
             self.assertIn(content,result)
         for hidden in ['secret','Old evidence','Secret old','First task body','Next task body','Stale child','Unrelated evidence',':PROPERTIES:']:
             self.assertNotIn(hidden,result)
-        self.assertIn('Other open tasks',result)
+        self.assertIn('Open tasks:',result)
         self.assertIn('completed task sections omitted',result)
 
     def test_batch_deduplicates_target_and_bounds_total(self):
