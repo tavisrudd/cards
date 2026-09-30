@@ -77,9 +77,9 @@ Next task body.
 
     def test_heading_locators_preserve_depth(self):
         result = cp.work_packet(self.root, [self.data])
-        self.assertIn('* STARTED Current task [L:20 id:current]', result)
-        self.assertIn('** Notes [L:28]', result)
-        self.assertIn('** TODO Finding [L:2 id:finding]', result)
+        self.assertIn('** STARTED Current task [L:20 id:current]', result)
+        self.assertIn('*** Notes [L:28]', result)
+        self.assertIn('*** TODO Finding [L:2 id:finding]', result)
         self.assertNotIn('F: C1', result)
 
     def test_return_to_card_emits_file_header(self):
@@ -118,6 +118,13 @@ Next task body.
         self.assertNotIn('Internal', result)
         metadata = packet.read(path)[1]
         self.assertEqual(packet.excerpt(path, metadata), '[Metadata subtree omitted.]')
+
+    def test_budget_closes_literal_block(self):
+        text = '* Task\n#+begin_src sh\n' + 'echo long line\n' * 100 + '#+end_src\n'
+        result = cp.bounded(text, 500, 'expand')
+        self.assertLessEqual(len(result), 500)
+        self.assertEqual(result.count('#+begin_src'), result.count('#+end_src'))
+        self.assertIn('Omitted remaining context', result)
 
     def test_current_task_context_and_linked_finding(self):
         result=cp.work_packet(self.root,[self.data])
@@ -166,17 +173,18 @@ Next task body.
         self.assertEqual([s.title for s in rows],['','Task','Next'])
         self.assertIn(':LOGBOOK:',rows[1].body)
 
-    def test_render_preserves_first_body_line_indentation(self):
+    def test_org_body_keeps_markup_blocks_and_indentation(self):
         self.renderer.stop()
-        def fake_run(command, **kwargs):
-            return subprocess.CompletedProcess(command, 0, command[1] + '\n\n  first\n  second\n', '')
-        with patch('card_finder._rust_preview_bin', return_value='ov'), \
-             patch.object(cp.subprocess, 'run', side_effect=fake_run):
-            self.assertEqual(cp.render('first\nsecond'), '  first\n  second')
+        text = '  first\n  second\n#+begin_src sh\necho hi\n#+end_src\n| a | b |'
+        self.assertEqual(cp.render(text), text)
 
-    def test_plain_renderer_has_no_scratch_header(self):
-        self.renderer.stop()
-        self.assertNotIn('c-packet-',cp.render('* Context\nUseful text.'))
+    def test_whole_file_tree_has_no_phantom_parent(self):
+        packet = cp.Packet(self.root, 12000, True)
+        path, section = packet.resolve('file:../../report.org', self.path)
+        result = packet.excerpt(path, section, 2)
+        self.assertIn('** Findings [L:1]', result)
+        self.assertIn('*** TODO Finding [L:2 id:finding]', result)
+        self.assertNotIn('[L:1]\n\n\n', result)
 
     def test_cli_batches_and_original_json(self):
         import cards

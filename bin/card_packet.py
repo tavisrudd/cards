@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import re
 import subprocess
-import tempfile
 
 LINK = re.compile(r'\[\[([^]\n]+)\](?:\[([^]\n]*)\])?\]')
 
@@ -79,28 +78,15 @@ def locator(path: Path, section: Section, root: Path) -> str:
     return f'L:{section.line}' + (f' id:{section.org_id}' if section.org_id else '')
 
 
-def heading(path: Path, section: Section, root: Path) -> str:
-    title = '*' * section.level + ' ' + section.title if section.title else ''
+def heading(path: Path, section: Section, root: Path, level: int | None = None) -> str:
+    depth = max(1, section.level) if level is None else level
+    title = '*' * depth + ' ' + section.title if section.title else ''
     return (title + ' ' if title else '') + '[' + locator(path, section, root) + ']'
 
 
 def render(text: str) -> str:
-    from card_finder import _rust_preview_bin
-    binary = _rust_preview_bin()
-    if not binary:
-        raise ValueError('native Org preview unavailable; install org-view')
-    with tempfile.TemporaryDirectory(prefix='c-packet-') as tmp:
-        path = Path(tmp) / 'context.org'
-        path.write_text(text)
-        run = subprocess.run([binary, str(path), '--plain', '--width', '100'],
-                             text=True, capture_output=True, timeout=5)
-    if run.returncode:
-        raise ValueError(run.stderr.strip() or 'Org context rendering failed')
-    output = run.stdout.splitlines()
-    # Static Org previews include a filename header; the packet has real locators.
-    if output and output[0].strip() == str(path):
-        output = output[1:]
-    return '\n'.join(output).strip('\n')
+    """Keep selected bodies as Org, so a viewer can render them exactly once."""
+    return text.strip('\n')
 
 
 def bounded(text: str, limit: int, hint: str) -> str:
@@ -108,10 +94,25 @@ def bounded(text: str, limit: int, hint: str) -> str:
         return text
     suffix = f'\n[Omitted remaining context; {hint}]'
     available = max(0, limit - len(suffix))
-    prefix = text[:available]
-    if '\n' in prefix:
-        prefix = prefix.rsplit('\n', 1)[0]
-    return prefix + suffix[:limit]
+    while True:
+        prefix = text[:available]
+        if '\n' in prefix:
+            prefix = prefix.rsplit('\n', 1)[0]
+        block = None
+        for line in prefix.splitlines():
+            if block:
+                if re.match(r'^\s*#\+end_' + re.escape(block) + r'\s*$', line, re.I):
+                    block = None
+            else:
+                begin = re.match(r'^\s*#\+begin_(\w+)\b', line, re.I)
+                if begin:
+                    block = begin[1]
+        closing = '\n#+end_' + block if block else ''
+        result = prefix + closing + suffix[:limit]
+        if len(result) <= limit:
+            return result
+        available = max(0, available - (len(result) - limit))
+
 
 
 class Packet:
@@ -199,7 +200,7 @@ class Packet:
             return path, matches[0]
         raise ValueError('reference is not a local Org ID or file link')
 
-    def excerpt(self, path, section):
+    def excerpt(self, path, section, level: int | None = None):
         if section.title in ('meta', 'COMMENT meta'):
             return '[Metadata subtree omitted.]'
         rows = self.cache[(path, section.revision)] if section.revision else self.read(path)
@@ -215,10 +216,12 @@ class Packet:
             metadata_level = child.level if child.title in ('meta', 'COMMENT meta') else None
             if metadata_level is not None:
                 continue
-            children.append(heading(path, child, self.root))
-        output = heading(path, section, self.root) + '\n\n' + (render(body) if body.strip() else '')
+            children.append(heading(path, child, self.root,
+                                    None if level is None else level + child.level - section.level - (1 if section.level == 0 else 0)))
+        output = (heading(path, section, self.root, level) + '\n\n' if section.title else '')
+        output += render(body) if body.strip() else ''
         if children:
-            output += '\n\nTree:\n' + '\n'.join(children)
+            output += ('\n\n' if output else '') + 'Tree:\n' + '\n'.join(children)
         return output.strip()
 
     def card(self, data: dict, limit: int) -> str:
@@ -248,14 +251,14 @@ class Packet:
                 hidden_level = child.level if child.state in ('DONE', 'CANCELLED') else None
                 if hidden_level is None:
                     selected.append(child)
-        chunks = [f"{data['id']} | {data.get('state', data['todo'])} | {data['title']}"]
+        chunks = [f"* {data['id']} | {data.get('state', data['todo'])} | {data['title']}"]
         for section in selected:
             body = '\n'.join(section.body)
-            chunks.append(heading(path, section, self.root) + '\n\n' + (render(body) if body.strip() else ''))
+            chunks.append(heading(path, section, self.root, section.level + 1) + '\n\n' + (render(body) if body.strip() else ''))
         others = [s for s in tasks if s not in selected]
         if others:
-            chunks.append('Open tasks:\n' + '\n'.join(
-                heading(path, s, self.root) for s in others))
+            chunks.append('** Open tasks:\n' + '\n'.join(
+                heading(path, s, self.root, 3) for s in others))
         completed = sum(s.state in ('DONE', 'CANCELLED') for s in rows)
         if completed:
             chunks.append(f'{completed} completed task sections omitted.')
@@ -266,7 +269,7 @@ class Packet:
                 if target not in [t for t, _ in references]:
                     references.append((target, label or target))
         if references:
-            chunks.append('References:\n' + '\n'.join(f'- {label}: {target}' for target, label in references))
+            chunks.append('** References:\n' + '\n'.join(f'- {label}: {target}' for target, label in references))
         main = bounded('\n\n'.join(chunks), limit if not self.expand or not references else limit * 2 // 3,
                        f'c {data["id"]} --chars {limit * 2}')
         expansions = []
@@ -287,13 +290,13 @@ class Packet:
                               if next_file != shown_file else '')
                     shown_file = next_file
                     expansions.append(header +
-                                      bounded(self.excerpt(linked_path, section), 2000, f'c peek {target!r} --chars 4000'))
+                                      bounded(self.excerpt(linked_path, section, 3), 2000, f'c peek {target!r} --chars 4000'))
                     expanded.append((key, expansions[-1]))
                 except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
                     expansions.append(f'{label} ({target}): not expanded: {exc}')
             if len(references) > 8:
                 expansions.append(f'{len(references)-8} references not expanded (link limit).')
-        output = bounded(main + ('\n\nLinked context:\n' + '\n\n'.join(expansions) if expansions else ''),
+        output = bounded(main + ('\n\n** Linked context:\n' + '\n\n'.join(expansions) if expansions else ''),
                          limit, f'c {data["id"]} --chars {limit * 2}')
         for key, text in expanded:
             if text in output:
@@ -305,7 +308,7 @@ def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool 
     if budget < 1000 or budget > 1000000:
         raise ValueError('--chars must be between 1000 and 1000000')
     packet = Packet(root, budget, expand)
-    separator = '\n\n---\n\n'
+    separator = '\n\n'
     per_card = (budget - len(separator) * (len(data) - 1)) // len(data)
     if per_card < 500:
         raise ValueError('too many cards for --chars budget; increase it')
@@ -334,4 +337,4 @@ def peek(root: Path, targets: list[str], source: Path, budget: int = 6000) -> st
         shown_file = next_file
         chunks.append(bounded(header + packet.excerpt(path, section),
                               per_target, f'c peek {target!r} --chars {budget * 2}'))
-    return '\n\n---\n\n'.join(chunks)
+    return '\n\n'.join(chunks)

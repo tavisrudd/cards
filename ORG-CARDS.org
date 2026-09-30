@@ -297,3 +297,8 @@ temporary compatibility symlinks where current links require them. Create
 Org cards from existing task records without treating an old queue snapshot
 as a new completion. Route sessions to the new card/lane entry only after
 card IDs, statuses, symlinks, and backlinks have been checked.
+
+Packets are Org documents: cards are top-level headings, their selected sections
+are nested beneath them, and bodies retain Org links, tables and block markers.
+Save output to a .org file to view it with ov. Whole-file trees do not add a
+heading level for the unnamed document root.
