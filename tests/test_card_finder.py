@@ -252,6 +252,38 @@ class FinderTests(unittest.TestCase):
         self.assertIn("Clock-out", meta)
         self.assertNotIn("* TODO C13", path.read_text())
 
+    def test_multi_clock_is_idempotent_and_rejects_other_session(self):
+        from agent_context import AgentContext
+        shutil.rmtree(self.root / "notes/C12")
+        for name in ("index.org", "sequence.org", "archive-log.org"):
+            (self.root / "notes/lane" / name).write_text(
+                f"* {name}\n:PROPERTIES:\n:ID: org:{name}\n:ADDED: [2026-09-30 Wed]\n:END:\n")
+        for task_id in ("C13", "C14"):
+            cards.create_card(self.root, "lane", task_id, "Clock batch",
+                              "origin", "opus-5.5-medium", "parent/agent:kid")
+        args = SimpleNamespace(card_id=["C13-C14"], lane=None, command="clock-in",
+                               session_id="parent/agent:kid", agent="opus-5.5-medium",
+                               note=None, turn_id=None, model="claude-opus-5-5",
+                               effort="medium", verbose=False)
+        ctx = AgentContext(args.session_id, args.agent)
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            cards.clock_many(self.root, cards.cards(self.root), args, ctx)
+            cards.clock_many(self.root, cards.cards(self.root), args, ctx)
+        self.assertEqual(output.getvalue(), "C13-14 clock-in\nC13-14 clock-in\n")
+        path = self.root / "notes/C13/index.org"
+        text = path.read_text()
+        self.assertEqual(text.count("Clock-in"), 1)
+        self.assertIn("opus-5.5-medium", text)
+        args.session_id = "parent"
+        with self.assertRaises(ValueError):
+            cards.clock_many(self.root, cards.cards(self.root), args, ctx)
+        self.assertEqual(path.read_text(), text)
+        args.session_id = "parent/agent:kid"
+        args.command = "clock-out"
+        with contextlib.redirect_stdout(io.StringIO()):
+            cards.clock_many(self.root, cards.cards(self.root), args, ctx)
+        self.assertNotIn("CLOCK_SESSION_ID", path.read_text())
+
     def test_missing_asg_is_empty(self):
         with patch.object(card_finder.shutil, "which", return_value=None):
             self.assertEqual(card_finder.related_sessions(self.root, "C12"), [])

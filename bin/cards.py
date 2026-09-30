@@ -298,8 +298,11 @@ def append_archive(lane: Path, task_id: str, note: str) -> None:
 
 
 def add_context_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--session-id", required=True, help="actual agent/session identifier")
-    parser.add_argument("--agent", required=True, help="agent or person performing the change")
+    parser.add_argument("--session-id", help="actual session identifier; defaults to caller environment")
+    parser.add_argument("--agent", help="signature override; defaults to the caller's model and effort")
+    parser.add_argument("--harness", choices=("claude-code", "codex"), help="caller harness; normally inferred")
+    parser.add_argument("--subagent-id", help="Claude subagent ID; normally supplied by the Bash hook")
+    parser.add_argument("--verbose", action="store_true", help="also print the lane validation receipt")
     parser.add_argument("--turn-id")
     parser.add_argument("--model")
     parser.add_argument("--effort")
@@ -383,6 +386,114 @@ Keep task notes under the relevant TODO heading. Add reports and pinned
     return path
 
 
+def expand_card_ids(values: list[str]) -> list[str]:
+    result = set()
+    for value in values:
+        match = re.fullmatch(r"[Cc]?(\d+)-[Cc]?(\d+)", value)
+        if match:
+            first, last = map(int, match.groups())
+            if last < first or last - first > 1000:
+                raise ValueError("card range must ascend and contain at most 1001 cards")
+            result.update(f"C{number}" for number in range(first, last + 1))
+        else:
+            result.add(normalize_card_id(value))
+    return sorted(result, key=lambda value: int(value[1:]))
+
+
+def compact_card_ids(task_ids: list[str]) -> str:
+    numbers = sorted({int(value[1:]) for value in task_ids})
+    runs = []
+    for number in numbers:
+        if runs and number == runs[-1][1] + 1:
+            runs[-1] = runs[-1][0], number
+        else:
+            runs.append((number, number))
+    return ",".join(f"C{first}" + (f"-{last}" if last != first else "")
+                    for first, last in runs)
+
+
+def clock_window_title(task_ids: list[str]) -> str | None:
+    title = compact_card_ids(task_ids)
+    if len(title) > 10:
+        title = f"C{min(int(value[1:]) for value in task_ids)}+{len(set(task_ids)) - 1}"
+    return title if len(title) <= 10 else None
+
+
+def update_clock_window(root: Path, context) -> None:
+    """Rename only the coordinator's eligible window; tmux is optional."""
+    pane = os.environ.get("TMUX_PANE")
+    if not context.coordinator or not pane or not os.environ.get("TMUX"):
+        return
+    def tmux(*args):
+        return subprocess.run(["tmux", *args], text=True, capture_output=True, timeout=2)
+    try:
+        shown = tmux("display-message", "-t", pane, "-p", "#{window_name}")
+        if shown.returncode:
+            return
+        name = shown.stdout.strip()
+        if name not in ("claude", "codex") and not re.fullmatch(
+                r"C\d+(?:-\d+|\+\d+)?(?:,C\d+(?:-\d+)?)*", name):
+            return
+        active = []
+        for path in (root / "notes").glob("C*/index.org"):
+            if meta_properties(path.read_text()).get("CLOCK_SESSION_ID") == context.session_id:
+                active.append(path.parent.name)
+        original = tmux("show-options", "-w", "-t", pane, "-v", "@c-clock-original-name")
+        saved = original.stdout.strip() if original.returncode == 0 else ""
+        if active:
+            title = clock_window_title(active)
+            if title is None:
+                return
+            if name in ("claude", "codex"):
+                tmux("set-option", "-w", "-t", pane, "@c-clock-original-name", name)
+            if title != name:
+                tmux("rename-window", "-t", pane, title)
+        elif saved in ("claude", "codex"):
+            tmux("rename-window", "-t", pane, saved)
+            tmux("set-option", "-wu", "-t", pane, "@c-clock-original-name")
+    except (OSError, subprocess.TimeoutExpired):
+        # A successful Org clock must not fail because tmux disappeared.
+        return
+
+
+def clock_many(root: Path, all_cards: dict, args: argparse.Namespace, context) -> None:
+    task_ids = expand_card_ids(args.card_id)
+    if args.note and ("\n" in args.note or "\r" in args.note):
+        raise ValueError("--note must be one line")
+    for task_id in task_ids:
+        if task_id not in all_cards:
+            raise ValueError(f"unknown card: {task_id}")
+        if args.lane and all_cards[task_id]["lane"] != args.lane:
+            raise ValueError(f"{task_id} belongs to {all_cards[task_id]['lane']}")
+        if all_cards[task_id]["todo"] == "DONE":
+            raise ValueError("cannot clock a completed card")
+        owner = meta_properties(Path(all_cards[task_id]["path"]).read_text()).get("CLOCK_SESSION_ID")
+        if owner and owner != args.session_id:
+            raise ValueError(f"{task_id} clock belongs to another session")
+    lanes = sorted({all_cards[task_id]["lane"] for task_id in task_ids})
+    for name in lanes:
+        lane_name, lane = lane_from(root, name)
+        with lane_lock(lane):
+            for task_id in task_ids:
+                if all_cards[task_id]["lane"] != name:
+                    continue
+                data = card(Path(all_cards[task_id]["path"]))
+                if data["todo"] == "DONE":
+                    raise ValueError("cannot clock a completed card")
+                owner = meta_properties(Path(data["path"]).read_text()).get("CLOCK_SESSION_ID")
+                if owner and owner != args.session_id:
+                    raise ValueError(f"{task_id} clock belongs to another session")
+                # Repeating the same clock command is harmless.
+                if (args.command == "clock-in") == bool(owner):
+                    continue
+                edit_with_emacs(data, args.command, args)
+            receipt = check(root, lane_name, lane, cards(root), links(lane))
+            if args.verbose:
+                print(receipt)
+    update_clock_window(root, context)
+    print(f"{compact_card_ids(task_ids)} {args.command}")
+
+
 def main() -> None:
     argv = sys.argv[1:]
     first = 0
@@ -401,6 +512,10 @@ def main() -> None:
     parser.add_argument("--root", type=Path, help="project root; defaults to the current project's root")
     parser.add_argument("--lane", help="lane alias; optional when there is one lane")
     sub = parser.add_subparsers(dest="command", required=True)
+    agent = sub.add_parser("agent", help="print the caller's resolved provenance, without changing cards")
+    add_context_options(agent)
+    agent.add_argument("--json", action="store_true", help="include model, effort and observation source")
+    sub.add_parser("claude-hook", help="PreToolUse Bash hook: propagate caller and subagent identity")
     sub.add_parser("lanes", help="list the project's lane aliases")
     listing = sub.add_parser("list", help="short card/state listing")
     listing.add_argument("--state", choices=("active", "next", "done", "all"), default="all")
@@ -437,9 +552,21 @@ def main() -> None:
     add_context_options(set_state)
     for action in ("clock-in", "clock-out"):
         clock = sub.add_parser(action, help=f"write a {action} drawer entry and context log")
-        clock.add_argument("card_id")
+        clock.add_argument("card_id", nargs="+", help="card IDs or inclusive ranges such as C12-C15")
         add_context_options(clock)
     args = parser.parse_args(argv)
+    if args.command == "claude-hook":
+        from agent_context import claude_hook
+        result = claude_hook(json.load(sys.stdin))
+        if result is not None:
+            print(json.dumps(result))
+        return
+    if args.command in ("agent", "new", "set", "clock-in", "clock-out"):
+        from agent_context import apply
+        context = apply(args)
+        if args.command == "agent":
+            print(json.dumps(context.json(), ensure_ascii=False, indent=2) if args.json else context.agent)
+            return
     root = root_from((args.root or Path.cwd()).resolve())
     if args.command == "lanes":
         for name in lane_names(root):
@@ -455,6 +582,9 @@ def main() -> None:
         open_org_explorer(root, target)
         return
     all_cards = cards(root)
+    if args.command in ("clock-in", "clock-out"):
+        clock_many(root, all_cards, args, context)
+        return
     if args.command in ("find", "f"):
         from card_finder import browse, FinderExit
         try:
@@ -497,7 +627,7 @@ def main() -> None:
         result = allocate(root, lane_name, 1, args.purpose or args.title)
         task_id = f"C{result['first']}"
         path = create_card(root, lane_name, task_id, args.title, args.origin, args.agent, args.session_id)
-        print(f"CREATED {task_id} {path} (complete the contract, then commit the card and link)")
+        print(f"{task_id} created")
         return
     if args.command == "check":
         print(check(root, lane_name, lane, all_cards, states))
@@ -543,7 +673,9 @@ def main() -> None:
                         raise SystemExit("cannot clock a completed card")
                     edit_with_emacs(data, args.command, args)
                     print(f"{task_id} {args.command}")
-                print(check(root, lane_name, lane, cards(root), links(lane)))
+                receipt = check(root, lane_name, lane, cards(root), links(lane))
+                if args.verbose:
+                    print(receipt)
             return
         state = states.get(task_id, "done" if data["todo"] == "DONE" else "unlinked")
         print(json.dumps({**data, "state": state}, ensure_ascii=False, indent=2))

@@ -15,6 +15,12 @@ Nix-profile `c` command is in [ORG-CARDS.org](ORG-CARDS.org). Its file layout
 supersedes the Markdown card and routing filename examples below for projects
 that adopt it.
 
+
+Card mutations infer caller provenance in Claude Code and Codex, including
+subagents. `c agent` prints the current signature. Clock commands accept multiple
+cards and ranges; coordinator tmux titles stay within 10 characters and preserve
+manual names. See [ORG-CARDS.org](ORG-CARDS.org) for the Claude Bash hook setup.
+
 ![Workflow from question to public artifact](workflow.svg)
 
 ## 1. The shape of the programme

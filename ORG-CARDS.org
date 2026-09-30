@@ -93,8 +93,7 @@ gives a card summary. =c route C123= and
 Pass =--lane NAME= for lane-wide commands when several lanes exist.
 
 =c allocate --purpose TEXT= calls the repository's atomic allocator and
-commits only its ledger. =c new TITLE --origin TEXT --session-id ID
---agent NAME= reserves an ID, commits the ledger, creates a stamped Org card,
+commits only its ledger. =c new TITLE --origin TEXT= reserves an ID, commits the ledger, creates a stamped Org card,
 and adds a =next/= symlink. The new contract remains uncommitted so the
 operator can fill its gate and commit the card before dispatch.
 
@@ -217,7 +216,7 @@ Session matches are mentions, so inspect the preview to confirm relevance.
 :ADDED:    [2026-09-25 Fri 14:14]
 :END:
 
-=c set C123 active|next|waiting|done --session-id ID --agent NAME= uses
+=c set C123 active|next|waiting|done= uses
 Org's TODO API through =dss-org-agent= and records context in =LOGBOOK=.
 The CLI then moves the symlink, removes an activated or completed card from
 the forward rank, and appends a one-line archive entry on completion. It
@@ -226,10 +225,38 @@ closeout requires =--note= naming the result or report. Keep task evidence
 and next steps in the card folder, not the lane entry.
 
 =c clock-in= and =c clock-out= write standard Org =CLOCK= drawer lines plus
-dated =LOGBOOK= context. They do not start a background timer. Both require
-explicit observed =--session-id= and =--agent=; optional =--turn-id=,
-=--model=, and =--effort= are recorded when known. The same session must
-close its open clock. Avoid invented provenance.
+dated =LOGBOOK= context. They do not start a background timer. Accept several
+cards or ranges: =c clock-in C123-C125 C130=, then the same =clock-out=.
+Repeated clocks are harmless; the same caller must close its open clock.
+Mutations print one short receipt; =--verbose= adds the lane check receipt.
+
+Caller provenance is automatic in Claude Code and Codex. =c agent= prints
+only the signature (for example =opus-5.5-medium=); =c agent --json= includes
+session, model, effort, transcript and coordinator status. It works outside a
+project. Codex reads its native session UUID and latest transcript turn
+context. Claude reads =CLAUDE_SESSION_ID= (from the SessionStart environment
+hook) and the latest assistant model, with live =CLAUDE_EFFORT= taking
+precedence over transcript effort. No settings-file defaults are guessed.
+Transcript metadata describes the latest recorded turn and can lag a switch.
+
+Install a Claude =PreToolUse= hook with matcher =Bash= and command
+=c claude-hook=. It returns updated Bash input containing per-call context,
+including the subagent ID and current effort. It preserves the other Bash
+input fields and makes no permission decision. Claude subagents use
+=PARENT_SESSION/agent:AGENT_ID= for distinct clock ownership; Codex subagents
+use their own native session UUID. Neither renames its parent's window.
+
+Explicit =--session-id=, =--agent=, =--harness=, =--subagent-id=, =--model=,
+=--effort= and =--turn-id= remain available. =C_SESSION_ID=, =C_AGENT=,
+=C_HARNESS=, =C_AGENT_ID=, =C_MODEL=, =C_EFFORT= and =C_TRANSCRIPT_PATH= supply
+context for integrations. Missing observable provenance fails before mutation.
+
+A top-level coordinator clocking in under tmux renames its pane's window only
+when its current name is =claude=, =codex= or a C-card title. Names are at most
+10 characters: =C123=, =C123-125=, or =C123+4= for a longer task set. Manually
+chosen names are preserved. Closing the last clock restores the saved
+=claude= or =codex= name if the window still has an eligible name. Tmux
+absence or failure does not prevent a successful Org clock.
 
 Batch Emacs uses UUIDv7 where =uuidgen --time-v7= is available. On macOS it
 uses the system =uuidgen= fallback while retaining the =org:= ID prefix.
