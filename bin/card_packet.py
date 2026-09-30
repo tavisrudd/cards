@@ -60,7 +60,7 @@ def sections(text: str) -> list[Section]:
     return result
 
 
-def file_header(path: Path, root: Path, revision: str | None = None, pretty: bool = False, level: int = 2) -> str:
+def file_header(path: Path, root: Path, revision: str | None = None, level: int = 2) -> str:
     try:
         relative = path.relative_to(root)
         parts = relative.parts
@@ -71,14 +71,12 @@ def file_header(path: Path, root: Path, revision: str | None = None, pretty: boo
             display = relative.as_posix()
     except ValueError:
         display = str(path)
-    label = 'F: ' + display + ('@' + revision if revision else '')
-    if pretty:
-        try:
-            target_path = path.relative_to(root).as_posix()
-        except ValueError:
-            target_path = str(path)
-        target = f'file-rev:{revision}:{target_path}' if revision else f'file:{target_path}'
-        label = f'[[{target}][{label}]]'
+    try:
+        target_path = path.relative_to(root).as_posix()
+    except ValueError:
+        target_path = str(path)
+    target = f'file-rev:{revision}:{target_path}' if revision else f'file:{target_path}'
+    label = f'[[{target}][{display}]]'
     return '*' * level + ' ' + label
 
 
@@ -309,7 +307,7 @@ class Packet:
                         omitted_links.append(f'- {label}: already included above.')
                         continue
                     next_file = (linked_path, section.revision)
-                    header = (file_header(linked_path, self.root, section.revision, self.pretty) + '\n'
+                    header = (file_header(linked_path, self.root, section.revision) + '\n'
                               if next_file != shown_file else '')
                     shown_file = next_file
                     expansions.append(header +
@@ -358,7 +356,7 @@ def peek(root: Path, targets: list[str], source: Path, budget: int = 6000, prett
             continue
         packet.seen.add(key)
         next_file = (path, section.revision)
-        header = file_header(path, root, section.revision, pretty=pretty, level=1) + '\n' if next_file != shown_file else ''
+        header = file_header(path, root, section.revision, level=1) + '\n' if next_file != shown_file else ''
         shown_file = next_file
         chunks.append(bounded(header + packet.excerpt(path, section, 2),
                               per_target, f'c peek {target!r} --chars {budget * 2}'))

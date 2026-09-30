@@ -64,24 +64,24 @@ Next task body.
         self.assertEqual(cp.locator(self.path, section, self.root), '[L:50]')
         section.org_id = 'org:scope'
         section.revision = 'abc1234'
-        self.assertEqual(cp.file_header(self.path, self.root, section.revision), '** F: C1@abc1234')
+        self.assertEqual(cp.file_header(self.path, self.root, section.revision), '** [[file-rev:abc1234:notes/C1/index.org][C1]]')
 
     def test_file_headers_use_card_relative_paths(self):
-        self.assertEqual(cp.file_header(self.path, self.root), '** F: C1')
-        self.assertEqual(cp.file_header(self.path.parent / 'report.org', self.root), '** F: C1/report.org')
-        self.assertEqual(cp.file_header(self.root / 'docs/design.org', self.root), '** F: docs/design.org')
+        self.assertEqual(cp.file_header(self.path, self.root), '** [[file:notes/C1/index.org][C1]]')
+        self.assertEqual(cp.file_header(self.path.parent / 'report.org', self.root), '** [[file:notes/C1/report.org][C1/report.org]]')
+        self.assertEqual(cp.file_header(self.root / 'docs/design.org', self.root), '** [[file:docs/design.org][docs/design.org]]')
         result = cp.work_packet(self.root, [self.data])
-        self.assertEqual(result.count('** F: C1'), 0)
-        self.assertEqual(result.count('F: report.org'), 1)
-        self.assertNotIn('notes/C1/index.org', result)
+        self.assertEqual(result.count('** [[file:notes/C1/index.org][C1]]'), 0)
+        self.assertEqual(result.count('** [[file:report.org][report.org]]'), 1)
+        self.assertNotIn('notes/C1/index.org:', result)
 
     def test_rich_file_headings_link_revision_and_fold_children(self):
-        self.assertEqual(cp.file_header(self.path, self.root, 'abc1234', pretty=True),
-                         '** [[file-rev:abc1234:notes/C1/index.org][F: C1@abc1234]]')
-        self.assertEqual(cp.file_header(self.target, self.root, pretty=True),
-                         '** [[file:report.org][F: report.org]]')
+        self.assertEqual(cp.file_header(self.path, self.root, 'abc1234'),
+                         '** [[file-rev:abc1234:notes/C1/index.org][C1]]')
+        self.assertEqual(cp.file_header(self.target, self.root),
+                         '** [[file:report.org][report.org]]')
         result = cp.work_packet(self.root, [self.data], pretty=True)
-        self.assertIn('** [[file:report.org][F: report.org]]\n*** TODO Finding', result)
+        self.assertIn('** [[file:report.org][report.org]]\n*** TODO Finding', result)
         self.assertNotIn('Linked context:', result)
 
     def test_rich_references_are_actionable_links(self):
@@ -98,15 +98,15 @@ Next task body.
         self.assertIn('** STARTED Current task [[id:current][L:20]]', result)
         self.assertIn('*** Notes [L:28]', result)
         self.assertIn('*** TODO Finding [[id:finding][L:2]]', result)
-        self.assertNotIn('F: C1', result)
+        self.assertNotIn('** [[file:notes/C1/index.org][C1]]', result)
 
     def test_return_to_card_emits_file_header(self):
         self.path.write_text(self.path.read_text().replace('and [[https://example.com][Spec]]',
                                                             'and [[id:current][Return]]'))
         result = cp.work_packet(self.root, [self.data])
-        self.assertEqual(result.count('** F: C1'), 1)
-        self.assertLess(result.index('F: report.org'), result.index('** F: C1'))
-        self.assertNotIn('F:', result.split('** F: report.org')[0])
+        self.assertEqual(result.count('** [[file:notes/C1/index.org][C1]]'), 1)
+        self.assertLess(result.index('** [[file:report.org][report.org]]'), result.index('** [[file:notes/C1/index.org][C1]]'))
+        self.assertNotIn('F:', result.split('** [[file:report.org][report.org]]')[0])
 
     def test_pinned_link_reads_revision_instead_of_working_copy(self):
         def git(*args):
@@ -124,7 +124,7 @@ Next task body.
         result = packet.excerpt(path, section)
         self.assertIn('Fix this important defect', result)
         self.assertNotIn('Working copy', result)
-        self.assertIn('@' + revision, cp.file_header(path, self.root, section.revision))
+        self.assertIn('file-rev:' + revision + ':', cp.file_header(path, self.root, section.revision))
 
     def test_metadata_subtrees_hidden_from_peek_outline(self):
         self.target.write_text('* COMMENT meta\nPrivate bookkeeping.\n** Internal\nHidden body.\n* Visible\nPublic body.\n')

@@ -100,14 +100,16 @@ Linked excerpts show the destination body and child outline, deduplicated
 across cards; omissions and failed or ambiguous references have terse =** omitted= sections.
 Heading depth is retained: =** Title [[id:org:...][L:50]]= combines the heading
 and its clickable locator on one line, avoiding repeated file paths.
-=F: C123= identifies a card index; =F: C123/report.org= identifies a subfile
-relative to its card directory. The card title establishes the initial file,
-so its =F:= header is omitted. A new =** F:= heading appears when excerpts switch
-files, including a return to the card index. Excerpts are its child headings
-so the file folds as one subtree. Rich output links the file label to its
-=file:= or pinned =file-rev:= target. Rich =** References= entries are
-explicit Org links; relative file targets use their original source base. Other files use project-relative paths. Sections without IDs use only
-=L:50=; pinned references put the revision on the file header. =c peek id:org:...= reads a bounded destination directly,
+Additional files use linked headings in both plain and rich output, for example
+=** [[file-rev:REV:notes/C208/index.org][C208]]= or
+=** [[file:notes/C123/report.org][C123/report.org]]=. The initial card title
+establishes its file, so no extra file heading is emitted for it. Switching
+files (including returning to the card) starts a new file heading; excerpts
+are its children so folding and the outline follow file boundaries. The path
+and pinned revision remain in the link destination, while the label stays
+short. Rich =** References= entries are explicit links, with relative file
+targets resolved against their original source base. Sections without IDs use
+only =[L:50]=. =c peek id:org:...= reads a bounded destination directly,
 without a source-file argument. Several links share a budget (default 6000);
 =--from FILE= supplies the base for relative file links. No links are opened
 in an editor or browser. =c route C123= and
