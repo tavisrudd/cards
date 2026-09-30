@@ -213,6 +213,7 @@ Next task body.
         path, section = packet.resolve('file:../../report.org', self.path)
         result = packet.excerpt(path, section, 2)
         self.assertIn('** Findings [L:1]', result)
+        self.assertNotIn('Tree:', result)
         self.assertIn('*** TODO Finding [[id:finding][L:2]]', result)
         self.assertNotIn('[L:1]\n\n\n', result)
 

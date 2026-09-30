@@ -230,7 +230,7 @@ class Packet:
         output = (heading(path, section, self.root, level) + '\n\n' if section.title else '')
         output += render(body) if body.strip() else ''
         if children:
-            output += ('\n\n' if output else '') + 'Tree:\n' + '\n'.join(children)
+            output += ('\n\n' if output else '') + '\n'.join(children)
         return output.strip()
 
     def card(self, data: dict, limit: int) -> str:
