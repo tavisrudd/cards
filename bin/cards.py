@@ -356,7 +356,6 @@ def create_card(root: Path, lane_name: str, task_id: str, title: str,
 #+title: {task_id} — {title}
 #+date: {datetime.now().strftime('%Y-%m-%d')}
 #+TODO: TODO STARTED WAITING | DONE
-#+startup: overview
 
 * Context
 

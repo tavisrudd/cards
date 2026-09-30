@@ -57,6 +57,10 @@ class FinderTests(unittest.TestCase):
                  "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
                  "commit", "-qm", message)
 
+    def test_new_card_has_no_startup_line(self):
+        path = cards.create_card(self.root, "lane", "C99", "fresh", "test", "agent", "sess")
+        self.assertNotIn("#+startup", path.read_text().lower())
+
     def test_exact_commit_id_and_file_scope(self):
         (self.root / "src" / "shared.py").write_text("unrelated change\n")
         self.git("add", "src/shared.py")
