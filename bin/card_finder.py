@@ -183,6 +183,31 @@ def related(root: Path, task_id: str, kind: str) -> list[dict[str, str]]:
     raise ValueError(f"unknown relation kind: {kind}")
 
 
+def _pretty_args(binary: str) -> list[str]:
+    """`--pretty` when org-view knows it, else nothing.
+
+    org-view without a terminal prints plain text for agents; fzf previews are
+    for a person and want the decorated, coloured render. Older org-view builds
+    reject the flag, so the binary's `--help` decides."""
+    try:
+        run = subprocess.run([binary, "--help"], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             text=True, timeout=3)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    return ["--pretty"] if "--pretty" in run.stdout else []
+
+
+def _pretty_flag(binary: str) -> str:
+    return "".join(" " + flag for flag in _pretty_args(binary))
+
+
+def _color_env(binary: str) -> str:
+    """fzf previews run with a pipe on stdout; pretty output is coloured there
+    only when CLICOLOR_FORCE says so."""
+    return "CLICOLOR_FORCE=1 " if _pretty_args(binary) else ""
+
+
 def _preview_command(root: Path, action: str, *fixed: str) -> str:
     prefix = shlex.join([sys.executable, str(Path(__file__).resolve()),
                          "--root", str(root), action, *fixed])
@@ -190,9 +215,11 @@ def _preview_command(root: Path, action: str, *fixed: str) -> str:
     if action == "preview-card":
         if native is None:
             raise ValueError("native Org preview is unavailable; install org-view")
-        return shlex.quote(native) + " " + shlex.quote(str(root / "notes")) + "/{1}/index.org"
+        return (_color_env(native) + shlex.quote(native) + _pretty_flag(native) + " "
+                + shlex.quote(str(root / "notes")) + "/{1}/index.org")
     if action == "preview-file" and native:
-        org = shlex.quote(native) + " " + shlex.quote(str(root)) + "/{1}"
+        org = (_color_env(native) + shlex.quote(native) + _pretty_flag(native) + " "
+               + shlex.quote(str(root)) + "/{1}")
         return f"case {{1}} in *.org) {org} ;; *) {prefix} {{1}} ;; esac"
     return prefix + " {1}"
 
@@ -467,8 +494,12 @@ def _rust_preview_text(path: Path, width: int) -> str:
     if not binary:
         raise ValueError("native Org preview is unavailable; install org-view")
     try:
-        run = subprocess.run([binary, str(path), "--width", str(width)],
-                             text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env = dict(os.environ)
+        pretty = _pretty_args(binary)
+        if pretty:
+            env["CLICOLOR_FORCE"] = "1"
+        run = subprocess.run([binary, *pretty, str(path), "--width", str(width)],
+                             env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                              timeout=3)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ValueError(f"native Org preview failed: {exc}") from exc

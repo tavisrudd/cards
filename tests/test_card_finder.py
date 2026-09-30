@@ -181,6 +181,30 @@ class FinderTests(unittest.TestCase):
             full = card_finder._full_preview_command(command.replace("{1}", rel))
             self.assertEqual(subprocess.run(["sh", "-n", "-c", full]).returncode, 0)
 
+    def test_native_preview_asks_for_pretty_only_when_org_view_knows_it(self):
+        log = Path(self.temp.name) / "args.log"
+        script = ("#!/bin/sh\ncase \"$1\" in --help) echo '%s' ;; "
+                  "*) echo \"$CLICOLOR_FORCE $*\" >> " + str(log) + " ;; esac\n")
+        binary = Path(self.temp.name) / "c-org-preview"
+        org = self.root / "notes" / "C12" / "index.org"
+        for help_text, expected in (("  --pretty  decorated", "1 --pretty "),
+                                    ("  --plain  plain", " ")):
+            log.unlink(missing_ok=True)
+            binary.write_text(script % help_text)
+            binary.chmod(0o755)
+            with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": str(binary)}):
+                try:
+                    card_finder._rust_preview_text(org, 60)
+                except ValueError:
+                    pass  # the stub prints nothing
+                command = card_finder._preview_command(self.root, "preview-card")
+                subprocess.run(["sh", "-c", command.replace("{1}", "C12")], check=True)
+            lines = log.read_text().splitlines()
+            self.assertEqual(len(lines), 2, lines)
+            for line in lines:
+                self.assertTrue(line.startswith(expected), (help_text, line))
+                self.assertEqual("--pretty" in line, "--pretty" in help_text, line)
+
     def test_meta_slash_uses_org_explorer_for_selected_org_file(self):
         binary = Path(self.temp.name) / "c-org-preview"
         binary.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
