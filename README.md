@@ -16,10 +16,31 @@ supersedes the Markdown card and routing filename examples below for projects
 that adopt it.
 
 
-Card mutations infer caller provenance in Claude Code and Codex, including
-subagents. `c agent` prints the current signature. Clock commands accept multiple
-cards and ranges; coordinator tmux titles stay within 10 characters and preserve
-manual names. See [ORG-CARDS.org](ORG-CARDS.org) for the Claude Bash hook setup.
+### C cards
+
+`c C123` loads a bounded Org work packet: scope, current task, notes, and one
+level of linked context. `c C123 C124` batches cards; `--chars` controls the
+shared budget. Bookkeeping and completed task bodies are hidden. Sections link
+to their original Org IDs, and linked files have foldable headings.
+
+```sh
+c status                         # lane counts and five next cards
+c list --state next              # cards grouped by state
+c C123 C124 --plain --chars 6000  # lean Org for agents or a saved file
+c peek id:org:example             # destination context from the project
+c C123 --json                    # metadata
+```
+
+TTY output goes through `ov -` for rich viewing; `--pretty` selects it
+explicitly. `--plain` or `--print` emits Org text, including on a TTY. Listing
+limits default to 200 for rich output and 20 for plain output; `--limit`
+overrides them. Plain listings use bare CIDs; rich listings link them explicitly.
+`c check` validates the lane; `c status` reports counts and a shortlist.
+
+Mutations infer caller provenance in Claude Code and Codex, including subagents.
+`c agent` prints the signature. Clock commands accept several cards or ranges;
+coordinator tmux titles stay within 10 characters and preserve manual names.
+See [ORG-CARDS.org](ORG-CARDS.org) for provenance overrides and the Claude hook.
 
 ![Workflow from question to public artifact](workflow.svg)
 

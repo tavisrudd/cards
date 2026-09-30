@@ -572,7 +572,12 @@ def main() -> None:
         argv.insert(first, "find" if sys.stdout.isatty() and "--print" not in argv and "--plain" not in argv and "--pretty" not in argv else "status")
     elif CARD_RE.fullmatch(argv[first].upper()) or NUMBER_RE.fullmatch(argv[first]):
         argv.insert(first, "show")
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description="Org C cards: lean work packets for agents, rich ov views on a TTY.",
+        epilog="Examples: c C123 C124 --plain; c peek id:org:UUID; c status; "
+               "c list --state next --pretty. Non-TTY output is Org text; "
+               "--plain/--print forces text, --pretty uses ov. "
+               "Caller provenance is inferred for mutations.")
     parser.add_argument("--root", type=Path, help="project root; defaults to the current project's root")
     parser.add_argument("--lane", help="lane alias; optional when there is one lane")
     parser.add_argument("--print", "--plain", dest="print", action="store_true",
@@ -583,7 +588,7 @@ def main() -> None:
     add_context_options(agent)
     agent.add_argument("--json", action="store_true", help="include model, effort and observation source")
     sub.add_parser("claude-hook", help="PreToolUse Bash hook: propagate caller and subagent identity")
-    sub.add_parser("lanes", help="list the project's lane aliases")
+    sub.add_parser("lanes", help="Org lane headings with active/next/ranked/done counts")
     listing = sub.add_parser("list", help="short card/state listing")
     listing.add_argument("--state", choices=("active", "next", "done", "all"), default="all")
     listing.add_argument("--limit", type=int, help="maximum cards (default: 200 on TTY, 20 in plain output)")
@@ -598,7 +603,7 @@ def main() -> None:
     relation.add_argument("card_id")
     relation.add_argument("kind", choices=("sessions", "commits", "files"))
     relation.add_argument("--json", action="store_true")
-    show = sub.add_parser("show", aliases=["brief"], help="bounded card work packet with linked context")
+    show = sub.add_parser("show", aliases=["brief"], help="bounded Org work packet; accepts several CIDs or ranges")
     show.add_argument("card_id", nargs="+")
     show.add_argument("--json", action="store_true", help="original metadata instead of a work packet")
     show.add_argument("--chars", type=int, default=12000, help="total output character budget (default: 12000)")
