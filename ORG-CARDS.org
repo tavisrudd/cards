@@ -110,7 +110,7 @@ without a source-file argument. Several links share a budget (default 6000);
 in an editor or browser. =c route C123= and
 =c path C123= resolve a card without guessing its lane. =c lanes=,
 =c next=, =c list=, and =c check= support bounded lane queries.
-=c status= shows every lane as =* lane :: active:n next:n ranked:n=,
+=c status= shows every lane as =* lane :: active:n next:n ranked:n done:n=,
 followed by an Org list of up to five next cards (ranked first, then unranked
 by C ID), with =- ...= when more remain. =--lane= restricts this overview.
 Only =c check= emits a =PASS= validation receipt (under =* Check ::=).

@@ -495,7 +495,7 @@ def clock_many(root: Path, all_cards: dict, args: argparse.Namespace, context) -
 
 
 
-def status(root: Path, all_cards: dict, selected_lane: str | None = None) -> str:
+def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortlist: bool = True) -> str:
     """Compact Org lane overview; validation receipts belong to check."""
     output = []
     for name in ([selected_lane] if selected_lane else lane_names(root)):
@@ -507,13 +507,14 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None) -> str
                           key=lambda value: int(value[1:]))
         pending = ranked + unranked
         active = sum(state == "active" for state in states.values())
-        rows = [f"* {name} :: active:{active} next:{len(pending)} ranked:{len(ranked)}"]
-        for task_id in pending[:5]:
+        done = sum(data["lane"] == name and data["todo"] == "DONE" for data in all_cards.values())
+        rows = [f"* {name} :: active:{active} next:{len(pending)} ranked:{len(ranked)} done:{done}"]
+        for task_id in (pending[:5] if shortlist else []):
             if task_id not in all_cards or all_cards[task_id]["lane"] != name:
                 raise ValueError(f"status link has no lane card: {task_id}")
             data = all_cards[task_id]
             rows.append(f"- {task_id} {data['title']}")
-        if len(pending) > 5:
+        if shortlist and len(pending) > 5:
             rows.append("- ...")
         output.append("\n".join(rows))
     return "\n\n".join(output)
@@ -606,10 +607,7 @@ def main() -> None:
         print(peek(root, args.targets, source, args.chars))
         return
     if args.command == "lanes":
-        for name in lane_names(root):
-            lane = root / "notes" / name
-            state = links(lane)
-            print(f"* {name} :: active:{sum(s == 'active' for s in state.values())} next:{sum(s == 'next' for s in state.values())} ranked:{len(sequence(lane))}")
+        print(status(root, cards(root), shortlist=False))
         return
     if args.command == "org":
         from card_finder import open_org_explorer
