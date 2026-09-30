@@ -7,7 +7,6 @@
 :END:
 #+title: Org C cards and lane queues
 #+date: 2026-09-25
-#+startup: overview
 
 This profile supersedes Markdown card and lane routing filename examples in
 the general workflow guide for projects adopting the Org CLI. The broader

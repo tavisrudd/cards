@@ -1,7 +1,6 @@
 #+title: C finder validation
 #+date: 2026-09-25
 #+TODO: TODO STARTED WAITING | DONE
-#+startup: overview
 
 * DONE Correctness
 :PROPERTIES:
