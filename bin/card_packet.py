@@ -93,7 +93,7 @@ def render(text: str) -> str:
 def bounded(text: str, limit: int, hint: str) -> str:
     if len(text) <= limit:
         return text
-    suffix = f'\n[Omitted remaining context; {hint}]'
+    suffix = f'\n\n** omitted\n- More context; {hint}'
     available = max(0, limit - len(suffix))
     while True:
         prefix = text[:available]
@@ -203,7 +203,7 @@ class Packet:
 
     def excerpt(self, path, section, level: int | None = None):
         if section.title in ('meta', 'COMMENT meta'):
-            return '[Metadata subtree omitted.]'
+            return '** omitted\n- Metadata.'
         rows = self.cache[(path, section.revision)] if section.revision else self.read(path)
         index = rows.index(section)
         body = '\n'.join(section.body)
@@ -262,7 +262,7 @@ class Packet:
                 heading(path, s, self.root, 3) for s in others))
         completed = sum(s.state in ('DONE', 'CANCELLED') for s in rows)
         if completed:
-            chunks.append(f'{completed} completed task sections omitted.')
+            chunks.append(f'** omitted\n- {completed} completed task' + ('.' if completed == 1 else 's.'))
         references = []
         for section in selected:
             for match in LINK.finditer('\n'.join(section.body)):
@@ -274,6 +274,7 @@ class Packet:
         main = bounded('\n\n'.join(chunks), limit if not self.expand or not references else limit * 2 // 3,
                        f'c {data["id"]} --chars {limit * 2}')
         expansions = []
+        omitted_links = []
         expanded = []
         shown_file = (path.resolve(), None)
         if self.expand:
@@ -284,7 +285,7 @@ class Packet:
                     linked_path, section = self.resolve(target, path)
                     key = (linked_path, section.revision, section.line)
                     if key in self.seen:
-                        expansions.append(f'{label}: already included above ({target})')
+                        omitted_links.append(f'- {label}: already included above.')
                         continue
                     next_file = (linked_path, section.revision)
                     header = (file_header(linked_path, self.root, section.revision) + '\n'
@@ -294,10 +295,11 @@ class Packet:
                                       bounded(self.excerpt(linked_path, section, 3), 2000, f'c peek {target!r} --chars 4000'))
                     expanded.append((key, expansions[-1]))
                 except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
-                    expansions.append(f'{label} ({target}): not expanded: {exc}')
+                    omitted_links.append(f'- {label}: {exc}')
             if len(references) > 8:
-                expansions.append(f'{len(references)-8} references not expanded (link limit).')
-        output = bounded(main + ('\n\n** Linked context:\n' + '\n\n'.join(expansions) if expansions else ''),
+                omitted_links.append(f'- {len(references)-8} links; limit 8.')
+        output = bounded(main + ('\n\n** Linked context:\n' + '\n\n'.join(expansions) if expansions else '')
+                         + ('\n\n** omitted\n' + '\n'.join(omitted_links) if omitted_links else ''),
                          limit, f'c {data["id"]} --chars {limit * 2}')
         for key, text in expanded:
             if text in output:

@@ -117,14 +117,14 @@ Next task body.
         self.assertNotIn('COMMENT meta', result)
         self.assertNotIn('Internal', result)
         metadata = packet.read(path)[1]
-        self.assertEqual(packet.excerpt(path, metadata), '[Metadata subtree omitted.]')
+        self.assertEqual(packet.excerpt(path, metadata), '** omitted\n- Metadata.')
 
     def test_budget_closes_literal_block(self):
         text = '* Task\n#+begin_src sh\n' + 'echo long line\n' * 100 + '#+end_src\n'
         result = cp.bounded(text, 500, 'expand')
         self.assertLessEqual(len(result), 500)
         self.assertEqual(result.count('#+begin_src'), result.count('#+end_src'))
-        self.assertIn('Omitted remaining context', result)
+        self.assertIn('** omitted', result)
 
     def test_current_task_context_and_linked_finding(self):
         result=cp.work_packet(self.root,[self.data])
@@ -133,7 +133,7 @@ Next task body.
         for hidden in ['secret','Old evidence','Secret old','First task body','Next task body','Stale child','Unrelated evidence',':PROPERTIES:']:
             self.assertNotIn(hidden,result)
         self.assertIn('Open tasks:',result)
-        self.assertIn('completed task sections omitted',result)
+        self.assertIn('** omitted\n- 2 completed tasks.',result)
 
     def test_batch_deduplicates_target_and_bounds_total(self):
         other={**self.data,'id':'C2'}
@@ -147,7 +147,7 @@ Next task body.
         result=cp.work_packet(self.root,[self.data],1000,False)
         self.assertLessEqual(len(result),1000)
         self.assertNotIn('Fix this important defect',result)
-        self.assertIn('Omitted remaining context',result)
+        self.assertIn('** omitted',result)
         with self.assertRaises(ValueError):cp.work_packet(self.root,[self.data],10)
 
     def test_duplicate_id_is_explicit_not_silent(self):
@@ -160,7 +160,7 @@ Next task body.
         self.target.unlink()
         result=cp.work_packet(self.root,[self.data])
         self.assertIn('Current task body',result)
-        self.assertIn('not expanded',result)
+        self.assertIn('ID has 0 destinations',result)
 
     def test_relative_file_link_and_heading(self):
         packet=cp.Packet(self.root,12000,True)

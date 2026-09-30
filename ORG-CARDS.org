@@ -95,7 +95,7 @@ bodies are omitted. Metadata headings are also excluded from peek outlines.
 =c brief C123= is an alias; =--json= retains the metadata output and
 =--no-links= disables automatic one-level local Org reference expansion.
 Linked excerpts show the destination body and child outline, deduplicated
-across cards; omissions and failed or ambiguous references are explicit.
+across cards; omissions and failed or ambiguous references have terse =** omitted= sections.
 Heading depth is retained: =** Title [[id:org:...][L:50]]= combines the heading
 and its clickable locator on one line, avoiding repeated file paths.
 =F: C123= identifies a card index; =F: C123/report.org= identifies a subfile
