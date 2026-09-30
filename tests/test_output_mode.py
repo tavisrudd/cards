@@ -1,0 +1,79 @@
+"""TTY viewers and lean text defaults are chosen before capturing output."""
+from pathlib import Path
+import io
+import json
+import os
+import pty
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'bin'))
+import cards
+
+class OutputTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)
+        (self.root/'notes/lane/active').mkdir(parents=True)
+        (self.root/'notes/lane/next').mkdir()
+        (self.root/'notes/lane/index.org').write_text('* Lane\n')
+        (self.root/'notes/lane/sequence.org').write_text('* Sequence\n')
+        (self.root/'AGENTS.md').write_text('Guide\n')
+        self.args=SimpleNamespace(command='status',json=False,print=False,root=self.root)
+
+    def test_tty_org_goes_to_viewer(self):
+        with patch.object(cards.sys.stdout,'isatty',return_value=True), \
+             patch.dict(os.environ,{'C_ORG_PREVIEW_RUST':''}), \
+             patch.object(cards.shutil,'which',return_value='/bin/ov'), \
+             patch.object(cards.subprocess,'run',return_value=subprocess.CompletedProcess([],0)) as run:
+            cards.output_for(self.args,lambda:print('* Lane'))
+        run.assert_called_once_with(['/bin/ov','-','--cwd',str(self.root)], input='* Lane\n',text=True)
+
+    def test_plain_json_and_scalar_bypass_viewer(self):
+        for command,plain,json_output in [('status',True,False),('show',False,True),('path',False,False),('agent',False,False)]:
+            self.args.command=command;self.args.print=plain;self.args.json=json_output
+            output=io.StringIO()
+            with patch.object(cards.sys,'stdout',output),patch.object(output,'isatty',return_value=True),patch.object(cards.subprocess,'run') as run:
+                cards.output_for(self.args,lambda:print('direct'))
+                self.assertEqual(output.getvalue(),'direct\n')
+                run.assert_not_called()
+
+    def test_non_tty_bypasses_viewer(self):
+        output=io.StringIO()
+        with patch.object(cards.sys,'stdout',output),patch.object(cards.subprocess,'run') as run:
+            cards.output_for(self.args,lambda:print('* Lane'))
+            self.assertEqual(output.getvalue(),'* Lane\n');run.assert_not_called()
+
+    def test_tty_defaults_and_plain_flag_positions(self):
+        cli=Path(cards.__file__)
+        # Capture dispatch options without needing to create 200 stamped cards.
+        code='''import sys,json
+sys.path.insert(0,sys.argv.pop(1))
+import cards
+cards.dispatch=lambda args: print(json.dumps({'limit':getattr(args,'limit',None),'print':args.print}))
+cards.main()
+'''
+        fake=self.root/'bin';fake.mkdir()
+        viewer=fake/'ov'
+        capture=self.root/'viewed.json'
+        viewer.write_text('#!/usr/bin/env python3\nimport os,sys\nfrom pathlib import Path\nPath(os.environ["CAPTURE"]).write_text(sys.stdin.read())\n')
+        viewer.chmod(0o755)
+        env={**os.environ,'PATH':str(fake)+os.pathsep+os.environ['PATH'],'CAPTURE':str(capture),'C_ORG_PREVIEW_RUST':''}
+        base=[sys.executable,'-c',code,str(cli.parent),'--root',str(self.root)]
+        for flags,expected in [(['list'],200),(['list','--limit','7'],7),(['--plain','list'],20),(['list','--print'],20)]:
+            master,slave=pty.openpty()
+            try:
+                run=subprocess.run(base+flags,env=env,stdin=subprocess.DEVNULL,stdout=slave,stderr=subprocess.PIPE,text=True,timeout=10)
+                self.assertEqual(run.returncode,0,run.stderr)
+                if '--plain' not in flags and '--print' not in flags:
+                    data=json.loads(capture.read_text())
+                else:
+                    data=json.loads(os.read(master,4096).decode())
+                self.assertEqual(data['limit'],expected)
+            finally:
+                os.close(master);os.close(slave)
+        run=subprocess.run(base+['list'],env=env,capture_output=True,text=True,check=True)
+        self.assertEqual(json.loads(run.stdout)['limit'],20)

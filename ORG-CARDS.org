@@ -86,7 +86,7 @@ and card stamping do not require it. A project supplies its own =AGENTS.md=,
 
 =c= finds its project by walking up from the current directory to =AGENTS.md=
 and =notes/=. Pass =--root PATH= to select one explicitly. Interactive =c=
-opens the finder; with no terminal it gives lane status. =c C123= or =c 123=
+opens the finder on a terminal; otherwise it gives lane status. =c C123= or =c 123=
 prints a bounded working packet. Its header is =* CID | state | title=;
 projects with multiple lanes use =* CID | lane | state | title=, including
 when only one card is requested. The packet contains: scope and gate, Context, the current
@@ -117,10 +117,15 @@ Only =c check= emits a =PASS= validation receipt (under =* Check ::=).
 Human-facing =lanes=, =next=, =list=, =route= and =related= outputs use Org
 headings and lists; card references use bare CIDs (implicit links).
 =list= groups cards beneath state headings (=** next=), with rows containing
-only CID and title; =--limit= caps the total across all state groups. Mutation receipts are one
-Org list item. =path= and =agent= remain plain values, and explicit =--json=
+only CID and title; =--limit= caps the total across all state groups. Its
+default is 200 for the human TTY view and 20 for plain/non-TTY output.
+Mutation receipts are one Org list item. =path= and =agent= remain plain values, and explicit =--json=
 outputs and the Claude hook retain JSON. Finder and explorer commands are
 interactive.
+On a TTY, human-facing Org command output is piped to =ov -= for the rich
+viewer presentation; it receives the project root as =--cwd=. Non-TTY output
+is lean Org text. =--plain= or =--print= forces text on a terminal, before or
+after the subcommand. Plain-value and JSON commands bypass the viewer.
 Pass =--lane NAME= for lane-wide commands when several lanes exist.
 
 =c allocate --purpose TEXT= calls the repository's atomic allocator and

@@ -4,13 +4,15 @@
 from __future__ import annotations
 
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, redirect_stdout
 from datetime import datetime
 import fcntl
 import json
+import io
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 
@@ -520,23 +522,53 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
     return "\n\n".join(output)
 
 
+def output_for(args: argparse.Namespace, action) -> None:
+    """Send human Org output through ov; plain values and JSON stay direct."""
+    org_commands = {"show", "brief", "peek", "status", "lanes", "list", "next",
+                    "route", "related", "check", "allocate", "new", "set",
+                    "clock-in", "clock-out"}
+    if (args.command not in org_commands or getattr(args, "json", False)
+            or args.print or not sys.stdout.isatty()):
+        action()
+        return
+    configured = os.environ.get("C_ORG_PREVIEW_RUST")
+    sibling = Path(configured).parent / "ov" if configured else None
+    binary = (str(sibling) if sibling and sibling.is_file() and os.access(sibling, os.X_OK)
+              else shutil.which("ov"))
+    if not binary:
+        raise ValueError("ov unavailable; use --plain for Org text")
+    output = io.StringIO()
+    with redirect_stdout(output):
+        action()
+    if not output.getvalue():
+        return
+    root = root_from((args.root or Path.cwd()).resolve())
+    result = subprocess.run([binary, "-", "--cwd", str(root)], input=output.getvalue(), text=True)
+    if result.returncode:
+        raise SystemExit(result.returncode)
+
+
 def main() -> None:
     argv = sys.argv[1:]
     first = 0
     while first < len(argv):
         if argv[first] in ("--root", "--lane"):
             first += 2
+        elif argv[first] in ("--print", "--plain"):
+            first += 1
         elif argv[first].startswith(("--root=", "--lane=")):
             first += 1
         else:
             break
     if first == len(argv):
-        argv.insert(first, "find" if sys.stdin.isatty() else "status")
+        argv.insert(first, "find" if sys.stdout.isatty() and "--print" not in argv and "--plain" not in argv else "status")
     elif CARD_RE.fullmatch(argv[first].upper()) or NUMBER_RE.fullmatch(argv[first]):
         argv.insert(first, "show")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, help="project root; defaults to the current project's root")
     parser.add_argument("--lane", help="lane alias; optional when there is one lane")
+    parser.add_argument("--print", "--plain", dest="print", action="store_true",
+                        help="emit lean Org text even on a TTY")
     sub = parser.add_subparsers(dest="command", required=True)
     agent = sub.add_parser("agent", help="print the caller's resolved provenance, without changing cards")
     add_context_options(agent)
@@ -545,7 +577,7 @@ def main() -> None:
     sub.add_parser("lanes", help="list the project's lane aliases")
     listing = sub.add_parser("list", help="short card/state listing")
     listing.add_argument("--state", choices=("active", "next", "done", "all"), default="all")
-    listing.add_argument("--limit", type=int, default=20)
+    listing.add_argument("--limit", type=int, help="maximum cards (default: 200 on TTY, 20 in plain output)")
     sub.add_parser("status", help="Org lane counts and the first five next cards")
     sub.add_parser("next", help="ranked shortlist and unranked open cards")
     finder = sub.add_parser("find", aliases=["f"], help="interactive card and related-record finder")
@@ -587,7 +619,16 @@ def main() -> None:
         clock = sub.add_parser(action, help=f"write a {action} drawer entry and context log")
         clock.add_argument("card_id", nargs="+", help="card IDs or inclusive ranges such as C12-C15")
         add_context_options(clock)
+    for command_parser in set(sub.choices.values()):
+        command_parser.add_argument("--print", "--plain", dest="print", action="store_true",
+                                    default=argparse.SUPPRESS, help="emit lean Org text even on a TTY")
     args = parser.parse_args(argv)
+    if args.command == "list" and args.limit is None:
+        args.limit = 200 if sys.stdout.isatty() and not args.print else 20
+    output_for(args, lambda: dispatch(args))
+
+
+def dispatch(args: argparse.Namespace) -> None:
     if args.command == "claude-hook":
         from agent_context import claude_hook
         result = claude_hook(json.load(sys.stdin))
