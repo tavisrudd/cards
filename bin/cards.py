@@ -531,8 +531,15 @@ def main() -> None:
     relation.add_argument("card_id")
     relation.add_argument("kind", choices=("sessions", "commits", "files"))
     relation.add_argument("--json", action="store_true")
-    show = sub.add_parser("show", help="one card summary")
-    show.add_argument("card_id")
+    show = sub.add_parser("show", aliases=["brief"], help="bounded card work packet with linked context")
+    show.add_argument("card_id", nargs="+")
+    show.add_argument("--json", action="store_true", help="original metadata instead of a work packet")
+    show.add_argument("--chars", type=int, default=12000, help="total output character budget (default: 12000)")
+    show.add_argument("--no-links", action="store_true", help="omit automatic linked context")
+    peek = sub.add_parser("peek", help="bounded local Org link context, without recursive expansion")
+    peek.add_argument("targets", nargs="+")
+    peek.add_argument("--from", dest="source", type=Path, help="source file for relative links; IDs need no source")
+    peek.add_argument("--chars", type=int, default=6000, help="total output character budget (default: 6000)")
     path = sub.add_parser("path", help="print one card's absolute path")
     path.add_argument("card_id")
     route = sub.add_parser("route", help="print a card's owning lane and status")
@@ -568,6 +575,11 @@ def main() -> None:
             print(json.dumps(context.json(), ensure_ascii=False, indent=2) if args.json else context.agent)
             return
     root = root_from((args.root or Path.cwd()).resolve())
+    if args.command == "peek":
+        from card_packet import peek
+        source = args.source.resolve() if args.source else Path.cwd() / ".c-peek"
+        print(peek(root, args.targets, source, args.chars))
+        return
     if args.command == "lanes":
         for name in lane_names(root):
             lane = root / "notes" / name
@@ -580,6 +592,24 @@ def main() -> None:
                   if CARD_RE.fullmatch(args.file.upper()) or NUMBER_RE.fullmatch(args.file)
                   else root / args.file)
         open_org_explorer(root, target)
+        return
+    if args.command in ("show", "brief"):
+        from card_packet import work_packet
+        selected = []
+        for task_id in expand_card_ids(args.card_id):
+            source = root / "notes" / task_id / "index.org"
+            if not source.is_file():
+                raise ValueError(f"unknown card: {task_id}")
+            data = card(source)
+            if args.lane and data["lane"] != args.lane:
+                raise ValueError(f"{task_id} belongs to {data['lane']}")
+            _, lane = lane_from(root, data["lane"])
+            state = links(lane).get(task_id, "done" if data["todo"] == "DONE" else "unlinked")
+            selected.append({**data, "state": state})
+        if args.json:
+            print(json.dumps(selected[0] if len(selected) == 1 else selected, ensure_ascii=False, indent=2))
+        else:
+            print(work_packet(root, selected, args.chars, not args.no_links))
         return
     all_cards = cards(root)
     if args.command in ("clock-in", "clock-out"):

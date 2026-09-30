@@ -1,0 +1,329 @@
+"""Bounded, deterministic card working context using the shared Org renderer."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+LINK = re.compile(r'\[\[([^]\n]+)\](?:\[([^]\n]*)\])?\]')
+
+
+@dataclass
+class Section:
+    level: int
+    title: str
+    line: int
+    body: list[str]
+    org_id: str | None = None
+    revision: str | None = None
+
+    @property
+    def state(self):
+        word = self.title.split()[0] if self.title else ''
+        return word if word in ('TODO', 'STARTED', 'WAITING', 'DONE', 'CANCELLED') else None
+
+
+def sections(text: str) -> list[Section]:
+    """Select Org sections without mistaking literal block text for headings."""
+    result = [Section(0, '', 1, [])]
+    block = None
+    drawer = None
+    for line_no, line in enumerate(text.splitlines(), 1):
+        if block:
+            result[-1].body.append(line)
+            if re.match(r'^\s*#\+end_' + re.escape(block) + r'\s*$', line, re.I):
+                block = None
+            continue
+        begin = re.match(r'^\s*#\+begin_(\w+)\b', line, re.I)
+        if begin:
+            block = begin[1]
+            result[-1].body.append(line)
+            continue
+        if drawer:
+            if drawer == 'PROPERTIES':
+                prop = re.match(r'^\s*:ID:\s*(\S+)\s*$', line)
+                if prop:
+                    result[-1].org_id = prop[1]
+            if line.strip() == ':END:':
+                drawer = None
+            continue
+        if re.fullmatch(r'\s*:(?:PROPERTIES|LOGBOOK|CLOCK):\s*', line):
+            drawer = line.strip().strip(':')
+            continue
+        heading = re.match(r'^(\*+) (.+)$', line)
+        if heading:
+            result.append(Section(len(heading[1]), heading[2], line_no, []))
+        elif not re.match(r'^#\+(?:title|startup|property):', line, re.I):
+            result[-1].body.append(line)
+    return result
+
+
+def file_header(path: Path, root: Path, revision: str | None = None) -> str:
+    try:
+        relative = path.relative_to(root)
+        parts = relative.parts
+        if len(parts) >= 3 and parts[0] == 'notes' and re.fullmatch(r'C[0-9]+', parts[1]):
+            tail = '/'.join(parts[2:])
+            display = parts[1] + ('' if tail == 'index.org' else '/' + tail)
+        else:
+            display = relative.as_posix()
+    except ValueError:
+        display = str(path)
+    return 'F: ' + display + ('@' + revision if revision else '')
+
+
+def locator(path: Path, section: Section, root: Path) -> str:
+    return f'L:{section.line}' + (f' id:{section.org_id}' if section.org_id else '')
+
+
+def heading(path: Path, section: Section, root: Path) -> str:
+    title = '*' * section.level + ' ' + section.title if section.title else ''
+    return (title + ' ' if title else '') + '[' + locator(path, section, root) + ']'
+
+
+def render(text: str) -> str:
+    from card_finder import _rust_preview_bin
+    binary = _rust_preview_bin()
+    if not binary:
+        raise ValueError('native Org preview unavailable; install org-view')
+    with tempfile.TemporaryDirectory(prefix='c-packet-') as tmp:
+        path = Path(tmp) / 'context.org'
+        path.write_text(text)
+        run = subprocess.run([binary, str(path), '--plain', '--width', '100'],
+                             text=True, capture_output=True, timeout=5)
+    if run.returncode:
+        raise ValueError(run.stderr.strip() or 'Org context rendering failed')
+    output = run.stdout.splitlines()
+    # Static Org previews include a filename header; the packet has real locators.
+    if output and output[0].strip() == str(path):
+        output = output[1:]
+    return '\n'.join(output).strip('\n')
+
+
+def bounded(text: str, limit: int, hint: str) -> str:
+    if len(text) <= limit:
+        return text
+    suffix = f'\n[Omitted remaining context; {hint}]'
+    available = max(0, limit - len(suffix))
+    prefix = text[:available]
+    if '\n' in prefix:
+        prefix = prefix.rsplit('\n', 1)[0]
+    return prefix + suffix[:limit]
+
+
+class Packet:
+    def __init__(self, root: Path, budget: int, expand: bool):
+        self.root = root
+        self.budget = budget
+        self.expand = expand
+        self.seen = set()
+        self.cache = {}
+
+    def read(self, path):
+        path = path.resolve()
+        if path not in self.cache:
+            self.cache[path] = sections(path.read_text())
+        return self.cache[path]
+
+    def resolve(self, target: str, source: Path):
+        if target.startswith('id:'):
+            org_id = target[3:]
+            run = subprocess.run(['rg', '--no-config', '--hidden', '--no-ignore',
+                '-l', '-0', '-F', '-g', '*.org', '-e', org_id, str(self.root)],
+                capture_output=True, timeout=5)
+            if run.returncode not in (0, 1):
+                raise ValueError('Org ID lookup failed')
+            matches = []
+            for name in run.stdout.split(b'\0'):
+                if name:
+                    path = Path(os.fsdecode(name))
+                    for section in self.read(path):
+                        if section.org_id == org_id:
+                            matches.append((path, section))
+            if len(matches) > 1:
+                # Prefer the one tracked project copy over ignored agent worktrees.
+                tracked = subprocess.run(['git', 'ls-files', '-z'], cwd=self.root,
+                                         capture_output=True, timeout=5)
+                if tracked.returncode == 0:
+                    names = {self.root / os.fsdecode(name) for name in tracked.stdout.split(b'\0') if name}
+                    preferred = [(path, section) for path, section in matches if path in names]
+                    if len(preferred) == 1:
+                        matches = preferred
+            if len(matches) != 1:
+                raise ValueError(f'ID has {len(matches)} destinations')
+            return matches[0]
+        if target.startswith(('file:', 'file-rev:')):
+            revision = None
+            if target.startswith('file-rev:'):
+                revision, sep, filename = target[9:].partition(':')
+                if not sep or not re.fullmatch(r'[0-9a-fA-F]{4,64}', revision):
+                    raise ValueError('invalid pinned revision link')
+                filename, _, jump = filename.partition('::')
+            else:
+                filename, _, jump = target[5:].partition('::')
+            path = Path(filename).expanduser()
+            base = self.root if revision else source.parent
+            path = (base / path).resolve() if not path.is_absolute() else path.resolve()
+            if path.suffix.lower() != '.org':
+                raise ValueError('non-Org reference; read its source locator')
+            if revision:
+                try:
+                    relative = path.relative_to(self.root).as_posix()
+                except ValueError:
+                    raise ValueError('pinned reference is outside the project') from None
+                key = (path, revision)
+                if key not in self.cache:
+                    run = subprocess.run(['git', 'show', f'{revision}:{relative}'], cwd=self.root,
+                                         capture_output=True, text=True, timeout=5)
+                    if run.returncode:
+                        raise ValueError('pinned revision or path not found')
+                    self.cache[key] = sections(run.stdout)
+                    for section in self.cache[key]:
+                        section.revision = revision
+                candidates = self.cache[key]
+            else:
+                candidates = self.read(path)
+            if not jump:
+                return path, candidates[0]
+            if jump.isdecimal():
+                line = int(jump)
+                candidates = [s for s in candidates if s.line <= line]
+                return path, candidates[-1]
+            query = jump.removeprefix('*').strip()
+            matches = [s for s in candidates if s.title == query]
+            if len(matches) != 1:
+                raise ValueError('heading destination missing or ambiguous')
+            return path, matches[0]
+        raise ValueError('reference is not a local Org ID or file link')
+
+    def excerpt(self, path, section):
+        rows = self.cache[(path, section.revision)] if section.revision else self.read(path)
+        index = rows.index(section)
+        body = '\n'.join(section.body)
+        children = []
+        for child in rows[index + 1:]:
+            if section.level and child.level <= section.level:
+                break
+            children.append(heading(path, child, self.root))
+        output = heading(path, section, self.root) + '\n\n' + (render(body) if body.strip() else '')
+        if children:
+            output += '\n\nChild outline (bodies omitted):\n' + '\n'.join(children)
+        return output.strip()
+
+    def card(self, data: dict, limit: int) -> str:
+        path = Path(data['path'])
+        rows = self.read(path)
+        tasks = []
+        hidden_level = None
+        for section in rows:
+            if hidden_level is not None and section.level > hidden_level:
+                continue
+            hidden_level = (section.level if section.state in ('DONE', 'CANCELLED')
+                            or section.title.startswith('COMMENT ') or section.title == 'meta' else None)
+            if hidden_level is None and section.state:
+                tasks.append(section)
+        current = next((s for s in tasks if s.state == 'STARTED'), tasks[0] if tasks else None)
+        selected = [s for s in rows if s.title.lower() in ('context', 'scope and gate')]
+        if current:
+            selected.append(current)
+            # Include its non-completed nested task notes, stopping at a sibling.
+            start = rows.index(current) + 1
+            hidden_level = None
+            for child in rows[start:]:
+                if child.level <= current.level:
+                    break
+                if hidden_level and child.level > hidden_level:
+                    continue
+                hidden_level = child.level if child.state in ('DONE', 'CANCELLED') else None
+                if hidden_level is None:
+                    selected.append(child)
+        chunks = [f"{data['id']} | {data.get('state', data['todo'])} | {data['title']}"]
+        for section in selected:
+            body = '\n'.join(section.body)
+            chunks.append(heading(path, section, self.root) + '\n\n' + (render(body) if body.strip() else ''))
+        others = [s for s in tasks if s not in selected]
+        if others:
+            chunks.append('Other open tasks (bodies omitted):\n' + '\n'.join(
+                heading(path, s, self.root) for s in others))
+        completed = sum(s.state in ('DONE', 'CANCELLED') for s in rows)
+        if completed:
+            chunks.append(f'{completed} completed task sections omitted.')
+        references = []
+        for section in selected:
+            for match in LINK.finditer('\n'.join(section.body)):
+                target, label = match.groups()
+                if target not in [t for t, _ in references]:
+                    references.append((target, label or target))
+        if references:
+            chunks.append('References:\n' + '\n'.join(f'- {label}: {target}' for target, label in references))
+        main = bounded('\n\n'.join(chunks), limit if not self.expand or not references else limit * 2 // 3,
+                       f'c {data["id"]} --chars {limit * 2}')
+        expansions = []
+        expanded = []
+        shown_file = (path.resolve(), None)
+        if self.expand:
+            for target, label in references[:8]:
+                if not target.startswith(('id:', 'file:', 'file-rev:')):
+                    continue
+                try:
+                    linked_path, section = self.resolve(target, path)
+                    key = (linked_path, section.revision, section.line)
+                    if key in self.seen:
+                        expansions.append(f'{label}: already included above ({target})')
+                        continue
+                    next_file = (linked_path, section.revision)
+                    header = (file_header(linked_path, self.root, section.revision) + '\n'
+                              if next_file != shown_file else '')
+                    shown_file = next_file
+                    expansions.append(header +
+                                      bounded(self.excerpt(linked_path, section), 2000, f'c peek {target!r} --chars 4000'))
+                    expanded.append((key, expansions[-1]))
+                except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                    expansions.append(f'{label} ({target}): not expanded: {exc}')
+            if len(references) > 8:
+                expansions.append(f'{len(references)-8} references not expanded (link limit).')
+        output = bounded(main + ('\n\nLinked context:\n' + '\n\n'.join(expansions) if expansions else ''),
+                         limit, f'c {data["id"]} --chars {limit * 2}')
+        for key, text in expanded:
+            if text in output:
+                self.seen.add(key)
+        return output
+
+
+def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool = True) -> str:
+    if budget < 1000 or budget > 1000000:
+        raise ValueError('--chars must be between 1000 and 1000000')
+    packet = Packet(root, budget, expand)
+    separator = '\n\n---\n\n'
+    per_card = (budget - len(separator) * (len(data) - 1)) // len(data)
+    if per_card < 500:
+        raise ValueError('too many cards for --chars budget; increase it')
+    return separator.join(packet.card(card, per_card) for card in data)
+
+
+def peek(root: Path, targets: list[str], source: Path, budget: int = 6000) -> str:
+    if not 1000 <= budget <= 1000000:
+        raise ValueError('--chars must be between 1000 and 1000000')
+    packet = Packet(root, budget, False)
+    chunks = []
+    per_target = (budget - 7 * (len(targets) - 1)) // len(targets)
+    if per_target < 500:
+        raise ValueError('too many links for --chars budget; increase it')
+    shown_file = None
+    for raw in targets:
+        match = LINK.fullmatch(raw)
+        target = match[1] if match else raw
+        path, section = packet.resolve(target, source)
+        key = (path, section.revision, section.line)
+        if key in packet.seen:
+            continue
+        packet.seen.add(key)
+        next_file = (path, section.revision)
+        header = file_header(path, root, section.revision) + '\n' if next_file != shown_file else ''
+        shown_file = next_file
+        chunks.append(bounded(header + packet.excerpt(path, section),
+                              per_target, f'c peek {target!r} --chars {budget * 2}'))
+    return '\n\n---\n\n'.join(chunks)

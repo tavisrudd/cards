@@ -87,7 +87,24 @@ and card stamping do not require it. A project supplies its own =AGENTS.md=,
 =c= finds its project by walking up from the current directory to =AGENTS.md=
 and =notes/=. Pass =--root PATH= to select one explicitly. Interactive =c=
 opens the finder; with no terminal it gives lane status. =c C123= or =c 123=
-gives a card summary. =c route C123= and
+prints a bounded working packet: scope and gate, Context, the current
+STARTED task (otherwise the first open task), nested notes, and an outline of
+other open tasks. Bookkeeping drawers and completed-task bodies are omitted.
+=c C123 C124= batches cards under one shared =--chars= budget (default 12000).
+=c brief C123= is an alias; =--json= retains the metadata output and
+=--no-links= disables automatic one-level local Org reference expansion.
+Linked excerpts show the destination body and child outline, deduplicated
+across cards; omissions and failed or ambiguous references are explicit.
+Heading depth is retained: =** Title [L:50 id:org:...]= combines the heading
+and its locator on one line, avoiding repeated file paths.
+=F: C123= identifies a card index; =F: C123/report.org= identifies a subfile
+relative to its card directory. The card title establishes the initial file,
+so its =F:= header is omitted. A new =F:= header appears when excerpts switch
+files, including a return to the card index. Other files use project-relative paths. Sections without IDs use only
+=L:50=; pinned references put the revision on the file header. =c peek id:org:...= reads a bounded destination directly,
+without a source-file argument. Several links share a budget (default 6000);
+=--from FILE= supplies the base for relative file links. No links are opened
+in an editor or browser. =c route C123= and
 =c path C123= resolve a card without guessing its lane. =c lanes=,
 =c next=, =c list=, and =c check= support bounded lane queries.
 Pass =--lane NAME= for lane-wide commands when several lanes exist.

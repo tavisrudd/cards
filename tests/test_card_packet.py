@@ -1,0 +1,186 @@
+"""Work packets retain actionable context and enforce a shared output budget."""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'bin'))
+import card_packet as cp
+
+class PacketTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name)
+        self.path=self.root/'notes/C1/index.org'
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text('''* COMMENT meta
+:PROPERTIES:
+:ID: bookkeeping
+:CLOCK_SESSION_ID: secret
+:END:
+#+title: C1 — Work
+* Context
+:PROPERTIES:
+:ID: context
+:END:
+Read [[id:finding][Finding]] and [[https://example.com][Spec]].
+* Scope and gate
+Keep important acceptance criteria.
+* DONE Old task
+Old evidence must not leak.
+** TODO Stale child
+Also omit me.
+* TODO First task
+First task body.
+* STARTED Current task
+:PROPERTIES:
+:ID: current
+:END:
+:LOGBOOK:
+secret log
+:END:
+Current task body.
+** Notes
+Keep nested decisions.
+** DONE Old subtask
+Skip this evidence.
+*** Evidence
+Secret old evidence.
+* WAITING Next task
+Next task body.
+''')
+        self.target=self.root/'report.org'
+        self.target.write_text('* Findings\n** TODO Finding\n:PROPERTIES:\n:ID: finding\n:END:\nFix this important defect.\n*** Evidence\nMore detail.\n** Other\nUnrelated evidence.\n')
+        self.data={'id':'C1','todo':'STARTED','title':'Work','path':str(self.path),'state':'active'}
+        self.renderer=patch.object(cp,'render',side_effect=lambda text:text)
+        self.renderer.start();self.addCleanup(self.renderer.stop)
+
+    def test_id_locators_omit_redundant_path(self):
+        section = cp.Section(1, 'Scope', 50, [], 'org:scope')
+        self.assertEqual(cp.locator(self.path, section, self.root), 'L:50 id:org:scope')
+        section.org_id = None
+        self.assertEqual(cp.locator(self.path, section, self.root), 'L:50')
+        section.org_id = 'org:scope'
+        section.revision = 'abc1234'
+        self.assertEqual(cp.file_header(self.path, self.root, section.revision), 'F: C1@abc1234')
+
+    def test_file_headers_use_card_relative_paths(self):
+        self.assertEqual(cp.file_header(self.path, self.root), 'F: C1')
+        self.assertEqual(cp.file_header(self.path.parent / 'report.org', self.root), 'F: C1/report.org')
+        self.assertEqual(cp.file_header(self.root / 'docs/design.org', self.root), 'F: docs/design.org')
+        result = cp.work_packet(self.root, [self.data])
+        self.assertEqual(result.count('F: C1'), 0)
+        self.assertEqual(result.count('F: report.org'), 1)
+        self.assertNotIn('notes/C1/index.org', result)
+
+    def test_heading_locators_preserve_depth(self):
+        result = cp.work_packet(self.root, [self.data])
+        self.assertIn('* STARTED Current task [L:20 id:current]', result)
+        self.assertIn('** Notes [L:28]', result)
+        self.assertIn('** TODO Finding [L:2 id:finding]', result)
+        self.assertNotIn('F: C1', result)
+
+    def test_return_to_card_emits_file_header(self):
+        self.path.write_text(self.path.read_text().replace('and [[https://example.com][Spec]]',
+                                                            'and [[id:current][Return]]'))
+        result = cp.work_packet(self.root, [self.data])
+        self.assertEqual(result.count('F: C1'), 1)
+        self.assertLess(result.index('F: report.org'), result.index('F: C1'))
+        self.assertNotIn('F:', result.split('Linked context:')[0])
+
+    def test_pinned_link_reads_revision_instead_of_working_copy(self):
+        def git(*args):
+            return subprocess.run(['git', *args], cwd=self.root, text=True,
+                                  capture_output=True, check=True).stdout.strip()
+        git('init', '-q')
+        git('add', 'report.org')
+        git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+            '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false',
+            'commit', '-qm', 'Fixture')
+        revision = git('rev-parse', 'HEAD')
+        self.target.write_text('Working copy must not be read.')
+        packet = cp.Packet(self.root, 12000, True)
+        path, section = packet.resolve(f'file-rev:{revision}:report.org::*TODO Finding', self.path)
+        result = packet.excerpt(path, section)
+        self.assertIn('Fix this important defect', result)
+        self.assertNotIn('Working copy', result)
+        self.assertIn('@' + revision, cp.file_header(path, self.root, section.revision))
+
+    def test_current_task_context_and_linked_finding(self):
+        result=cp.work_packet(self.root,[self.data])
+        for content in ['Current task body','Keep nested decisions','acceptance criteria','Fix this important defect','id:current','id:finding','https://example.com']:
+            self.assertIn(content,result)
+        for hidden in ['secret','Old evidence','Secret old','First task body','Next task body','Stale child','Unrelated evidence',':PROPERTIES:']:
+            self.assertNotIn(hidden,result)
+        self.assertIn('Other open tasks',result)
+        self.assertIn('completed task sections omitted',result)
+
+    def test_batch_deduplicates_target_and_bounds_total(self):
+        other={**self.data,'id':'C2'}
+        result=cp.work_packet(self.root,[self.data,other],4000)
+        self.assertLessEqual(len(result),4000)
+        self.assertEqual(result.count('Fix this important defect'),1)
+        self.assertIn('already included above',result)
+
+    def test_no_links_and_budget_truncation(self):
+        self.path.write_text(self.path.read_text().replace('Current task body.', 'Current task body.' + 'x'*10000))
+        result=cp.work_packet(self.root,[self.data],1000,False)
+        self.assertLessEqual(len(result),1000)
+        self.assertNotIn('Fix this important defect',result)
+        self.assertIn('Omitted remaining context',result)
+        with self.assertRaises(ValueError):cp.work_packet(self.root,[self.data],10)
+
+    def test_duplicate_id_is_explicit_not_silent(self):
+        (self.root/'duplicate.org').write_text('* Duplicate\n:PROPERTIES:\n:ID: finding\n:END:\n')
+        result=cp.work_packet(self.root,[self.data])
+        self.assertIn('ID has 2 destinations',result)
+        self.assertNotIn('Fix this important defect',result)
+
+    def test_missing_link_does_not_lose_card(self):
+        self.target.unlink()
+        result=cp.work_packet(self.root,[self.data])
+        self.assertIn('Current task body',result)
+        self.assertIn('not expanded',result)
+
+    def test_relative_file_link_and_heading(self):
+        packet=cp.Packet(self.root,12000,True)
+        path,section=packet.resolve('file:../../report.org::*TODO Finding',self.path)
+        self.assertEqual(path,self.target)
+        self.assertEqual(section.org_id,'finding')
+
+    def test_literal_blocks_keep_heading_and_drawer_text(self):
+        rows=cp.sections('* Task\n#+begin_src org\n* DONE literal\n:LOGBOOK:\nliteral log\n:END:\n#+end_src\n* Next\n')
+        self.assertEqual([s.title for s in rows],['','Task','Next'])
+        self.assertIn(':LOGBOOK:',rows[1].body)
+
+    def test_render_preserves_first_body_line_indentation(self):
+        self.renderer.stop()
+        def fake_run(command, **kwargs):
+            return subprocess.CompletedProcess(command, 0, command[1] + '\n\n  first\n  second\n', '')
+        with patch('card_finder._rust_preview_bin', return_value='ov'), \
+             patch.object(cp.subprocess, 'run', side_effect=fake_run):
+            self.assertEqual(cp.render('first\nsecond'), '  first\n  second')
+
+    def test_plain_renderer_has_no_scratch_header(self):
+        self.renderer.stop()
+        self.assertNotIn('c-packet-',cp.render('* Context\nUseful text.'))
+
+    def test_cli_batches_and_original_json(self):
+        import cards
+        project=self.root/'project'
+        (project/'notes/lane/active').mkdir(parents=True)
+        (project/'notes/lane/next').mkdir()
+        (project/'notes/lane/index.org').write_text('* Lane\n')
+        (project/'AGENTS.md').write_text('Guide\n')
+        for card in ('C1','C2'):
+            cards.create_card(project,'lane',card,'Packet CLI','origin','test','test-session')
+        cli=Path(__file__).resolve().parents[1]/'bin/cards.py'
+        run=subprocess.run([sys.executable,str(cli),'--root',str(project),'C1','C2','--chars','3000'],text=True,capture_output=True)
+        self.assertEqual(run.returncode,0,run.stderr)
+        self.assertLessEqual(len(run.stdout),3001)
+        self.assertIn('C1',run.stdout);self.assertIn('C2',run.stdout)
+        run=subprocess.run([sys.executable,str(cli),'--root',str(project),'C1','--json'],text=True,capture_output=True)
+        self.assertEqual(run.returncode,0,run.stderr)
+        self.assertIn('"org_id"',run.stdout)
