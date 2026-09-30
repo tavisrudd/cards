@@ -60,7 +60,7 @@ def sections(text: str) -> list[Section]:
     return result
 
 
-def file_header(path: Path, root: Path, revision: str | None = None) -> str:
+def file_header(path: Path, root: Path, revision: str | None = None, pretty: bool = False, level: int = 2) -> str:
     try:
         relative = path.relative_to(root)
         parts = relative.parts
@@ -71,7 +71,15 @@ def file_header(path: Path, root: Path, revision: str | None = None) -> str:
             display = relative.as_posix()
     except ValueError:
         display = str(path)
-    return 'F: ' + display + ('@' + revision if revision else '')
+    label = 'F: ' + display + ('@' + revision if revision else '')
+    if pretty:
+        try:
+            target_path = path.relative_to(root).as_posix()
+        except ValueError:
+            target_path = str(path)
+        target = f'file-rev:{revision}:{target_path}' if revision else f'file:{target_path}'
+        label = f'[[{target}][{label}]]'
+    return '*' * level + ' ' + label
 
 
 def locator(path: Path, section: Section, root: Path) -> str:
@@ -117,11 +125,12 @@ def bounded(text: str, limit: int, hint: str) -> str:
 
 
 class Packet:
-    def __init__(self, root: Path, budget: int, expand: bool, include_lane: bool = False):
+    def __init__(self, root: Path, budget: int, expand: bool, include_lane: bool = False, pretty: bool = False):
         self.root = root
         self.budget = budget
         self.expand = expand
         self.include_lane = include_lane
+        self.pretty = pretty
         self.seen = set()
         self.cache = {}
 
@@ -272,7 +281,17 @@ class Packet:
                 if target not in [t for t, _ in references]:
                     references.append((target, label or target))
         if references:
-            chunks.append('** References:\n' + '\n'.join(f'- {label}: {target}' for target, label in references))
+            rows = []
+            for target, label in references:
+                linked_target = target
+                if self.pretty and target.startswith('file:'):
+                    filename, sep, jump = target[5:].partition('::')
+                    destination = Path(filename).expanduser()
+                    if not destination.is_absolute():
+                        destination = path.parent / destination
+                    linked_target = 'file:' + str(destination.resolve()) + (sep + jump if sep else '')
+                rows.append(f'- [[{linked_target}][{label}]]' if self.pretty else f'- {label}: {target}')
+            chunks.append('** References:\n' + '\n'.join(rows))
         main = bounded('\n\n'.join(chunks), limit if not self.expand or not references else limit * 2 // 3,
                        f'c {data["id"]} --chars {limit * 2}')
         expansions = []
@@ -290,7 +309,7 @@ class Packet:
                         omitted_links.append(f'- {label}: already included above.')
                         continue
                     next_file = (linked_path, section.revision)
-                    header = (file_header(linked_path, self.root, section.revision) + '\n'
+                    header = (file_header(linked_path, self.root, section.revision, self.pretty) + '\n'
                               if next_file != shown_file else '')
                     shown_file = next_file
                     expansions.append(header +
@@ -300,7 +319,7 @@ class Packet:
                     omitted_links.append(f'- {label}: {exc}')
             if len(references) > 8:
                 omitted_links.append(f'- {len(references)-8} links; limit 8.')
-        output = bounded(main + ('\n\n** Linked context:\n' + '\n\n'.join(expansions) if expansions else '')
+        output = bounded(main + ('\n\n' + '\n\n'.join(expansions) if expansions else '')
                          + ('\n\n** omitted\n' + '\n'.join(omitted_links) if omitted_links else ''),
                          limit, f'c {data["id"]} --chars {limit * 2}')
         for key, text in expanded:
@@ -309,11 +328,11 @@ class Packet:
         return output
 
 
-def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool = True) -> str:
+def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool = True, pretty: bool = False) -> str:
     if budget < 1000 or budget > 1000000:
         raise ValueError('--chars must be between 1000 and 1000000')
     from cards import lane_names
-    packet = Packet(root, budget, expand, include_lane=len(lane_names(root)) > 1)
+    packet = Packet(root, budget, expand, include_lane=len(lane_names(root)) > 1, pretty=pretty)
     separator = '\n\n'
     per_card = (budget - len(separator) * (len(data) - 1)) // len(data)
     if per_card < 500:
@@ -321,10 +340,10 @@ def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool 
     return separator.join(packet.card(card, per_card) for card in data)
 
 
-def peek(root: Path, targets: list[str], source: Path, budget: int = 6000) -> str:
+def peek(root: Path, targets: list[str], source: Path, budget: int = 6000, pretty: bool = False) -> str:
     if not 1000 <= budget <= 1000000:
         raise ValueError('--chars must be between 1000 and 1000000')
-    packet = Packet(root, budget, False)
+    packet = Packet(root, budget, False, pretty=pretty)
     chunks = []
     per_target = (budget - 7 * (len(targets) - 1)) // len(targets)
     if per_target < 500:
@@ -339,8 +358,8 @@ def peek(root: Path, targets: list[str], source: Path, budget: int = 6000) -> st
             continue
         packet.seen.add(key)
         next_file = (path, section.revision)
-        header = file_header(path, root, section.revision) + '\n' if next_file != shown_file else ''
+        header = file_header(path, root, section.revision, pretty=pretty, level=1) + '\n' if next_file != shown_file else ''
         shown_file = next_file
-        chunks.append(bounded(header + packet.excerpt(path, section),
+        chunks.append(bounded(header + packet.excerpt(path, section, 2),
                               per_target, f'c peek {target!r} --chars {budget * 2}'))
     return '\n\n'.join(chunks)

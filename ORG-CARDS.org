@@ -102,8 +102,11 @@ Heading depth is retained: =** Title [[id:org:...][L:50]]= combines the heading
 and its clickable locator on one line, avoiding repeated file paths.
 =F: C123= identifies a card index; =F: C123/report.org= identifies a subfile
 relative to its card directory. The card title establishes the initial file,
-so its =F:= header is omitted. A new =F:= header appears when excerpts switch
-files, including a return to the card index. Other files use project-relative paths. Sections without IDs use only
+so its =F:= header is omitted. A new =** F:= heading appears when excerpts switch
+files, including a return to the card index. Excerpts are its child headings
+so the file folds as one subtree. Rich output links the file label to its
+=file:= or pinned =file-rev:= target. Rich =** References= entries are
+explicit Org links; relative file targets use their original source base. Other files use project-relative paths. Sections without IDs use only
 =L:50=; pinned references put the revision on the file header. =c peek id:org:...= reads a bounded destination directly,
 without a source-file argument. Several links share a budget (default 6000);
 =--from FILE= supplies the base for relative file links. No links are opened

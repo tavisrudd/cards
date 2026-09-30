@@ -64,16 +64,34 @@ Next task body.
         self.assertEqual(cp.locator(self.path, section, self.root), '[L:50]')
         section.org_id = 'org:scope'
         section.revision = 'abc1234'
-        self.assertEqual(cp.file_header(self.path, self.root, section.revision), 'F: C1@abc1234')
+        self.assertEqual(cp.file_header(self.path, self.root, section.revision), '** F: C1@abc1234')
 
     def test_file_headers_use_card_relative_paths(self):
-        self.assertEqual(cp.file_header(self.path, self.root), 'F: C1')
-        self.assertEqual(cp.file_header(self.path.parent / 'report.org', self.root), 'F: C1/report.org')
-        self.assertEqual(cp.file_header(self.root / 'docs/design.org', self.root), 'F: docs/design.org')
+        self.assertEqual(cp.file_header(self.path, self.root), '** F: C1')
+        self.assertEqual(cp.file_header(self.path.parent / 'report.org', self.root), '** F: C1/report.org')
+        self.assertEqual(cp.file_header(self.root / 'docs/design.org', self.root), '** F: docs/design.org')
         result = cp.work_packet(self.root, [self.data])
-        self.assertEqual(result.count('F: C1'), 0)
+        self.assertEqual(result.count('** F: C1'), 0)
         self.assertEqual(result.count('F: report.org'), 1)
         self.assertNotIn('notes/C1/index.org', result)
+
+    def test_rich_file_headings_link_revision_and_fold_children(self):
+        self.assertEqual(cp.file_header(self.path, self.root, 'abc1234', pretty=True),
+                         '** [[file-rev:abc1234:notes/C1/index.org][F: C1@abc1234]]')
+        self.assertEqual(cp.file_header(self.target, self.root, pretty=True),
+                         '** [[file:report.org][F: report.org]]')
+        result = cp.work_packet(self.root, [self.data], pretty=True)
+        self.assertIn('** [[file:report.org][F: report.org]]\n*** TODO Finding', result)
+        self.assertNotIn('Linked context:', result)
+
+    def test_rich_references_are_actionable_links(self):
+        self.path.write_text(self.path.read_text().replace('and [[https://example.com][Spec]]',
+            'and [[https://example.com][Spec]] and [[file:../../report.org][Report]]'))
+        result = cp.work_packet(self.root, [self.data], expand=False, pretty=True)
+        references = result.split('** References:')[1]
+        self.assertIn('- [[id:finding][Finding]]', references)
+        self.assertIn('- [[https://example.com][Spec]]', references)
+        self.assertIn(f'- [[file:{self.target}][Report]]', references)
 
     def test_heading_locators_preserve_depth(self):
         result = cp.work_packet(self.root, [self.data])
@@ -86,9 +104,9 @@ Next task body.
         self.path.write_text(self.path.read_text().replace('and [[https://example.com][Spec]]',
                                                             'and [[id:current][Return]]'))
         result = cp.work_packet(self.root, [self.data])
-        self.assertEqual(result.count('F: C1'), 1)
-        self.assertLess(result.index('F: report.org'), result.index('F: C1'))
-        self.assertNotIn('F:', result.split('Linked context:')[0])
+        self.assertEqual(result.count('** F: C1'), 1)
+        self.assertLess(result.index('F: report.org'), result.index('** F: C1'))
+        self.assertNotIn('F:', result.split('** F: report.org')[0])
 
     def test_pinned_link_reads_revision_instead_of_working_copy(self):
         def git(*args):
