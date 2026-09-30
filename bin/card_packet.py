@@ -75,13 +75,14 @@ def file_header(path: Path, root: Path, revision: str | None = None) -> str:
 
 
 def locator(path: Path, section: Section, root: Path) -> str:
-    return f'L:{section.line}' + (f' id:{section.org_id}' if section.org_id else '')
+    label = f'L:{section.line}'
+    return f'[[id:{section.org_id}][{label}]]' if section.org_id else f'[{label}]'
 
 
 def heading(path: Path, section: Section, root: Path, level: int | None = None) -> str:
     depth = max(1, section.level) if level is None else level
     title = '*' * depth + ' ' + section.title if section.title else ''
-    return (title + ' ' if title else '') + '[' + locator(path, section, root) + ']'
+    return (title + ' ' if title else '') + locator(path, section, root)
 
 
 def render(text: str) -> str:

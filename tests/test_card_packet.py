@@ -59,9 +59,9 @@ Next task body.
 
     def test_id_locators_omit_redundant_path(self):
         section = cp.Section(1, 'Scope', 50, [], 'org:scope')
-        self.assertEqual(cp.locator(self.path, section, self.root), 'L:50 id:org:scope')
+        self.assertEqual(cp.locator(self.path, section, self.root), '[[id:org:scope][L:50]]')
         section.org_id = None
-        self.assertEqual(cp.locator(self.path, section, self.root), 'L:50')
+        self.assertEqual(cp.locator(self.path, section, self.root), '[L:50]')
         section.org_id = 'org:scope'
         section.revision = 'abc1234'
         self.assertEqual(cp.file_header(self.path, self.root, section.revision), 'F: C1@abc1234')
@@ -77,9 +77,9 @@ Next task body.
 
     def test_heading_locators_preserve_depth(self):
         result = cp.work_packet(self.root, [self.data])
-        self.assertIn('** STARTED Current task [L:20 id:current]', result)
+        self.assertIn('** STARTED Current task [[id:current][L:20]]', result)
         self.assertIn('*** Notes [L:28]', result)
-        self.assertIn('*** TODO Finding [L:2 id:finding]', result)
+        self.assertIn('*** TODO Finding [[id:finding][L:2]]', result)
         self.assertNotIn('F: C1', result)
 
     def test_return_to_card_emits_file_header(self):
@@ -183,7 +183,7 @@ Next task body.
         path, section = packet.resolve('file:../../report.org', self.path)
         result = packet.excerpt(path, section, 2)
         self.assertIn('** Findings [L:1]', result)
-        self.assertIn('*** TODO Finding [L:2 id:finding]', result)
+        self.assertIn('*** TODO Finding [[id:finding][L:2]]', result)
         self.assertNotIn('[L:1]\n\n\n', result)
 
     def test_cli_batches_and_original_json(self):
