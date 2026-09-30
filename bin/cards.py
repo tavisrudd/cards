@@ -497,7 +497,11 @@ def clock_many(root: Path, all_cards: dict, args: argparse.Namespace, context) -
 
 
 
-def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortlist: bool = True) -> str:
+def card_label(data: dict, pretty: bool = False) -> str:
+    return f"[[id:{data['org_id']}][{data['id']}]]" if pretty else data["id"]
+
+
+def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortlist: bool = True, pretty: bool = False) -> str:
     """Compact Org lane overview; validation receipts belong to check."""
     output = []
     for name in ([selected_lane] if selected_lane else lane_names(root)):
@@ -515,7 +519,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
             if task_id not in all_cards or all_cards[task_id]["lane"] != name:
                 raise ValueError(f"status link has no lane card: {task_id}")
             data = all_cards[task_id]
-            rows.append(f"- {task_id} {data['title']}")
+            rows.append(f"- {card_label(data, pretty)} {data['title']}")
         if shortlist and len(pending) > 5:
             rows.append("- ...")
         output.append("\n".join(rows))
@@ -527,8 +531,9 @@ def output_for(args: argparse.Namespace, action) -> None:
     org_commands = {"show", "brief", "peek", "status", "lanes", "list", "next",
                     "route", "related", "check", "allocate", "new", "set",
                     "clock-in", "clock-out"}
+    args.pretty_output = (getattr(args, "pretty", False) or sys.stdout.isatty()) and not args.print
     if (args.command not in org_commands or getattr(args, "json", False)
-            or args.print or not sys.stdout.isatty()):
+            or args.print or not args.pretty_output):
         action()
         return
     configured = os.environ.get("C_ORG_PREVIEW_RUST")
@@ -543,7 +548,10 @@ def output_for(args: argparse.Namespace, action) -> None:
     if not output.getvalue():
         return
     root = root_from((args.root or Path.cwd()).resolve())
-    result = subprocess.run([binary, "-", "--cwd", str(root)], input=output.getvalue(), text=True)
+    command = [binary, "-", "--cwd", str(root)]
+    if getattr(args, "pretty", False):
+        command.append("--pretty")
+    result = subprocess.run(command, input=output.getvalue(), text=True)
     if result.returncode:
         raise SystemExit(result.returncode)
 
@@ -554,14 +562,14 @@ def main() -> None:
     while first < len(argv):
         if argv[first] in ("--root", "--lane"):
             first += 2
-        elif argv[first] in ("--print", "--plain"):
+        elif argv[first] in ("--print", "--plain", "--pretty"):
             first += 1
         elif argv[first].startswith(("--root=", "--lane=")):
             first += 1
         else:
             break
     if first == len(argv):
-        argv.insert(first, "find" if sys.stdout.isatty() and "--print" not in argv and "--plain" not in argv else "status")
+        argv.insert(first, "find" if sys.stdout.isatty() and "--print" not in argv and "--plain" not in argv and "--pretty" not in argv else "status")
     elif CARD_RE.fullmatch(argv[first].upper()) or NUMBER_RE.fullmatch(argv[first]):
         argv.insert(first, "show")
     parser = argparse.ArgumentParser(description=__doc__)
@@ -569,6 +577,7 @@ def main() -> None:
     parser.add_argument("--lane", help="lane alias; optional when there is one lane")
     parser.add_argument("--print", "--plain", dest="print", action="store_true",
                         help="emit lean Org text even on a TTY")
+    parser.add_argument("--pretty", action="store_true", help="render rich linked output through ov")
     sub = parser.add_subparsers(dest="command", required=True)
     agent = sub.add_parser("agent", help="print the caller's resolved provenance, without changing cards")
     add_context_options(agent)
@@ -622,9 +631,13 @@ def main() -> None:
     for command_parser in set(sub.choices.values()):
         command_parser.add_argument("--print", "--plain", dest="print", action="store_true",
                                     default=argparse.SUPPRESS, help="emit lean Org text even on a TTY")
+        command_parser.add_argument("--pretty", action="store_true", default=argparse.SUPPRESS,
+                                    help="render rich linked output through ov")
     args = parser.parse_args(argv)
+    if args.pretty and args.print:
+        parser.error("--pretty conflicts with --plain/--print")
     if args.command == "list" and args.limit is None:
-        args.limit = 200 if sys.stdout.isatty() and not args.print else 20
+        args.limit = 200 if (args.pretty or sys.stdout.isatty()) and not args.print else 20
     output_for(args, lambda: dispatch(args))
 
 
@@ -677,7 +690,7 @@ def dispatch(args: argparse.Namespace) -> None:
         return
     all_cards = cards(root)
     if args.command == "status":
-        print(status(root, all_cards, args.lane))
+        print(status(root, all_cards, args.lane, pretty=getattr(args, "pretty_output", False)))
         return
     if args.command in ("clock-in", "clock-out"):
         clock_many(root, all_cards, args, context)
@@ -780,12 +793,12 @@ def dispatch(args: argparse.Namespace) -> None:
         print(f"* {lane_name} :: ranked:{len(ranked)}")
         for rank, task_id in enumerate(ranked, 1):
             data = all_cards[task_id]
-            print(f"{rank}. {task_id} {data['title']}")
+            print(f"{rank}. {card_label(data, getattr(args, 'pretty_output', False))} {data['title']}")
         unranked = sorted((task_id for task_id, state in states.items() if state == "next" and task_id not in ranked), key=lambda x: int(x[1:]))
         print(f"** Unranked :: next:{len(unranked)}")
         for task_id in unranked[:20]:
             data = all_cards[task_id]
-            print(f"- {task_id} {data['title']}")
+            print(f"- {card_label(data, getattr(args, 'pretty_output', False))} {data['title']}")
         if len(unranked) > 20:
             print("** omitted\n- More unranked cards; c list --state next")
         return
@@ -803,7 +816,7 @@ def dispatch(args: argparse.Namespace) -> None:
         if state != shown_state:
             print(f"** {state}")
             shown_state = state
-        print(f"- {task_id} {title}")
+        print(f"- {card_label(all_cards[task_id], getattr(args, 'pretty_output', False))} {title}")
     if len(selected) > args.limit:
         print(f"** omitted\n- {len(selected) - args.limit} cards; increase --limit")
 

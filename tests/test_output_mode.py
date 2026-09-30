@@ -41,6 +41,27 @@ class OutputTests(unittest.TestCase):
                 self.assertEqual(output.getvalue(),'direct\n')
                 run.assert_not_called()
 
+    def test_pretty_listings_link_cids_and_plain_listings_do_not(self):
+        cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
+        for command in ('status', 'list', 'next'):
+            args = SimpleNamespace(command=command, json=False, print=False, pretty=True,
+                                   root=self.root, lane=None, state='next', limit=200)
+            output = io.StringIO()
+            with patch.object(cards.sys, 'stdout', output), \
+                 patch.dict(os.environ, {'C_ORG_PREVIEW_RUST': ''}), \
+                 patch.object(cards.shutil, 'which', return_value='/bin/ov'), \
+                 patch.object(cards.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as run:
+                cards.output_for(args, lambda: cards.dispatch(args))
+                self.assertIn('--pretty', run.call_args.args[0])
+                self.assertIn('][C1]]', run.call_args.kwargs['input'])
+            args.pretty = False
+            args.print = True
+            output = io.StringIO()
+            with patch.object(cards.sys, 'stdout', output):
+                cards.output_for(args, lambda: cards.dispatch(args))
+            self.assertIn('C1 Task', output.getvalue())
+            self.assertNotIn('[[id:', output.getvalue())
+
     def test_non_tty_bypasses_viewer(self):
         output=io.StringIO()
         with patch.object(cards.sys,'stdout',output),patch.object(cards.subprocess,'run') as run:
@@ -63,7 +84,7 @@ cards.main()
         viewer.chmod(0o755)
         env={**os.environ,'PATH':str(fake)+os.pathsep+os.environ['PATH'],'CAPTURE':str(capture),'C_ORG_PREVIEW_RUST':''}
         base=[sys.executable,'-c',code,str(cli.parent),'--root',str(self.root)]
-        for flags,expected in [(['list'],200),(['list','--limit','7'],7),(['--plain','list'],20),(['list','--print'],20)]:
+        for flags,expected in [(['list'],200),(['list','--limit','7'],7),(['list','--pretty'],200),(['--pretty','list'],200),(['--plain','list'],20),(['list','--print'],20)]:
             master,slave=pty.openpty()
             try:
                 run=subprocess.run(base+flags,env=env,stdin=subprocess.DEVNULL,stdout=slave,stderr=subprocess.PIPE,text=True,timeout=10)

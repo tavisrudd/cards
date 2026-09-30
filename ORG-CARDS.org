@@ -115,7 +115,8 @@ followed by an Org list of up to five next cards (ranked first, then unranked
 by C ID), with =- ...= when more remain. =--lane= restricts this overview.
 Only =c check= emits a =PASS= validation receipt (under =* Check ::=).
 Human-facing =lanes=, =next=, =list=, =route= and =related= outputs use Org
-headings and lists; card references use bare CIDs (implicit links).
+headings and lists; plain output uses bare CIDs (implicit links). Rich
+=status=, =list= and =next= output uses explicit ID links labelled by CID.
 =list= groups cards beneath state headings (=** next=), with rows containing
 only CID and title; =--limit= caps the total across all state groups. Its
 default is 200 for the human TTY view and 20 for plain/non-TTY output.
@@ -125,7 +126,8 @@ interactive.
 On a TTY, human-facing Org command output is piped to =ov -= for the rich
 viewer presentation; it receives the project root as =--cwd=. Non-TTY output
 is lean Org text. =--plain= or =--print= forces text on a terminal, before or
-after the subcommand. Plain-value and JSON commands bypass the viewer.
+after the subcommand. =--pretty= explicitly selects rich output, even off a
+TTY; it conflicts with =--plain=/=--print=. Plain-value and JSON commands bypass the viewer.
 Pass =--lane NAME= for lane-wide commands when several lanes exist.
 
 =c allocate --purpose TEXT= calls the repository's atomic allocator and
