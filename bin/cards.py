@@ -757,8 +757,12 @@ def main() -> None:
             selected.append((state, int(task_id[1:]), task_id, data["title"]))
     order = {"active": 0, "next": 1, "done": 2, "unlinked": 3}
     print(f"* {lane_name} :: cards:{len(selected)}")
+    shown_state = None
     for state, _, task_id, title in sorted(selected, key=lambda x: (order[x[0]], x[1]))[: args.limit]:
-        print(f"- {task_id} {state} | {title}")
+        if state != shown_state:
+            print(f"** {state}")
+            shown_state = state
+        print(f"- {task_id} {title}")
     if len(selected) > args.limit:
         print(f"** omitted\n- {len(selected) - args.limit} cards; increase --limit")
 

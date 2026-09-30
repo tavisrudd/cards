@@ -223,6 +223,9 @@ Next task body.
                 self.assertEqual(run.returncode,0,run.stderr)
                 self.assertTrue(run.stdout.startswith('* '), run.stdout)
                 self.assertNotIn('PASS',run.stdout)
+        run=subprocess.run([sys.executable,str(cli),'--root',str(project),'list','--state','next'],
+                           text=True,capture_output=True,check=True)
+        self.assertEqual(run.stdout, '* lane :: cards:2\n** next\n- C1 Packet CLI\n- C2 Packet CLI\n')
         run=subprocess.run([sys.executable,str(cli),'--root',str(project),'path','C1'],
                            text=True,capture_output=True,check=True)
         self.assertEqual(run.stdout.strip(),str(project/'notes/C1/index.org'))
