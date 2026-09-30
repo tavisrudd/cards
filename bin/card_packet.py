@@ -117,10 +117,11 @@ def bounded(text: str, limit: int, hint: str) -> str:
 
 
 class Packet:
-    def __init__(self, root: Path, budget: int, expand: bool):
+    def __init__(self, root: Path, budget: int, expand: bool, include_lane: bool = False):
         self.root = root
         self.budget = budget
         self.expand = expand
+        self.include_lane = include_lane
         self.seen = set()
         self.cache = {}
 
@@ -252,7 +253,8 @@ class Packet:
                 hidden_level = child.level if child.state in ('DONE', 'CANCELLED') else None
                 if hidden_level is None:
                     selected.append(child)
-        chunks = [f"* {data['id']} | {data.get('state', data['todo'])} | {data['title']}"]
+        lane = f" | {data['lane']}" if self.include_lane else ""
+        chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])} | {data['title']}"]
         for section in selected:
             body = '\n'.join(section.body)
             chunks.append(heading(path, section, self.root, section.level + 1) + '\n\n' + (render(body) if body.strip() else ''))
@@ -310,7 +312,8 @@ class Packet:
 def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool = True) -> str:
     if budget < 1000 or budget > 1000000:
         raise ValueError('--chars must be between 1000 and 1000000')
-    packet = Packet(root, budget, expand)
+    from cards import lane_names
+    packet = Packet(root, budget, expand, include_lane=len(lane_names(root)) > 1)
     separator = '\n\n'
     per_card = (budget - len(separator) * (len(data) - 1)) // len(data)
     if per_card < 500:

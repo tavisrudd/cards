@@ -87,7 +87,9 @@ and card stamping do not require it. A project supplies its own =AGENTS.md=,
 =c= finds its project by walking up from the current directory to =AGENTS.md=
 and =notes/=. Pass =--root PATH= to select one explicitly. Interactive =c=
 opens the finder; with no terminal it gives lane status. =c C123= or =c 123=
-prints a bounded working packet: scope and gate, Context, the current
+prints a bounded working packet. Its header is =* CID | state | title=;
+projects with multiple lanes use =* CID | lane | state | title=, including
+when only one card is requested. The packet contains: scope and gate, Context, the current
 STARTED task (otherwise the first open task), nested notes, and an outline of
 other open tasks. Bookkeeping drawers, metadata subtrees (=* COMMENT meta=) and completed-task
 bodies are omitted. Metadata headings are also excluded from peek outlines.

@@ -126,6 +126,18 @@ Next task body.
         self.assertEqual(result.count('#+begin_src'), result.count('#+end_src'))
         self.assertIn('** omitted', result)
 
+    def test_lane_is_included_only_for_multi_lane_project(self):
+        self.data['lane'] = 'review'
+        for name in ('review', 'build'):
+            lane = self.root / 'notes' / name
+            (lane / 'active').mkdir(parents=True)
+            (lane / 'next').mkdir()
+            (lane / 'index.org').write_text('* Lane\n')
+            result = cp.work_packet(self.root, [self.data], expand=False)
+            expected = ('* C1 | active | Work' if name == 'review'
+                        else '* C1 | review | active | Work')
+            self.assertEqual(result.splitlines()[0], expected)
+
     def test_current_task_context_and_linked_finding(self):
         result=cp.work_packet(self.root,[self.data])
         for content in ['Current task body','Keep nested decisions','acceptance criteria','Fix this important defect','id:current','id:finding','https://example.com']:
