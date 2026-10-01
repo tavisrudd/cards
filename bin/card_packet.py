@@ -183,7 +183,7 @@ class Packet:
                     for section in self.read(path):
                         if getattr(section, field) == org_id:
                             matches.append((path, section))
-            if len(matches) > 1 and not custom:
+            if len(matches) > 1:
                 # Include new project files while excluding generated/ignored copies.
                 tracked = subprocess.run(['git', 'ls-files', '--cached', '--others',
                                           '--exclude-standard', '-z'], cwd=self.root,

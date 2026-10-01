@@ -208,6 +208,10 @@ Next task body.
         path, section = packet.resolve('id:current', self.path)
         self.assertEqual(path, self.path)
         self.assertEqual(section.org_id, 'current')
+        self.path.write_text(self.path.read_text().replace(':ID: current', ':ID: current\n:CUSTOM_ID: public'))
+        generated.write_text(self.path.read_text())
+        packet = cp.Packet(self.root, 6000, False)
+        self.assertEqual(packet.resolve('#public', self.path)[0], self.path)
 
     def test_batch_deduplicates_target_and_bounds_total(self):
         other={**self.data,'id':'C2'}
