@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C125
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: initialize AGENTS.md and docs/context using the org-view c workflow
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-01 Thu 13:08]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-01 Thu 13:09]
+  Note: Initialized AGENTS.md, three context docs and main lane in 7498cf9; bootstrap 96a8a63; 74 tests and fresh-checkout checks pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
   Model: gpt-6.1-sol
@@ -75,4 +81,7 @@ The ledger reservation for this card was committed automatically by =c new=.
 Validation: 74 Python tests passed; allocator concurrent self-test and ledger
 validation passed. =nix profile upgrade c= succeeded. Installed =c new= created
 C125 and =c set C125 active= updated metadata and the lane symlink.
-The final lane check and fresh-checkout smoke test are recorded below.
+Implementation committed as =7498cf9=. A fresh clone passed installed =c check=,
+=c status= and allocator validation; the empty next directory and active
+symlink survived checkout. Final closeout removes the active link through
+=c set=; tracked placeholders retain both queue directories.
