@@ -1,0 +1,15 @@
+{
+  "allocations": [
+    {
+      "count": 124,
+      "first": 1,
+      "kind": "legacy-bootstrap",
+      "lane": "legacy",
+      "last": 124,
+      "purpose": "Protect the existing synthetic Markdown C123 and C124 examples; earlier IDs remain reserved.",
+      "sequence": 1
+    }
+  ],
+  "next_id": 125,
+  "schema": "codex-task-id-allocations-v1"
+}

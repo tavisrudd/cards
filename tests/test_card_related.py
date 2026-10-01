@@ -61,6 +61,29 @@ class RelatedTests(unittest.TestCase):
         path = cards.create_card(self.root, "lane", "C99", "fresh", "test", "agent", "sess")
         self.assertNotIn("#+startup", path.read_text().lower())
 
+    def test_markdown_examples_do_not_enter_live_org_queue(self):
+        example = self.root / "notes" / "C123"
+        example.mkdir()
+        (example / "index--demo.md").write_text("# Synthetic card\n")
+        self.assertEqual(set(cards.cards(self.root)), {"C12"})
+        source = self.root / "notes" / "C12" / "index.org"
+        (example / "index.org").write_text(source.read_text().replace("C12", "C123"))
+        self.assertEqual(set(cards.cards(self.root)), {"C12", "C123"})
+
+    def test_missing_org_card_without_markdown_example_is_an_error(self):
+        (self.root / "notes" / "C99").mkdir()
+        with self.assertRaisesRegex(ValueError, "missing card"):
+            cards.cards(self.root)
+
+    def test_empty_lane_can_keep_directories_in_git(self):
+        lane = self.root / "notes" / "lane"
+        for state in ("active", "next"):
+            (lane / state / ".gitignore").write_text("# Keep the empty queue directory.\n")
+        self.assertEqual(cards.links(lane), {})
+        (lane / "next" / "unexpected.txt").write_text("invalid entry\n")
+        with self.assertRaisesRegex(ValueError, "unexpected status entry"):
+            cards.links(lane)
+
     def test_exact_commit_id_and_file_scope(self):
         (self.root / "src" / "shared.py").write_text("unrelated change\n")
         self.git("add", "src/shared.py")

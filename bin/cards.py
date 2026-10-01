@@ -133,6 +133,9 @@ def cards(root: Path) -> dict[str, dict[str, str]]:
         if directory.is_dir() and CARD_RE.fullmatch(directory.name):
             index = directory / "index.org"
             if not index.is_file():
+                # Markdown demonstration cards are outside the live Org queue.
+                if any(directory.glob("index--*.md")):
+                    continue
                 raise ValueError(f"missing card: {index}")
             result[directory.name] = card(index)
     return result
@@ -142,6 +145,8 @@ def links(lane: Path) -> dict[str, str]:
     result = {}
     for state in ("active", "next"):
         for link in (lane / state).iterdir():
+            if link.name == ".gitignore" and link.is_file() and not link.is_symlink():
+                continue
             if not CARD_RE.fullmatch(link.name) or not link.is_symlink():
                 raise ValueError(f"unexpected status entry: {link}")
             if link.name in result:
