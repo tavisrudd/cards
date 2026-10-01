@@ -33,6 +33,7 @@ c status                         # activity, started/stale counts and next cards
 c stale                          # aged started tasks without recent activity
 c list --state started           # durable started tasks
 c list --state active            # open clock or recorded work in the last 24 hours
+c list --state stale             # started tasks without recent activity
 c list --state next              # cards grouped by state
 c C123 C124 --plain --chars 6000  # lean Org for agents or a saved file
 c peek id:org:example             # destination context from the project

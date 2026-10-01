@@ -666,7 +666,7 @@ def main() -> None:
     sub.add_parser("claude-hook", help="PreToolUse Bash hook: propagate caller and subagent identity")
     sub.add_parser("lanes", help="Org lane headings with activity and lifecycle counts")
     listing = sub.add_parser("list", help="short card/state listing")
-    listing.add_argument("--state", choices=("active", "started", "next", "done", "all"), default="all")
+    listing.add_argument("--state", choices=("active", "started", "stale", "next", "done", "all"), default="all")
     summary = sub.add_parser("status", help="Org lane counts and next cards")
     next_cards = sub.add_parser("next", help="ranked shortlist and unranked open cards")
     stale_cards = sub.add_parser("stale", help="aged started tasks without an open clock or work in the last 24 hours")
@@ -922,9 +922,12 @@ def dispatch(args: argparse.Namespace) -> None:
         if data["lane"] != lane_name:
             continue
         state = lifecycle(data, states)
-        if args.state in ("all", state) or (args.state == 'active' and is_active(data, now)):
-            selected.append((state, int(task_id[1:]), task_id, data["title"]))
-    order = {"started": 0, "next": 1, "done": 2, "unlinked": 3}
+        active = is_active(data, now)
+        group = 'stale' if state == 'started' and not active else state
+        if (args.state in ("all", state, group)
+                or (args.state == 'active' and active)):
+            selected.append((group, int(task_id[1:]), task_id, data["title"]))
+    order = {"started": 0, "stale": 1, "next": 2, "done": 3, "unlinked": 4}
     print(f"* {lane_name} :: cards:{len(selected)}")
     rendered_sequence = sequence_view(root, lane, all_cards, getattr(args, 'pretty_output', False))
     if rendered_sequence:

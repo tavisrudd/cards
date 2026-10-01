@@ -133,3 +133,8 @@ and next subheadings with counts and card lists. Empty sections remain
 visible, next preserves priority order, and limits apply per section.
 Activity and durable lifecycle remain independent, so active started cards
 appear in both relevant sections.
+
+List follow-up: inactive STARTED cards now appear under a =stale= node in
+=c list=. Added =--state stale=; =--state started= retains all STARTED cards
+with the same grouping. Regression coverage verifies membership against
+=c stale= and separation from the recently active started group.

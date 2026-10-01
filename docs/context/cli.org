@@ -96,3 +96,8 @@ Dates include the weekday and preserve date-only creation records.
 and lifecycle are independent: a recently active STARTED card appears in both
 active and started. Next retains ranked-first order. =--limit= applies to
 each section; counts show the full totals and truncated sections end in =...=.
+
+=c list= puts inactive STARTED cards under a =** stale= node rather than
+=** started=. =--state stale= selects that group; =--state started= still
+includes all durable STARTED cards, grouped by recent activity. The dated
+=c stale= report uses the same membership rule. Listing limits are unchanged.

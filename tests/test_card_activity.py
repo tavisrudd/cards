@@ -171,6 +171,11 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertIn('C1', run('list', '--state', 'started'))
         self.assertNotIn('C1', run('list', '--state', 'active'))
         self.assertIn('C2', run('list', '--state', 'active'))
+        listing = run('list')
+        self.assertIn('** started\n- C2 Work | active\n** stale\n- C1 Work | inactive', listing)
+        self.assertIn('** stale\n- C1 Work | inactive', run('list', '--state', 'started'))
+        self.assertIn('** stale\n- C1 Work | inactive', run('list', '--state', 'stale'))
+        self.assertNotIn('C2', run('list', '--state', 'stale'))
         self.assertIn('| started | inactive', run('route', '1'))
         # Run the actual transition through native editing with fixture provenance.
         data = cards.cards(self.root)
