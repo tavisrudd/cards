@@ -24,6 +24,7 @@ PROP_RE = re.compile(r"^:([A-Z_]+):[ \t]*(.*)$", re.M)
 ID_RE = re.compile(r"\bC[0-9]+\b")
 ORG_HEADING_RE = re.compile(r"^\*+ [^\n]+$", re.M)
 META_HEADING_RE = re.compile(r"^\* (?:COMMENT )?meta[ \t]*$", re.M)
+RICH_LIMIT = 2000
 
 
 def meta_span(text: str) -> tuple[int, int]:
@@ -501,9 +502,11 @@ def card_label(data: dict, pretty: bool = False) -> str:
     return f"[[file:{data['path']}][{data['id']}]]" if pretty else data["id"]
 
 
-def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortlist: bool = True, pretty: bool = False) -> str:
+def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortlist: bool = True, pretty: bool = False, limit: int | None = None) -> str:
     """Compact Org lane overview; validation receipts belong to check."""
     output = []
+    if limit is None:
+        limit = RICH_LIMIT if pretty else 5
     for name in ([selected_lane] if selected_lane else lane_names(root)):
         _, lane = lane_from(root, name)
         states = links(lane)
@@ -515,12 +518,12 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
         active = sum(state == "active" for state in states.values())
         done = sum(data["lane"] == name and data["todo"] == "DONE" for data in all_cards.values())
         rows = [f"* {name} :: active:{active} next:{len(pending)} ranked:{len(ranked)} done:{done}"]
-        for task_id in (pending[:5] if shortlist else []):
+        for task_id in (pending[:limit] if shortlist else []):
             if task_id not in all_cards or all_cards[task_id]["lane"] != name:
                 raise ValueError(f"status link has no lane card: {task_id}")
             data = all_cards[task_id]
             rows.append(f"- {card_label(data, pretty)} {data['title']}")
-        if shortlist and len(pending) > 5:
+        if shortlist and len(pending) > limit:
             rows.append("- ...")
         output.append("\n".join(rows))
     return "\n\n".join(output)
@@ -591,9 +594,15 @@ def main() -> None:
     sub.add_parser("lanes", help="Org lane headings with active/next/ranked/done counts")
     listing = sub.add_parser("list", help="short card/state listing")
     listing.add_argument("--state", choices=("active", "next", "done", "all"), default="all")
-    listing.add_argument("--limit", type=int, help="maximum cards (default: 200 on TTY, 20 in plain output)")
-    sub.add_parser("status", help="Org lane counts and the first five next cards")
-    sub.add_parser("next", help="ranked shortlist and unranked open cards")
+    summary = sub.add_parser("status", help="Org lane counts and next cards")
+    next_cards = sub.add_parser("next", help="ranked shortlist and unranked open cards")
+    for command_parser, plain_limit, description in (
+        (listing, 20, "maximum cards"),
+        (summary, 5, "maximum next cards per lane"),
+        (next_cards, 20, "maximum unranked cards"),
+    ):
+        command_parser.add_argument("--limit", type=int,
+                                    help=f"{description} (default: {RICH_LIMIT} in rich output, {plain_limit} in plain output)")
     finder = sub.add_parser("find", aliases=["f"], help="interactive card and related-record finder")
     finder.add_argument("query", nargs="*", help="initial fuzzy card query")
     finder.add_argument("--state", choices=("active", "next", "done", "all"), default="all")
@@ -641,8 +650,9 @@ def main() -> None:
     args = parser.parse_args(argv)
     if args.pretty and args.print:
         parser.error("--pretty conflicts with --plain/--print")
-    if args.command == "list" and args.limit is None:
-        args.limit = 200 if (args.pretty or sys.stdout.isatty()) and not args.print else 20
+    if args.command in ("list", "status", "next") and args.limit is None:
+        plain_limit = 5 if args.command == "status" else 20
+        args.limit = RICH_LIMIT if (args.pretty or sys.stdout.isatty()) and not args.print else plain_limit
     output_for(args, lambda: dispatch(args))
 
 
@@ -695,7 +705,8 @@ def dispatch(args: argparse.Namespace) -> None:
         return
     all_cards = cards(root)
     if args.command == "status":
-        print(status(root, all_cards, args.lane, pretty=getattr(args, "pretty_output", False)))
+        print(status(root, all_cards, args.lane, pretty=getattr(args, "pretty_output", False),
+                     limit=getattr(args, "limit", None)))
         return
     if args.command in ("clock-in", "clock-out"):
         clock_many(root, all_cards, args, context)
@@ -801,10 +812,11 @@ def dispatch(args: argparse.Namespace) -> None:
             print(f"{rank}. {card_label(data, getattr(args, 'pretty_output', False))} {data['title']}")
         unranked = sorted((task_id for task_id, state in states.items() if state == "next" and task_id not in ranked), key=lambda x: int(x[1:]))
         print(f"** Unranked :: next:{len(unranked)}")
-        for task_id in unranked[:20]:
+        limit = args.limit
+        for task_id in unranked[:limit]:
             data = all_cards[task_id]
             print(f"- {card_label(data, getattr(args, 'pretty_output', False))} {data['title']}")
-        if len(unranked) > 20:
+        if len(unranked) > limit:
             print("** omitted\n- More unranked cards; c list --state next")
         return
     selected = []

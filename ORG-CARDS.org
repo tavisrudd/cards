@@ -128,15 +128,18 @@ in an editor or browser. =c route C123= and
 =c path C123= resolve a card without guessing its lane. =c lanes=,
 =c next=, =c list=, and =c check= support bounded lane queries.
 =c status= shows every lane as =* lane :: active:n next:n ranked:n done:n=,
-followed by an Org list of up to five next cards (ranked first, then unranked
-by C ID), with =- ...= when more remain. =--lane= restricts this overview.
+followed by an Org list of next cards (ranked first, then unranked by C ID),
+with =- ...= when more remain. =--lane= restricts this overview.
 Only =c check= emits a =PASS= validation receipt (under =* Check ::=).
 Human-facing =lanes=, =next=, =list=, =route= and =related= outputs use Org
 headings and lists; plain output uses bare CIDs (implicit links). Rich
 =status=, =list= and =next= output uses file links labelled by CID.
 =list= groups cards beneath state headings (=** next=), with rows containing
 only CID and title; =--limit= caps the total across all state groups. Its
-default is 200 for the human TTY view and 20 for plain/non-TTY output.
+default is 2000 for rich output and 20 for plain/non-TTY output.
+=status= and =next= also accept =--limit=: =status= caps next cards per lane,
+and =next= caps its unranked cards while always including ranked cards.
+Their rich defaults are 2000; their plain defaults are five and 20 respectively.
 Mutation receipts are one Org list item. =path= and =agent= remain plain values, and explicit =--json=
 outputs and the Claude hook retain JSON. Finder and explorer commands are
 interactive.

@@ -45,7 +45,7 @@ class OutputTests(unittest.TestCase):
         cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
         for command in ('status', 'list', 'next'):
             args = SimpleNamespace(command=command, json=False, print=False, pretty=True,
-                                   root=self.root, lane=None, state='next', limit=200)
+                                   root=self.root, lane=None, state='next', limit=2000)
             output = io.StringIO()
             with patch.object(cards.sys, 'stdout', output), \
                  patch.dict(os.environ, {'C_ORG_PREVIEW_RUST': ''}), \
@@ -73,7 +73,7 @@ class OutputTests(unittest.TestCase):
 
     def test_tty_defaults_and_plain_flag_positions(self):
         cli=Path(cards.__file__)
-        # Capture dispatch options without needing to create 200 stamped cards.
+        # Capture dispatch options without creating thousands of stamped cards.
         code='''import sys,json
 sys.path.insert(0,sys.argv.pop(1))
 import cards
@@ -87,7 +87,12 @@ cards.main()
         viewer.chmod(0o755)
         env={**os.environ,'PATH':str(fake)+os.pathsep+os.environ['PATH'],'CAPTURE':str(capture),'C_ORG_PREVIEW_RUST':''}
         base=[sys.executable,'-c',code,str(cli.parent),'--root',str(self.root)]
-        for flags,expected in [(['list'],200),(['list','--limit','7'],7),(['list','--pretty'],200),(['--pretty','list'],200),(['--plain','list'],20),(['list','--print'],20)]:
+        cases = []
+        for command, plain_limit in (('list', 20), ('status', 5), ('next', 20)):
+            cases.extend([([command], 2000), ([command, '--limit', '7'], 7),
+                          ([command, '--pretty'], 2000), (['--pretty', command], 2000),
+                          (['--plain', command], plain_limit), ([command, '--print'], plain_limit)])
+        for flags,expected in cases:
             master,slave=pty.openpty()
             try:
                 run=subprocess.run(base+flags,env=env,stdin=subprocess.DEVNULL,stdout=slave,stderr=subprocess.PIPE,text=True,timeout=10)
@@ -101,3 +106,10 @@ cards.main()
                 os.close(master);os.close(slave)
         run=subprocess.run(base+['list'],env=env,capture_output=True,text=True,check=True)
         self.assertEqual(json.loads(run.stdout)['limit'],20)
+        for command, plain_limit in (('list', 20), ('status', 5), ('next', 20)):
+            for flags, expected in (([command], plain_limit),
+                                    ([command, '--pretty'], 2000),
+                                    ([command, '--limit', '7'], 7)):
+                run=subprocess.run(base+flags,env=env,capture_output=True,text=True,check=True)
+                data = json.loads(capture.read_text() if '--pretty' in flags else run.stdout)
+                self.assertEqual(data['limit'], expected)

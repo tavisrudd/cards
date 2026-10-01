@@ -33,8 +33,10 @@ c C123 --json                    # metadata
 
 TTY output goes through `ov -` for rich viewing; `--pretty` selects it
 explicitly. `--plain` or `--print` emits Org text, including on a TTY. Listing
-limits default to 200 for rich output and 20 for plain output; `--limit`
-overrides them. Plain listings use bare CIDs; rich listings link them to the card
+limits default to 2000 for rich output. Plain output defaults to 20 cards for
+`list`, five next cards per lane for `status`, and 20 unranked cards for `next`;
+`--limit` overrides these limits. Ranked cards in `next` are always included.
+Plain listings use bare CIDs; rich listings link them to the card
 files, so opening a card keeps its metadata and drawers hidden.
 `c check` validates the lane; `c status` reports counts and a shortlist.
 
