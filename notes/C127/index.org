@@ -1,0 +1,71 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C127
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User report: c 1224 in ~/src/ergodis-private resolves a card-relative file link from cwd; support outline BASE-DIRECTORY in ov and inject it per card in c
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
+:ID: org:01a0f92d-d69c-723a-84c1-2c1ae1e6a506
+:ADDED: [2026-10-01 Thu 13:35]
+:END:
+#+title: C127 — Resolve card-relative links with per-node BASE-DIRECTORY in ov
+#+date: 2026-10-01
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0f92d-d69b-7116-9123-12bac198b963
+:ADDED: [2026-10-01 Thu 13:35]
+:END:
+
+User reproduction: in =~/src/ergodis-private=, =c 1224= displays C1224 in
+=ov= launched from the caller's cwd. The card contains a relative =file:=
+link whose base should be =notes/C1224/=, so following it resolves incorrectly.
+
+A single =ov --cwd= could fix a single-card view, but =c show-brief= and
+=c show-full= support multiple CIDs with distinct source directories.
+User-selected solution: teach =ov= to honor an outline node's custom
+=:BASE-DIRECTORY:= property when following relative =file:= and =file-rev:=
+links, and have =c= inject that property into generated per-card file nodes.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0f92d-d69a-7885-ba27-f31c34d75d72
+:ADDED: [2026-10-01 Thu 13:35]
+:END:
+
+Allowed paths: this card; =bin/=, =tests/= and affected command/context
+reference docs in agentic-workflow; link resolution, outline/property parsing,
+relevant tests and context docs in =../org-view/=. Read each repo's =AGENTS.md=
+and applicable context before changing it. Inspect C1224 in ergodis-private
+read-only for reproduction; preserve its card and lane state.
+
+Gate: =ov= resolves links under a node with =BASE-DIRECTORY= against that
+node's declared source directory. Define inheritance for descendant nodes
+and precedence for nested overrides, preserving existing behavior when the
+property is absent and for absolute targets. Confirm how this interacts with
+=file-rev:= repository/revision lookup rather than assuming its semantics.
+
+=c= emits the appropriate property on each generated card/file node in brief
+and full views wherever output is combined, so links from two cards with
+different source directories resolve correctly within the same viewer.
+Preserve resolution context when linked excerpts create additional file nodes.
+
+Validate the reported C1224 case and multi-card cases, both relative link
+forms, nested base overrides and fallback behavior. Run the Python suite,
+org-view's required checks and terminal link-following validation, and =c check=.
+Record evidence and commits for both repos here.
+
+* TODO Reproduce the link bug and implement per-node resolution context
+:PROPERTIES:
+:ID: org:01a0f92d-d699-7afd-80d2-c79da87f1926
+:ADDED: [2026-10-01 Thu 13:35]
+:END:
+
+Read =docs/context/cli.org= and org-view's link/navigation context. Inspect
+C1224 and trace generated file nodes, viewer launch arguments and the viewer's
+link resolution path. Implement =BASE-DIRECTORY= handling in =ov= and emission
+in =c=, with regressions proving independent bases in one multi-card view.
+Keep decisions, reproduction details and validation evidence under this task.
