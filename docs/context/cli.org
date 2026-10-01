@@ -120,3 +120,6 @@ the complete authored sequence outside their card limits.
 The sequence heading in list/status/next is =** sequenced N :: sequence.org=
 (with the live file link when linked). N is the full number of authored
 sequence entries, including entries hidden by status's shortlist.
+
+Plain status shows =sequence.org= as text in its sequenced heading, matching
+plain list/next. Rich status retains the plain =file:= link to the live file.

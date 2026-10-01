@@ -172,3 +172,6 @@ truncation independently of the next-card listing.
 
 Heading follow-up: list/status/next label the sequence =sequenced N ::
 sequence.org= with the full count, including items omitted by status.
+
+Plain-output follow-up: status's sequenced heading uses plain =sequence.org=
+text for plain output, matching list; rich output retains its live file link.

@@ -553,7 +553,8 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
             rows.extend(group_rows({'active': groups['active']}, all_cards, name, pretty, limit))
             path = lane / 'sequence.org'
             if path.is_file():
-                rows.append(f'** sequenced {sequenced} :: [[file:{path}][sequence.org]]')
+                label = f'[[file:{path}][sequence.org]]' if pretty else 'sequence.org'
+                rows.append(f'** sequenced {sequenced} :: {label}')
                 view = sequence_view(root, lane, all_cards, pretty, limit=limit)
                 rows.extend(view.splitlines()[1:])
             rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in ('active', 'done')},
