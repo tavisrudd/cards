@@ -17,8 +17,17 @@
       "last": 125,
       "purpose": "init c and agents.md",
       "sequence": 2
+    },
+    {
+      "count": 1,
+      "first": 126,
+      "kind": "reservation",
+      "lane": "main",
+      "last": 126,
+      "purpose": "Distinguish recent activity from started tasks",
+      "sequence": 3
     }
   ],
-  "next_id": 126,
+  "next_id": 127,
   "schema": "codex-task-id-allocations-v1"
 }
