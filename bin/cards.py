@@ -478,13 +478,12 @@ def card_label(data: dict, pretty: bool = False) -> str:
 
 def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False) -> str:
     """Render the sequenced list with its authored notes, outside card limits."""
-    from card_packet import LINK, file_target
+    from card_packet import LINK
     entries = sequence_entries(lane)
     if not entries:
         return ''
     path = lane / 'sequence.org'
-    target = file_target(path, root) if pretty else None
-    label = f'[[{target}][sequence.org]]' if target else 'sequence.org'
+    label = f'[[file:{path}][sequence.org]]' if pretty else 'sequence.org'
     rows = [f'** Sequence :: {label}']
     for position, (task_id, body) in enumerate(entries, 1):
         data = all_cards[task_id]
@@ -551,9 +550,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
         if shortlist:
             path = lane / 'sequence.org'
             if path.is_file():
-                from card_packet import file_target
-                target = file_target(path, root) if pretty else None
-                rows.append(f'** Sequence :: [[{target or "file:" + str(path)}][sequence.org]]')
+                rows.append(f'** Sequence :: [[file:{path}][sequence.org]]')
             rows.extend(group_rows({key: ids for key, ids in groups.items() if key != 'done'},
                                    all_cards, name, pretty, limit))
         output.append('\n'.join(rows))

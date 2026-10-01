@@ -80,8 +80,8 @@ class OutputTests(unittest.TestCase):
                 rendered = run.call_args.kwargs['input']
                 self.assertIn(f'[[file:{self.root}/notes/C1/index.org][C1]]', rendered)
                 self.assertNotIn('[[id:', rendered)
-                if command in ('list', 'next'):
-                    self.assertIn('[[file-rev:abc1234:notes/lane/sequence.org][sequence.org]]', rendered)
+                self.assertIn(f'[[file:{self.root}/notes/lane/sequence.org][sequence.org]]', rendered)
+                self.assertNotIn('file-rev:abc1234:notes/lane/sequence.org', rendered)
             args.pretty = False
             args.print = True
             output = io.StringIO()

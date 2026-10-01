@@ -156,3 +156,7 @@ Terminology follow-up: the CLI and current workflow docs now call next cards
 in =sequence.org= sequenced, and other next cards unsequenced. Status/next
 counts, validation receipts, help and tests use those terms consistently.
 The file order still determines dispatch order; no behavior change.
+
+Sequence-link follow-up: next/status/list now link to the live lane
+=sequence.org= with plain =file:= links. Rich-output regression coverage
+checks all three commands and rejects the former revision-pinned form.

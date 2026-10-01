@@ -336,3 +336,7 @@ and 2000 in rich output. =--limit= overrides each section's cap. Counts show
 full totals; truncated sections show the number omitted. =list --state= selects
 one view (including stale); =--state started= includes every durable STARTED
 card. The dated =c stale= report retains the same stale membership rule.
+
+Sequence links emitted by =c next=, =c status= and =c list= use plain
+=file:= links to the live =sequence.org= file, never =file-rev:=. This is
+an explicit exception to revision-pinned links for other non-card files.
