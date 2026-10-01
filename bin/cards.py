@@ -685,17 +685,16 @@ def main() -> None:
     sub.add_parser("lanes", help="Org lane headings with activity and lifecycle counts")
     listing = sub.add_parser("list", help="short card/state listing")
     listing.add_argument("--state", choices=("active", "started", "stale", "next", "done", "all"), default="all")
-    summary = sub.add_parser("status", help="Org lane counts and next cards")
-    next_cards = sub.add_parser("next", help="sequenced shortlist and unsequenced open cards")
+    summary = sub.add_parser("status", aliases=["next"], help="Org lane counts and next cards (next is an alias)")
     stale_cards = sub.add_parser("stale", help="aged started tasks without an open clock or work in the last 24 hours")
     for command_parser, plain_limit, description in (
         (listing, 20, "maximum cards per list section"),
         (summary, 5, "maximum cards per status section"),
-        (next_cards, 20, "maximum unsequenced cards"),
         (stale_cards, 20, "maximum stale cards per lane"),
     ):
+        defaults = '5 in plain and rich output' if command_parser is summary else f'{RICH_LIMIT} in rich output, {plain_limit} in plain output'
         command_parser.add_argument("--limit", type=int,
-                                    help=f"{description} (default: {RICH_LIMIT} in rich output, {plain_limit} in plain output)")
+                                    help=f"{description} (default: {defaults})")
     relation = sub.add_parser("related", help="list project-scoped records related to one card")
     relation.add_argument("card_id")
     relation.add_argument("kind", choices=("sessions", "commits", "files"))
@@ -738,6 +737,8 @@ def main() -> None:
         command_parser.add_argument("--pretty", action="store_true", default=argparse.SUPPRESS,
                                     help="render rich linked output through ov")
     args = parser.parse_args(argv)
+    if args.command == 'next':
+        args.command = 'status'
     if args.pretty and args.print:
         parser.error("--pretty conflicts with --plain/--print")
     if args.command in ("list", "status", "next", "stale") and args.limit is None:
@@ -822,7 +823,7 @@ def dispatch(args: argparse.Namespace) -> None:
     if args.command == 'stale':
         print(stale_report(root, all_cards, args.lane, getattr(args, 'pretty_output', False), args.limit))
         return
-    if args.command == "status":
+    if args.command in ("status", "next"):
         print(status(root, all_cards, args.lane, pretty=getattr(args, "pretty_output", False),
                      limit=getattr(args, "limit", None)))
         return
@@ -919,21 +920,6 @@ def dispatch(args: argparse.Namespace) -> None:
             return
         state = states.get(task_id, "done" if data["todo"] == "DONE" else "unlinked")
         print(json.dumps({**data, "state": state}, ensure_ascii=False, indent=2))
-        return
-    if args.command == "next":
-        sequenced = sequence(lane)
-        print(f"* {lane_name} :: sequenced:{len(sequenced)}")
-        rendered_sequence = sequence_view(root, lane, all_cards, getattr(args, 'pretty_output', False))
-        if rendered_sequence:
-            print(rendered_sequence)
-        unsequenced = sorted((task_id for task_id, state in states.items() if state == "next" and task_id not in sequenced), key=lambda x: int(x[1:]))
-        print(f"** Unsequenced :: next:{len(unsequenced)}")
-        limit = args.limit
-        for task_id in unsequenced[:limit]:
-            data = all_cards[task_id]
-            print(f"- {card_label(data, getattr(args, 'pretty_output', False))} {data['title']}")
-        if len(unsequenced) > limit:
-            print("** omitted\n- More unsequenced cards; c list --state next")
         return
     groups = card_groups(all_cards, lane_name, lane, datetime.now())
     if args.state != 'all':

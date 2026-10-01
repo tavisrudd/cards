@@ -100,7 +100,7 @@ class OutputTests(unittest.TestCase):
         cards.create_card(self.root, 'lane', 'C2', 'Second', 'origin', 'test', 'session')
         path = self.root / 'notes/lane/sequence.org'
         path.write_text('* Sequence\n- C2 — First sequenced.\n- C1 — Authored title (after C9).\n')
-        for command in ('list', 'next'):
+        for command in ('list',):
             args = SimpleNamespace(command=command, root=self.root, lane=None,
                                    state='done', limit=0, pretty_output=False)
             output = io.StringIO()
@@ -137,8 +137,8 @@ cards.main()
         env={**os.environ,'PATH':str(fake)+os.pathsep+os.environ['PATH'],'CAPTURE':str(capture),'C_ORG_PREVIEW_RUST':''}
         base=[sys.executable,'-c',code,str(cli.parent),'--root',str(self.root)]
         cases = []
-        for command, plain_limit in (('list', 20), ('status', 5), ('next', 20), ('stale', 20)):
-            rich_limit = 5 if command == 'status' else 2000
+        for command, plain_limit in (('list', 20), ('status', 5), ('next', 5), ('stale', 20)):
+            rich_limit = 5 if command in ('status', 'next') else 2000
             cases.extend([([command], rich_limit), ([command, '--limit', '7'], 7),
                           ([command, '--pretty'], rich_limit), (['--pretty', command], rich_limit),
                           (['--plain', command], plain_limit), ([command, '--print'], plain_limit)])
@@ -157,9 +157,9 @@ cards.main()
                 os.close(master);os.close(slave)
         run=subprocess.run(base+['list'],env=env,capture_output=True,text=True,check=True)
         self.assertEqual(json.loads(run.stdout)['limit'],20)
-        for command, plain_limit in (('list', 20), ('status', 5), ('next', 20), ('stale', 20)):
+        for command, plain_limit in (('list', 20), ('status', 5), ('next', 5), ('stale', 20)):
             for flags, expected in (([command], plain_limit),
-                                    ([command, '--pretty'], 5 if command == 'status' else 2000),
+                                    ([command, '--pretty'], 5 if command in ('status', 'next') else 2000),
                                     ([command, '--limit', '7'], 7)):
                 run=subprocess.run(base+flags,env=env,capture_output=True,text=True,check=True)
                 data = json.loads(capture.read_text() if '--pretty' in flags else run.stdout)

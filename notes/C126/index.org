@@ -175,3 +175,9 @@ sequence.org= with the full count, including items omitted by status.
 
 Plain-output follow-up: status's sequenced heading uses plain =sequence.org=
 text for plain output, matching list; rich output retains its live file link.
+
+Alias follow-up: =c next= now aliases =c status= through the same parser
+and dispatch, including five-item defaults, sequence shortlist, multi-lane
+queries, filters and viewer naming. Removed the separate next implementation.
+Regression coverage compares actual plain/rich CLI output and explicit
+limits with and without lane selection.

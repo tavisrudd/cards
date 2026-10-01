@@ -114,7 +114,7 @@ sequence section. Remaining lifecycle sections follow the sequence.
 
 Status's sequence section includes the first five authored entries in file
 order, preserving titles and dependency notes, followed by =...= if more
-remain. =--limit= also overrides this shortlist length. List and next retain
+remain. =--limit= also overrides this shortlist length. List retains
 the complete authored sequence outside their card limits.
 
 The sequence heading in list/status/next is =** sequenced N :: sequence.org=
@@ -123,3 +123,7 @@ sequence entries, including entries hidden by status's shortlist.
 
 Plain status shows =sequence.org= as text in its sequenced heading, matching
 plain list/next. Rich status retains the plain =file:= link to the live file.
+
+=c next= is an exact alias for =c status=. Both show the same open-work
+sections, sequence shortlist, lane selection and limits, and use the
+=*c status*= viewer buffer. The complete sequence remains in =c list=.

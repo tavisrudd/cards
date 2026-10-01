@@ -1,6 +1,7 @@
 """Lifecycle-independent activity and aged stale reports."""
 from datetime import datetime, timedelta
 import io
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -213,3 +214,29 @@ CLOCK: [2026-10-01 Thu 12:00]
             cards.dispatch(args)
         self.assertEqual(cards.card(self.root / 'notes/C3/index.org')['todo'], 'STARTED')
         self.assertEqual(cards.links(self.root / 'notes/main')['C3'], 'active')
+
+    def test_next_is_status_alias_for_plain_rich_limits_and_multiple_lanes(self):
+        self.make('C1', evidence=self.log(datetime.now()))
+        for number in range(2, 9):
+            self.make(f'C{number}', state='TODO')
+        sequence = self.root / 'notes/main/sequence.org'
+        sequence.write_text(sequence.read_text() + ''.join(f'\n- C{number} — Work' for number in range(2, 9)) + '\n')
+        self.lane('other')
+        self.make('C20', lane='other')
+        viewer = self.root / 'bin/ov'
+        viewer.parent.mkdir()
+        viewer.write_text('#!/usr/bin/env python3\nimport json,sys\nprint(json.dumps([sys.argv[1:],sys.stdin.read()]))\n')
+        viewer.chmod(0o755)
+        env = {**os.environ, 'PATH': str(viewer.parent) + os.pathsep + os.environ['PATH']}
+        cli = [sys.executable, str(Path(cards.__file__)), '--root', str(self.root)]
+        for global_flags in ([], ['--lane', 'main']):
+            for flags in ([], ['--plain'], ['--limit', '2'], ['--pretty'], ['--pretty', '--limit', '2']):
+                with self.subTest(lane=global_flags, flags=flags):
+                    outputs = [subprocess.run(cli + global_flags + [command] + flags, env=env,
+                                              capture_output=True, text=True, check=True).stdout
+                               for command in ('status', 'next')]
+                    self.assertEqual(*outputs)
+                    if not flags:
+                        section = outputs[0].split('** sequenced 7 ::', 1)[1].split('** started', 1)[0]
+                        self.assertIn('5. C6', section)
+                        self.assertNotIn('6. C7', section)
