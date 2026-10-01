@@ -91,18 +91,16 @@ definition-list items underneath show =Last work :: <timestamp>=,
 =Created :: <timestamp>= and =Inactive :: age=, without pipe separators.
 Dates include the weekday and preserve date-only creation records.
 
-=c status= preserves the lane summary and lists cards under =** active N=,
-=** started N= and =** next N= headings, including empty sections. Activity
-and lifecycle are independent: a recently active STARTED card appears in both
-active and started. Next retains ranked-first order. =--limit= applies to
-each section; counts show the full totals and truncated sections end in =...=.
+=c status= and =c list= share activity/lifecycle sections: active, started,
+stale and next, with counts and CID/title list entries. =c list= additionally
+includes done; =c status= omits done entirely and links to =sequence.org=
+whenever that file exists, including an empty sequence. Next cards retain
+ranked-first order. Activity and lifecycle views overlap: active STARTED
+cards also appear in started, and inactive STARTED cards also appear in stale.
 
-=c list= puts inactive STARTED cards under a =** stale= node rather than
-=** started=. =--state stale= selects that group; =--state started= still
-includes all durable STARTED cards, grouped by recent activity. The dated
-=c stale= report uses the same membership rule. Listing limits are unchanged.
-
-=c list= group headings include counts (=** started N=, =** stale N=,
-=** next N=, etc.), matching status. Counts reflect the full filtered group
-before the global list limit is applied; the omitted heading also shows its
-count.
+Status defaults to five cards per section in plain and rich output, for an
+agent's next-work overview. List defaults to 20 per section in plain output
+and 2000 in rich output. =--limit= overrides each section's cap. Counts show
+full totals; truncated sections show the number omitted. =list --state= selects
+one view (including stale); =--state started= includes every durable STARTED
+card. The dated =c stale= report retains the same stale membership rule.

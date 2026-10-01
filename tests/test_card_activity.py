@@ -158,6 +158,26 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertIn('* other :: stale:1', cards.stale_report(self.root, data, None, False, 20, self.now))
         self.assertEqual(path.read_bytes(), before)
 
+    def test_status_shares_list_sections_omits_done_and_links_empty_sequence(self):
+        self.make('C1', evidence=self.log(datetime.now() - timedelta(days=3)))
+        self.make('C2', evidence=self.log(datetime.now()))
+        self.make('C3', state='TODO')
+        self.make('C4', state='DONE')
+        cli = [sys.executable, str(Path(cards.__file__)), '--root', str(self.root)]
+        def run(command):
+            return subprocess.run(cli + [command], capture_output=True, text=True, check=True).stdout
+        listing, status = run('list'), run('status')
+        self.assertIn('** done 1\n- C4 Work', listing)
+        self.assertNotIn('done', status)
+        self.assertNotIn('C4', status)
+        for group in ('active', 'started', 'stale', 'next'):
+            block = listing.split(f'** {group} ', 1)[1].split('** ', 1)[0]
+            self.assertIn(f'** {group} ' + block, status)
+        sequence = self.root / 'notes/main/sequence.org'
+        self.assertIn(f'[[file:{sequence}][sequence.org]]', status)
+        sequence.unlink()
+        self.assertNotIn('Sequence', run('status'))
+
     def test_cli_filters_and_started_command(self):
         old = datetime.now() - timedelta(days=3)
         self.make('C1', evidence=self.log(old))
@@ -172,15 +192,15 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertNotIn('C1', run('list', '--state', 'active'))
         self.assertIn('C2', run('list', '--state', 'active'))
         listing = run('list')
-        self.assertIn('** started 1\n- C2 Work | active\n** stale 1\n- C1 Work | inactive', listing)
-        self.assertIn('** stale 1\n- C1 Work | inactive', run('list', '--state', 'started'))
-        self.assertIn('** stale 1\n- C1 Work | inactive', run('list', '--state', 'stale'))
+        self.assertIn('** active 1\n- C2 Work\n** started 2\n- C1 Work\n- C2 Work\n** stale 1\n- C1 Work', listing)
+        self.assertIn('** started 2\n- C1 Work\n- C2 Work', run('list', '--state', 'started'))
+        self.assertIn('** stale 1\n- C1 Work', run('list', '--state', 'stale'))
         self.assertNotIn('C2', run('list', '--state', 'stale'))
-        self.assertIn('** stale 1\n- C1 Work | inactive', run('list', '--state', 'stale', '--limit', '1'))
+        self.assertIn('** stale 1\n- C1 Work', run('list', '--state', 'stale', '--limit', '1'))
         self.make('C4', evidence=self.log(old))
         limited = run('list', '--state', 'stale', '--limit', '1')
-        self.assertIn('** stale 2\n- C1 Work | inactive', limited)
-        self.assertIn('** omitted 1', limited)
+        self.assertIn('** stale 2\n- C1 Work', limited)
+        self.assertIn('1 more; increase --limit', limited)
         self.assertNotIn('C4', limited)
         self.assertIn('| started | inactive', run('route', '1'))
         # Run the actual transition through native editing with fixture provenance.

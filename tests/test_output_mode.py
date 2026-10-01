@@ -89,7 +89,7 @@ class OutputTests(unittest.TestCase):
                 cards.output_for(args, lambda: cards.dispatch(args))
             self.assertIn('C1', output.getvalue())
             self.assertNotIn('[[id:', output.getvalue())
-            self.assertNotIn('[[file:', output.getvalue())
+            self.assertNotIn(f'[[file:{self.root}/notes/C1/index.org]', output.getvalue())
             if command in ('list', 'next'):
                 self.assertIn('1. C1 — Task (after C9).', output.getvalue())
 
@@ -136,8 +136,9 @@ cards.main()
         base=[sys.executable,'-c',code,str(cli.parent),'--root',str(self.root)]
         cases = []
         for command, plain_limit in (('list', 20), ('status', 5), ('next', 20), ('stale', 20)):
-            cases.extend([([command], 2000), ([command, '--limit', '7'], 7),
-                          ([command, '--pretty'], 2000), (['--pretty', command], 2000),
+            rich_limit = 5 if command == 'status' else 2000
+            cases.extend([([command], rich_limit), ([command, '--limit', '7'], 7),
+                          ([command, '--pretty'], rich_limit), (['--pretty', command], rich_limit),
                           (['--plain', command], plain_limit), ([command, '--print'], plain_limit)])
         cases.extend([([], 2000), (['--limit', '7'], 7), (['--plain'], 20)])
         for flags,expected in cases:
@@ -156,7 +157,7 @@ cards.main()
         self.assertEqual(json.loads(run.stdout)['limit'],20)
         for command, plain_limit in (('list', 20), ('status', 5), ('next', 20), ('stale', 20)):
             for flags, expected in (([command], plain_limit),
-                                    ([command, '--pretty'], 2000),
+                                    ([command, '--pretty'], 5 if command == 'status' else 2000),
                                     ([command, '--limit', '7'], 7)):
                 run=subprocess.run(base+flags,env=env,capture_output=True,text=True,check=True)
                 data = json.loads(capture.read_text() if '--pretty' in flags else run.stdout)

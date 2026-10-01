@@ -142,3 +142,12 @@ with the same grouping. Regression coverage verifies membership against
 List heading follow-up: state group headings now include their full filtered
 counts, matching status formatting. Limits do not reduce those totals; the
 omitted heading includes the remaining count.
+
+Status/list alignment follow-up: share the grouping and rendering code;
+both show independent activity/lifecycle views and next cards in ranked
+order. Status omits done, including its count, and defaults to five items
+per section even in rich mode. List includes done and has larger per-section
+limits. List rows now match status's CID/title format. Status links to the
+lane sequence whenever it exists, including an empty sequence. Ranking is
+the explicit order of next-card entries in =sequence.org=; creating a card
+does not rank it.

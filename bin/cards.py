@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-from collections import Counter
 from contextlib import contextmanager, redirect_stdout
 from datetime import datetime
 import fcntl
@@ -504,46 +503,61 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False)
     return '\n'.join(rows)
 
 
+def card_groups(all_cards: dict, name: str, lane: Path, now: datetime) -> dict:
+    """Shared activity/lifecycle views for list and status."""
+    states = links(lane)
+    data = {cid: card for cid, card in all_cards.items() if card['lane'] == name}
+    recent = {cid: is_active(card, now) for cid, card in data.items()}
+    by_id = lambda cid: int(cid[1:])
+    ranked = [cid for cid in sequence(lane) if states.get(cid) == 'next']
+    pending = ranked + sorted((cid for cid, state in states.items()
+                               if state == 'next' and cid not in ranked), key=by_id)
+    return {
+        'active': sorted((cid for cid in data if recent[cid]), key=by_id),
+        'started': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED'), key=by_id),
+        'stale': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED' and not recent[cid]), key=by_id),
+        'next': pending,
+        'done': sorted((cid for cid in data if data[cid]['todo'] == 'DONE'), key=by_id),
+    }
+
+
+def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: int) -> list[str]:
+    rows = []
+    for label, task_ids in groups.items():
+        rows.append(f'** {label} {len(task_ids)}')
+        for cid in task_ids[:limit]:
+            if cid not in all_cards or all_cards[cid]['lane'] != name:
+                raise ValueError(f'status link has no lane card: {cid}')
+            data = all_cards[cid]
+            rows.append(f"- {card_label(data, pretty)} {data['title']}")
+        if len(task_ids) > limit:
+            rows.append(f'- ... ({len(task_ids) - limit} more; increase --limit)')
+    return rows
+
+
 def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortlist: bool = True, pretty: bool = False, limit: int | None = None) -> str:
-    """Compact Org lane overview; validation receipts belong to check."""
+    """Open work for agents; lanes uses the counts-only form."""
     output = []
     now = datetime.now()
     if limit is None:
-        limit = RICH_LIMIT if pretty else 5
+        limit = 5
     for name in ([selected_lane] if selected_lane else lane_names(root)):
         _, lane = lane_from(root, name)
-        states = links(lane)
-        ranked = [task_id for task_id in sequence(lane) if states.get(task_id) == "next"]
-        unranked = sorted((task_id for task_id, state in states.items()
-                           if state == "next" and task_id not in ranked),
-                          key=lambda value: int(value[1:]))
-        pending = ranked + unranked
-        started = sum(data['lane'] == name and data['todo'] == 'STARTED' for data in all_cards.values())
-        recent = {cid: is_active(data, now) for cid, data in all_cards.items() if data['lane'] == name}
-        active = sum(recent.values())
-        stale = sum(data['lane'] == name and data['todo'] == 'STARTED' and not recent[cid]
-                    for cid, data in all_cards.items())
-        done = sum(data["lane"] == name and data["todo"] == "DONE" for data in all_cards.values())
-        rows = [f"* {name} :: active:{active} started:{started} stale:{stale} next:{len(pending)} ranked:{len(ranked)} done:{done}"]
+        groups = card_groups(all_cards, name, lane, now)
+        ranked = len(sequence(lane))
+        counts = ' '.join(f'{label}:{len(ids)}' for label, ids in groups.items()
+                          if label != 'done' or not shortlist)
+        rows = [f'* {name} :: {counts} ranked:{ranked}']
         if shortlist:
-            by_id = lambda cid: int(cid[1:])
-            groups = (
-                ('active', sorted((cid for cid, active in recent.items() if active), key=by_id)),
-                ('started', sorted((cid for cid, data in all_cards.items()
-                                    if data['lane'] == name and data['todo'] == 'STARTED'), key=by_id)),
-                ('next', pending),
-            )
-            for label, task_ids in groups:
-                rows.append(f'** {label} {len(task_ids)}')
-                for task_id in task_ids[:limit]:
-                    if task_id not in all_cards or all_cards[task_id]['lane'] != name:
-                        raise ValueError(f'status link has no lane card: {task_id}')
-                    data = all_cards[task_id]
-                    rows.append(f"- {card_label(data, pretty)} {data['title']}")
-                if len(task_ids) > limit:
-                    rows.append('- ...')
-        output.append("\n".join(rows))
-    return "\n\n".join(output)
+            path = lane / 'sequence.org'
+            if path.is_file():
+                from card_packet import file_target
+                target = file_target(path, root) if pretty else None
+                rows.append(f'** Sequence :: [[{target or "file:" + str(path)}][sequence.org]]')
+            rows.extend(group_rows({key: ids for key, ids in groups.items() if key != 'done'},
+                                   all_cards, name, pretty, limit))
+        output.append('\n'.join(rows))
+    return '\n\n'.join(output)
 
 
 def is_active(data: dict, now: datetime) -> bool:
@@ -672,7 +686,7 @@ def main() -> None:
     next_cards = sub.add_parser("next", help="ranked shortlist and unranked open cards")
     stale_cards = sub.add_parser("stale", help="aged started tasks without an open clock or work in the last 24 hours")
     for command_parser, plain_limit, description in (
-        (listing, 20, "maximum cards"),
+        (listing, 20, "maximum cards per list section"),
         (summary, 5, "maximum cards per status section"),
         (next_cards, 20, "maximum unranked cards"),
         (stale_cards, 20, "maximum stale cards per lane"),
@@ -725,7 +739,8 @@ def main() -> None:
         parser.error("--pretty conflicts with --plain/--print")
     if args.command in ("list", "status", "next", "stale") and args.limit is None:
         plain_limit = 5 if args.command == "status" else 20
-        args.limit = RICH_LIMIT if (args.pretty or sys.stdout.isatty()) and not args.print else plain_limit
+        rich = (args.pretty or sys.stdout.isatty()) and not args.print
+        args.limit = 5 if args.command == 'status' else RICH_LIMIT if rich else plain_limit
     output_for(args, lambda: dispatch(args))
 
 
@@ -917,32 +932,16 @@ def dispatch(args: argparse.Namespace) -> None:
         if len(unranked) > limit:
             print("** omitted\n- More unranked cards; c list --state next")
         return
-    selected = []
-    now = datetime.now()
-    for task_id, data in all_cards.items():
-        if data["lane"] != lane_name:
-            continue
-        state = lifecycle(data, states)
-        active = is_active(data, now)
-        group = 'stale' if state == 'started' and not active else state
-        if (args.state in ("all", state, group)
-                or (args.state == 'active' and active)):
-            selected.append((group, int(task_id[1:]), task_id, data["title"]))
-    order = {"started": 0, "stale": 1, "next": 2, "done": 3, "unlinked": 4}
+    groups = card_groups(all_cards, lane_name, lane, datetime.now())
+    if args.state != 'all':
+        groups = {args.state: groups[args.state]}
+    selected = {cid for ids in groups.values() for cid in ids}
     print(f"* {lane_name} :: cards:{len(selected)}")
     rendered_sequence = sequence_view(root, lane, all_cards, getattr(args, 'pretty_output', False))
     if rendered_sequence:
         print(rendered_sequence)
-    shown_state = None
-    counts = Counter(row[0] for row in selected)
-    for state, _, task_id, title in sorted(selected, key=lambda x: (order[x[0]], x[1]))[: args.limit]:
-        if state != shown_state:
-            print(f"** {state} {counts[state]}")
-            shown_state = state
-        recent = 'active' if is_active(all_cards[task_id], now) else 'inactive'
-        print(f"- {card_label(all_cards[task_id], getattr(args, 'pretty_output', False))} {title} | {recent}")
-    if len(selected) > args.limit:
-        print(f"** omitted {len(selected) - args.limit}\n- {len(selected) - args.limit} cards; increase --limit")
+    print('\n'.join(group_rows(groups, all_cards, lane_name, getattr(args, 'pretty_output', False), args.limit)))
+
 
 
 if __name__ == "__main__":

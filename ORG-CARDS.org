@@ -141,7 +141,7 @@ in an editor or browser. =c route C123= and
 =c path C123= resolve a card without guessing its lane. =c lanes=,
 =c next=, =c list=, and =c check= support bounded lane queries.
 =c status= shows every lane as
-=* lane :: active:n started:n stale:n next:n ranked:n done:n=,
+=* lane :: active:n started:n stale:n next:n ranked:n=,
 followed by an Org list of next cards (ranked first, then unranked by C ID),
 with =- ...= when more remain. =--lane= restricts this overview.
 Only =c check= emits a =PASS= validation receipt (under =* Check ::=).
@@ -154,7 +154,8 @@ the card limit and state filter. Its rich heading links to the sequence document
 with =file-rev:=; card entries use =file:= links. An empty sequence is omitted.
 =list= groups cards beneath state headings (=** next=), with rows containing
 only CID and title; =--limit= caps the total across all state groups. Its
-default is 2000 for rich output and 20 for plain/non-TTY output.
+default is 2000 per section for rich list output and 20 per section for
+plain/non-TTY list output. Status defaults to five per section in both modes.
 =status= and =next= also accept =--limit=: =status= caps cards per section in each lane,
 and =next= caps its unranked cards while always including ranked cards.
 Their rich defaults are 2000; their plain defaults are five and 20 respectively.
@@ -322,18 +323,16 @@ Stale entries use =- C<ID> Title= followed by indented definition-list items
 for Last work, Created and Inactive (=term :: value=). Dates use Org active
 =<YYYY-MM-DD Day HH:MM>= timestamps; date-only creation records omit time.
 
-=c status= preserves the lane summary and lists cards under =** active N=,
-=** started N= and =** next N= headings, including empty sections. Activity
-and lifecycle are independent: a recently active STARTED card appears in both
-active and started. Next retains ranked-first order. =--limit= applies to
-each section; counts show the full totals and truncated sections end in =...=.
+=c status= and =c list= share activity/lifecycle sections: active, started,
+stale and next, with counts and CID/title list entries. =c list= additionally
+includes done; =c status= omits done entirely and links to =sequence.org=
+whenever that file exists, including an empty sequence. Next cards retain
+ranked-first order. Activity and lifecycle views overlap: active STARTED
+cards also appear in started, and inactive STARTED cards also appear in stale.
 
-=c list= puts inactive STARTED cards under a =** stale= node rather than
-=** started=. =--state stale= selects that group; =--state started= still
-includes all durable STARTED cards, grouped by recent activity. The dated
-=c stale= report uses the same membership rule. Listing limits are unchanged.
-
-=c list= group headings include counts (=** started N=, =** stale N=,
-=** next N=, etc.), matching status. Counts reflect the full filtered group
-before the global list limit is applied; the omitted heading also shows its
-count.
+Status defaults to five cards per section in plain and rich output, for an
+agent's next-work overview. List defaults to 20 per section in plain output
+and 2000 in rich output. =--limit= overrides each section's cap. Counts show
+full totals; truncated sections show the number omitted. =list --state= selects
+one view (including stale); =--state started= includes every durable STARTED
+card. The dated =c stale= report retains the same stale membership rule.
