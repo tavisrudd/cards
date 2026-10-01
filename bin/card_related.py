@@ -174,5 +174,3 @@ def related(root: Path, task_id: str, kind: str) -> list[dict[str, str]]:
     if kind == "sessions":
         return related_sessions(root, task_id)
     raise ValueError(f"unknown relation kind: {kind}")
-
-
