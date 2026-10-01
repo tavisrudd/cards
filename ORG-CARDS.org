@@ -31,9 +31,10 @@ an Org =ID= and =ADDED= property. Use TODO states on actionable headings,
 for replay commands.
 
 Never link to a metadata heading (=* COMMENT meta= or =* meta=), including
-through its Org ID or a file link with a heading or line target. Link to the
-file itself when referring to a card or document; use heading IDs only for
-content headings.
+through its Org ID or a file link with a heading or line target. Link to a
+card's =notes/C<ID>/index.org= with =file:=. Link to other repository
+documents with =file-rev:=, pinned to a commit that contains the target.
+Use heading IDs only for content headings.
 
 Lane =active/= and =next/= contain Git-tracked symlinks to card directories.
 The card's metadata =TODO_STATE= agrees with the symlink: =STARTED= in =active/=,
