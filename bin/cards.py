@@ -110,6 +110,7 @@ def card(path: Path) -> dict[str, str]:
         title = re.sub(rf"^{re.escape(task_id)}\s*[—-]\s*", "", title_match.group(1))
         tail = text[context.end():].split("\n* ", 1)[0]
         org_id = props["ID"]
+        created = props.get("ADDED")
     else:
         # Historical card layouts remain readable while each project migrates.
         match = HEAD_RE.search(text)
@@ -121,10 +122,11 @@ def card(path: Path) -> dict[str, str]:
         if not heading_props.get("ID"):
             raise ValueError(f"missing heading ID: {path}")
         org_id = heading_props["ID"]
+        created = heading_props.get("ADDED")
     tail = re.sub(r"\A\s*:PROPERTIES:.*?:END:\s*", "", tail, flags=re.S)
     tail = re.sub(r"^:(?:CLOCK|LOGBOOK):\n.*?^:END:\n?", "", tail, flags=re.M | re.S)
     summary = " ".join(line.strip() for line in tail.splitlines() if line.strip())
-    return {"id": task_id, "org_id": org_id, "todo": state, "title": title, "summary": summary, "lane": props["LANE"], "mode": props.get("MODE", ""), "path": str(path)}
+    return {"id": task_id, "org_id": org_id, "todo": state, "title": title, "summary": summary, "lane": props["LANE"], "mode": props.get("MODE", ""), "path": str(path), "created": created}
 
 
 def cards(root: Path) -> dict[str, dict[str, str]]:
@@ -545,7 +547,7 @@ def lifecycle(data: dict, states: dict) -> str:
 
 def stale_report(root: Path, all_cards: dict, selected_lane: str | None,
                  pretty: bool, limit: int, now: datetime | None = None) -> str:
-    from card_activity import card_activity, inactivity_age
+    from card_activity import card_activity, inactivity_age, creation_date
     now = now or datetime.now()
     output = []
     for name in ([selected_lane] if selected_lane else lane_names(root)):
@@ -564,7 +566,7 @@ def stale_report(root: Path, all_cards: dict, selected_lane: str | None,
         for last_work, data in selected[:limit]:
             when = last_work.strftime('%Y-%m-%d %H:%M') if last_work else 'unknown'
             rows.append(f"- {card_label(data, pretty)} | inactive:{inactivity_age(last_work, now)}"
-                        f" | last-work:{when} | {data['title']}")
+                        f" | last-work:{when} | created:{creation_date(data.get('created'))} | {data['title']}")
         if len(selected) > limit:
             rows.append(f'** omitted\n- {len(selected) - limit} cards; increase --limit')
         output.append('\n'.join(rows))

@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'bin'))
 import cards
-from card_activity import activity, card_activity
+from card_activity import activity, card_activity, creation_date
 
 
 class ActivityTests(unittest.TestCase):
@@ -104,6 +104,19 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertFalse(activity(path).active(self.now))
         path.write_text('* Work\n:LOGBOOK:\n- Clock-out [2026-99-99 Thu 12:00]\n:END:\n')
         self.assertIsNone(activity(path).last_work)
+
+    def test_stale_shows_creation_and_last_work_as_independent_dates(self):
+        path = self.make('C1', evidence=self.log(self.now - timedelta(days=2)))
+        text = path.read_text()
+        import re
+        text = re.sub(r'(:ADDED:\s*)\[[^\n]+\]', r'\g<1>[2026-09-01 Tue 09:30]', text, count=1)
+        path.write_text(text)
+        for pretty in (False, True):
+            report = cards.stale_report(self.root, cards.cards(self.root), None, pretty, 20, self.now)
+            self.assertIn('last-work:2026-09-29 12:00 | created:2026-09-01 09:30', report)
+        self.assertEqual(creation_date('[2026-09-01 Tue]'), '2026-09-01')
+        self.assertEqual(creation_date('[2026-99-99 Tue]'), 'unknown')
+        self.assertEqual(creation_date(None), 'unknown')
 
     def test_stale_membership_age_order_unknowns_and_done_exclusion(self):
         self.make('C1', evidence=self.log(self.now - timedelta(days=2)))

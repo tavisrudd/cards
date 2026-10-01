@@ -312,7 +312,7 @@ count. Timestamps use the local time recorded by Org. DONE cards are inactive.
 unfinished cards with recent activity. Packets, routes and listing rows show
 lifecycle and activity separately. Status reports both counts plus stale.
 
-=c stale= reports started cards without recent activity, with last-work time
+=c stale= reports started cards without recent activity, with last-work time, creation date
 and elapsed inactivity, oldest known work first; unknown evidence sorts last.
 It covers all lanes unless =--lane NAME= is selected. =--limit= bounds each
 lane (20 plain, 2000 rich by default). Plain/pretty output follows the existing

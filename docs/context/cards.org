@@ -87,7 +87,7 @@ cards with recent activity, including TODO or WAITING cards when applicable.
 Packets, routes and listings distinguish lifecycle from active/inactive.
 
 =c stale= lists started cards without activity, sorted by last recorded work
-oldest first, with last-work time and elapsed inactivity. Missing evidence is
+oldest first, with last-work time, creation date and elapsed inactivity. Missing evidence is
 reported as unknown and sorted last. =--lane= selects a lane; otherwise the
 report covers all lanes. =--limit= defaults to 20 per lane for plain output,
 2000 for rich output. Queries never change activity records or task state.

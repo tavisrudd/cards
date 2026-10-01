@@ -60,7 +60,7 @@ Started is a durable lifecycle state (`c set C123 started`; `active` remains
 an alias). Activity is derived separately from an open clock or recorded
 clock/state work within the last 24 hours in the card or its Org reports.
 `c stale` shows started but inactive tasks, oldest known work first, with
-last-work time and elapsed inactivity; missing evidence is shown as unknown.
+last-work time, creation date and elapsed inactivity; missing evidence is shown as unknown.
 Use `--lane NAME` to select a lane and `--limit` to bound the report.
 
 Org mutations run natively without Emacs. New heading IDs use `uuidgen --time-v7`.

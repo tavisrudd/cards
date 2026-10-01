@@ -80,3 +80,8 @@ sort last and remain explicit. Test time is injectable to cover expiry and
 boundary conditions. Status captures one time for consistent lane counts.
 =active/= remains legacy STARTED storage; query labels use =started= and
 mutation =set started= is preferred (=set active= remains compatible).
+
+Stale rows include both last-work and creation dates. Creation uses the
+card metadata ADDED timestamp; legacy cards use the card heading's ADDED.
+Date-only records stay date-only, and missing/invalid values show unknown.
+Creation dates do not contribute to recent activity or stale ordering.

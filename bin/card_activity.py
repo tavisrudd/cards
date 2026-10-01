@@ -21,6 +21,22 @@ def timestamp(value: str) -> datetime | None:
         return None
 
 
+def creation_date(value: str | None) -> str:
+    """Display recorded ADDED dates without fabricating a missing time."""
+    if not value:
+        return 'unknown'
+    recorded = timestamp(value)
+    if recorded is not None:
+        return recorded.strftime('%Y-%m-%d %H:%M')
+    match = re.fullmatch(r'\[(\d{4}-\d{2}-\d{2}) \S+\]', value)
+    if match:
+        try:
+            return datetime.strptime(match[1], '%Y-%m-%d').strftime('%Y-%m-%d')
+        except ValueError:
+            pass
+    return 'unknown'
+
+
 @dataclass(frozen=True)
 class Activity:
     clocked_in: bool

@@ -117,3 +117,8 @@ Installed-command smoke checks in a temporary lane verified stale ages and
 unknown records, status counts, active filters, and clock-in/clock-out
 transitions: clocking into an old started task removed it from stale;
 clocking out kept it active through the recent-work window. Lane check passed.
+
+User follow-up: stale rows now include =created:= alongside =last-work:=
+and inactivity age. Creation comes from metadata ADDED (the card heading
+for legacy layouts); date-only timestamps stay date-only, and absent or
+invalid creation dates are shown as unknown. Creation does not count as work.
