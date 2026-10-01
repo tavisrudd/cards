@@ -107,7 +107,7 @@ class OutputTests(unittest.TestCase):
             self.assertIn('** Sequence :: sequence.org\n1. C2 — First sequenced.\n2. C1 — Authored title (after C9).', output.getvalue())
         with patch.object(card_packet, 'file_revision', return_value=None):
             view = cards.sequence_view(self.root, path.parent, cards.cards(self.root), True)
-            self.assertIn('** Sequence :: sequence.org', view)
+            self.assertIn(f'** Sequence :: [[file:{path}][sequence.org]]', view)
             self.assertIn(f'[[file:{self.root}/notes/C1/index.org][C1]]', view)
         path.unlink()
         self.assertEqual(cards.sequence_view(self.root, path.parent, {}, True), '')
