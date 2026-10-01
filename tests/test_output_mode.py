@@ -83,7 +83,7 @@ class OutputTests(unittest.TestCase):
                 self.assertIn(f'[[file:{self.root}/notes/lane/sequence.org][sequence.org]]', rendered)
                 self.assertNotIn('file-rev:abc1234:notes/lane/sequence.org', rendered)
                 if command == 'status' or command == 'list' and args.state == 'all':
-                    self.assertLess(rendered.index('** active '), rendered.index('** Sequence'))
+                    self.assertLess(rendered.index('** active '), rendered.index('** sequenced '))
             args.pretty = False
             args.print = True
             output = io.StringIO()
@@ -106,10 +106,10 @@ class OutputTests(unittest.TestCase):
             output = io.StringIO()
             with patch.object(cards.sys, 'stdout', output):
                 cards.dispatch(args)
-            self.assertIn('** Sequence :: sequence.org\n1. C2 — First sequenced.\n2. C1 — Authored title (after C9).', output.getvalue())
+            self.assertIn('** sequenced 2 :: sequence.org\n1. C2 — First sequenced.\n2. C1 — Authored title (after C9).', output.getvalue())
         with patch.object(card_packet, 'file_revision', return_value=None):
             view = cards.sequence_view(self.root, path.parent, cards.cards(self.root), True)
-            self.assertIn(f'** Sequence :: [[file:{path}][sequence.org]]', view)
+            self.assertIn(f'** sequenced 2 :: [[file:{path}][sequence.org]]', view)
             self.assertIn(f'[[file:{self.root}/notes/C1/index.org][C1]]', view)
         path.unlink()
         self.assertEqual(cards.sequence_view(self.root, path.parent, {}, True), '')

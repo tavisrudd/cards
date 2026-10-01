@@ -476,7 +476,7 @@ def card_label(data: dict, pretty: bool = False) -> str:
     return f"[[file:{data['path']}][{data['id']}]]" if pretty else data["id"]
 
 
-def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False) -> str:
+def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False, limit: int | None = None) -> str:
     """Render the sequenced list with its authored notes, outside card limits."""
     from card_packet import LINK
     entries = sequence_entries(lane)
@@ -484,8 +484,8 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False)
         return ''
     path = lane / 'sequence.org'
     label = f'[[file:{path}][sequence.org]]' if pretty else 'sequence.org'
-    rows = [f'** Sequence :: {label}']
-    for position, (task_id, body) in enumerate(entries, 1):
+    rows = [f'** sequenced {len(entries)} :: {label}']
+    for position, (task_id, body) in enumerate(entries[:limit], 1):
         data = all_cards[task_id]
         def link(match):
             destination, title = match.groups()
@@ -499,6 +499,8 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False)
         if pretty:
             body = re.sub(r'^' + re.escape(task_id) + r'\b', card_label(data, True), body, count=1)
         rows.append(f'{position}. {body}')
+    if limit is not None and len(entries) > limit:
+        rows.append('...')
     return '\n'.join(rows)
 
 
@@ -551,7 +553,9 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
             rows.extend(group_rows({'active': groups['active']}, all_cards, name, pretty, limit))
             path = lane / 'sequence.org'
             if path.is_file():
-                rows.append(f'** Sequence :: [[file:{path}][sequence.org]]')
+                rows.append(f'** sequenced {sequenced} :: [[file:{path}][sequence.org]]')
+                view = sequence_view(root, lane, all_cards, pretty, limit=limit)
+                rows.extend(view.splitlines()[1:])
             rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in ('active', 'done')},
                                    all_cards, name, pretty, limit))
         output.append('\n'.join(rows))

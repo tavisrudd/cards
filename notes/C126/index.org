@@ -163,3 +163,12 @@ checks all three commands and rejects the former revision-pinned form.
 
 Section-order follow-up: active cards now precede the sequence section
 in both list and status, followed by the remaining lifecycle views.
+
+Sequence-shortlist follow-up: status now shows the next five authored
+sequence entries below the file link and adds =...= when more remain.
+The shared sequence renderer accepts a limit; list/next still show all
+entries. Regression coverage checks order, notes, plain/rich output and
+truncation independently of the next-card listing.
+
+Heading follow-up: list/status/next label the sequence =sequenced N ::
+sequence.org= with the full count, including items omitted by status.

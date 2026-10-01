@@ -267,21 +267,22 @@ class RelatedTests(unittest.TestCase):
         result = cards.status(self.root, data)
         rows = result.splitlines()
         self.assertEqual(rows[0], "* lane :: active:0 started:0 stale:0 next:7 sequenced:2")
-        self.assertEqual(len(rows), 12)
+        self.assertEqual(len(rows), 14)
         self.assertEqual(rows[1], "** active 0")
         self.assertIn("sequence.org]]", rows[2])
-        self.assertEqual(rows[3:6], ["** started 0", "** stale 0", "** next 7"])
-        self.assertEqual(rows[6], "- C19 Task 19")
-        self.assertEqual(rows[7], "- C17 Task 17")
-        self.assertEqual(rows[8], "- C13 Task 13")
+        self.assertEqual(rows[3:5], ["1. C19", "2. C17"])
+        self.assertEqual(rows[5:8], ["** started 0", "** stale 0", "** next 7"])
+        self.assertEqual(rows[8], "- C19 Task 19")
+        self.assertEqual(rows[9], "- C17 Task 17")
+        self.assertEqual(rows[10], "- C13 Task 13")
         self.assertEqual(rows[-1], "- ... (2 more; increase --limit)")
         self.assertNotIn("PASS", result)
         rich = cards.status(self.root, data, pretty=True, limit=20)
-        self.assertEqual(len(rich.splitlines()), 13)
+        self.assertEqual(len(rich.splitlines()), 15)
         self.assertIn('][C19]]', rich)
         self.assertNotIn('- ...', rich)
         limited = cards.status(self.root, data, pretty=True, limit=1)
-        self.assertEqual(len(limited.splitlines()), 8)
+        self.assertEqual(len(limited.splitlines()), 10)
         self.assertIn('][C19]]', limited)
         self.assertNotIn('][C17]]', limited)
         data["C20"] = {"lane": "lane", "todo": "DONE"}
@@ -294,6 +295,26 @@ class RelatedTests(unittest.TestCase):
         (second / "sequence.org").write_text("* Sequence\n")
         self.assertIn("* other :: active:0 started:0 stale:0 next:0 sequenced:0", cards.status(self.root, data))
         self.assertNotIn("* other", cards.status(self.root, data, "lane"))
+
+    def test_status_sequence_shortlist_preserves_order_notes_and_ellipsis(self):
+        lane = self.root / 'notes/lane'
+        for number in range(30, 37):
+            cards.create_card(self.root, 'lane', f'C{number}', f'Task {number}', 'test', 'test', 'session')
+        (lane / 'sequence.org').write_text('* Sequence\n' + ''.join(
+            f'- C{number} — Authored task {number} (dependency note).\n' for number in range(30, 37)))
+        data = cards.cards(self.root)
+        for pretty in (False, True):
+            output = cards.status(self.root, data, pretty=pretty)
+            section = output.split('** sequenced 7 ::', 1)[1].split('** started', 1)[0]
+            self.assertIn('5. ', section)
+            self.assertIn('Authored task 34 (dependency note).', section)
+            self.assertNotIn('C35', section)
+            self.assertNotIn('C36', section)
+            self.assertTrue(section.endswith('...\n'), section)
+            self.assertIn('sequence.org]]', section)
+        full = cards.sequence_view(self.root, lane, data)
+        self.assertIn('7. C36', full)
+        self.assertNotIn('\n...', full)
 
     def test_missing_asg_is_empty(self):
         with patch.object(card_related.shutil, "which", return_value=None):
