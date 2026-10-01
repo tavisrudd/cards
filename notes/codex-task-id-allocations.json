@@ -35,8 +35,17 @@
       "last": 127,
       "purpose": "Resolve card-relative links with per-node BASE-DIRECTORY in ov",
       "sequence": 4
+    },
+    {
+      "count": 1,
+      "first": 128,
+      "kind": "reservation",
+      "lane": "main",
+      "last": 128,
+      "purpose": "Explore CLI-managed sequencing and dependencies without sequence.org",
+      "sequence": 5
     }
   ],
-  "next_id": 128,
+  "next_id": 129,
   "schema": "codex-task-id-allocations-v1"
 }
