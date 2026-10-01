@@ -552,7 +552,12 @@ def output_for(args: argparse.Namespace, action) -> None:
     if not output.getvalue():
         return
     root = root_from((args.root or Path.cwd()).resolve())
-    command = [binary, "-", "--cwd", str(root), "--name", f"*c {args.command}*"]
+    viewer_cwd = root
+    if args.command == "show-brief":
+        task_ids = expand_card_ids(args.card_id)
+        if len(task_ids) == 1:
+            viewer_cwd = root / "notes" / task_ids[0]
+    command = [binary, "-", "--cwd", str(viewer_cwd), "--name", f"*c {args.command}*"]
     if getattr(args, "pretty", False):
         command.append("--pretty")
     result = subprocess.run(command, input=output.getvalue(), text=True)
@@ -701,13 +706,16 @@ def dispatch(args: argparse.Namespace) -> None:
         return
     if args.command == "show-full":
         binary = viewer_binary()
-        for task_id in expand_card_ids(args.card_id):
+        task_ids = expand_card_ids(args.card_id)
+        for task_id in task_ids:
             source = root / "notes" / task_id / "index.org"
             if not source.is_file():
                 raise ValueError(f"unknown card: {task_id}")
             if args.lane and card(source)["lane"] != args.lane:
                 raise ValueError(f"{task_id} belongs to {card(source)['lane']}")
             command = [binary, str(source)]
+            if len(task_ids) == 1:
+                command.extend(["--cwd", str(source.parent)])
             if args.print or not sys.stdout.isatty() and not args.pretty:
                 command.append("--plain")
             elif args.pretty:

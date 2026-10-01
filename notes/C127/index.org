@@ -69,3 +69,20 @@ C1224 and trace generated file nodes, viewer launch arguments and the viewer's
 link resolution path. Implement =BASE-DIRECTORY= handling in =ov= and emission
 in =c=, with regressions proving independent bases in one multi-card view.
 Keep decisions, reproduction details and validation evidence under this task.
+
+User-requested first step: single-card brief/full viewer launches now pass
+=--cwd= with the card directory. Multi-card behavior remains unchanged.
+Regression coverage checks the forwarded directory, preservation of relative
+file links, numeric IDs and batch/range behavior. The BASE-DIRECTORY solution
+remains open for a later step.
+
+Validation for this step: 76 Python tests passed with lock cache redirected
+to =/tmp/=; a subprocess smoke test from an unrelated cwd verified numeric
+shorthand, full-view card cwd and multi-card project cwd using a recording
+viewer. =c check= and read-only ledger validation passed. This session cannot
+write Git metadata or upgrade the Nix profile, so changes remain uncommitted
+and the installed =c= remains unchanged.
+
+Follow-up: permissions were restored and =nix profile upgrade c= succeeded.
+Installed brief/full launches were verified with a recording viewer. The
+single-card fix is being committed separately before C126 implementation.

@@ -181,5 +181,33 @@ cards.main()
                  patch.object(cards.sys.stdout, 'isatty', return_value=tty), \
                  patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
                  patch.object(cards.subprocess, 'run') as run:
+                run.return_value.returncode = 0
                 cards.main()
-            run.assert_called_once_with(['/bin/ov', str(path), *flags], check=True)
+            run.assert_called_once_with(['/bin/ov', str(path), '--cwd', str(path.parent), *flags], check=True)
+
+    def test_brief_viewer_cwd_tracks_single_card_and_preserves_batch_root(self):
+        for task_id in ('C1', 'C2'):
+            path = cards.create_card(self.root, 'lane', task_id, 'Task', 'origin', 'test', 'session')
+            path.write_text(path.read_text() + '\n[[file:report.org][Report]]\n')
+        for ids, base in ((['1'], self.root / 'notes/C1'),
+                          (['C1', 'C2'], self.root),
+                          (['C1-C2'], self.root)):
+            with self.subTest(ids=ids), \
+                 patch.object(cards.sys, 'argv', ['c', '--root', str(self.root), 'show-brief', *ids, '--pretty']), \
+                 patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
+                 patch.object(cards.subprocess, 'run') as run:
+                run.return_value.returncode = 0
+                cards.main()
+            self.assertEqual(run.call_args.args[0],
+                             ['/bin/ov', '-', '--cwd', str(base), '--name', '*c show-brief*', '--pretty'])
+            self.assertIn('[[file:report.org][Report]]', run.call_args.kwargs['input'])
+
+    def test_full_batch_preserves_original_viewer_arguments(self):
+        paths = [cards.create_card(self.root, 'lane', task_id, 'Task', 'origin', 'test', 'session')
+                 for task_id in ('C1', 'C2')]
+        with patch.object(cards.sys, 'argv', ['c', '--root', str(self.root), 'show-full', 'C1-C2', '--pretty']), \
+             patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
+             patch.object(cards.subprocess, 'run') as run:
+            cards.main()
+        self.assertEqual([call.args[0] for call in run.call_args_list],
+                         [['/bin/ov', str(path), '--pretty'] for path in paths])

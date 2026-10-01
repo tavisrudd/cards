@@ -160,7 +160,8 @@ Their rich defaults are 2000; their plain defaults are five and 20 respectively.
 Mutation receipts are one Org list item. =path= and =agent= remain plain values, and explicit =--json=
 outputs and the Claude hook retain JSON.
 On a TTY, human-facing Org command output is piped to =ov -= for the rich
-viewer presentation; it receives the project root as =--cwd=. Non-TTY output
+viewer presentation; it receives the project root as =--cwd=, except a
+single-card =show-brief= view uses the card directory for relative links. Non-TTY output
 is lean Org text. =--plain= or =--print= forces text on a terminal, before or
 after the subcommand. =--pretty= explicitly selects rich output, even off a
 TTY; it conflicts with =--plain=/=--print=. Plain-value and JSON commands bypass the viewer.
@@ -180,8 +181,10 @@ operator can fill its gate and commit the card before dispatch.
 =c show-full C123= opens the complete card file in =ov= on a terminal. It
 includes completed task bodies; drawer visibility and folds belong to the
 viewer. =--plain= or non-TTY output renders the complete card to stdout with
-Org metadata hidden. =--pretty= prints its decorated render. Several cards
-or ranges open or print in C-ID order. Use =ov PATH= directly for other files.
+Org metadata hidden. =--pretty= prints its decorated render. A single-card
+view passes the card directory as =ov --cwd= so relative links resolve from
+their source. Several cards or ranges open or print in C-ID order;
+their viewer arguments remain unchanged. Use =ov PATH= directly for other files.
 
 =c related C123 sessions|commits|files --json= exposes project-scoped records
 for scripts. Commit results include exact C-ID messages and card-path

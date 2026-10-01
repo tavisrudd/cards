@@ -63,3 +63,9 @@ checks concurrent reservations against a temporary ledger.
 snapshot. Test source changes before committing, then =nix profile upgrade c=
 and smoke-test =c check=, =c status= and the affected commands. =ov= is installed
 separately and resolved on PATH; viewer implementation lives in org-view.
+
+Single-card =show-brief= and =show-full= viewer launches set =--cwd= to the
+card directory (=notes/C<ID>/=). IDs are expanded and deduplicated before
+deciding whether the request contains one card. Multi-card brief output
+retains the project root; full output retains its existing per-file launches.
+Per-node base directories for combined views remain tracked in C127.
