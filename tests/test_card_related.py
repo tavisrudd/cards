@@ -15,11 +15,11 @@ from unittest.mock import patch
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
-import card_finder  # noqa: E402
+import card_related  # noqa: E402
 import cards  # noqa: E402
 
 
-class FinderTests(unittest.TestCase):
+class RelatedTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -73,10 +73,10 @@ class FinderTests(unittest.TestCase):
         self.git("add", "notes/C12/index.org")
         self.commit("Clarify card")
 
-        commits = card_finder.related_commits(self.root, "C12")
+        commits = card_related.related_commits(self.root, "C12")
         self.assertEqual({row["subject"] for row in commits},
                          {"C12 target change", "Clarify card", "Base files"})
-        files = {row["path"]: row["source"] for row in card_finder.related_files(self.root, "C12", commits)}
+        files = {row["path"]: row["source"] for row in card_related.related_files(self.root, "C12", commits)}
         self.assertEqual(files["notes/C12/index.org"], "card")
         self.assertEqual(files["src/linked.py"], "card-link")
         self.assertEqual(files["src/revlinked.py"], "card-link")
@@ -103,9 +103,9 @@ class FinderTests(unittest.TestCase):
                                      "snippet": "C12 foreign mention"}]}
             return subprocess.CompletedProcess(args, 0, json.dumps(data), "")
 
-        with patch.object(card_finder.shutil, "which", return_value="asg"), \
-             patch.object(card_finder.subprocess, "run", side_effect=fake_run):
-            rows = card_finder.related_sessions(self.root, "C12")
+        with patch.object(card_related.shutil, "which", return_value="asg"), \
+             patch.object(card_related.subprocess, "run", side_effect=fake_run):
+            rows = card_related.related_sessions(self.root, "C12")
         self.assertEqual({row["project"] for row in rows}, {"current", "old"})
         search_calls = [args for args in calls if args[1] == "+search"]
         self.assertEqual({args[args.index("--project") + 1] for args in search_calls},
@@ -161,80 +161,7 @@ class FinderTests(unittest.TestCase):
         cards.append_archive(lane, "C12", "again")
         self.assertEqual(archive.read_text(), before)
 
-    def test_native_preview_command_uses_rust_for_cards_and_org_files(self):
-        binary = Path(self.temp.name) / "c-org-preview"
-        binary.write_text("#!/bin/sh\nprintf '\\033[36m%s\\033[0m\\n' \"$1\"\n")
-        binary.chmod(0o755)
-        org = self.root / "notes" / "C12" / "index.org"
-        with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": str(binary)}):
-            command = card_finder._preview_command(self.root, "preview-card")
-            run = subprocess.run(["sh", "-c", command.replace("{1}", "C12")],
-                                 capture_output=True, text=True, check=True)
-            self.assertIn(str(org), run.stdout)
-            self.assertIn("\x1b[36m", run.stdout)
-            rel = "notes/C12/index.org"
-            command = card_finder._preview_command(self.root, "preview-file")
-            run = subprocess.run(["sh", "-c", command.replace("{1}", rel)],
-                                 capture_output=True, text=True, check=True)
-            self.assertIn(str(org), run.stdout)
-            self.assertIn("\x1b[36m", run.stdout)
-            full = card_finder._full_preview_command(command.replace("{1}", rel))
-            self.assertEqual(subprocess.run(["sh", "-n", "-c", full]).returncode, 0)
 
-    def test_native_preview_asks_for_pretty_only_when_org_view_knows_it(self):
-        log = Path(self.temp.name) / "args.log"
-        script = ("#!/bin/sh\ncase \"$1\" in --help) echo '%s' ;; "
-                  "*) echo \"$CLICOLOR_FORCE $*\" >> " + str(log) + " ;; esac\n")
-        binary = Path(self.temp.name) / "c-org-preview"
-        org = self.root / "notes" / "C12" / "index.org"
-        for help_text, expected in (("  --pretty  decorated", "1 --pretty "),
-                                    ("  --plain  plain", " ")):
-            log.unlink(missing_ok=True)
-            binary.write_text(script % help_text)
-            binary.chmod(0o755)
-            with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": str(binary)}):
-                try:
-                    card_finder._rust_preview_text(org, 60)
-                except ValueError:
-                    pass  # the stub prints nothing
-                command = card_finder._preview_command(self.root, "preview-card")
-                subprocess.run(["sh", "-c", command.replace("{1}", "C12")], check=True)
-            lines = log.read_text().splitlines()
-            self.assertEqual(len(lines), 2, lines)
-            for line in lines:
-                self.assertTrue(line.startswith(expected), (help_text, line))
-                self.assertEqual("--pretty" in line, "--pretty" in help_text, line)
-
-    def test_meta_slash_uses_org_explorer_for_selected_org_file(self):
-        binary = Path(self.temp.name) / "c-org-preview"
-        binary.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
-        binary.chmod(0o755)
-        with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": str(binary)}):
-            command = card_finder._full_preview_command("printf pager", self.root)
-            selected = command.replace("{1}", "'notes/C12/index.org'")
-            run = subprocess.run(["sh", "-c", selected], capture_output=True,
-                                 text=True, check=True)
-        self.assertEqual(run.stdout.splitlines(),
-                         ["--tui", str(self.root / "notes/C12/index.org")])
-        self.assertEqual(subprocess.run(["sh", "-n", "-c", command]).returncode, 0)
-
-        with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": str(binary)}):
-            card_command = card_finder._full_preview_command("printf pager", self.root,
-                                                             org_card=True)
-            card_run = subprocess.run(["sh", "-c", card_command.replace("{1}", "'C12'")],
-                                      capture_output=True, text=True, check=True)
-        self.assertEqual(card_run.stdout.splitlines(),
-                         ["--tui", str(self.root / "notes/C12/index.org")])
-
-    def test_org_preview_has_no_fallback_when_native_binary_is_missing(self):
-        missing = str(Path(self.temp.name) / "missing-native-preview")
-        with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": missing}):
-            with self.assertRaisesRegex(ValueError, "native Org preview is unavailable"):
-                card_finder._preview_command(self.root, "preview-card")
-            with self.assertRaisesRegex(ValueError, "native Org preview is unavailable"):
-                card_finder.preview_file(self.root, "notes/C12/index.org")
-
-    @unittest.skipUnless(shutil.which("emacs"), "batch Emacs unavailable")
     def test_created_card_stamps_top_comment_meta(self):
         path = cards.create_card(self.root, "lane", "C13", "New contract",
                                  "origin", "test-agent", "session:test")
@@ -255,7 +182,7 @@ class FinderTests(unittest.TestCase):
         args = SimpleNamespace(session_id="session:test", agent="Codex",
                                note="Begin work", turn_id=None, model=None,
                                effort=None)
-        cards.edit_with_emacs(cards.card(path), "set", args, "STARTED")
+        cards.edit_card(cards.card(path), "set", args, "STARTED")
         text = path.read_text()
         self.assertEqual(cards.meta_properties(text)["TODO_STATE"], "STARTED")
         self.assertIn("Card state TODO → STARTED", text)
@@ -268,8 +195,8 @@ class FinderTests(unittest.TestCase):
         args = SimpleNamespace(session_id="session:test", agent="Codex",
                                note="Bounded review", turn_id=None, model=None,
                                effort=None)
-        cards.edit_with_emacs(cards.card(path), "clock-in", args)
-        cards.edit_with_emacs(cards.card(path), "clock-out", args)
+        cards.edit_card(cards.card(path), "clock-in", args)
+        cards.edit_card(cards.card(path), "clock-out", args)
         meta = path.read_text().split("\n* Context", 1)[0]
         self.assertIn(":CLOCK:\nCLOCK: [", meta)
         self.assertIn("Clock-in", meta)
@@ -344,146 +271,8 @@ class FinderTests(unittest.TestCase):
         self.assertNotIn("* other", cards.status(self.root, data, "lane"))
 
     def test_missing_asg_is_empty(self):
-        with patch.object(card_finder.shutil, "which", return_value=None):
-            self.assertEqual(card_finder.related_sessions(self.root, "C12"), [])
-
-    def test_picker_uses_adaptive_bottom_preview_on_narrow_terminal(self):
-        def fake_run(args, **_kwargs):
-            self.assertIn("--preview-window=bottom:16:wrap", args)
-            self.assertIn("--bind=ctrl-a:beginning-of-line", args)
-            self.assertIn("--bind=ctrl-f:forward-char", args)
-            self.assertIn("--bind=ctrl-k:kill-line", args)
-            self.assertTrue(any(x.startswith("--bind=alt-/:execute(") for x in args))
-            self.assertIn("--expect=ctrl-g,alt-enter", args)
-            return subprocess.CompletedProcess(args, 0, "C12\n\nC12\tTODO\tcard\tsummary\n", "")
-
-        with patch.object(card_finder.shutil, "which", return_value="fzf"), \
-             patch.object(card_finder.shutil, "get_terminal_size", return_value=os.terminal_size((80, 24))), \
-             patch.object(card_finder.subprocess, "run", side_effect=fake_run):
-            self.assertEqual(card_finder._pick(["C12\tTODO\tcard\tsummary"],
-                                                "cards> ", "header", "preview", "C12"),
-                             ("C12", "", "C12"))
-
-    def test_all_pickers_give_unused_list_height_to_preview(self):
-        seen = []
-
-        def fake_run(args, **_kwargs):
-            seen.append(args)
-            return subprocess.CompletedProcess(args, 1, "", "")
-
-        with patch.object(card_finder.shutil, "which", return_value="fzf"), \
-             patch.object(card_finder.shutil, "get_terminal_size", return_value=os.terminal_size((120, 40))), \
-             patch.object(card_finder.subprocess, "run", side_effect=fake_run):
-            for count in (1, 7, 20):
-                card_finder._pick([f"file-{index}" for index in range(count)],
-                                  "files> ", "header", "preview")
-        for args, expected in zip(seen, ("bottom:32:wrap", "bottom:26:wrap", "bottom:23:wrap")):
-            self.assertIn(f"--preview-window={expected}", args)
-
-    def test_org_preview_width_uses_the_available_columns(self):
-        with patch.dict(os.environ, {"FZF_PREVIEW_COLUMNS": "180"}):
-            self.assertEqual(card_finder._org_preview_width(), 176)
-
-    def test_opening_file_in_editor_returns_to_files_with_query(self):
-        relation = [{"path": "notes/C12/index.org", "source": "card", "via": ""}]
-        selections = [("index", "alt-enter", "notes/C12/index.org"), None]
-        with patch.object(card_finder, "related", return_value=relation), \
-             patch.object(card_finder, "_pick", side_effect=selections) as picker, \
-             patch.object(card_finder, "_editor") as editor:
-            self.assertFalse(card_finder._pick_related(self.root, "C12", "files"))
-        editor.assert_called_once_with(self.root / "notes/C12/index.org")
-        self.assertEqual(picker.call_count, 2)
-        self.assertEqual(picker.call_args_list[1].kwargs["query"], "index")
-        self.assertIn("alt-v", picker.call_args_list[1].kwargs["keys"])
-
-    def test_org_explorer_returns_to_files_and_rejects_non_org_files(self):
-        relation = [{"path": "notes/C12/index.org", "source": "card", "via": ""}]
-        selections = [("index", "alt-v", "notes/C12/index.org"), None]
-        with patch.object(card_finder, "related", return_value=relation), \
-             patch.object(card_finder, "_pick", side_effect=selections) as picker, \
-             patch.object(card_finder, "open_org_explorer") as explorer:
-            self.assertFalse(card_finder._pick_related(self.root, "C12", "files"))
-        explorer.assert_called_once_with(self.root, self.root / "notes/C12/index.org")
-        self.assertEqual(picker.call_args_list[1].kwargs["query"], "index")
-
-        binary = Path(self.temp.name) / "native"
-        binary.write_text("#!/bin/sh\nexit 0\n")
-        binary.chmod(0o755)
-        with patch.dict(os.environ, {"C_ORG_PREVIEW_RUST": str(binary)}), \
-             patch.object(card_finder.subprocess, "run") as run:
-            card_finder.open_org_explorer(self.root, self.root / "notes/C12/index.org")
-            run.assert_called_once_with([str(binary), "--tui",
-                                         str(self.root / "notes/C12/index.org")], check=True)
-            with self.assertRaisesRegex(ValueError, "requires an .org file"):
-                card_finder.open_org_explorer(self.root, self.root / "src/shared.py")
-
-    def test_org_command_resolves_card_id_and_rejects_external_path(self):
-        with patch.object(sys, "argv", ["c", "--root", str(self.root), "org", "12"]), \
-             patch.object(card_finder, "open_org_explorer") as explorer:
-            cards.main()
-        explorer.assert_called_once_with(self.root, self.root / "notes/C12/index.org")
-        with patch.object(sys, "argv", ["c", "--root", str(self.root), "org", "../outside.txt"]):
-            with self.assertRaisesRegex(ValueError, "outside this project"):
-                cards.main()
-
-    def test_commit_picker_shows_only_date_and_subject(self):
-        sha = "a" * 40
-        commit = {"sha": sha, "date": "2026-09-25", "source": "message",
-                  "subject": "C12 finish", "epoch": "1"}
-        def fake_run(args, **kwargs):
-            self.assertIn("--with-nth=2", args)
-            self.assertFalse(any(arg.startswith("--nth=") for arg in args))
-            self.assertEqual(kwargs["input"], f"{sha}\t2026-09-25 - C12 finish\n")
-            return subprocess.CompletedProcess(args, 0,
-                                               f"\n\n{sha}\t2026-09-25 - C12 finish\n", "")
-
-        output = io.StringIO()
-        with patch.object(card_finder, "related", return_value=[commit]), \
-             patch.object(card_finder.shutil, "which", return_value="fzf"), \
-             patch.object(card_finder.subprocess, "run", side_effect=fake_run), \
-             contextlib.redirect_stdout(output):
-            self.assertTrue(card_finder._pick_related(self.root, "C12", "commits"))
-        self.assertEqual(output.getvalue(), sha[:10] + "\n")
-
-    def test_commit_open_uses_isolated_bat_cache(self):
-        sha = "a" * 40
-        commit = {"sha": sha, "date": "2026-09-25", "source": "message",
-                  "subject": "C12 finish", "epoch": "1"}
-        with patch.dict(os.environ, {"C_BAT_CACHE_HOME": "/isolated-bat",
-                                    "XDG_CACHE_HOME": "/user-cache"}), \
-             patch.object(card_finder, "related", return_value=[commit]), \
-             patch.object(card_finder, "_pick", return_value=("", "alt-enter", sha)), \
-             patch.object(card_finder.shutil, "which", return_value="git-forgit"), \
-             patch.object(card_finder.subprocess, "run") as run:
-            self.assertFalse(card_finder._pick_related(self.root, "C12", "commits"))
-        run.assert_called_once()
-        self.assertEqual(run.call_args.args[0], ["git-forgit", "show", sha[:10]])
-        self.assertEqual(run.call_args.kwargs["env"]["XDG_CACHE_HOME"], "/isolated-bat")
-
-    @unittest.skipUnless(shutil.which("fzf"), "fzf unavailable")
-    def test_commit_search_ignores_hidden_sha(self):
-        row = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\t2026-09-25 - C12 finish\n"
-        args = ["fzf", "--delimiter=\t", "--with-nth=2"]
-        visible = subprocess.run([*args, "--filter=C12"], input=row, text=True,
-                                 capture_output=True, check=True)
-        hidden = subprocess.run([*args, "--filter=aaaaaaaa"], input=row, text=True,
-                                capture_output=True)
-        self.assertEqual(visible.stdout, row)
-        self.assertEqual(hidden.stdout, "")
-
-    def test_ctrl_g_exits_even_without_a_selected_row(self):
-        with patch.object(card_finder.shutil, "which", return_value="fzf"), \
-             patch.object(card_finder.subprocess, "run", return_value=subprocess.CompletedProcess(
-                 ["fzf"], 1, "missing\nctrl-g\n", "")):
-            with self.assertRaises(card_finder.FinderExit):
-                card_finder._pick(["C12\tTODO\tcard\tsummary"],
-                                  "cards> ", "header", "preview", "missing")
-
-    def test_packaged_bat_uses_its_own_cache(self):
-        with patch.dict(card_finder.os.environ, {"C_BAT_CACHE_HOME": "/isolated-bat",
-                                               "XDG_CACHE_HOME": "/user-cache"}):
-            self.assertEqual(card_finder._bat_env()["XDG_CACHE_HOME"], "/isolated-bat")
-
+        with patch.object(card_related.shutil, "which", return_value=None):
+            self.assertEqual(card_related.related_sessions(self.root, "C12"), [])
 
 
 if __name__ == "__main__":

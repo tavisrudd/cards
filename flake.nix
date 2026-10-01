@@ -17,10 +17,8 @@
             name = "c";
             paths = [
               (pkgs.writeShellScriptBin "c" ''
-                export C_AGENT_INIT="${./emacs/agent-init.el}"
                 export C_ORG_PREVIEW_RUST="${orgPreview}/bin/c-org-preview"
-                export C_BAT_CACHE_HOME="${pkgs.bat}"
-                export PATH="${pkgs.fzf}/bin:${pkgs.bat}/bin:${pkgs.less}/bin:$PATH"
+                export PATH="${pkgs.lib.getBin pkgs.util-linux}/bin:$PATH"
                 exec "${pkgs.python3}/bin/python3" "${./bin}/cards.py" "$@"
               '')
               orgPreview

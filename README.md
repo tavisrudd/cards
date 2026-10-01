@@ -18,27 +18,42 @@ that adopt it.
 
 ### C cards
 
-`c C123` loads a bounded Org work packet: scope, current task, notes, and one
+Bare `c` runs `c list`. `c show-brief C123` (also `c C123`) loads a bounded Org work packet: scope, current task, notes, and one
 level of linked context. `c C123 C124` batches cards; `--chars` controls the
-shared budget. Bookkeeping and completed task bodies are hidden. Sections link
-to their original Org IDs, and linked files have foldable headings.
+shared budget. Cards whose `index.org` has fewer than 50 lines show all their
+content directly, including completed tasks, without expanding linked context.
+Longer cards hide completed task bodies. Bookkeeping is always hidden. Sections link
+to their original Org IDs, and linked files have foldable headings. `c peek`
+accepts raw UUIDs, `org:UUID`, `id:org:UUID`, and `CUSTOM_ID` names (bare,
+`#name`, or `custom-id:name`). It shows the containing file, outline parents,
+and selected node; a level-3 node becomes level 4 under the file heading.
 
 ```sh
-c status                         # lane counts and five next cards
+c status                         # lane counts and next cards
 c list --state next              # cards grouped by state
 c C123 C124 --plain --chars 6000  # lean Org for agents or a saved file
 c peek id:org:example             # destination context from the project
-c C123 --json                    # metadata
+c show-brief C123 --json         # metadata
+c show-full C123                 # complete card through ov
+c stamp notes/C123/index.org     # missing ID and ADDED on every heading
+c todo notes/C123/index.org org:HEADING-ID DONE  # logged heading transition
 ```
 
 TTY output goes through `ov -` for rich viewing; `--pretty` selects it
-explicitly. `--plain` or `--print` emits Org text, including on a TTY. Listing
+explicitly. Generated views pass `--name` with names such as `*c list*` and
+`*c peek*`; full card views retain their filenames. `--plain` or `--print`
+emits Org text, including on a TTY. Listing
 limits default to 2000 for rich output. Plain output defaults to 20 cards for
 `list`, five next cards per lane for `status`, and 20 unranked cards for `next`;
 `--limit` overrides these limits. Ranked cards in `next` are always included.
 Plain listings use bare CIDs; rich listings link them to the card
 files, so opening a card keeps its metadata and drawers hidden.
 `c check` validates the lane; `c status` reports counts and a shortlist.
+
+Org mutations run natively without Emacs. New heading IDs use `uuidgen --time-v7`.
+`c stamp FILE...` preserves existing properties; `--clock-id` supplies
+`CLOCK-WHEN-ADDED` on newly dated headings. `c todo FILE ID STATE` changes a
+content heading and logs its provenance; `c set` changes card state.
 
 Mutations infer caller provenance in Claude Code and Codex, including subagents.
 `c agent` prints the signature. Clock commands accept several cards or ranges;

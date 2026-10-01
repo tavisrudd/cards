@@ -50,10 +50,13 @@ Skip this evidence.
 Secret old evidence.
 * WAITING Next task
 Next task body.
-''')
+''' + '\n' * 20)
         self.target=self.root/'report.org'
         self.target.write_text('* Findings\n** TODO Finding\n:PROPERTIES:\n:ID: finding\n:END:\nFix this important defect.\n*** Evidence\nMore detail.\n** Other\nUnrelated evidence.\n')
         self.data={'id':'C1','todo':'STARTED','title':'Work','path':str(self.path),'state':'active'}
+        self.real_file_revision = cp.file_revision
+        revision = patch.object(cp, 'file_revision', return_value='abc1234')
+        revision.start(); self.addCleanup(revision.stop)
         self.renderer=patch.object(cp,'render',side_effect=lambda text:text)
         self.renderer.start();self.addCleanup(self.renderer.stop)
 
@@ -66,22 +69,52 @@ Next task body.
         section.revision = 'abc1234'
         self.assertEqual(cp.file_header(self.path, self.root, section.revision), '** [[file-rev:abc1234:notes/C1/index.org][C1]]')
 
+    def test_short_cards_show_all_bodies_without_link_expansion(self):
+        self.path.write_text(self.path.read_text().rstrip() + '\n')
+        self.assertLess(len(self.path.read_text().splitlines()), 50)
+        result = cp.work_packet(self.root, [self.data])
+        self.assertIn('Old evidence must not leak.', result)
+        self.assertIn('Next task body.', result)
+        self.assertNotIn('secret log', result)
+        self.assertNotIn('bookkeeping', result)
+        self.assertNotIn('Fix this important defect.', result)
+        self.path.write_text(self.path.read_text() + '\n' * (50 - len(self.path.read_text().splitlines())))
+        result = cp.work_packet(self.root, [self.data])
+        self.assertNotIn('Old evidence must not leak.', result)
+        self.assertIn('Fix this important defect.', result)
+
     def test_file_headers_use_card_relative_paths(self):
         self.assertEqual(cp.file_header(self.path, self.root), '** [[file:notes/C1/index.org][C1]]')
-        self.assertEqual(cp.file_header(self.path.parent / 'report.org', self.root), '** [[file:notes/C1/report.org][C1/report.org]]')
-        self.assertEqual(cp.file_header(self.root / 'docs/design.org', self.root), '** [[file:docs/design.org][docs/design.org]]')
+        self.assertEqual(cp.file_header(self.path.parent / 'report.org', self.root), '** [[file-rev:abc1234:notes/C1/report.org][C1/report.org]]')
+        self.assertEqual(cp.file_header(self.root / 'docs/design.org', self.root), '** [[file-rev:abc1234:docs/design.org][docs/design.org]]')
         result = cp.work_packet(self.root, [self.data])
         self.assertEqual(result.count('** [[file:notes/C1/index.org][C1]]'), 0)
-        self.assertEqual(result.count('** [[file:report.org][report.org]]'), 1)
+        self.assertEqual(result.count('** [[file-rev:abc1234:report.org][report.org]]'), 1)
         self.assertNotIn('notes/C1/index.org:', result)
+
+    def test_file_targets_pin_non_cards_and_leave_uncommitted_files_unlinked(self):
+        with patch.object(cp, 'file_revision', return_value=None):
+            self.assertIsNone(cp.file_target(self.target, self.root))
+            self.assertEqual(cp.file_header(self.target, self.root), '** report.org')
+            self.assertEqual(cp.file_target(self.path, self.root), 'file:notes/C1/index.org')
+        subprocess.run(['git', 'init', '-q'], cwd=self.root, check=True)
+        subprocess.run(['git', 'add', 'report.org'], cwd=self.root, check=True)
+        subprocess.run(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                        '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false',
+                        'commit', '-qm', 'Report fixture'], cwd=self.root, check=True)
+        revision = subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD'], cwd=self.root, text=True).strip()
+        # Exercise the real revision query despite the work-packet fixture's stub.
+        with patch.object(cp, 'file_revision', self.real_file_revision):
+            self.assertEqual(cp.file_revision(self.target, self.root), revision)
+            self.assertEqual(cp.file_target(self.target, self.root), f'file-rev:{revision}:report.org')
 
     def test_rich_file_headings_link_revision_and_fold_children(self):
         self.assertEqual(cp.file_header(self.path, self.root, 'abc1234'),
                          '** [[file-rev:abc1234:notes/C1/index.org][C1]]')
         self.assertEqual(cp.file_header(self.target, self.root),
-                         '** [[file:report.org][report.org]]')
+                         '** [[file-rev:abc1234:report.org][report.org]]')
         result = cp.work_packet(self.root, [self.data], pretty=True)
-        self.assertIn('** [[file:report.org][report.org]]\n*** TODO Finding', result)
+        self.assertIn('** [[file-rev:abc1234:report.org][report.org]]\n*** TODO Finding', result)
         self.assertNotIn('Linked context:', result)
 
     def test_rich_references_are_actionable_links(self):
@@ -91,7 +124,7 @@ Next task body.
         references = result.split('** References:')[1]
         self.assertIn('- [[id:finding][Finding]]', references)
         self.assertIn('- [[https://example.com][Spec]]', references)
-        self.assertIn(f'- [[file:{self.target}][Report]]', references)
+        self.assertIn('- [[file-rev:abc1234:report.org][Report]]', references)
 
     def test_heading_locators_preserve_depth(self):
         result = cp.work_packet(self.root, [self.data])
@@ -105,8 +138,8 @@ Next task body.
                                                             'and [[id:current][Return]]'))
         result = cp.work_packet(self.root, [self.data])
         self.assertEqual(result.count('** [[file:notes/C1/index.org][C1]]'), 1)
-        self.assertLess(result.index('** [[file:report.org][report.org]]'), result.index('** [[file:notes/C1/index.org][C1]]'))
-        self.assertNotIn('F:', result.split('** [[file:report.org][report.org]]')[0])
+        self.assertLess(result.index('** [[file-rev:abc1234:report.org][report.org]]'), result.index('** [[file:notes/C1/index.org][C1]]'))
+        self.assertNotIn('F:', result.split('** [[file-rev:abc1234:report.org][report.org]]')[0])
 
     def test_pinned_link_reads_revision_instead_of_working_copy(self):
         def git(*args):
@@ -197,6 +230,56 @@ Next task body.
         path,section=packet.resolve('file:../../report.org::*TODO Finding',self.path)
         self.assertEqual(path,self.target)
         self.assertEqual(section.org_id,'finding')
+
+    def test_peek_accepts_uuid_shorthand_and_custom_ids(self):
+        value = '01a0f527-19c5-74d2-917b-e4a6d0b628b6'
+        self.target.write_text(self.target.read_text().replace(':ID: finding',
+                              ':ID: org:' + value + '\n:CUSTOM_ID: public-finding'))
+        packet = cp.Packet(self.root, 12000, False)
+        for target in (value, 'org:' + value, 'id:' + value, 'id:org:' + value,
+                       'public-finding', '#public-finding', 'custom-id:public-finding',
+                       'file:report.org::#public-finding'):
+            with self.subTest(target=target):
+                result = cp.peek(self.root, [target], self.root / '.source')
+                self.assertIn('Fix this important defect.', result)
+                self.assertNotIn('Unrelated evidence.', result)
+                path, section = packet.resolve(target, self.root / '.source')
+                self.assertEqual(path, self.target)
+                self.assertEqual(section.custom_id, 'public-finding')
+
+    def test_custom_id_lookup_rejects_ambiguity_and_ignores_literal_properties(self):
+        self.target.write_text(self.target.read_text().replace(':ID: finding', ':ID: finding\n:CUSTOM_ID: public'))
+        other = self.root / 'other.org'
+        other.write_text('* Literal\n#+begin_src org\n:PROPERTIES:\n:CUSTOM_ID: public\n:END:\n#+end_src\n')
+        packet = cp.Packet(self.root, 12000, False)
+        self.assertEqual(packet.resolve('public', self.path)[0], self.target)
+        other.write_text('* Duplicate\n:PROPERTIES:\n:CUSTOM_ID: public\n:END:\n')
+        with self.assertRaisesRegex(ValueError, 'CUSTOM_ID has 2 destinations'):
+            cp.Packet(self.root, 12000, False).resolve('public', self.path)
+
+    def test_peek_renders_outline_parents_under_containing_file(self):
+        self.target.write_text('* Root\n:PROPERTIES:\n:ID: root\n:END:\nUnrelated root body.\n'
+                               '** Branch\n:PROPERTIES:\n:ID: branch\n:END:\nUnrelated parent body.\n'
+                               '*** Leaf\n:PROPERTIES:\n:ID: leaf\n:END:\nSelected body.\n'
+                               '**** Child\nChild body.\n** Sibling\nSibling body.\n')
+        result = cp.peek(self.root, ['id:leaf'], self.path)
+        self.assertTrue(result.startswith('* [[file-rev:abc1234:report.org][report.org]]\n'))
+        self.assertIn('** Root [[id:root][L:1]]\n*** Branch [[id:branch][L:6]]\n'
+                      '**** Leaf [[id:leaf][L:11]]', result)
+        self.assertIn('Selected body.', result)
+        self.assertIn('***** Child [L:16]', result)
+        self.assertNotIn('Unrelated', result)
+        self.assertNotIn('Sibling', result)
+
+    def test_peek_parent_chain_skips_previous_sibling_branches(self):
+        self.target.write_text('* Root\n** Earlier\n*** Old leaf\n** Current\n'
+                               '*** Target\n:PROPERTIES:\n:ID: target\n:END:\nBody.\n')
+        result = cp.peek(self.root, ['id:target'], self.path)
+        self.assertIn('** Root', result)
+        self.assertIn('*** Current', result)
+        self.assertIn('**** Target', result)
+        self.assertNotIn('Earlier', result)
+        self.assertNotIn('Old leaf', result)
 
     def test_literal_blocks_keep_heading_and_drawer_text(self):
         rows=cp.sections('* Task\n#+begin_src org\n* DONE literal\n:LOGBOOK:\nliteral log\n:END:\n#+end_src\n* Next\n')

@@ -1,0 +1,43 @@
+{
+  "reference_init_commit": "7374e145fe19d0835610f7c079bf50f9adb761c7",
+  "reference_dss_sha256": "e4081efcc2285d65778931a137fcbee71204c7f89af64c10e63f32f3b90027b3",
+  "context": {
+    "agent": "reference-agent",
+    "session_id": "reference-session",
+    "note": "Complete work"
+  },
+  "cases": [
+    {
+      "name": "todo",
+      "source": "#+TODO: TODO STARTED WAITING | DONE CANCELLED\n* TODO [#B] Work :tag:\n:PROPERTIES:\n:ID: org:task\n:ADDED: [2020-01-01 Wed]\n:END:\nBody.\n",
+      "actions": [
+        "set"
+      ],
+      "expected": [
+        "#+TODO: TODO STARTED WAITING | DONE CANCELLED\n* DONE [#B] Work :tag:\n:PROPERTIES:\n:ID: org:task\n:ADDED: [2020-01-01 Wed]\n:END:\n:LOGBOOK:\n- State \"DONE\" from \"TODO\" [TIME] \\\\\n Complete work\n Agent: reference-agent\n Session-ID: reference-session\n:END:\nBody.\n"
+      ]
+    },
+    {
+      "name": "clocks",
+      "source": "#+TODO: TODO STARTED WAITING | DONE CANCELLED\n* TODO [#B] Work :tag:\n:PROPERTIES:\n:ID: org:task\n:ADDED: [2020-01-01 Wed]\n:END:\nBody.\n",
+      "actions": [
+        "clock-in",
+        "clock-out"
+      ],
+      "expected": [
+        "#+TODO: TODO STARTED WAITING | DONE CANCELLED\n* TODO [#B] Work :tag:\n:PROPERTIES:\n:ID: org:task\n:ADDED: [2020-01-01 Wed]\n:CLOCK_SESSION_ID: reference-session\n:END:\n:LOGBOOK:\n- Clock-in [TIME]\n Note: Complete work\n Agent: reference-agent\n Session-ID: reference-session\n:END:\n:CLOCK:\nCLOCK: [TIME]\n:END:\nBody.\n",
+        "#+TODO: TODO STARTED WAITING | DONE CANCELLED\n* TODO [#B] Work :tag:\n:PROPERTIES:\n:ID: org:task\n:ADDED: [2020-01-01 Wed]\n:END:\n:LOGBOOK:\n- Clock-in [TIME]\n Note: Complete work\n Agent: reference-agent\n Session-ID: reference-session\n- Clock-out [TIME]\n Note: Complete work\n Agent: reference-agent\n Session-ID: reference-session\n:END:\n:CLOCK:\nCLOCK: [TIME]--[TIME] => 0:00\n:END:\nBody.\n"
+      ]
+    },
+    {
+      "name": "card",
+      "source": "* COMMENT meta\n:PROPERTIES:\n:ID: org:task\n:ADDED: [2020-01-01 Wed]\n:TODO_STATE: TODO\n:END:\n#+title: Card\n* Context\nBody.\n",
+      "actions": [
+        "set"
+      ],
+      "expected": [
+        "* COMMENT meta\n:PROPERTIES:\n:ID: org:task\n:ADDED: [2020-01-01 Wed]\n:TODO_STATE: DONE\n:END:\n:LOGBOOK:\n- Card state TODO \u2192 DONE [TIME]\n Note: Complete work\n Agent: reference-agent\n Session-ID: reference-session\n:END:\n#+title: Card\n* Context\nBody.\n"
+      ]
+    }
+  ]
+}

@@ -53,19 +53,17 @@ def normalize_card_id(value: str) -> str:
 
 
 def heading_ids(path: Path) -> list[str]:
-    text = path.read_text()
-    headings = list(ORG_HEADING_RE.finditer(text))
-    if not headings:
+    from org_edit import Document
+    document = Document(path.read_text())
+    entries = document.entries()
+    if not entries:
         raise ValueError(f"no Org headings: {path}")
     ids = []
-    for index, heading in enumerate(headings):
-        end = headings[index + 1].start() if index + 1 < len(headings) else len(text)
-        section = text[heading.end():end]
-        props = re.match(r"\n:PROPERTIES:\n(.*?)^:END:$", section, re.M | re.S)
-        values = dict(PROP_RE.findall(props.group(1))) if props else {}
-        if not values.get("ID") or not values.get("ADDED"):
-            raise ValueError(f"heading lacks ID or ADDED: {path}: {heading.group()}")
-        ids.append(values["ID"])
+    for entry in entries:
+        props = document.properties(entry)
+        if not props.get("ID") or not props.get("ADDED"):
+            raise ValueError(f"heading lacks ID or ADDED: {path}: {entry.title}")
+        ids.append(props["ID"])
     return ids
 
 
@@ -219,31 +217,9 @@ def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str,
     return f"PASS {lane_name}: {count} cards, {sum(s == 'active' for s in states.values())} active, {sum(s == 'next' for s in states.values())} next, {len(ranked)} ranked"
 
 
-def edit_with_emacs(data: dict[str, str], action: str, args: argparse.Namespace, todo: str = "") -> None:
-    init = Path(os.environ.get("C_AGENT_INIT", Path(__file__).resolve().parent.parent / "emacs" / "agent-init.el"))
-    if not init.is_file():
-        raise ValueError(f"missing batch Org init: {init}")
-    env = os.environ.copy()
-    env.update({
-        "C_ACTION": action,
-        "C_FILE": data["path"],
-        "C_ORG_ID": data["org_id"],
-        "C_TODO": todo,
-        "C_SESSION_ID": args.session_id,
-        "C_AGENT": args.agent,
-        "C_NOTE": args.note or "",
-    })
-    for arg, key in (("turn_id", "C_TURN_ID"), ("model", "C_MODEL"), ("effort", "C_EFFORT")):
-        if getattr(args, arg):
-            env[key] = getattr(args, arg)
-        else:
-            env.pop(key, None)
-    run = subprocess.run(
-        [os.environ.get("C_EMACS_BIN", "emacs"), "-Q", "--batch", "-l", str(init), "--eval", "(agent/org-cli)"],
-        env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-    )
-    if run.returncode:
-        raise ValueError(run.stderr.strip().splitlines()[-1] if run.stderr.strip() else "batch Org edit failed")
+def edit_card(data: dict[str, str], action: str, args: argparse.Namespace, todo: str = "") -> None:
+    from org_edit import edit_heading
+    edit_heading(data["path"], data["org_id"], action, args, todo, card=True)
 
 
 def update_links(lane: Path, task_id: str, state: str) -> None:
@@ -307,6 +283,7 @@ def add_context_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--subagent-id", help="Claude subagent ID; normally supplied by the Bash hook")
     parser.add_argument("--verbose", action="store_true", help="also print the lane validation receipt")
     parser.add_argument("--turn-id")
+    parser.add_argument("--msg-idx", type=int, help="observed message index, when available")
     parser.add_argument("--model")
     parser.add_argument("--effort")
     parser.add_argument("--note", help="one-line reason or work description")
@@ -378,13 +355,8 @@ Define the first concrete action and its stopping condition.
 Keep task notes under the relevant TODO heading. Add reports and pinned
 =file-rev:= links here as work proceeds.
 """)
-    init = Path(os.environ.get("C_AGENT_INIT", Path(__file__).resolve().parent.parent / "emacs" / "agent-init.el"))
-    env = {**os.environ, "C_FILE": str(path)}
-    run = subprocess.run([os.environ.get("C_EMACS_BIN", "emacs"), "-Q", "--batch",
-                          "-l", str(init), "--eval", "(agent/org-stamp-cli)"],
-                         env=env, text=True, capture_output=True)
-    if run.returncode:
-        raise ValueError(f"Org stamp failed for reserved {task_id}: {run.stderr.strip()}")
+    from org_edit import stamp
+    stamp(path)
     update_links(root / "notes" / lane_name, task_id, "next")
     return path
 
@@ -489,7 +461,7 @@ def clock_many(root: Path, all_cards: dict, args: argparse.Namespace, context) -
                 # Repeating the same clock command is harmless.
                 if (args.command == "clock-in") == bool(owner):
                     continue
-                edit_with_emacs(data, args.command, args)
+                edit_card(data, args.command, args)
             receipt = check(root, lane_name, lane, cards(root), links(lane))
             if args.verbose:
                 print("* Check :: " + receipt)
@@ -529,9 +501,19 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
     return "\n\n".join(output)
 
 
+def viewer_binary() -> str:
+    configured = os.environ.get("C_ORG_PREVIEW_RUST")
+    sibling = Path(configured).parent / "ov" if configured else None
+    binary = (str(sibling) if sibling and sibling.is_file() and os.access(sibling, os.X_OK)
+              else shutil.which("ov"))
+    if not binary:
+        raise ValueError("ov unavailable; install org-view")
+    return binary
+
+
 def output_for(args: argparse.Namespace, action) -> None:
     """Send human Org output through ov; plain values and JSON stay direct."""
-    org_commands = {"show", "brief", "peek", "status", "lanes", "list", "next",
+    org_commands = {"show-brief", "peek", "status", "lanes", "list", "next",
                     "route", "related", "check", "allocate", "new", "set",
                     "clock-in", "clock-out"}
     args.pretty_output = (getattr(args, "pretty", False) or sys.stdout.isatty()) and not args.print
@@ -539,19 +521,14 @@ def output_for(args: argparse.Namespace, action) -> None:
             or args.print or not args.pretty_output):
         action()
         return
-    configured = os.environ.get("C_ORG_PREVIEW_RUST")
-    sibling = Path(configured).parent / "ov" if configured else None
-    binary = (str(sibling) if sibling and sibling.is_file() and os.access(sibling, os.X_OK)
-              else shutil.which("ov"))
-    if not binary:
-        raise ValueError("ov unavailable; use --plain for Org text")
+    binary = viewer_binary()
     output = io.StringIO()
     with redirect_stdout(output):
         action()
     if not output.getvalue():
         return
     root = root_from((args.root or Path.cwd()).resolve())
-    command = [binary, "-", "--cwd", str(root)]
+    command = [binary, "-", "--cwd", str(root), "--name", f"*c {args.command}*"]
     if getattr(args, "pretty", False):
         command.append("--pretty")
     result = subprocess.run(command, input=output.getvalue(), text=True)
@@ -572,9 +549,11 @@ def main() -> None:
         else:
             break
     if first == len(argv):
-        argv.insert(first, "find" if sys.stdout.isatty() and "--print" not in argv and "--plain" not in argv and "--pretty" not in argv else "status")
+        argv.insert(first, "list")
+    elif argv[first] in ("--state", "--limit") or argv[first].startswith(("--state=", "--limit=")):
+        argv.insert(first, "list")
     elif CARD_RE.fullmatch(argv[first].upper()) or NUMBER_RE.fullmatch(argv[first]):
-        argv.insert(first, "show")
+        argv.insert(first, "show-brief")
     parser = argparse.ArgumentParser(
         description="Org C cards: lean work packets for agents, rich ov views on a TTY.",
         epilog="Examples: c C123 C124 --plain; c peek id:org:UUID; c status; "
@@ -590,6 +569,14 @@ def main() -> None:
     agent = sub.add_parser("agent", help="print the caller's resolved provenance, without changing cards")
     add_context_options(agent)
     agent.add_argument("--json", action="store_true", help="include model, effort and observation source")
+    stamping = sub.add_parser("stamp", help="add missing ID and ADDED properties to every Org heading")
+    stamping.add_argument("files", nargs="+", type=Path)
+    stamping.add_argument("--clock-id", help="Org ID for CLOCK-WHEN-ADDED on newly dated headings")
+    heading_state = sub.add_parser("todo", help="change one content heading's TODO state and log caller provenance")
+    heading_state.add_argument("file", type=Path)
+    heading_state.add_argument("org_id", help="Org ID, org:UUID or raw UUID")
+    heading_state.add_argument("state", help="TODO keyword declared by the file")
+    add_context_options(heading_state)
     sub.add_parser("claude-hook", help="PreToolUse Bash hook: propagate caller and subagent identity")
     sub.add_parser("lanes", help="Org lane headings with active/next/ranked/done counts")
     listing = sub.add_parser("list", help="short card/state listing")
@@ -603,20 +590,17 @@ def main() -> None:
     ):
         command_parser.add_argument("--limit", type=int,
                                     help=f"{description} (default: {RICH_LIMIT} in rich output, {plain_limit} in plain output)")
-    finder = sub.add_parser("find", aliases=["f"], help="interactive card and related-record finder")
-    finder.add_argument("query", nargs="*", help="initial fuzzy card query")
-    finder.add_argument("--state", choices=("active", "next", "done", "all"), default="all")
-    explorer = sub.add_parser("org", help="browse a project Org file in the native explorer")
-    explorer.add_argument("file", help="project-relative .org path or C card ID")
     relation = sub.add_parser("related", help="list project-scoped records related to one card")
     relation.add_argument("card_id")
     relation.add_argument("kind", choices=("sessions", "commits", "files"))
     relation.add_argument("--json", action="store_true")
-    show = sub.add_parser("show", aliases=["brief"], help="bounded Org work packet; accepts several CIDs or ranges")
+    show = sub.add_parser("show-brief", help="bounded Org work packet; accepts several CIDs or ranges")
     show.add_argument("card_id", nargs="+")
     show.add_argument("--json", action="store_true", help="original metadata instead of a work packet")
     show.add_argument("--chars", type=int, default=12000, help="total output character budget (default: 12000)")
     show.add_argument("--no-links", action="store_true", help="omit automatic linked context")
+    full = sub.add_parser("show-full", help="view complete card files through ov")
+    full.add_argument("card_id", nargs="+")
     peek = sub.add_parser("peek", help="bounded local Org link context, without recursive expansion")
     peek.add_argument("targets", nargs="+")
     peek.add_argument("--from", dest="source", type=Path, help="source file for relative links; IDs need no source")
@@ -663,12 +647,25 @@ def dispatch(args: argparse.Namespace) -> None:
         if result is not None:
             print(json.dumps(result))
         return
-    if args.command in ("agent", "new", "set", "clock-in", "clock-out"):
+    if args.command in ("agent", "new", "set", "clock-in", "clock-out", "todo"):
         from agent_context import apply
         context = apply(args)
         if args.command == "agent":
             print(json.dumps(context.json(), ensure_ascii=False, indent=2) if args.json else context.agent)
             return
+    if args.command == "stamp":
+        from org_edit import stamp
+        for file in args.files:
+            path = args.root / file if args.root and not file.is_absolute() else file
+            print(f"- {path}: stamped {stamp(path, args.clock_id)} headings")
+        return
+    if args.command == "todo":
+        from org_edit import edit_heading, normalize_id
+        path = args.root / args.file if args.root and not args.file.is_absolute() else args.file
+        org_id = normalize_id(args.org_id)
+        final = edit_heading(path, org_id, "set", args, args.state)
+        print(f"- {org_id} {final}")
+        return
     root = root_from((args.root or Path.cwd()).resolve())
     if args.command == "peek":
         from card_packet import peek
@@ -678,14 +675,22 @@ def dispatch(args: argparse.Namespace) -> None:
     if args.command == "lanes":
         print(status(root, cards(root), shortlist=False))
         return
-    if args.command == "org":
-        from card_finder import open_org_explorer
-        target = (root / "notes" / normalize_card_id(args.file) / "index.org"
-                  if CARD_RE.fullmatch(args.file.upper()) or NUMBER_RE.fullmatch(args.file)
-                  else root / args.file)
-        open_org_explorer(root, target)
+    if args.command == "show-full":
+        binary = viewer_binary()
+        for task_id in expand_card_ids(args.card_id):
+            source = root / "notes" / task_id / "index.org"
+            if not source.is_file():
+                raise ValueError(f"unknown card: {task_id}")
+            if args.lane and card(source)["lane"] != args.lane:
+                raise ValueError(f"{task_id} belongs to {card(source)['lane']}")
+            command = [binary, str(source)]
+            if args.print or not sys.stdout.isatty() and not args.pretty:
+                command.append("--plain")
+            elif args.pretty:
+                command.append("--pretty")
+            subprocess.run(command, check=True)
         return
-    if args.command in ("show", "brief"):
+    if args.command == "show-brief":
         from card_packet import work_packet
         selected = []
         for task_id in expand_card_ids(args.card_id):
@@ -711,15 +716,8 @@ def dispatch(args: argparse.Namespace) -> None:
     if args.command in ("clock-in", "clock-out"):
         clock_many(root, all_cards, args, context)
         return
-    if args.command in ("find", "f"):
-        from card_finder import browse, FinderExit
-        try:
-            browse(root, args.lane, args.state, " ".join(args.query))
-        except FinderExit:
-            pass
-        return
     if args.command == "related":
-        from card_finder import related
+        from card_related import related
         task_id = normalize_card_id(args.card_id)
         if task_id not in all_cards:
             raise ValueError(f"unknown card: {task_id}")
@@ -736,9 +734,12 @@ def dispatch(args: argparse.Namespace) -> None:
                 elif args.kind == "commits":
                     print(f"- {row['sha'][:10]} | {row['date']} | {row['source']} | {row['subject']}")
                 else:
-                    print(f"- [[file:{row['path']}]] | {row['source']} | {row['via']}")
+                    from card_packet import file_target
+                    target = file_target(root / row['path'], root)
+                    label = f"[[{target}][{row['path']}]]" if target else row['path']
+                    print(f"- {label} | {row['source']} | {row['via']}")
         return
-    if args.command in ("show", "path", "route", "set", "clock-in", "clock-out") and not args.lane:
+    if args.command in ("path", "route", "set", "clock-in", "clock-out") and not args.lane:
         task_id = normalize_card_id(args.card_id)
         if task_id not in all_cards:
             raise SystemExit(f"unknown card: {task_id}")
@@ -759,7 +760,7 @@ def dispatch(args: argparse.Namespace) -> None:
     if args.command == "check":
         print("* Check :: " + check(root, lane_name, lane, all_cards, states))
         return
-    if args.command in ("show", "path", "route", "set", "clock-in", "clock-out"):
+    if args.command in ("path", "route", "set", "clock-in", "clock-out"):
         task_id = normalize_card_id(args.card_id)
         if task_id not in all_cards:
             raise SystemExit(f"unknown card: {task_id}")
@@ -785,7 +786,7 @@ def dispatch(args: argparse.Namespace) -> None:
                     if args.state == "done" and re.search(r"^CLOCK: \[[^\n]+\]$", Path(data["path"]).read_text(), re.M):
                         raise SystemExit("close the open clock before completing the card")
                     todo = {"active": "STARTED", "next": "TODO", "waiting": "WAITING", "done": "DONE"}[args.state]
-                    edit_with_emacs(data, "set", args, todo)
+                    edit_card(data, "set", args, todo)
                     update_links(lane, task_id, "next" if args.state == "waiting" else args.state)
                     if args.state in ("active", "done"):
                         remove_from_sequence(lane, task_id)
@@ -795,7 +796,7 @@ def dispatch(args: argparse.Namespace) -> None:
                 else:
                     if data["todo"] == "DONE":
                         raise SystemExit("cannot clock a completed card")
-                    edit_with_emacs(data, args.command, args)
+                    edit_card(data, args.command, args)
                     print(f"- {task_id} {args.command}")
                 receipt = check(root, lane_name, lane, cards(root), links(lane))
                 if args.verbose:

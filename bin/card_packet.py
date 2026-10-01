@@ -21,6 +21,7 @@ class Section:
     body: list[str]
     org_id: str | None = None
     revision: str | None = None
+    custom_id: str | None = None
 
     @property
     def state(self):
@@ -49,6 +50,9 @@ def sections(text: str, pretty: bool = False) -> list[Section]:
                 prop = re.match(r'^\s*:ID:\s*(\S+)\s*$', line)
                 if prop:
                     result[-1].org_id = prop[1]
+                custom = re.match(r'^\s*:CUSTOM_ID:\s*(\S+)\s*$', line, re.I)
+                if custom:
+                    result[-1].custom_id = custom[1]
             if line.strip() == ':END:':
                 drawer = None
             continue
@@ -64,6 +68,24 @@ def sections(text: str, pretty: bool = False) -> list[Section]:
     return result
 
 
+def file_revision(path: Path, root: Path) -> str | None:
+    run = subprocess.run(['git', 'log', '-1', '--format=%h', '--', str(path)],
+                         cwd=root, capture_output=True, text=True, timeout=5)
+    value = run.stdout.strip()
+    return value if run.returncode == 0 and re.fullmatch(r'[0-9a-f]{4,64}', value) else None
+
+
+def file_target(path: Path, root: Path, revision: str | None = None) -> str | None:
+    try:
+        target = path.relative_to(root).as_posix()
+    except ValueError:
+        target = str(path)
+    if revision is None and re.fullmatch(r'notes/C[0-9]+/index\.org', target):
+        return 'file:' + target
+    revision = revision or file_revision(path, root)
+    return f'file-rev:{revision}:{target}' if revision else None
+
+
 def file_header(path: Path, root: Path, revision: str | None = None, level: int = 2) -> str:
     try:
         relative = path.relative_to(root)
@@ -75,12 +97,8 @@ def file_header(path: Path, root: Path, revision: str | None = None, level: int 
             display = relative.as_posix()
     except ValueError:
         display = str(path)
-    try:
-        target_path = path.relative_to(root).as_posix()
-    except ValueError:
-        target_path = str(path)
-    target = f'file-rev:{revision}:{target_path}' if revision else f'file:{target_path}'
-    label = f'[[{target}][{display}]]'
+    target = file_target(path, root, revision)
+    label = f'[[{target}][{display}]]' if target else display
     return '*' * level + ' ' + label
 
 
@@ -143,8 +161,16 @@ class Packet:
         return self.cache[path]
 
     def resolve(self, target: str, source: Path):
-        if target.startswith('id:'):
-            org_id = target[3:]
+        from org_edit import normalize_id
+        normalized = normalize_id(target)
+        if target.startswith(('id:', 'org:')) or normalized.startswith('org:'):
+            target = 'id:' + normalized
+        custom = target.startswith(('custom-id:', '#')) or ':' not in target
+        if target.startswith('id:') or custom:
+            org_id = target.removeprefix('custom-id:').removeprefix('#') if custom else target[3:]
+            if not org_id:
+                raise ValueError('empty Org ID or CUSTOM_ID')
+            field = 'custom_id' if custom else 'org_id'
             run = subprocess.run(['rg', '--no-config', '--hidden', '--no-ignore',
                 '-l', '-0', '-F', '-g', '*.org', '-e', org_id, str(self.root)],
                 capture_output=True, timeout=5)
@@ -155,9 +181,9 @@ class Packet:
                 if name:
                     path = Path(os.fsdecode(name))
                     for section in self.read(path):
-                        if section.org_id == org_id:
+                        if getattr(section, field) == org_id:
                             matches.append((path, section))
-            if len(matches) > 1:
+            if len(matches) > 1 and not custom:
                 # Prefer the one tracked project copy over ignored agent worktrees.
                 tracked = subprocess.run(['git', 'ls-files', '-z'], cwd=self.root,
                                          capture_output=True, timeout=5)
@@ -167,7 +193,8 @@ class Packet:
                     if len(preferred) == 1:
                         matches = preferred
             if len(matches) != 1:
-                raise ValueError(f'ID has {len(matches)} destinations')
+                label = 'CUSTOM_ID' if custom else 'ID'
+                raise ValueError(f'{label} has {len(matches)} destinations')
             return matches[0]
         if target.startswith(('file:', 'file-rev:')):
             revision = None
@@ -207,7 +234,8 @@ class Packet:
                 candidates = [s for s in candidates if s.line <= line]
                 return path, candidates[-1]
             query = jump.removeprefix('*').strip()
-            matches = [s for s in candidates if s.title == query]
+            matches = ([s for s in candidates if s.custom_id == jump[1:]] if jump.startswith('#')
+                       else [s for s in candidates if s.title == query])
             if len(matches) != 1:
                 raise ValueError('heading destination missing or ambiguous')
             return path, matches[0]
@@ -237,9 +265,38 @@ class Packet:
             output += ('\n\n' if output else '') + '\n'.join(children)
         return output.strip()
 
+    def parents(self, path, section):
+        rows = self.cache[(path, section.revision)] if section.revision else self.read(path)
+        parents = []
+        for candidate in rows[:rows.index(section)]:
+            if not candidate.level:
+                continue
+            while parents and parents[-1].level >= candidate.level:
+                parents.pop()
+            parents.append(candidate)
+        return [parent for parent in parents if parent.level < section.level
+                and parent.title not in ('meta', 'COMMENT meta')]
+
     def card(self, data: dict, limit: int) -> str:
         path = Path(data['path'])
         rows = self.read(path)
+        if len(path.read_text().splitlines()) < 50:
+            lane = f" | {data['lane']}" if self.include_lane else ""
+            chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])} | {data['title']}"]
+            hidden_level = None
+            for section in rows:
+                if hidden_level is not None and section.level > hidden_level:
+                    continue
+                hidden_level = (section.level if section.title.startswith('COMMENT ')
+                                or section.title == 'meta' else None)
+                if hidden_level is None:
+                    body = '\n'.join(section.body)
+                    if section.level:
+                        chunks.append(heading(path, section, self.root, section.level + 1)
+                                      + ('\n\n' + render(body) if body.strip() else ''))
+                    elif body.strip():
+                        chunks.append(render(body))
+            return bounded('\n\n'.join(chunks), limit, f'c {data["id"]} --chars {limit * 2}')
         tasks = []
         hidden_level = None
         for section in rows:
@@ -291,8 +348,10 @@ class Packet:
                     destination = Path(filename).expanduser()
                     if not destination.is_absolute():
                         destination = path.parent / destination
-                    linked_target = 'file:' + str(destination.resolve()) + (sep + jump if sep else '')
-                rows.append(f'- [[{linked_target}][{label}]]' if self.pretty else f'- {label}: {target}')
+                    linked_target = file_target(destination.resolve(), self.root)
+                    if linked_target:
+                        linked_target += sep + jump if sep else ''
+                rows.append(f'- [[{linked_target}][{label}]]' if self.pretty and linked_target else f'- {label}: {target}')
             chunks.append('** References:\n' + '\n'.join(rows))
         main = bounded('\n\n'.join(chunks), limit if not self.expand or not references else limit * 2 // 3,
                        f'c {data["id"]} --chars {limit * 2}')
@@ -362,6 +421,8 @@ def peek(root: Path, targets: list[str], source: Path, budget: int = 6000, prett
         next_file = (path, section.revision)
         header = file_header(path, root, section.revision, level=1) + '\n' if next_file != shown_file else ''
         shown_file = next_file
-        chunks.append(bounded(header + packet.excerpt(path, section, 2),
+        ancestry = ''.join(heading(path, parent, root, parent.level + 1) + '\n'
+                           for parent in packet.parents(path, section))
+        chunks.append(bounded(header + ancestry + packet.excerpt(path, section, max(2, section.level + 1)),
                               per_target, f'c peek {target!r} --chars {budget * 2}'))
     return '\n\n'.join(chunks)

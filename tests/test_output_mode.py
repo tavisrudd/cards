@@ -30,10 +30,10 @@ class OutputTests(unittest.TestCase):
              patch.object(cards.shutil,'which',return_value='/bin/ov'), \
              patch.object(cards.subprocess,'run',return_value=subprocess.CompletedProcess([],0)) as run:
             cards.output_for(self.args,lambda:print('* Lane'))
-        run.assert_called_once_with(['/bin/ov','-','--cwd',str(self.root)], input='* Lane\n',text=True)
+        run.assert_called_once_with(['/bin/ov','-','--cwd',str(self.root),'--name','*c status*'], input='* Lane\n',text=True)
 
     def test_plain_json_and_scalar_bypass_viewer(self):
-        for command,plain,json_output in [('status',True,False),('show',False,True),('path',False,False),('agent',False,False)]:
+        for command,plain,json_output in [('status',True,False),('show-brief',False,True),('path',False,False),('agent',False,False)]:
             self.args.command=command;self.args.print=plain;self.args.json=json_output
             output=io.StringIO()
             with patch.object(cards.sys,'stdout',output),patch.object(output,'isatty',return_value=True),patch.object(cards.subprocess,'run') as run:
@@ -53,6 +53,8 @@ class OutputTests(unittest.TestCase):
                  patch.object(cards.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as run:
                 cards.output_for(args, lambda: cards.dispatch(args))
                 self.assertIn('--pretty', run.call_args.args[0])
+                command_line = run.call_args.args[0]
+                self.assertEqual(command_line[command_line.index('--name') + 1], f'*c {command}*')
                 rendered = run.call_args.kwargs['input']
                 self.assertIn(f'[[file:{self.root}/notes/C1/index.org][C1]]', rendered)
                 self.assertNotIn('[[id:', rendered)
@@ -92,6 +94,7 @@ cards.main()
             cases.extend([([command], 2000), ([command, '--limit', '7'], 7),
                           ([command, '--pretty'], 2000), (['--pretty', command], 2000),
                           (['--plain', command], plain_limit), ([command, '--print'], plain_limit)])
+        cases.extend([([], 2000), (['--limit', '7'], 7), (['--plain'], 20)])
         for flags,expected in cases:
             master,slave=pty.openpty()
             try:
@@ -113,3 +116,25 @@ cards.main()
                 run=subprocess.run(base+flags,env=env,capture_output=True,text=True,check=True)
                 data = json.loads(capture.read_text() if '--pretty' in flags else run.stdout)
                 self.assertEqual(data['limit'], expected)
+
+    def test_removed_commands_and_new_show_commands(self):
+        cli = Path(cards.__file__)
+        for command in ('org', 'find', 'f', 'show', 'brief'):
+            run = subprocess.run([sys.executable, str(cli), command], capture_output=True, text=True)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn('invalid choice', run.stderr)
+        for command in ('show-brief', 'show-full', 'stamp', 'todo'):
+            run = subprocess.run([sys.executable, str(cli), command, '--help'], capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_full_cards_use_ov_with_original_file_path(self):
+        path = cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
+        for tty, flags in ((True, []), (False, ['--plain']), (True, ['--plain']), (False, ['--pretty'])):
+            argv = ['c', '--root', str(self.root), 'show-full', 'C1']
+            explicit = flags if tty or flags == ['--pretty'] else []
+            with patch.object(cards.sys, 'argv', argv + explicit), \
+                 patch.object(cards.sys.stdout, 'isatty', return_value=tty), \
+                 patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
+                 patch.object(cards.subprocess, 'run') as run:
+                cards.main()
+            run.assert_called_once_with(['/bin/ov', str(path), *flags], check=True)

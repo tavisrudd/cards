@@ -56,7 +56,7 @@ nix profile add "path:$HOME/src/agentic-workflow#c"
 #+end_src
 
 The package supplies =c=, the standalone =org-view= and =ov= dependency from
-=~/src/org-view=, Python, and a minimal batch Emacs init. =org-view FILE= or
+=~/src/org-view=, Python, and =uuidgen --time-v7= for heading IDs. =org-view FILE= or
 =ov FILE= opens the interactive Org explorer on a TTY from any directory,
 including outside a =c= project; without a TTY its output is plain.
 =--print= writes to stdout instead of opening the viewer. =--plain= selects
@@ -87,34 +87,37 @@ ov notes/C1222/index.org --jump 'id:org:df000234-e59d-4ebf-a5ce-014ec721d294' --
 
 =--search "words"= opens with C-s search active and the query entered.
 =--jump= and =--search= also make =c-org-preview= interactive, and are mutually
-exclusive. =emacs=
-must be available on =PATH= for mutating commands. For logged
-TODO changes, the init loads the user's =dss-org-agent.el=; read-only queries
-and card stamping do not require it. A project supplies its own =AGENTS.md=,
+exclusive. Org mutations run natively in =c= and do not require Emacs.
+A project supplies its own =AGENTS.md=,
 =notes/= layout, and =notes/scripts/allocate_codex_task_ids.py= allocator.
 
 =c= finds its project by walking up from the current directory to =AGENTS.md=
-and =notes/=. Pass =--root PATH= to select one explicitly. Interactive =c=
-opens the finder on a terminal; otherwise it gives lane status. =c C123= or =c 123=
+and =notes/=. Pass =--root PATH= to select one explicitly. Bare =c= runs =c list=
+on a terminal and in scripts. =c show-brief C123=, =c C123= or =c 123=
 prints a bounded working packet. Its header is =* CID | state | title=;
 projects with multiple lanes use =* CID | lane | state | title=, including
 when only one card is requested. The packet contains: scope and gate, Context, the current
 STARTED task (otherwise the first open task), nested notes, and an outline of
 other open tasks. Bookkeeping drawers, metadata subtrees (=* COMMENT meta=) and completed-task
-bodies are omitted. Metadata headings are also excluded from peek outlines.
+bodies are omitted for cards with at least 50 lines. Shorter =index.org= files
+show all content directly, including completed tasks, without expanding linked
+context. Bookkeeping stays hidden. Metadata headings are also excluded from peek outlines.
 Plain agent packets and linked excerpts omit file settings such as =#+TODO:=,
 =#+DATE:= and =#+OPTIONS:=. Literal blocks keep their text, including keyword
 examples; content directives such as =#+NAME:= and =#+CAPTION:= remain.
 =c C123 C124= batches cards under one shared =--chars= budget (default 12000).
-=c brief C123= is an alias; =--json= retains the metadata output and
+=--json= retains the metadata output and
 =--no-links= disables automatic one-level local Org reference expansion.
+Generated stdin views pass =--name= to =ov=, so buffers are named for the
+command, such as =*c list*=, =*c show-brief*= or =*c peek*=. Full card views
+open the original files and retain their filenames.
 Linked excerpts show the destination body and child outline, deduplicated
 across cards; omissions and failed or ambiguous references have terse =** omitted= sections.
 Heading depth is retained: =** Title [[id:org:...][L:50]]= combines the heading
 and its clickable locator on one line, avoiding repeated file paths.
 Additional files use linked headings in both plain and rich output, for example
 =** [[file-rev:REV:notes/C208/index.org][C208]]= or
-=** [[file:notes/C123/report.org][C123/report.org]]=. The initial card title
+=** [[file-rev:REV:notes/C123/report.org][C123/report.org]]=. The initial card title
 establishes its file, so no extra file heading is emitted for it. Switching
 files (including returning to the card) starts a new file heading; excerpts
 are its children so folding and the outline follow file boundaries. The path
@@ -122,7 +125,15 @@ and pinned revision remain in the link destination, while the label stays
 short. Rich =** References= entries are explicit links, with relative file
 targets resolved against their original source base. Sections without IDs use
 only =[L:50]=. =c peek id:org:...= reads a bounded destination directly,
-without a source-file argument. Several links share a budget (default 6000);
+without a source-file argument. Raw UUIDs and =org:UUID= are normalized to
+=id:org:UUID=. =CUSTOM_ID= accepts a bare name, =#name= or =custom-id:name=;
+=file-rev:SHA:path::#name= scopes it to a file. Duplicate destinations are
+ambiguous. Peek shows the containing file at level 1, followed by the target's
+outline parents and body at their source levels plus one. Parent bodies and
+sibling branches are omitted. Generated links to card indices use =file:=;
+other files use their latest containing commit in =file-rev:=. Files without
+a containing commit are shown as labels until they can be pinned.
+Several links share a budget (default 6000);
 =--from FILE= supplies the base for relative file links. No links are opened
 in an editor or browser. =c route C123= and
 =c path C123= resolve a card without guessing its lane. =c lanes=,
@@ -155,118 +166,24 @@ commits only its ledger. =c new TITLE --origin TEXT= reserves an ID, commits the
 and adds a =next/= symlink. The new contract remains uncommitted so the
 operator can fill its gate and commit the card before dispatch.
 
-* Interactive finder
+* Full cards and related records
 :PROPERTIES:
 :ID:       org:01a0da91-51bb-740e-b81d-845ef23de076
 :ADDED:    [2026-09-25 Fri 14:55]
 :END:
 
-=c find [QUERY]= (or =c f=) opens a project-scoped fuzzy card picker. =c=
-opens it by default in a terminal. =--lane NAME= and =--state active|next|done=
-narrow the list. Cards appear with active first, then explicitly ranked next,
-unranked next, and completed cards. The picker uses =fzf= supplied by the Nix
-package. =Enter= prints the selected card path; =Alt-Enter= opens it in
-=$EDITOR=. =Ctrl-S= shows session mentions, =Alt-G= commits, and =Alt-F=
-files. =Esc= in a related view returns to the cards; =Ctrl-G= exits from
-any picker. =Ctrl-A= moves to the start of the query, =Ctrl-F= moves forward
-one character, =Ctrl-K= kills the rest of the query, and =Alt-A= opens
-=asg='s live session picker in a selected configured project. =Alt-P= toggles
-the ANSI-colored preview; =Ctrl-P= moves it. =Alt-/= opens the native Org
-explorer for a card or selected Org file; in the explorer =Alt-/= exits back
-to the picker. For other file types and related views, =Alt-/= opens the full
-preview in =less=. Every picker
-starts with its preview below the list, using the available height after up
-to ten result rows. =Alt-Enter= edits a
-file and returns to the files view with its search query. =Alt-V= opens an
-=.org= file in the native read-only explorer and returns to the same view.
-From the cards view, =Alt-V= opens the card's Org entry in that explorer.
-The package supplies =bat= for colored file previews
-and isolates its syntax cache from the user's =bat= installation. When
-=FORGIT_SHOW_PAGER=delta-preview= is configured, commit previews use the same
-pager and full diff as forgit; =Alt-Enter= opens =git-forgit show= when present.
-Commit pickers show the date and subject; opening or printing a selected
-commit uses a short SHA. The full SHA remains in the relation JSON data.
-Card and ordinary Org file previews use the packaged =org-view= Rust
-renderer to hide drawers and metadata, retain TODO/checklist structure, and
-color headings, TODO states, checkboxes, and links using the current Emacs
-=doom-vibrant= palette and local Org face overrides. Heading and list bullets
-follow the user's =org-superstar= settings, and entry bodies follow the
-=org-indent= depth. Babel source blocks have a muted frame and language-aware
-syntax colors. Org table columns align automatically, including short =|-=
-separators; cells wrap within the preview width, with a subdued =↳= beside
-continuation lines. Adjacent tables retain one visible blank row. =c find=
-reports an error if the native renderer is
-unavailable. Org mutations still use batch Emacs.
+=c show-full C123= opens the complete card file in =ov= on a terminal. It
+includes completed task bodies; drawer visibility and folds belong to the
+viewer. =--plain= or non-TTY output renders the complete card to stdout with
+Org metadata hidden. =--pretty= prints its decorated render. Several cards
+or ranges open or print in C-ID order. Use =ov PATH= directly for other files.
 
-=c org C123=, =c org 123=, or =c org notes/path/file.org= opens a project-local
-Org document in the same explorer. Paths are relative to the project root.
-The explorer shows an explicit =#+title:= when present and a project-relative
-path with the file's local modification time at the right; files without an
-explicit title use the path alone. Paths outside a project use =~/= for the
-home directory. It hides drawers, metadata, and =COMMENT= entries until =d=
-reveals them. Large files show an
-initial complete-line section while later sections are prepared in the
-background; the current location and heading search survive each update.
-The explorer retains the preview's Org colors. When drawers are shown, delimiters,
-property keys, values, and timestamps use the corresponding Emacs Org colors.
-A highlighted current line and muted
-modeline mark position; line-number columns are hidden. =j/k= or arrows scroll,
-=Space= pages down, =PageUp= pages back, and =Enter= folds the current heading.
-=t= switches to a full heading-only tree while retaining the contents view;
-the tree includes headings under folded entries and shows their Org IDs.
-=z= narrows the tree to the selected heading and its descendants; =w= widens
-back to the full tree. =t= or =Enter= returns to contents at the selected
-heading, revealing folded ancestors when needed.
-=C-l= cycles the current line through center, top, and bottom. =Tab= and
-=Shift-Tab= move through headings, =u= moves to the parent, and =Enter= folds
-the current entry. =M-t= opens a heading-tree picker with slash-separated
-ancestor paths, live document preview, and search over heading paths. Its
-space-separated components match in any order, including TODO states; for
-example, =TODO xx yy= finds a heading shown as =xx yy ... TODO=. Literal,
-regexp, and word-prefix styles
-are available, matching the configured Emacs Orderless styles. The
-candidate set includes headings inside folded entries; selecting one reveals
-its ancestors. The selected heading is centered in the content pane when
-space permits. The candidate list grows to fit the matches, capped at half
-the terminal height. =Enter= accepts the heading; =Esc/C-g/M-t= restores the earlier
-cursor and fold state. The picker colors outline segments by depth, puts TODO
-states at the right edge, and shows the selected/total count. =/= or =C-s=
-starts forward incremental search; =C-r= starts backward search. Isearch opens
-with an empty result pane; matches appear as soon as text is entered. The
-bottom pane lists matching rendered lines with Org colors while
-the selected match stays highlighted and centered in the document when space
-permits. Search reveals matching
-text in folded entries; cancellation restores the original folds.
-Space-separated query words match in order.
-Use =Up/Down= or =C-n/C-p= to choose a match; =C-s/C-r= move to the next or
-previous match and set direction. =Enter= accepts the selected match, clears
-search highlights, and leaves the document cursor there. =Esc= or =C-g=
-cancels an active search and
-restores the previous cursor; outside search they exit the explorer. Search
-navigation is available while its result pane is open. In either search prompt,
-=M-b/M-f= move by words and
-=M-d= deletes the next word. Mouse wheel scrolls the document or search
-results under it; clicking a line or result selects it. Hovering a rendered
-Org link displays its target, and clicking its label follows the link through
-the running Emacs server and the user's Org link handlers. =d= toggles Org
-property and log drawers while retaining the current outline folds. For large
-files, drawer and heading-fold changes show the current viewport first while
-the complete view finishes in the background. Line, page, wheel, and click
-movement remain available during that refresh. Folding from inside an entry
-selects its heading. =?= shows all keys.
-The explorer reads the file
-when opened; changes made in Emacs appear the next time it opens.
-
-=c related C123 sessions|commits|files --json= offers the same relations to
-scripts. Commit results include messages containing the exact C ID and
-card-path history; each result identifies its source. File results include
-current card files, existing Org =file:= targets in the card entry, and
-existing project files changed by C-ID commit messages. Session results are
-exact C-ID mentions from =asg= in the current project. A lane may set
-=ASG_IMPORTED_PROJECTS= under its metadata properties to include explicitly
-listed former project paths; the CLI resolves them through =asg +projects=.
-This supports migrated cards without searching other projects globally.
-Session matches are mentions, so inspect the preview to confirm relevance.
+=c related C123 sessions|commits|files --json= exposes project-scoped records
+for scripts. Commit results include exact C-ID messages and card-path
+history. File results include the card files, existing linked targets and
+files touched by those commits. Session results are exact C-ID mentions
+from =asg= in the current project. A lane's =ASG_IMPORTED_PROJECTS= metadata
+can name former project paths; the CLI resolves them through =asg +projects=.
 
 * Logged transitions and clocks
 :PROPERTIES:
@@ -274,8 +191,8 @@ Session matches are mentions, so inspect the preview to confirm relevance.
 :ADDED:    [2026-09-25 Fri 14:14]
 :END:
 
-=c set C123 active|next|waiting|done= uses
-Org's TODO API through =dss-org-agent= and records context in =LOGBOOK=.
+=c set C123 active|next|waiting|done= changes the card metadata state and
+records context in =LOGBOOK=.
 The CLI then moves the symlink, removes an activated or completed card from
 the forward rank, and appends a one-line archive entry on completion. It
 serializes writes within a lane. A
@@ -316,8 +233,31 @@ chosen names are preserved. Closing the last clock restores the saved
 =claude= or =codex= name if the window still has an eligible name. Tmux
 absence or failure does not prevent a successful Org clock.
 
-Batch Emacs uses UUIDv7 where =uuidgen --time-v7= is available. On macOS it
-uses the system =uuidgen= fallback while retaining the =org:= ID prefix.
+=c stamp FILE...= gives every real Org heading its missing =ID= and =ADDED=
+properties, preserving existing values, planning lines and literal blocks.
+New IDs use =uuidgen --time-v7= with the =org:= prefix. =ADDED= is an inactive
+local timestamp. =--clock-id org:UUID= also supplies =CLOCK-WHEN-ADDED= on
+newly dated headings. Stamping works outside a card project.
+
+=c todo FILE ID STATE= changes a content heading by ID, preserving its priority,
+tags, body and existing properties. It honors the file's =#+TODO:=,
+=#+SEQ_TODO:= and =#+TYP_TODO:= declarations, including selection/logging suffixes;
+without a declaration the states are =TODO= and =DONE=. The command logs the
+observed caller context in =LOGBOOK=, including an optional =--msg-idx=.
+Repeating the current state leaves the file and its log unchanged. Use =c set=
+for card metadata state. IDs may be raw UUIDs, =org:UUID= or =id:org:UUID=.
+
+Native mutations serialize writes per file and atomically replace changed
+files. They do not execute Emacs Lisp hooks. Completing a task with a repeating
+Org timestamp is rejected rather than bypassing recurrence handling. These
+commands edit saved file contents; they do not read unsaved editor buffers.
+
+#+begin_src sh
+# Stamp new headings in a card or document without replacing existing properties
+c stamp notes/C123/index.org docs/design.org
+# Log a heading transition using the observed caller provenance
+c todo notes/C123/index.org org:HEADING-ID DONE
+#+end_src
 
 For a pinned link use the user's =file-rev:= form, with =~= in the path:
 

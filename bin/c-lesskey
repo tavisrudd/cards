@@ -1,7 +1,0 @@
-#command
-\e\e quit
-\n quit
-\r quit
-^G quit
-\e/ quit
-^X^S quit
