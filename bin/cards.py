@@ -244,17 +244,8 @@ def remove_from_sequence(lane: Path, task_id: str) -> None:
 
 
 def card_link_target(lane: Path, task_id: str) -> str:
-    """Link target for a card: file-rev pinned to HEAD, or file: outside Git."""
-    card = lane.parent / task_id / "index.org"
-    try:
-        sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=lane,
-                             text=True, capture_output=True, check=True).stdout.strip()
-        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=lane,
-                             text=True, capture_output=True, check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return f"file:../{task_id}/index.org"
-    rel = card.resolve().relative_to(Path(top).resolve()).as_posix()
-    return f"file-rev:{sha}:{rel}"
+    """Card index targets stay live, including newly created cards."""
+    return f"file:../{task_id}/index.org"
 
 
 def append_archive(lane: Path, task_id: str, note: str) -> None:
@@ -502,10 +493,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
 
 
 def viewer_binary() -> str:
-    configured = os.environ.get("C_ORG_PREVIEW_RUST")
-    sibling = Path(configured).parent / "ov" if configured else None
-    binary = (str(sibling) if sibling and sibling.is_file() and os.access(sibling, os.X_OK)
-              else shutil.which("ov"))
+    binary = shutil.which("ov")
     if not binary:
         raise ValueError("ov unavailable; install org-view")
     return binary

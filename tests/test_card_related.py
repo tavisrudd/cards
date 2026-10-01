@@ -145,8 +145,7 @@ class RelatedTests(unittest.TestCase):
                            "* Archive\nExisting body.\n")
         cards.append_archive(lane, "C12", "done")
         content = archive.read_text()
-        sha = self.git("rev-parse", "--short", "HEAD").strip()
-        link = f"[[file-rev:{sha}:notes/C12/index.org][C12]]"
+        link = "[[file:../C12/index.org][C12]]"
         self.assertLess(content.index("* Archive"), content.index(link))
         self.assertEqual(content.count(link), 1)
         cards.append_archive(lane, "C12", "done")
