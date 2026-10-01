@@ -85,3 +85,6 @@ Implementation committed as =7498cf9=. A fresh clone passed installed =c check=,
 =c status= and allocator validation; the empty next directory and active
 symlink survived checkout. Final closeout removes the active link through
 =c set=; tracked placeholders retain both queue directories.
+
+Closeout correction: the archive writer requires a metadata heading; added
+=COMMENT meta= to the archive and repeated =c set done= to append its receipt.

@@ -18,7 +18,8 @@ TODO task headings. Every heading has =ID= and =ADDED= properties.
 
 Card metadata and lane symlinks agree: STARTED in =active/=, TODO or WAITING
 in =next/=, DONE without a link. The lane entry holds stable routing only;
-=sequence.org= ranks next cards, and =archive-log.org= holds closeouts.
+=sequence.org= ranks next cards, and =archive-log.org= holds closeouts and requires a =COMMENT meta= heading
+for the native archive writer.
 Tracked =.gitignore= files preserve empty =active/= and =next/= directories
 on a fresh checkout; the CLI ignores those files when validating status links.
 
