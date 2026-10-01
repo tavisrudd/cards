@@ -1,0 +1,61 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C126
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User request: distinguish active (clocked in or worked on over the last day) from started tasks
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
+:ID: org:01a0f921-ff88-71ca-b774-96e06905194c
+:ADDED: [2026-10-01 Thu 13:22]
+:END:
+#+title: C126 — Distinguish recent activity from started tasks
+#+date: 2026-10-01
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0f921-ff87-787f-bec0-fa06513a7335
+:ADDED: [2026-10-01 Thu 13:22]
+:END:
+
+User requirement: distinguish active tasks (currently clocked in or worked on
+over the last day) from started tasks.
+
+Today =c set C<ID> active= maps to durable STARTED state and the lane's
+=active/= symlink. Listings and counts therefore conflate having started a
+task with being active recently. A started task can remain idle for days.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0f921-ff86-787d-88b3-689498f0da0e
+:ADDED: [2026-10-01 Thu 13:22]
+:END:
+
+Allowed paths: =bin/=, =tests/=, =AGENTS.md=, =ORG-CARDS.org=, the CLI
+reference in =README.md=, =docs/context/=, =notes/main/= and this card.
+
+Gate: started is a durable lifecycle state; active is a separate activity
+classification meaning an open clock or recorded work within the preceding
+24 hours. A started task with no recent work can be inactive. Activity ages
+out without requiring a manual lifecycle transition. Queries expose the two
+concepts clearly, with consistent counts and filters.
+
+Establish which existing clock/log records reliably represent work, and
+record that rule before implementation. Update command and lane terminology
+as needed, preserving existing cards and recorded provenance. Validate open
+clocks, recent work, the 24-hour boundary, old started tasks, and consistent
+query output; run the Python suite and =c check=.
+
+* TODO Define activity evidence and separate it from lifecycle state
+:PROPERTIES:
+:ID: org:01a0f921-ff84-7afc-8f61-b1724a007f2a
+:ADDED: [2026-10-01 Thu 13:22]
+:END:
+
+Inspect state transitions, clock records and query rendering. Record the
+activity evidence rule and command/lane changes needed to distinguish active
+from started, then implement and test the distinction. Read
+=docs/context/cards.org=, =docs/context/cli.org= and the shared Org profile.
+Keep decisions and validation evidence under this heading.
