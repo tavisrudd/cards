@@ -1,0 +1,78 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C125
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: initialize AGENTS.md and docs/context using the org-view c workflow
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
+:ID: org:01a0f915-30a4-705c-82b3-d111afe0d5f1
+:ADDED: [2026-10-01 Thu 13:08]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-01 Thu 13:08]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C125 — init c and agents.md
+#+date: 2026-10-01
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0f915-30a3-7417-9c6c-37d62206bc93
+:ADDED: [2026-10-01 Thu 13:08]
+:END:
+
+Initialize this repo's own agent entry guide and area context using the workflow
+in =../org-view/AGENTS.md= and its cards context, adapted to the local =main= lane.
+=ORG-CARDS.org= remains the shared CLI contract. Existing Markdown cards and
+lanes are synthetic examples and must remain intact.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0f915-30a2-770e-b09a-af2195fb0858
+:ADDED: [2026-10-01 Thu 13:08]
+:END:
+
+Allowed paths: =AGENTS.md=, =docs/context/=, =notes/main/=, this card,
+=notes/scripts/allocate_codex_task_ids.py=, =notes/codex-task-id-allocations.json=,
+=bin/cards.py= and its discovery/status regression tests.
+
+Gate: the installed =c= creates the first live task in =main=; an agent can
+route from the guide to local workflow and implementation context; empty lane
+directories survive checkout; examples stay outside live status; the Python
+suite, allocator self-test and ledger check, and =c check= pass.
+
+* DONE Initialize the guide, context routes and main lane
+:PROPERTIES:
+:ID: org:01a0f915-30a1-771c-926a-37cfa81d0743
+:ADDED: [2026-10-01 Thu 13:08]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-01 Thu 13:09] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+
+Created =AGENTS.md= with the session loop, context routes, card state rules,
+validation commands and explicit example boundary. Added cards, CLI and
+repository context under =docs/context/=, with stamped headings and path routes.
+Initialized main's entry, forward sequence and archive; tracked =.gitignore=
+placeholders retain empty active/next directories.
+
+Bootstrap prerequisite commit =96a8a63= copied org-view's locked allocator,
+protected existing example IDs C1-C124, and made live discovery skip
+Markdown-only examples. It also permits the lane's tracked placeholders;
+regressions retain errors for malformed status entries and missing Org cards.
+The ledger reservation for this card was committed automatically by =c new=.
+
+Validation: 74 Python tests passed; allocator concurrent self-test and ledger
+validation passed. =nix profile upgrade c= succeeded. Installed =c new= created
+C125 and =c set C125 active= updated metadata and the lane symlink.
+The final lane check and fresh-checkout smoke test are recorded below.

@@ -1,0 +1,53 @@
+#+title: Repository documentation and examples
+#+routes: AGENTS.md docs/context/* README.md ORG-CARDS.org notes/README.md notes/lanes.md notes/_templates/* notes/lean-formalization/* notes/research-repro/* notes/C123/* notes/C124/* lean.md research-writing.md performance-discipline.md literature-audit.md export-and-mirror.md formal-annotations.tex workflow.svg
+
+* Purpose and sources
+:PROPERTIES:
+:ID: org:01a0f914-6d75-74e6-884f-a735a1a46974
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+This repository holds a reproducible research workflow and its card CLI.
+=README.md= explains durable claims, boundaries, replayable checks and lane
+continuity. =ORG-CARDS.org= is the current implementation profile and overrides
+Markdown card/routing filename examples for users of =c=.
+
+Topic guides deepen the research contract: =lean.md= covers formalization,
+=research-writing.md= scholarly prose, =literature-audit.md= literature review,
+=performance-discipline.md= measurement, and =export-and-mirror.md= public
+artifact boundaries. =formal-annotations.tex= and =workflow.svg= support the
+published presentation.
+
+* Live work versus demonstrations
+:PROPERTIES:
+:ID: org:01a0f914-6d74-79ac-8de0-12c371fca38d
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+=notes/main/= and new =notes/C<ID>/index.org= cards track actual work here.
+=notes/README.md=, =notes/lanes.md=, Markdown lane directories,
+=notes/C123/=, =notes/C124/= and =notes/_templates/= illustrate the older
+research workflow. C123 and C124 are fictional examples, not verified research
+results or live tasks. Do not migrate or relabel them as completed real work.
+
+The newer Org profile already explains that its layout supersedes those
+examples. Preserve this boundary when editing prose: updates to actual CLI
+behavior go in =ORG-CARDS.org= and the current README command reference;
+examples should stay internally consistent and explicitly synthetic.
+
+* Maintaining context
+:PROPERTIES:
+:ID: org:01a0f914-6d74-7896-8eab-73e3267d57c4
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+=AGENTS.md= stays a short entry guide with routes and standing workflow rules.
+=docs/context/= holds area-specific module maps, contracts and checks. Read
+all matching routes for a change that spans areas, and update facts made
+inaccurate by the implementation. Keep task evidence in the card rather than
+copying status or session history into these stable documents.
+
+Org context documents use =#+routes:= repo-relative paths; a trailing =*=
+means a prefix. Stamp new headings with =c stamp=. Markdown documents use
+ordinary relative links; Org card evidence uses the link forms documented in
+=docs/context/cards.org=.

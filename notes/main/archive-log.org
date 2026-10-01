@@ -1,0 +1,9 @@
+#+title: main lane archive log
+
+* Completions
+:PROPERTIES:
+:ID: org:01a0f914-6d63-7384-bacf-8fab48df672b
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+=c set C<ID> done --note ...= appends one short dated completion entry here.

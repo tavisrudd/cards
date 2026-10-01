@@ -1,0 +1,65 @@
+#+title: CLI implementation and validation
+#+routes: bin/* tests/* flake.nix flake.lock notes/scripts/* notes/codex-task-id-allocations.json
+
+* Module map
+:PROPERTIES:
+:ID: org:01a0f914-6d6f-7542-9845-ccddf61c1d6e
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+| File | Responsibility |
+|------+----------------|
+| =bin/cards.py= | CLI dispatch, project/lane discovery, card validation, allocation, lane links, state and clocks, viewer handoff |
+| =bin/org_edit.py= | Native Org parsing, stamping, logged state/clock edits, per-file locking and atomic replacement |
+| =bin/card_packet.py= | Bounded Org packets, linked excerpts, ID/CUSTOM_ID lookup, revision-aware context |
+| =bin/agent_context.py= | Observed Claude/Codex caller provenance, hook context, coordinator tmux titles |
+| =bin/card_related.py= | Project-scoped related commits, files and sessions |
+| =notes/scripts/allocate_codex_task_ids.py= | Locked contiguous ID reservations and ledger validation |
+| =flake.nix= | Nix package for =c=, Python and util-linux uuidgen |
+
+The project root normally requires =notes/= and =AGENTS.md=; =--root= overrides
+it. A lane is discovered through =index.org=, =active/= and =next/=. C-named
+directories with only =index--*.md= are documentation examples; an =index.org=
+takes precedence if present. Other missing Org card entries remain errors.
+
+* Mutation boundaries
+:PROPERTIES:
+:ID: org:01a0f914-6d6f-7916-9078-10a181e5dfe9
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+=org_edit.py= owns file edits: preserve properties, planning lines, line
+endings and literal blocks; lock writes and atomically replace saved content.
+Missing provenance fails before mutation. Do not guess caller identity or run
+Emacs hooks. Lane-level transitions additionally lock the lane entry and
+maintain symlink/metadata consistency.
+
+The allocator script and ledger must exist before =c new= can work. The ledger
+protects C1-C124 as a legacy bootstrap range, including the synthetic C123 and
+C124 examples. Live allocations start at C125 and advance monotonically.
+=c allocate= and =c new= commit only the ledger under a shared Git-directory
+lock, leaving other staged paths untouched. Never reuse a reservation.
+The allocator was copied from =../org-view/notes/scripts/allocate_codex_task_ids.py=
+when initializing this repository; it is now this repo's own implementation.
+
+* Validation and packaging
+:PROPERTIES:
+:ID: org:01a0f914-6d6e-73ed-8792-932d6691c6d2
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+#+begin_src sh
+python3 -m unittest discover -s tests
+python3 notes/scripts/allocate_codex_task_ids.py check
+python3 notes/scripts/allocate_codex_task_ids.py self-test
+python3 bin/cards.py check
+#+end_src
+
+The unittest suite covers packet bounds and links, output/viewer selection,
+Org edits, provenance, and project-scoped relations. The allocator self-test
+checks concurrent reservations against a temporary ledger.
+
+=python3 bin/cards.py= runs current source; installed =c= runs the packaged
+snapshot. Test source changes before committing, then =nix profile upgrade c=
+and smoke-test =c check=, =c status= and the affected commands. =ov= is installed
+separately and resolved on PATH; viewer implementation lives in org-view.

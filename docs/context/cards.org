@@ -1,0 +1,72 @@
+#+title: Cards and main lane
+#+routes: notes/main/* notes/C*/index.org notes/C*/report--*.org
+
+* Contract and live state
+:PROPERTIES:
+:ID: org:01a0f914-6d69-7018-8f36-ea59d2e8d3d0
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+=ORG-CARDS.org= is the shared Org profile. =AGENTS.md= defines this repo's
+session loop. The only live lane is =notes/main/=; the older Markdown lanes
+and C123/C124 cards are synthetic examples and stay outside the live queue.
+
+A live card is =notes/C<ID>/index.org= with top =* COMMENT meta= properties
+=CARD_ID=, =LANE=, =TODO_STATE=, =MODE=, and origin/provenance. File settings
+follow inside that section. =* Context= and =* Scope and gate= precede top-level
+TODO task headings. Every heading has =ID= and =ADDED= properties.
+
+Card metadata and lane symlinks agree: STARTED in =active/=, TODO or WAITING
+in =next/=, DONE without a link. The lane entry holds stable routing only;
+=sequence.org= ranks next cards, and =archive-log.org= holds closeouts.
+Tracked =.gitignore= files preserve empty =active/= and =next/= directories
+on a fresh checkout; the CLI ignores those files when validating status links.
+
+* Native commands
+:PROPERTIES:
+:ID: org:01a0f914-6d68-71d3-9abf-301c5146f292
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+#+begin_src sh
+c new "Task title" --origin "Request or discovery that caused it"
+c set C125 active
+c C125
+c stamp notes/C125/index.org
+c todo notes/C125/index.org org:HEADING-ID DONE
+c set C125 done --note "Result or commit reference"
+c check
+#+end_src
+
+Fill allowed paths and an acceptance gate before implementation. =c new=
+reserves an ID and commits only its ledger, then creates the card and next
+symlink. Use =c set= for card state and =c todo= for content headings; both
+log observed caller provenance. Do not hand-edit existing states. =c stamp=
+adds missing heading properties with time-v7 IDs without replacing old values.
+
+=c set ... done= removes the status link and rank and appends the archive
+line. It requires a result note and rejects an open clock. =c clock-in= and
+=c clock-out= are optional explicit work clocks, not background timers.
+
+Bare =c= lists cards. =c status= shows lane counts; =c next= shows ranked and
+unranked work. =c C<ID>= loads a bounded packet; cards under 50 lines show
+all content. =c show-full= loads the whole card; =c peek= follows content
+IDs and CUSTOM_IDs. Agent output is plain implicitly; TTY output uses =ov=.
+
+* Evidence and links
+:PROPERTIES:
+:ID: org:01a0f914-6d67-724b-b092-35536bc06350
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+Put evidence and results under the task heading that produced them. A large
+report may live in =notes/C<ID>/report--<slug>.org= and be linked from the card.
+
+- Card entries: =[[file:notes/C<ID>/index.org][label]]= (resolve relative
+  paths from the authoring file).
+- Existing non-card repo files: =[[file-rev:SHA:repo/path][label]]=, pinned to
+  a commit that contains the target. Source labels may name a symbol.
+- Content headings: =[[id:org:UUID][label]]= after =c stamp=.
+- Never link to =meta= or =COMMENT meta= headings or invent revision hashes.
+  For new uncommitted documents, name the path as code text; add pinned links
+  after the document has a commit.

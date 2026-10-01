@@ -1,0 +1,39 @@
+#+title: agentic-workflow main lane
+
+* Lane
+:PROPERTIES:
+:ID: org:01a0f914-6d41-7295-ba6a-fe1d1e45762f
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+The sole live lane owns this repository's CLI, workflow documentation, and
+context guides. Read =AGENTS.md= and the context doc for the paths a card touches.
+
+Cards live at =notes/C<ID>/index.org=. =active/C<ID>= is a symlink to work in
+progress; =next/C<ID>= is a symlink to open TODO or WAITING work. DONE cards
+have no status link. Use =c set= for transitions.
+
+=sequence.org= ranks only explicitly prioritized next cards. Scope and gates
+belong in cards. =archive-log.org= receives one completion line through =c set=.
+The Markdown cards and lanes elsewhere in =notes/= are synthetic examples.
+
+* Routing
+:PROPERTIES:
+:ID: org:01a0f914-6d40-7a27-993d-9326394188bd
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
+
+=go= resumes active work, then selects the first ready ranked card. Use =c next=
+for unranked open work. If the queue is empty, report that there is no next task.
+
+- =docs/context/cards.org=: card lifecycle and link conventions.
+- =docs/context/cli.org=: tool implementation and validation.
+- =docs/context/repository.org=: prose, templates, and example boundaries.
+
+* COMMENT meta
+:PROPERTIES:
+:LANE: main
+:KIND: lane-entry
+:ID: org:01a0f914-6d3e-7138-9da2-e79d380b1825
+:ADDED: [2026-10-01 Thu 13:07]
+:END:
