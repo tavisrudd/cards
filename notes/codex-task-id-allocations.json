@@ -8,8 +8,17 @@
       "last": 124,
       "purpose": "Protect the existing synthetic Markdown C123 and C124 examples; earlier IDs remain reserved.",
       "sequence": 1
+    },
+    {
+      "count": 1,
+      "first": 125,
+      "kind": "reservation",
+      "lane": "main",
+      "last": 125,
+      "purpose": "init c and agents.md",
+      "sequence": 2
     }
   ],
-  "next_id": 125,
+  "next_id": 126,
   "schema": "codex-task-id-allocations-v1"
 }
