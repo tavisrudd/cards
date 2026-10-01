@@ -24,12 +24,12 @@ change makes it inaccurate. Org context files declare their paths with
 The live lane is `main`, entered through `notes/main/index.org`. `go`, `next?`,
 and `go main` select it. `go C<ID>` or a bare `C<ID>` selects that card.
 
-1. Read the lane entry. Resume its active card; otherwise read
+1. Read the lane entry. Resume its started card; otherwise read
    `notes/main/sequence.org` and select the first ranked card whose gate is
    met. If there is no ranked card, use `c next` to inspect unranked work;
    if no work is available, report that the queue is empty.
 2. Read `c C<ID>`, its scope and gate, and each applicable context doc.
-   Activate selected work with `c set C<ID> active`.
+   Start selected work with `c set C<ID> started`.
 3. Work the open task headings in order. Keep evidence under the task that
    produced it. Record unrelated discoveries as a new card rather than
    expanding the current task.
@@ -51,9 +51,13 @@ instruction. End a work session with its outcome and the next route, usually
 - Create tasks with `c new TITLE --origin TEXT`; never choose or reuse an ID.
   `c new` commits the allocation ledger automatically and leaves the card
   uncommitted so its scope and gate can be filled before dispatch.
-- Live cards are `notes/C<ID>/index.org`. Lane `active/` and `next/` symlinks
-  plus card metadata own state; `sequence.org` ranks only next cards and
+- Live cards are `notes/C<ID>/index.org`. Lane `active/` (legacy storage for STARTED) and `next/` symlinks
+  plus card metadata own lifecycle state; `sequence.org` ranks only next cards and
   `archive-log.org` records closeouts. Do not maintain another status list.
+- Activity is separate: an open clock or recorded work within the last 24
+  hours makes an unfinished card active. `c list --state started` shows durable
+  started work; `c list --state active` shows recent activity; `c stale` lists
+  started work with no recent activity, oldest known work first.
 - Change card state with `c set`; change task or finding headings with
   `c todo FILE ID STATE`. Never edit existing TODO states by hand.
 - Use `c stamp FILE...` for missing Org heading IDs and ADDED timestamps.

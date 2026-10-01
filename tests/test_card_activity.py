@@ -1,0 +1,165 @@
+"""Lifecycle-independent activity and aged stale reports."""
+from datetime import datetime, timedelta
+import io
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'bin'))
+import cards
+from card_activity import activity, card_activity
+
+
+class ActivityTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        (self.root / 'AGENTS.md').write_text('Guide\n')
+        self.lane('main')
+        self.now = datetime(2026, 10, 1, 12, 0)
+
+    def lane(self, name):
+        lane = self.root / 'notes' / name
+        (lane / 'active').mkdir(parents=True)
+        (lane / 'next').mkdir()
+        (lane / 'index.org').write_text('* Lane\n')
+        (lane / 'sequence.org').write_text('* Next\n')
+        (lane / 'archive-log.org').write_text('* Completions\n* COMMENT meta\n')
+        from org_edit import stamp
+        for name in ('index.org', 'sequence.org', 'archive-log.org'):
+            stamp(lane / name)
+        return lane
+
+    def make(self, cid, state='STARTED', evidence='', lane='main'):
+        path = cards.create_card(self.root, lane, cid, 'Work', 'test', 'test', 'session')
+        text = path.read_text().replace(':TODO_STATE: TODO', f':TODO_STATE: {state}')
+        # Attach evidence to a real task heading, not its metadata.
+        text += evidence
+        path.write_text(text)
+        cards.update_links(self.root / 'notes' / lane, cid,
+                           {'STARTED': 'active', 'TODO': 'next', 'WAITING': 'next', 'DONE': 'done'}[state])
+        return path
+
+    def log(self, when):
+        return f'\n:LOGBOOK:\n- State "STARTED" from "TODO" {when:[%Y-%m-%d %a %H:%M]}\n:END:\n'
+
+    def test_window_boundary_and_open_clock(self):
+        path = self.make('C1', evidence=self.log(self.now - timedelta(days=1)))
+        work = activity(path)
+        self.assertTrue(work.active(self.now))
+        self.assertFalse(work.active(self.now + timedelta(seconds=1)))
+        path.write_text(path.read_text() + '\n:CLOCK:\nCLOCK: [2026-01-01 Thu 12:00]\n:END:\n')
+        self.assertTrue(activity(path).active(self.now))
+
+    def test_clock_end_and_legacy_logbook_clocks(self):
+        for drawer in ('CLOCK', 'LOGBOOK'):
+            with self.subTest(drawer=drawer):
+                path = self.root / 'sample.org'
+                path.write_text(f'* Work\n:{drawer}:\nCLOCK: [2026-01-01 Thu 12:00]--[2026-10-01 Thu 11:00] => 1:00\n:END:\n')
+                work = activity(path)
+                self.assertEqual(work.last_work, self.now - timedelta(hours=1))
+                self.assertFalse(work.clocked_in)
+                self.assertTrue(work.active(self.now))
+
+    def test_examples_dates_and_mtime_are_not_work(self):
+        path = self.make('C1', evidence='''
+#+begin_example
+* Example
+:CLOCK:
+CLOCK: [2026-10-01 Thu 12:00]
+:END:
+#+end_example
+[2026-10-01 Thu 12:00]
+:LOGBOOK:
+- Unrelated note [2026-10-01 Thu 12:00]
+:END:
+''')
+        work = activity(path)
+        self.assertIsNone(work.last_work)
+        self.assertFalse(work.active(self.now))
+
+    def test_native_card_and_clock_events_are_work(self):
+        for event in ('Card state TODO → STARTED', 'Clock-in', 'Clock-out'):
+            path = self.root / 'sample.org'
+            path.write_text(f'* Work\n:LOGBOOK:\n- {event} [2026-10-01 Thu 11:00]\n:END:\n')
+            self.assertTrue(activity(path).active(self.now))
+
+    def test_report_findings_record_work_and_literal_report_clocks_do_not(self):
+        path = self.make('C1', evidence=self.log(self.now - timedelta(days=4)))
+        report = path.parent / 'report--review.org'
+        report.write_text('* Finding\n' + self.log(self.now - timedelta(hours=1)))
+        self.assertTrue(card_activity(path).active(self.now))
+        self.assertNotIn('C1', cards.stale_report(self.root, cards.cards(self.root), None, False, 20, self.now))
+        report.write_text('* Example\n#+begin_example\n:CLOCK:\nCLOCK: [2026-10-01 Thu 12:00]\n:END:\n#+end_example\n')
+        self.assertFalse(card_activity(path).active(self.now))
+
+    def test_future_and_invalid_event_dates_do_not_create_recent_activity(self):
+        path = self.root / 'sample.org'
+        path.write_text('* Work\n' + self.log(self.now + timedelta(hours=1)))
+        self.assertFalse(activity(path).active(self.now))
+        path.write_text('* Work\n:LOGBOOK:\n- Clock-out [2026-99-99 Thu 12:00]\n:END:\n')
+        self.assertIsNone(activity(path).last_work)
+
+    def test_stale_membership_age_order_unknowns_and_done_exclusion(self):
+        self.make('C1', evidence=self.log(self.now - timedelta(days=2)))
+        self.make('C2', evidence=self.log(self.now - timedelta(days=5, hours=1)))
+        self.make('C3', evidence=self.log(self.now - timedelta(hours=1)))
+        self.make('C4', evidence='\n:CLOCK:\nCLOCK: [2026-01-01 Thu 12:00]\n:END:\n')
+        self.make('C5')
+        self.make('C6', state='DONE', evidence=self.log(self.now))
+        self.make('C7', state='WAITING', evidence=self.log(self.now - timedelta(days=3)))
+        data = cards.cards(self.root)
+        report = cards.stale_report(self.root, data, None, False, 20, self.now)
+        self.assertIn('stale:3', report)
+        self.assertLess(report.index('C2'), report.index('C1'))
+        self.assertLess(report.index('C1'), report.index('C5'))
+        self.assertIn('inactive:5d 1h 0m', report)
+        self.assertIn('last-work:2026-09-26 11:00', report)
+        self.assertIn('inactive:unknown | last-work:unknown', report)
+        for cid in ('C3', 'C4', 'C6', 'C7'):
+            self.assertNotIn(cid, report)
+        limited = cards.stale_report(self.root, data, None, True, 1, self.now)
+        self.assertIn('[[file:', limited)
+        self.assertIn('2 cards; increase --limit', limited)
+        with patch.object(cards, 'datetime') as clock:
+            clock.now.return_value = self.now
+            self.assertIn('active:2 started:5 stale:3', cards.status(self.root, data))
+
+    def test_empty_report_lane_selection_and_read_only_queries(self):
+        self.make('C1', evidence=self.log(self.now))
+        self.lane('other')
+        path = self.make('C2', lane='other')
+        before = path.read_bytes()
+        data = cards.cards(self.root)
+        self.assertEqual(cards.stale_report(self.root, data, 'main', False, 20, self.now), '* main :: stale:0')
+        self.assertIn('* other :: stale:1', cards.stale_report(self.root, data, None, False, 20, self.now))
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_cli_filters_and_started_command(self):
+        old = datetime.now() - timedelta(days=3)
+        self.make('C1', evidence=self.log(old))
+        self.make('C2', evidence=self.log(datetime.now()))
+        self.make('C3', state='TODO')
+        cli = [sys.executable, str(Path(cards.__file__)), '--root', str(self.root)]
+        def run(*args):
+            return subprocess.run(cli + list(args), capture_output=True, text=True, check=True).stdout
+        self.assertIn('C1', run('stale'))
+        self.assertNotIn('C2', run('stale'))
+        self.assertIn('C1', run('list', '--state', 'started'))
+        self.assertNotIn('C1', run('list', '--state', 'active'))
+        self.assertIn('C2', run('list', '--state', 'active'))
+        self.assertIn('| started | inactive', run('route', '1'))
+        # Run the actual transition through native editing with fixture provenance.
+        data = cards.cards(self.root)
+        args = SimpleNamespace(command='set', root=self.root, lane='main', card_id='C3',
+                               state='started', agent='test', session_id='test', note=None,
+                               verbose=False)
+        with patch('agent_context.apply'), patch.object(cards.sys, 'stdout', io.StringIO()):
+            cards.dispatch(args)
+        self.assertEqual(cards.card(self.root / 'notes/C3/index.org')['todo'], 'STARTED')
+        self.assertEqual(cards.links(self.root / 'notes/main')['C3'], 'active')

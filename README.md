@@ -29,7 +29,10 @@ accepts raw UUIDs, `org:UUID`, `id:org:UUID`, and `CUSTOM_ID` names (bare,
 and selected node; a level-3 node becomes level 4 under the file heading.
 
 ```sh
-c status                         # lane counts and next cards
+c status                         # activity, started/stale counts and next cards
+c stale                          # aged started tasks without recent activity
+c list --state started           # durable started tasks
+c list --state active            # open clock or recorded work in the last 24 hours
 c list --state next              # cards grouped by state
 c C123 C124 --plain --chars 6000  # lean Org for agents or a saved file
 c peek id:org:example             # destination context from the project
@@ -53,6 +56,12 @@ card limit and state filter; its rich heading links to the sequence document.
 Plain listings use bare CIDs; rich listings link them to the card
 files, so opening a card keeps its metadata and drawers hidden.
 `c check` validates the lane; `c status` reports counts and a shortlist.
+Started is a durable lifecycle state (`c set C123 started`; `active` remains
+an alias). Activity is derived separately from an open clock or recorded
+clock/state work within the last 24 hours in the card or its Org reports.
+`c stale` shows started but inactive tasks, oldest known work first, with
+last-work time and elapsed inactivity; missing evidence is shown as unknown.
+Use `--lane NAME` to select a lane and `--limit` to bound the report.
 
 Org mutations run natively without Emacs. New heading IDs use `uuidgen --time-v7`.
 `c stamp FILE...` preserves existing properties; `--clock-id` supplies

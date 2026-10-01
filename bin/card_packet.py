@@ -283,7 +283,8 @@ class Packet:
         rows = self.read(path)
         if len(path.read_text().splitlines()) < 50:
             lane = f" | {data['lane']}" if self.include_lane else ""
-            chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])} | {data['title']}"]
+            recent = (' | active' if data['active'] else ' | inactive') if 'active' in data else ''
+            chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])}{recent} | {data['title']}"]
             hidden_level = None
             for section in rows:
                 if hidden_level is not None and section.level > hidden_level:
@@ -323,7 +324,8 @@ class Packet:
                 if hidden_level is None:
                     selected.append(child)
         lane = f" | {data['lane']}" if self.include_lane else ""
-        chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])} | {data['title']}"]
+        recent = (' | active' if data['active'] else ' | inactive') if 'active' in data else ''
+        chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])}{recent} | {data['title']}"]
         for section in selected:
             body = '\n'.join(section.body)
             chunks.append(heading(path, section, self.root, section.level + 1) + '\n\n' + (render(body) if body.strip() else ''))

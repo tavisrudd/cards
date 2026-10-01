@@ -13,6 +13,7 @@
 | =bin/org_edit.py= | Native Org parsing, stamping, logged state/clock edits, per-file locking and atomic replacement |
 | =bin/card_packet.py= | Bounded Org packets, linked excerpts, ID/CUSTOM_ID lookup, revision-aware context |
 | =bin/agent_context.py= | Observed Claude/Codex caller provenance, hook context, coordinator tmux titles |
+| =bin/card_activity.py= | Parse recorded clocks/work events and compute rolling activity independently of lifecycle |
 | =bin/card_related.py= | Project-scoped related commits, files and sessions |
 | =notes/scripts/allocate_codex_task_ids.py= | Locked contiguous ID reservations and ledger validation |
 | =flake.nix= | Nix package for =c=, Python and util-linux uuidgen |
@@ -69,3 +70,13 @@ card directory (=notes/C<ID>/=). IDs are expanded and deduplicated before
 deciding whether the request contains one card. Multi-card brief output
 retains the project root; full output retains its existing per-file launches.
 Per-node base directories for combined views remain tracked in C127.
+
+=card_activity.py= reads real CLOCK and LOGBOOK drawers through the shared
+Org parser, including task-owned reports. It uses recorded clock endpoints
+and state/clock events, excluding literal blocks and property timestamps.
+An open clock or last work within 24 hours makes an unfinished card active.
+The =stale= report covers STARTED cards without that activity; unknown dates
+sort last and remain explicit. Test time is injectable to cover expiry and
+boundary conditions. Status captures one time for consistent lane counts.
+=active/= remains legacy STARTED storage; query labels use =started= and
+mutation =set started= is preferred (=set active= remains compatible).

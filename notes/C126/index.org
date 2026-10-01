@@ -2,13 +2,20 @@
 :PROPERTIES:
 :CARD_ID:  C126
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   User request: distinguish active (clocked in or worked on over the last day) from started tasks
 :CREATED_BY: gpt-6.1-sol-medium
 :SESSION_ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
 :ID: org:01a0f921-ff88-71ca-b774-96e06905194c
 :ADDED: [2026-10-01 Thu 13:22]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-01 Thu 14:00]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 #+title: C126 — Distinguish recent activity from started tasks
 #+date: 2026-10-01
@@ -57,10 +64,17 @@ query output. Test =c stale= membership, inactivity ages and ordering,
 including started tasks with missing activity evidence and an empty report;
 run the Python suite and =c check=.
 
-* TODO Define activity evidence and separate it from lifecycle state
+* DONE Define activity evidence and separate it from lifecycle state
 :PROPERTIES:
 :ID: org:01a0f921-ff84-7afc-8f61-b1724a007f2a
 :ADDED: [2026-10-01 Thu 13:22]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-01 Thu 14:07] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 Inspect state transitions, clock records and query rendering. Record the
@@ -68,3 +82,26 @@ activity evidence rule and command/lane changes needed to distinguish active
 from started, then implement and test the distinction. Read
 =docs/context/cards.org=, =docs/context/cli.org= and the shared Org profile.
 Keep decisions and validation evidence under this heading.
+
+Activity rule for implementation: use real CLOCK records and state/clock
+events in LOGBOOK drawers on card headings, excluding literal examples,
+ADDED timestamps and filesystem mtimes. An open clock is always active;
+otherwise recorded work must be within the last 24 hours, inclusively.
+Read queries do not mark work. STARTED remains durable; preserve existing
+active/ symlinks as storage for STARTED to avoid migrating other projects.
+Add =c set ... started= as the preferred command, retaining =active= as an
+alias. Query labels expose started separately from derived activity.
+
+Implementation: =bin/card_activity.py= parses real CLOCK and LOGBOOK records
+using the shared Org parser, including task-owned Org reports. Added
+=set started=, retaining =set active= and existing symlink storage. Packets,
+routes, list filters and status counts separate lifecycle from activity.
+=c stale= supports lane selection, output limits and rich linked output;
+known inactivity sorts oldest first and unknown evidence sorts last.
+Updated workflow, CLI and context docs to match.
+
+Validation: 85 tests pass, covering the inclusive 24-hour boundary and
+expiry, old open clocks, clock endpoints, native events, report findings,
+literal examples, missing/malformed/future timestamps, stale membership,
+ages/order, limits, lane selection, empty output, read-only queries and
+started transitions. The allocation ledger and lane checks pass.

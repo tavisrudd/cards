@@ -37,7 +37,7 @@ documents with =file-rev:=, pinned to a commit that contains the target.
 Use heading IDs only for content headings.
 
 Lane =active/= and =next/= contain Git-tracked symlinks to card directories.
-The card's metadata =TODO_STATE= agrees with the symlink: =STARTED= in =active/=,
+The card's metadata =TODO_STATE= agrees with the symlink: =STARTED= in the legacy =active/= storage directory,
 =TODO= or =WAITING= in =next/=, and =DONE= with no status link. The lane
 =sequence.org= names only explicitly ranked next cards in forward order.
 Unranked next cards remain open. =sequence.org= never records prior orders or
@@ -140,7 +140,8 @@ Several links share a budget (default 6000);
 in an editor or browser. =c route C123= and
 =c path C123= resolve a card without guessing its lane. =c lanes=,
 =c next=, =c list=, and =c check= support bounded lane queries.
-=c status= shows every lane as =* lane :: active:n next:n ranked:n done:n=,
+=c status= shows every lane as
+=* lane :: active:n started:n stale:n next:n ranked:n done:n=,
 followed by an Org list of next cards (ranked first, then unranked by C ID),
 with =- ...= when more remain. =--lane= restricts this overview.
 Only =c check= emits a =PASS= validation receipt (under =* Check ::=).
@@ -199,7 +200,7 @@ can name former project paths; the CLI resolves them through =asg +projects=.
 :ADDED:    [2026-09-25 Fri 14:14]
 :END:
 
-=c set C123 active|next|waiting|done= changes the card metadata state and
+=c set C123 started|next|waiting|done= changes the card metadata state and
 records context in =LOGBOOK=.
 The CLI then moves the symlink, removes an activated or completed card from
 the forward rank, and appends a one-line archive entry on completion. It
@@ -290,3 +291,29 @@ Packets are Org documents: cards are top-level headings, their selected sections
 are nested beneath them, and bodies retain Org links, tables and block markers.
 Save output to a .org file to view it with ov. Whole-file trees do not add a
 heading level for the unnamed document root.
+
+* Activity and stale started work
+:PROPERTIES:
+:ID: org:01a0f949-f453-75e7-9170-c817ed55f0aa
+:ADDED: [2026-10-01 Thu 14:06]
+:END:
+
+STARTED is durable lifecycle state. =c set C123 started= starts a card;
+=active= remains a compatible alias and =active/= symlinks still store STARTED.
+Queries label that state =started=, independently of derived activity.
+
+An unfinished card is active if currently clocked in, or if its last recorded
+work is within the preceding 24 hours, inclusive. Evidence is CLOCK records
+and state/card-state/clock events in real LOGBOOK drawers of the card and its
+=report--*.org= files. Literal examples, ADDED dates, mtimes and reads do not
+count. Timestamps use the local time recorded by Org. DONE cards are inactive.
+
+=c list --state started= lists all started cards; =--state active= selects
+unfinished cards with recent activity. Packets, routes and listing rows show
+lifecycle and activity separately. Status reports both counts plus stale.
+
+=c stale= reports started cards without recent activity, with last-work time
+and elapsed inactivity, oldest known work first; unknown evidence sorts last.
+It covers all lanes unless =--lane NAME= is selected. =--limit= bounds each
+lane (20 plain, 2000 rich by default). Plain/pretty output follows the existing
+viewer rules. None of these queries mutates lifecycle or activity records.

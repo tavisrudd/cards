@@ -9,9 +9,10 @@
 The sole live lane owns this repository's CLI, workflow documentation, and
 context guides. Read =AGENTS.md= and the context doc for the paths a card touches.
 
-Cards live at =notes/C<ID>/index.org=. =active/C<ID>= is a symlink to work in
-progress; =next/C<ID>= is a symlink to open TODO or WAITING work. DONE cards
-have no status link. Use =c set= for transitions.
+Cards live at =notes/C<ID>/index.org=. =active/C<ID>= is the legacy storage symlink for durable STARTED work; =next/C<ID>= is a symlink to open TODO or WAITING work. DONE cards
+have no status link. Use =c set C<ID> started= to start work (=active= remains
+an alias). Activity is derived from clock/work records over the last 24 hours,
+not from these symlinks. =c stale= reports started cards without recent work.
 
 =sequence.org= ranks only explicitly prioritized next cards. Scope and gates
 belong in cards. =archive-log.org= receives one completion line through =c set=.
@@ -23,7 +24,7 @@ The Markdown cards and lanes elsewhere in =notes/= are synthetic examples.
 :ADDED: [2026-10-01 Thu 13:07]
 :END:
 
-=go= resumes active work, then selects the first ready ranked card. Use =c next=
+=go= resumes started work, then selects the first ready ranked card. Use =c next=
 for unranked open work. If the queue is empty, report that there is no next task.
 
 - =docs/context/cards.org=: card lifecycle and link conventions.

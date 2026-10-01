@@ -135,7 +135,7 @@ cards.main()
         env={**os.environ,'PATH':str(fake)+os.pathsep+os.environ['PATH'],'CAPTURE':str(capture),'C_ORG_PREVIEW_RUST':''}
         base=[sys.executable,'-c',code,str(cli.parent),'--root',str(self.root)]
         cases = []
-        for command, plain_limit in (('list', 20), ('status', 5), ('next', 20)):
+        for command, plain_limit in (('list', 20), ('status', 5), ('next', 20), ('stale', 20)):
             cases.extend([([command], 2000), ([command, '--limit', '7'], 7),
                           ([command, '--pretty'], 2000), (['--pretty', command], 2000),
                           (['--plain', command], plain_limit), ([command, '--print'], plain_limit)])
@@ -154,7 +154,7 @@ cards.main()
                 os.close(master);os.close(slave)
         run=subprocess.run(base+['list'],env=env,capture_output=True,text=True,check=True)
         self.assertEqual(json.loads(run.stdout)['limit'],20)
-        for command, plain_limit in (('list', 20), ('status', 5), ('next', 20)):
+        for command, plain_limit in (('list', 20), ('status', 5), ('next', 20), ('stale', 20)):
             for flags, expected in (([command], plain_limit),
                                     ([command, '--pretty'], 2000),
                                     ([command, '--limit', '7'], 7)):

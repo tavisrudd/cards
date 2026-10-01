@@ -266,7 +266,7 @@ class RelatedTests(unittest.TestCase):
         data = cards.cards(self.root)
         result = cards.status(self.root, data)
         rows = result.splitlines()
-        self.assertEqual(rows[0], "* lane :: active:0 next:7 ranked:2 done:0")
+        self.assertEqual(rows[0], "* lane :: active:0 started:0 stale:0 next:7 ranked:2 done:0")
         self.assertEqual(len(rows), 7)
         self.assertEqual(rows[1], "- C19 Task 19")
         self.assertEqual(rows[2], "- C17 Task 17")
@@ -283,13 +283,13 @@ class RelatedTests(unittest.TestCase):
         self.assertNotIn('][C17]]', limited)
         data["C20"] = {"lane": "lane", "todo": "DONE"}
         summary = cards.status(self.root, data, shortlist=False)
-        self.assertEqual(summary, "* lane :: active:0 next:7 ranked:2 done:1")
+        self.assertEqual(summary, "* lane :: active:0 started:0 stale:0 next:7 ranked:2 done:1")
         second = self.root / "notes/other"
         (second / "active").mkdir(parents=True)
         (second / "next").mkdir()
         (second / "index.org").write_text("* Other\n")
         (second / "sequence.org").write_text("* Sequence\n")
-        self.assertIn("* other :: active:0 next:0 ranked:0 done:0", cards.status(self.root, data))
+        self.assertIn("* other :: active:0 started:0 stale:0 next:0 ranked:0 done:0", cards.status(self.root, data))
         self.assertNotIn("* other", cards.status(self.root, data, "lane"))
 
     def test_missing_asg_is_empty(self):

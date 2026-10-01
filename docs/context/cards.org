@@ -16,7 +16,7 @@ A live card is =notes/C<ID>/index.org= with top =* COMMENT meta= properties
 follow inside that section. =* Context= and =* Scope and gate= precede top-level
 TODO task headings. Every heading has =ID= and =ADDED= properties.
 
-Card metadata and lane symlinks agree: STARTED in =active/=, TODO or WAITING
+Card metadata and lane symlinks agree: STARTED in the legacy =active/= directory, TODO or WAITING
 in =next/=, DONE without a link. The lane entry holds stable routing only;
 =sequence.org= ranks next cards, and =archive-log.org= holds closeouts and requires a =COMMENT meta= heading
 for the native archive writer.
@@ -31,7 +31,7 @@ on a fresh checkout; the CLI ignores those files when validating status links.
 
 #+begin_src sh
 c new "Task title" --origin "Request or discovery that caused it"
-c set C125 active
+c set C125 started
 c C125
 c stamp notes/C125/index.org
 c todo notes/C125/index.org org:HEADING-ID DONE
@@ -49,7 +49,7 @@ adds missing heading properties with time-v7 IDs without replacing old values.
 line. It requires a result note and rejects an open clock. =c clock-in= and
 =c clock-out= are optional explicit work clocks, not background timers.
 
-Bare =c= lists cards. =c status= shows lane counts; =c next= shows ranked and
+Bare =c= lists cards. =c status= shows separate active, started and stale counts; =c next= shows ranked and
 unranked work. =c C<ID>= loads a bounded packet; cards under 50 lines show
 all content. =c show-full= loads the whole card; =c peek= follows content
 IDs and CUSTOM_IDs. Agent output is plain implicitly; TTY output uses =ov=.
@@ -71,3 +71,23 @@ report may live in =notes/C<ID>/report--<slug>.org= and be linked from the card.
 - Never link to =meta= or =COMMENT meta= headings or invent revision hashes.
   For new uncommitted documents, name the path as code text; add pinned links
   after the document has a commit.
+
+Recent activity is independent of lifecycle: an unfinished card is active
+when it has an open clock or recorded work in the preceding 24 hours
+(including the boundary). Work means CLOCK entries and native or Org state,
+card-state and clock events in LOGBOOK drawers of the card or task-owned
+=report--*.org= files. Literal examples, ADDED dates, other notes, filesystem
+mtimes and read queries do not count. Timestamps use local time, as stored by
+native Org mutations. DONE cards are excluded from activity.
+
+=c set C<ID> started= sets STARTED; the old =active= command remains an alias.
+No other projects need their symlink directories migrated. =c list --state
+started= includes all started cards, while =--state active= includes unfinished
+cards with recent activity, including TODO or WAITING cards when applicable.
+Packets, routes and listings distinguish lifecycle from active/inactive.
+
+=c stale= lists started cards without activity, sorted by last recorded work
+oldest first, with last-work time and elapsed inactivity. Missing evidence is
+reported as unknown and sorted last. =--lane= selects a lane; otherwise the
+report covers all lanes. =--limit= defaults to 20 per lane for plain output,
+2000 for rich output. Queries never change activity records or task state.

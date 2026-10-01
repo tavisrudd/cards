@@ -223,7 +223,7 @@ def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str,
         if states.get(task_id) != "next":
             raise ValueError(f"ranked card is not in next/: {task_id}")
     count = sum(data["lane"] == lane_name for data in all_cards.values())
-    return f"PASS {lane_name}: {count} cards, {sum(s == 'active' for s in states.values())} active, {sum(s == 'next' for s in states.values())} next, {len(ranked)} ranked"
+    return f"PASS {lane_name}: {count} cards, {sum(s == 'active' for s in states.values())} started, {sum(s == 'next' for s in states.values())} next, {len(ranked)} ranked"
 
 
 def edit_card(data: dict[str, str], action: str, args: argparse.Namespace, todo: str = "") -> None:
@@ -504,6 +504,7 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False)
 def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortlist: bool = True, pretty: bool = False, limit: int | None = None) -> str:
     """Compact Org lane overview; validation receipts belong to check."""
     output = []
+    now = datetime.now()
     if limit is None:
         limit = RICH_LIMIT if pretty else 5
     for name in ([selected_lane] if selected_lane else lane_names(root)):
@@ -514,9 +515,13 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
                            if state == "next" and task_id not in ranked),
                           key=lambda value: int(value[1:]))
         pending = ranked + unranked
-        active = sum(state == "active" for state in states.values())
+        started = sum(data['lane'] == name and data['todo'] == 'STARTED' for data in all_cards.values())
+        recent = {cid: is_active(data, now) for cid, data in all_cards.items() if data['lane'] == name}
+        active = sum(recent.values())
+        stale = sum(data['lane'] == name and data['todo'] == 'STARTED' and not recent[cid]
+                    for cid, data in all_cards.items())
         done = sum(data["lane"] == name and data["todo"] == "DONE" for data in all_cards.values())
-        rows = [f"* {name} :: active:{active} next:{len(pending)} ranked:{len(ranked)} done:{done}"]
+        rows = [f"* {name} :: active:{active} started:{started} stale:{stale} next:{len(pending)} ranked:{len(ranked)} done:{done}"]
         for task_id in (pending[:limit] if shortlist else []):
             if task_id not in all_cards or all_cards[task_id]["lane"] != name:
                 raise ValueError(f"status link has no lane card: {task_id}")
@@ -528,6 +533,44 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
     return "\n\n".join(output)
 
 
+def is_active(data: dict, now: datetime) -> bool:
+    from card_activity import card_activity
+    return data['todo'] != 'DONE' and card_activity(Path(data['path'])).active(now)
+
+
+def lifecycle(data: dict, states: dict) -> str:
+    state = states.get(data['id'], 'done' if data['todo'] == 'DONE' else 'unlinked')
+    return 'started' if state == 'active' else state
+
+
+def stale_report(root: Path, all_cards: dict, selected_lane: str | None,
+                 pretty: bool, limit: int, now: datetime | None = None) -> str:
+    from card_activity import card_activity, inactivity_age
+    now = now or datetime.now()
+    output = []
+    for name in ([selected_lane] if selected_lane else lane_names(root)):
+        lane_from(root, name)
+        selected = []
+        for data in all_cards.values():
+            if data['lane'] != name or data['todo'] != 'STARTED':
+                continue
+            work = card_activity(Path(data['path']))
+            if not work.active(now):
+                selected.append((work.last_work, data))
+        # Known ages sort oldest first; missing evidence is explicit and last.
+        selected.sort(key=lambda item: (item[0] is None, item[0] or datetime.max,
+                                        int(item[1]['id'][1:])))
+        rows = [f'* {name} :: stale:{len(selected)}']
+        for last_work, data in selected[:limit]:
+            when = last_work.strftime('%Y-%m-%d %H:%M') if last_work else 'unknown'
+            rows.append(f"- {card_label(data, pretty)} | inactive:{inactivity_age(last_work, now)}"
+                        f" | last-work:{when} | {data['title']}")
+        if len(selected) > limit:
+            rows.append(f'** omitted\n- {len(selected) - limit} cards; increase --limit')
+        output.append('\n'.join(rows))
+    return '\n\n'.join(output)
+
+
 def viewer_binary() -> str:
     binary = shutil.which("ov")
     if not binary:
@@ -537,7 +580,7 @@ def viewer_binary() -> str:
 
 def output_for(args: argparse.Namespace, action) -> None:
     """Send human Org output through ov; plain values and JSON stay direct."""
-    org_commands = {"show-brief", "peek", "status", "lanes", "list", "next",
+    org_commands = {"show-brief", "peek", "status", "lanes", "list", "next", "stale",
                     "route", "related", "check", "allocate", "new", "set",
                     "clock-in", "clock-out"}
     args.pretty_output = (getattr(args, "pretty", False) or sys.stdout.isatty()) and not args.print
@@ -607,15 +650,17 @@ def main() -> None:
     heading_state.add_argument("state", help="TODO keyword declared by the file")
     add_context_options(heading_state)
     sub.add_parser("claude-hook", help="PreToolUse Bash hook: propagate caller and subagent identity")
-    sub.add_parser("lanes", help="Org lane headings with active/next/ranked/done counts")
+    sub.add_parser("lanes", help="Org lane headings with activity and lifecycle counts")
     listing = sub.add_parser("list", help="short card/state listing")
-    listing.add_argument("--state", choices=("active", "next", "done", "all"), default="all")
+    listing.add_argument("--state", choices=("active", "started", "next", "done", "all"), default="all")
     summary = sub.add_parser("status", help="Org lane counts and next cards")
     next_cards = sub.add_parser("next", help="ranked shortlist and unranked open cards")
+    stale_cards = sub.add_parser("stale", help="aged started tasks without an open clock or work in the last 24 hours")
     for command_parser, plain_limit, description in (
         (listing, 20, "maximum cards"),
         (summary, 5, "maximum next cards per lane"),
         (next_cards, 20, "maximum unranked cards"),
+        (stale_cards, 20, "maximum stale cards per lane"),
     ):
         command_parser.add_argument("--limit", type=int,
                                     help=f"{description} (default: {RICH_LIMIT} in rich output, {plain_limit} in plain output)")
@@ -649,7 +694,7 @@ def main() -> None:
     add_context_options(new)
     set_state = sub.add_parser("set", help="logged Org transition and lane symlink update")
     set_state.add_argument("card_id")
-    set_state.add_argument("state", choices=("active", "next", "waiting", "done"))
+    set_state.add_argument("state", choices=("started", "active", "next", "waiting", "done"))
     add_context_options(set_state)
     for action in ("clock-in", "clock-out"):
         clock = sub.add_parser(action, help=f"write a {action} drawer entry and context log")
@@ -663,7 +708,7 @@ def main() -> None:
     args = parser.parse_args(argv)
     if args.pretty and args.print:
         parser.error("--pretty conflicts with --plain/--print")
-    if args.command in ("list", "status", "next") and args.limit is None:
+    if args.command in ("list", "status", "next", "stale") and args.limit is None:
         plain_limit = 5 if args.command == "status" else 20
         args.limit = RICH_LIMIT if (args.pretty or sys.stdout.isatty()) and not args.print else plain_limit
     output_for(args, lambda: dispatch(args))
@@ -733,14 +778,17 @@ def dispatch(args: argparse.Namespace) -> None:
             if args.lane and data["lane"] != args.lane:
                 raise ValueError(f"{task_id} belongs to {data['lane']}")
             _, lane = lane_from(root, data["lane"])
-            state = links(lane).get(task_id, "done" if data["todo"] == "DONE" else "unlinked")
-            selected.append({**data, "state": state})
+            state = lifecycle(data, links(lane))
+            selected.append({**data, "state": state, "active": is_active(data, datetime.now())})
         if args.json:
             print(json.dumps(selected[0] if len(selected) == 1 else selected, ensure_ascii=False, indent=2))
         else:
             print(work_packet(root, selected, args.chars, not args.no_links, pretty=getattr(args, "pretty_output", False)))
         return
     all_cards = cards(root)
+    if args.command == 'stale':
+        print(stale_report(root, all_cards, args.lane, getattr(args, 'pretty_output', False), args.limit))
+        return
     if args.command == "status":
         print(status(root, all_cards, args.lane, pretty=getattr(args, "pretty_output", False),
                      limit=getattr(args, "limit", None)))
@@ -803,7 +851,8 @@ def dispatch(args: argparse.Namespace) -> None:
             print(data["path"])
             return
         if args.command == "route":
-            print(f"* {task_id} | {lane_name} | {states.get(task_id, 'done' if data['todo'] == 'DONE' else 'unlinked')}")
+            recent = 'active' if is_active(data, datetime.now()) else 'inactive'
+            print(f"* {task_id} | {lane_name} | {lifecycle(data, states)} | {recent}")
             return
         if args.command in ("set", "clock-in", "clock-out"):
             if args.note and ("\n" in args.note or "\r" in args.note):
@@ -817,10 +866,11 @@ def dispatch(args: argparse.Namespace) -> None:
                         raise SystemExit("closing a card requires --note with its result or report")
                     if args.state == "done" and re.search(r"^CLOCK: \[[^\n]+\]$", Path(data["path"]).read_text(), re.M):
                         raise SystemExit("close the open clock before completing the card")
-                    todo = {"active": "STARTED", "next": "TODO", "waiting": "WAITING", "done": "DONE"}[args.state]
+                    todo = {"started": "STARTED", "active": "STARTED", "next": "TODO", "waiting": "WAITING", "done": "DONE"}[args.state]
                     edit_card(data, "set", args, todo)
-                    update_links(lane, task_id, "next" if args.state == "waiting" else args.state)
-                    if args.state in ("active", "done"):
+                    storage_state = {'started': 'active', 'waiting': 'next'}.get(args.state, args.state)
+                    update_links(lane, task_id, storage_state)
+                    if args.state in ("started", "active", "done"):
                         remove_from_sequence(lane, task_id)
                     if args.state == "done":
                         append_archive(lane, task_id, args.note)
@@ -853,13 +903,14 @@ def dispatch(args: argparse.Namespace) -> None:
             print("** omitted\n- More unranked cards; c list --state next")
         return
     selected = []
+    now = datetime.now()
     for task_id, data in all_cards.items():
         if data["lane"] != lane_name:
             continue
-        state = states.get(task_id, "done" if data["todo"] == "DONE" else "unlinked")
-        if args.state in ("all", state):
+        state = lifecycle(data, states)
+        if args.state in ("all", state) or (args.state == 'active' and is_active(data, now)):
             selected.append((state, int(task_id[1:]), task_id, data["title"]))
-    order = {"active": 0, "next": 1, "done": 2, "unlinked": 3}
+    order = {"started": 0, "next": 1, "done": 2, "unlinked": 3}
     print(f"* {lane_name} :: cards:{len(selected)}")
     rendered_sequence = sequence_view(root, lane, all_cards, getattr(args, 'pretty_output', False))
     if rendered_sequence:
@@ -869,7 +920,8 @@ def dispatch(args: argparse.Namespace) -> None:
         if state != shown_state:
             print(f"** {state}")
             shown_state = state
-        print(f"- {card_label(all_cards[task_id], getattr(args, 'pretty_output', False))} {title}")
+        recent = 'active' if is_active(all_cards[task_id], now) else 'inactive'
+        print(f"- {card_label(all_cards[task_id], getattr(args, 'pretty_output', False))} {title} | {recent}")
     if len(selected) > args.limit:
         print(f"** omitted\n- {len(selected) - args.limit} cards; increase --limit")
 
