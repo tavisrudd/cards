@@ -41,7 +41,7 @@ class OutputTests(unittest.TestCase):
                 self.assertEqual(output.getvalue(),'direct\n')
                 run.assert_not_called()
 
-    def test_pretty_listings_link_cids_and_plain_listings_do_not(self):
+    def test_pretty_listings_link_card_files_and_plain_listings_do_not(self):
         cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
         for command in ('status', 'list', 'next'):
             args = SimpleNamespace(command=command, json=False, print=False, pretty=True,
@@ -53,7 +53,9 @@ class OutputTests(unittest.TestCase):
                  patch.object(cards.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as run:
                 cards.output_for(args, lambda: cards.dispatch(args))
                 self.assertIn('--pretty', run.call_args.args[0])
-                self.assertIn('][C1]]', run.call_args.kwargs['input'])
+                rendered = run.call_args.kwargs['input']
+                self.assertIn(f'[[file:{self.root}/notes/C1/index.org][C1]]', rendered)
+                self.assertNotIn('[[id:', rendered)
             args.pretty = False
             args.print = True
             output = io.StringIO()
@@ -61,6 +63,7 @@ class OutputTests(unittest.TestCase):
                 cards.output_for(args, lambda: cards.dispatch(args))
             self.assertIn('C1 Task', output.getvalue())
             self.assertNotIn('[[id:', output.getvalue())
+            self.assertNotIn('[[file:', output.getvalue())
 
     def test_non_tty_bypasses_viewer(self):
         output=io.StringIO()

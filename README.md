@@ -34,7 +34,8 @@ c C123 --json                    # metadata
 TTY output goes through `ov -` for rich viewing; `--pretty` selects it
 explicitly. `--plain` or `--print` emits Org text, including on a TTY. Listing
 limits default to 200 for rich output and 20 for plain output; `--limit`
-overrides them. Plain listings use bare CIDs; rich listings link them explicitly.
+overrides them. Plain listings use bare CIDs; rich listings link them to the card
+files, so opening a card keeps its metadata and drawers hidden.
 `c check` validates the lane; `c status` reports counts and a shortlist.
 
 Mutations infer caller provenance in Claude Code and Codex, including subagents.

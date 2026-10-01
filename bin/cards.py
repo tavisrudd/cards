@@ -498,7 +498,7 @@ def clock_many(root: Path, all_cards: dict, args: argparse.Namespace, context) -
 
 
 def card_label(data: dict, pretty: bool = False) -> str:
-    return f"[[id:{data['org_id']}][{data['id']}]]" if pretty else data["id"]
+    return f"[[file:{data['path']}][{data['id']}]]" if pretty else data["id"]
 
 
 def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortlist: bool = True, pretty: bool = False) -> str:
