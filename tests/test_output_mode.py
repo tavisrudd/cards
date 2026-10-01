@@ -24,6 +24,25 @@ class OutputTests(unittest.TestCase):
         (self.root/'AGENTS.md').write_text('Guide\n')
         self.args=SimpleNamespace(command='status',json=False,print=False,root=self.root)
 
+    def test_viewer_uses_path_even_with_an_old_bundled_viewer(self):
+        bundled = self.root / 'old-viewer'
+        bundled.mkdir()
+        old_ov = bundled / 'ov'
+        old_ov.write_text('#!/bin/sh\nexit 1\n')
+        old_ov.chmod(0o755)
+        on_path = self.root / 'bin'
+        on_path.mkdir()
+        current_ov = on_path / 'ov'
+        current_ov.write_text('#!/bin/sh\nexit 0\n')
+        current_ov.chmod(0o755)
+        with patch.dict(os.environ, {'PATH': str(on_path),
+                'C_ORG_PREVIEW_RUST': str(bundled / 'c-org-preview')}):
+            self.assertEqual(cards.viewer_binary(), str(current_ov))
+        with patch.dict(os.environ, {'PATH': str(self.root / 'missing'),
+                'C_ORG_PREVIEW_RUST': str(bundled / 'c-org-preview')}):
+            with self.assertRaisesRegex(ValueError, 'ov unavailable'):
+                cards.viewer_binary()
+
     def test_tty_org_goes_to_viewer(self):
         with patch.object(cards.sys.stdout,'isatty',return_value=True), \
              patch.dict(os.environ,{'C_ORG_PREVIEW_RUST':''}), \

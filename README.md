@@ -39,6 +39,7 @@ c stamp notes/C123/index.org     # missing ID and ADDED on every heading
 c todo notes/C123/index.org org:HEADING-ID DONE  # logged heading transition
 ```
 
+Install `org-view` separately; `c` uses the `ov` found on `PATH` for every viewer command.
 TTY output goes through `ov -` for rich viewing; `--pretty` selects it
 explicitly. Generated views pass `--name` with names such as `*c list*` and
 `*c peek*`; full card views retain their filenames. `--plain` or `--print`

@@ -55,8 +55,10 @@ Install the CLI as one Nix profile element:
 nix profile add "path:$HOME/src/agentic-workflow#c"
 #+end_src
 
-The package supplies =c=, the standalone =org-view= and =ov= dependency from
-=~/src/org-view=, Python, and =uuidgen --time-v7= for heading IDs. =org-view FILE= or
+The package supplies =c=, Python, and =uuidgen --time-v7= for heading IDs.
+Install =org-view= separately. Every viewer command resolves =ov= from =PATH=,
+so upgrading the installed viewer also upgrades the viewer used by =c=.
+=org-view FILE= or
 =ov FILE= opens the interactive Org explorer on a TTY from any directory,
 including outside a =c= project; without a TTY its output is plain.
 =--print= writes to stdout instead of opening the viewer. =--plain= selects
