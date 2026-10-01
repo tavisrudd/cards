@@ -42,11 +42,20 @@ classification meaning an open clock or recorded work within the preceding
 out without requiring a manual lifecycle transition. Queries expose the two
 concepts clearly, with consistent counts and filters.
 
+Add =c stale=: an aged report of STARTED tasks that are not active under the
+same open-clock/preceding-24-hours rule. Show the last recorded work time and
+elapsed inactivity so the age is visible; order the report by inactivity,
+oldest first. Exclude currently clocked-in tasks and tasks with recent work.
+Handle missing activity evidence explicitly rather than inventing a timestamp.
+Support lane selection consistently with the existing listing commands.
+
 Establish which existing clock/log records reliably represent work, and
 record that rule before implementation. Update command and lane terminology
 as needed, preserving existing cards and recorded provenance. Validate open
 clocks, recent work, the 24-hour boundary, old started tasks, and consistent
-query output; run the Python suite and =c check=.
+query output. Test =c stale= membership, inactivity ages and ordering,
+including started tasks with missing activity evidence and an empty report;
+run the Python suite and =c check=.
 
 * TODO Define activity evidence and separate it from lifecycle state
 :PROPERTIES:
