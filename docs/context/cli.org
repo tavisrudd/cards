@@ -95,7 +95,7 @@ Dates include the weekday and preserve date-only creation records.
 stale and next, with counts and CID/title list entries. =c list= additionally
 includes done; =c status= omits done entirely and links to =sequence.org=
 whenever that file exists, including an empty sequence. Next cards retain
-ranked-first order. Activity and lifecycle views overlap: active STARTED
+sequenced-first order. Activity and lifecycle views overlap: active STARTED
 cards also appear in started, and inactive STARTED cards also appear in stale.
 
 Status defaults to five cards per section in plain and rich output, for an

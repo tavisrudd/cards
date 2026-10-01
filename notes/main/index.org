@@ -14,7 +14,7 @@ have no status link. Use =c set C<ID> started= to start work (=active= remains
 an alias). Activity is derived from clock/work records over the last 24 hours,
 not from these symlinks. =c stale= reports started cards without recent work.
 
-=sequence.org= ranks only explicitly prioritized next cards. Scope and gates
+=sequence.org= sequences only explicitly prioritized next cards. Scope and gates
 belong in cards. =archive-log.org= receives one completion line through =c set=.
 The Markdown cards and lanes elsewhere in =notes/= are synthetic examples.
 
@@ -24,8 +24,8 @@ The Markdown cards and lanes elsewhere in =notes/= are synthetic examples.
 :ADDED: [2026-10-01 Thu 13:07]
 :END:
 
-=go= resumes started work, then selects the first ready ranked card. Use =c next=
-for unranked open work. If the queue is empty, report that there is no next task.
+=go= resumes started work, then selects the first ready sequenced card. Use =c next=
+for unsequenced open work. If the queue is empty, report that there is no next task.
 
 - =docs/context/cards.org=: card lifecycle and link conventions.
 - =docs/context/cli.org=: tool implementation and validation.

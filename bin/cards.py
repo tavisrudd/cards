@@ -220,12 +220,12 @@ def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str,
     for task_id in states:
         if task_id not in all_cards or all_cards[task_id]["lane"] != lane_name:
             raise ValueError(f"status link has no lane card: {task_id}")
-    ranked = sequence(lane)
-    for task_id in ranked:
+    sequenced = sequence(lane)
+    for task_id in sequenced:
         if states.get(task_id) != "next":
-            raise ValueError(f"ranked card is not in next/: {task_id}")
+            raise ValueError(f"sequenced card is not in next/: {task_id}")
     count = sum(data["lane"] == lane_name for data in all_cards.values())
-    return f"PASS {lane_name}: {count} cards, {sum(s == 'active' for s in states.values())} started, {sum(s == 'next' for s in states.values())} next, {len(ranked)} ranked"
+    return f"PASS {lane_name}: {count} cards, {sum(s == 'active' for s in states.values())} started, {sum(s == 'next' for s in states.values())} next, {len(sequenced)} sequenced"
 
 
 def edit_card(data: dict[str, str], action: str, args: argparse.Namespace, todo: str = "") -> None:
@@ -477,7 +477,7 @@ def card_label(data: dict, pretty: bool = False) -> str:
 
 
 def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False) -> str:
-    """Render the ranked list with its authored notes, outside card limits."""
+    """Render the sequenced list with its authored notes, outside card limits."""
     from card_packet import LINK, file_target
     entries = sequence_entries(lane)
     if not entries:
@@ -486,7 +486,7 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False)
     target = file_target(path, root) if pretty else None
     label = f'[[{target}][sequence.org]]' if target else 'sequence.org'
     rows = [f'** Sequence :: {label}']
-    for rank, (task_id, body) in enumerate(entries, 1):
+    for position, (task_id, body) in enumerate(entries, 1):
         data = all_cards[task_id]
         def link(match):
             destination, title = match.groups()
@@ -499,7 +499,7 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False)
         # Bare C IDs in the authored list should also be actionable in rich views.
         if pretty:
             body = re.sub(r'^' + re.escape(task_id) + r'\b', card_label(data, True), body, count=1)
-        rows.append(f'{rank}. {body}')
+        rows.append(f'{position}. {body}')
     return '\n'.join(rows)
 
 
@@ -509,9 +509,9 @@ def card_groups(all_cards: dict, name: str, lane: Path, now: datetime) -> dict:
     data = {cid: card for cid, card in all_cards.items() if card['lane'] == name}
     recent = {cid: is_active(card, now) for cid, card in data.items()}
     by_id = lambda cid: int(cid[1:])
-    ranked = [cid for cid in sequence(lane) if states.get(cid) == 'next']
-    pending = ranked + sorted((cid for cid, state in states.items()
-                               if state == 'next' and cid not in ranked), key=by_id)
+    sequenced = [cid for cid in sequence(lane) if states.get(cid) == 'next']
+    pending = sequenced + sorted((cid for cid, state in states.items()
+                               if state == 'next' and cid not in sequenced), key=by_id)
     return {
         'active': sorted((cid for cid in data if recent[cid]), key=by_id),
         'started': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED'), key=by_id),
@@ -544,10 +544,10 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
     for name in ([selected_lane] if selected_lane else lane_names(root)):
         _, lane = lane_from(root, name)
         groups = card_groups(all_cards, name, lane, now)
-        ranked = len(sequence(lane))
+        sequenced = len(sequence(lane))
         counts = ' '.join(f'{label}:{len(ids)}' for label, ids in groups.items()
                           if label != 'done' or not shortlist)
-        rows = [f'* {name} :: {counts} ranked:{ranked}']
+        rows = [f'* {name} :: {counts} sequenced:{sequenced}']
         if shortlist:
             path = lane / 'sequence.org'
             if path.is_file():
@@ -683,12 +683,12 @@ def main() -> None:
     listing = sub.add_parser("list", help="short card/state listing")
     listing.add_argument("--state", choices=("active", "started", "stale", "next", "done", "all"), default="all")
     summary = sub.add_parser("status", help="Org lane counts and next cards")
-    next_cards = sub.add_parser("next", help="ranked shortlist and unranked open cards")
+    next_cards = sub.add_parser("next", help="sequenced shortlist and unsequenced open cards")
     stale_cards = sub.add_parser("stale", help="aged started tasks without an open clock or work in the last 24 hours")
     for command_parser, plain_limit, description in (
         (listing, 20, "maximum cards per list section"),
         (summary, 5, "maximum cards per status section"),
-        (next_cards, 20, "maximum unranked cards"),
+        (next_cards, 20, "maximum unsequenced cards"),
         (stale_cards, 20, "maximum stale cards per lane"),
     ):
         command_parser.add_argument("--limit", type=int,
@@ -918,19 +918,19 @@ def dispatch(args: argparse.Namespace) -> None:
         print(json.dumps({**data, "state": state}, ensure_ascii=False, indent=2))
         return
     if args.command == "next":
-        ranked = sequence(lane)
-        print(f"* {lane_name} :: ranked:{len(ranked)}")
+        sequenced = sequence(lane)
+        print(f"* {lane_name} :: sequenced:{len(sequenced)}")
         rendered_sequence = sequence_view(root, lane, all_cards, getattr(args, 'pretty_output', False))
         if rendered_sequence:
             print(rendered_sequence)
-        unranked = sorted((task_id for task_id, state in states.items() if state == "next" and task_id not in ranked), key=lambda x: int(x[1:]))
-        print(f"** Unranked :: next:{len(unranked)}")
+        unsequenced = sorted((task_id for task_id, state in states.items() if state == "next" and task_id not in sequenced), key=lambda x: int(x[1:]))
+        print(f"** Unsequenced :: next:{len(unsequenced)}")
         limit = args.limit
-        for task_id in unranked[:limit]:
+        for task_id in unsequenced[:limit]:
             data = all_cards[task_id]
             print(f"- {card_label(data, getattr(args, 'pretty_output', False))} {data['title']}")
-        if len(unranked) > limit:
-            print("** omitted\n- More unranked cards; c list --state next")
+        if len(unsequenced) > limit:
+            print("** omitted\n- More unsequenced cards; c list --state next")
         return
     groups = card_groups(all_cards, lane_name, lane, datetime.now())
     if args.state != 'all':

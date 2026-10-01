@@ -97,14 +97,14 @@ class OutputTests(unittest.TestCase):
         cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
         cards.create_card(self.root, 'lane', 'C2', 'Second', 'origin', 'test', 'session')
         path = self.root / 'notes/lane/sequence.org'
-        path.write_text('* Sequence\n- C2 — First ranked.\n- C1 — Authored title (after C9).\n')
+        path.write_text('* Sequence\n- C2 — First sequenced.\n- C1 — Authored title (after C9).\n')
         for command in ('list', 'next'):
             args = SimpleNamespace(command=command, root=self.root, lane=None,
                                    state='done', limit=0, pretty_output=False)
             output = io.StringIO()
             with patch.object(cards.sys, 'stdout', output):
                 cards.dispatch(args)
-            self.assertIn('** Sequence :: sequence.org\n1. C2 — First ranked.\n2. C1 — Authored title (after C9).', output.getvalue())
+            self.assertIn('** Sequence :: sequence.org\n1. C2 — First sequenced.\n2. C1 — Authored title (after C9).', output.getvalue())
         with patch.object(card_packet, 'file_revision', return_value=None):
             view = cards.sequence_view(self.root, path.parent, cards.cards(self.root), True)
             self.assertIn('** Sequence :: sequence.org', view)

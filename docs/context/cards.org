@@ -18,7 +18,7 @@ TODO task headings. Every heading has =ID= and =ADDED= properties.
 
 Card metadata and lane symlinks agree: STARTED in the legacy =active/= directory, TODO or WAITING
 in =next/=, DONE without a link. The lane entry holds stable routing only;
-=sequence.org= ranks next cards, and =archive-log.org= holds closeouts and requires a =COMMENT meta= heading
+=sequence.org= sequences next cards, and =archive-log.org= holds closeouts and requires a =COMMENT meta= heading
 for the native archive writer.
 Tracked =.gitignore= files preserve empty =active/= and =next/= directories
 on a fresh checkout; the CLI ignores those files when validating status links.
@@ -45,12 +45,12 @@ symlink. Use =c set= for card state and =c todo= for content headings; both
 log observed caller provenance. Do not hand-edit existing states. =c stamp=
 adds missing heading properties with time-v7 IDs without replacing old values.
 
-=c set ... done= removes the status link and rank and appends the archive
+=c set ... done= removes the status link and sequence entry and appends the archive
 line. It requires a result note and rejects an open clock. =c clock-in= and
 =c clock-out= are optional explicit work clocks, not background timers.
 
-Bare =c= lists cards. =c status= shows separate active, started and stale counts; =c next= shows ranked and
-unranked work. =c C<ID>= loads a bounded packet; cards under 50 lines show
+Bare =c= lists cards. =c status= shows separate active, started and stale counts; =c next= shows sequenced and
+unsequenced work. =c C<ID>= loads a bounded packet; cards under 50 lines show
 all content. =c show-full= loads the whole card; =c peek= follows content
 IDs and CUSTOM_IDs. Agent output is plain implicitly; TTY output uses =ov=.
 
@@ -101,7 +101,7 @@ Dates include the weekday and preserve date-only creation records.
 stale and next, with counts and CID/title list entries. =c list= additionally
 includes done; =c status= omits done entirely and links to =sequence.org=
 whenever that file exists, including an empty sequence. Next cards retain
-ranked-first order. Activity and lifecycle views overlap: active STARTED
+sequenced-first order. Activity and lifecycle views overlap: active STARTED
 cards also appear in started, and inactive STARTED cards also appear in stale.
 
 Status defaults to five cards per section in plain and rich output, for an

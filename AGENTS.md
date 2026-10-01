@@ -25,8 +25,8 @@ The live lane is `main`, entered through `notes/main/index.org`. `go`, `next?`,
 and `go main` select it. `go C<ID>` or a bare `C<ID>` selects that card.
 
 1. Read the lane entry. Resume its started card; otherwise read
-   `notes/main/sequence.org` and select the first ranked card whose gate is
-   met. If there is no ranked card, use `c next` to inspect unranked work;
+   `notes/main/sequence.org` and select the first sequenced card whose gate is
+   met. If there is no sequenced card, use `c next` to inspect unsequenced work;
    if no work is available, report that the queue is empty.
 2. Read `c C<ID>`, its scope and gate, and each applicable context doc.
    Start selected work with `c set C<ID> started`.
@@ -52,7 +52,7 @@ instruction. End a work session with its outcome and the next route, usually
   `c new` commits the allocation ledger automatically and leaves the card
   uncommitted so its scope and gate can be filled before dispatch.
 - Live cards are `notes/C<ID>/index.org`. Lane `active/` (legacy storage for STARTED) and `next/` symlinks
-  plus card metadata own lifecycle state; `sequence.org` ranks only next cards and
+  plus card metadata own lifecycle state; `sequence.org` sequences only next cards and
   `archive-log.org` records closeouts. Do not maintain another status list.
 - Activity is separate: an open clock or recorded work within the last 24
   hours makes an unfinished card active. `c list --state started` shows durable
