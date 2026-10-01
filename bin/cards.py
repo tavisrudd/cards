@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from contextlib import contextmanager, redirect_stdout
 from datetime import datetime
 import fcntl
@@ -933,14 +934,15 @@ def dispatch(args: argparse.Namespace) -> None:
     if rendered_sequence:
         print(rendered_sequence)
     shown_state = None
+    counts = Counter(row[0] for row in selected)
     for state, _, task_id, title in sorted(selected, key=lambda x: (order[x[0]], x[1]))[: args.limit]:
         if state != shown_state:
-            print(f"** {state}")
+            print(f"** {state} {counts[state]}")
             shown_state = state
         recent = 'active' if is_active(all_cards[task_id], now) else 'inactive'
         print(f"- {card_label(all_cards[task_id], getattr(args, 'pretty_output', False))} {title} | {recent}")
     if len(selected) > args.limit:
-        print(f"** omitted\n- {len(selected) - args.limit} cards; increase --limit")
+        print(f"** omitted {len(selected) - args.limit}\n- {len(selected) - args.limit} cards; increase --limit")
 
 
 if __name__ == "__main__":

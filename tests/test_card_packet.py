@@ -369,7 +369,7 @@ Next task body.
                 self.assertNotIn('PASS',run.stdout)
         run=subprocess.run([sys.executable,str(cli),'--root',str(project),'list','--state','next'],
                            text=True,capture_output=True,check=True)
-        self.assertEqual(run.stdout, '* lane :: cards:2\n** next\n- C1 Packet CLI | inactive\n- C2 Packet CLI | inactive\n')
+        self.assertEqual(run.stdout, '* lane :: cards:2\n** next 2\n- C1 Packet CLI | inactive\n- C2 Packet CLI | inactive\n')
         run=subprocess.run([sys.executable,str(cli),'--root',str(project),'path','C1'],
                            text=True,capture_output=True,check=True)
         self.assertEqual(run.stdout.strip(),str(project/'notes/C1/index.org'))

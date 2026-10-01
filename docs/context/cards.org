@@ -107,3 +107,8 @@ each section; counts show the full totals and truncated sections end in =...=.
 =** started=. =--state stale= selects that group; =--state started= still
 includes all durable STARTED cards, grouped by recent activity. The dated
 =c stale= report uses the same membership rule. Listing limits are unchanged.
+
+=c list= group headings include counts (=** started N=, =** stale N=,
+=** next N=, etc.), matching status. Counts reflect the full filtered group
+before the global list limit is applied; the omitted heading also shows its
+count.

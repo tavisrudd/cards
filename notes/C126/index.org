@@ -138,3 +138,7 @@ List follow-up: inactive STARTED cards now appear under a =stale= node in
 =c list=. Added =--state stale=; =--state started= retains all STARTED cards
 with the same grouping. Regression coverage verifies membership against
 =c stale= and separation from the recently active started group.
+
+List heading follow-up: state group headings now include their full filtered
+counts, matching status formatting. Limits do not reduce those totals; the
+omitted heading includes the remaining count.
