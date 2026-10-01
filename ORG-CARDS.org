@@ -30,6 +30,11 @@ an Org =ID= and =ADDED= property. Use TODO states on actionable headings,
 =- [ ]= only for a real short checklist within a task, and Org Babel blocks
 for replay commands.
 
+Never link to a metadata heading (=* COMMENT meta= or =* meta=), including
+through its Org ID or a file link with a heading or line target. Link to the
+file itself when referring to a card or document; use heading IDs only for
+content headings.
+
 Lane =active/= and =next/= contain Git-tracked symlinks to card directories.
 The card's metadata =TODO_STATE= agrees with the symlink: =STARTED= in =active/=,
 =TODO= or =WAITING= in =next/=, and =DONE= with no status link. The lane
@@ -124,7 +129,7 @@ by C ID), with =- ...= when more remain. =--lane= restricts this overview.
 Only =c check= emits a =PASS= validation receipt (under =* Check ::=).
 Human-facing =lanes=, =next=, =list=, =route= and =related= outputs use Org
 headings and lists; plain output uses bare CIDs (implicit links). Rich
-=status=, =list= and =next= output uses explicit ID links labelled by CID.
+=status=, =list= and =next= output uses file links labelled by CID.
 =list= groups cards beneath state headings (=** next=), with rows containing
 only CID and title; =--limit= caps the total across all state groups. Its
 default is 200 for the human TTY view and 20 for plain/non-TTY output.
