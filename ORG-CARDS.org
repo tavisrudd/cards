@@ -102,6 +102,9 @@ when only one card is requested. The packet contains: scope and gate, Context, t
 STARTED task (otherwise the first open task), nested notes, and an outline of
 other open tasks. Bookkeeping drawers, metadata subtrees (=* COMMENT meta=) and completed-task
 bodies are omitted. Metadata headings are also excluded from peek outlines.
+Plain agent packets and linked excerpts omit file settings such as =#+TODO:=,
+=#+DATE:= and =#+OPTIONS:=. Literal blocks keep their text, including keyword
+examples; content directives such as =#+NAME:= and =#+CAPTION:= remain.
 =c C123 C124= batches cards under one shared =--chars= budget (default 12000).
 =c brief C123= is an alias; =--json= retains the metadata output and
 =--no-links= disables automatic one-level local Org reference expansion.

@@ -8,6 +8,9 @@ import re
 import subprocess
 
 LINK = re.compile(r'\[\[([^]\n]+)\](?:\[([^]\n]*)\])?\]')
+FILE_SETTINGS = re.compile(
+    r'^\s*#\+(?!(?:name|caption|results|header|headers|call|include|plot|tblfm|'
+    r'attr_\w+)\s*:)[\w-]+\s*:', re.I)
 
 
 @dataclass
@@ -25,7 +28,7 @@ class Section:
         return word if word in ('TODO', 'STARTED', 'WAITING', 'DONE', 'CANCELLED') else None
 
 
-def sections(text: str) -> list[Section]:
+def sections(text: str, pretty: bool = False) -> list[Section]:
     """Select Org sections without mistaking literal block text for headings."""
     result = [Section(0, '', 1, [])]
     block = None
@@ -55,7 +58,8 @@ def sections(text: str) -> list[Section]:
         heading = re.match(r'^(\*+) (.+)$', line)
         if heading:
             result.append(Section(len(heading[1]), heading[2], line_no, []))
-        elif not re.match(r'^#\+(?:title|startup|property):', line, re.I):
+        elif (not re.match(r'^\s*#\+(?:title|startup|property):', line, re.I)
+              and (pretty or not FILE_SETTINGS.match(line))):
             result[-1].body.append(line)
     return result
 
@@ -135,7 +139,7 @@ class Packet:
     def read(self, path):
         path = path.resolve()
         if path not in self.cache:
-            self.cache[path] = sections(path.read_text())
+            self.cache[path] = sections(path.read_text(), pretty=self.pretty)
         return self.cache[path]
 
     def resolve(self, target: str, source: Path):
@@ -190,7 +194,7 @@ class Packet:
                                          capture_output=True, text=True, timeout=5)
                     if run.returncode:
                         raise ValueError('pinned revision or path not found')
-                    self.cache[key] = sections(run.stdout)
+                    self.cache[key] = sections(run.stdout, pretty=self.pretty)
                     for section in self.cache[key]:
                         section.revision = revision
                 candidates = self.cache[key]

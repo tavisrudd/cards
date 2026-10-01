@@ -203,6 +203,33 @@ Next task body.
         self.assertEqual([s.title for s in rows],['','Task','Next'])
         self.assertIn(':LOGBOOK:',rows[1].body)
 
+    def test_plain_linked_excerpts_omit_file_settings_and_keep_literal_keywords(self):
+        declaration = '#+TODO: TODO STARTED PAUSED WAITING | DONE CANCELLED'
+        self.target.write_text(declaration + '\n#+DATE: 2026-09-30\n#+date: 2026-09-30\n'
+                               + '#+begin_src org\n' + declaration + '\n#+end_src\n'
+                               + self.target.read_text())
+        self.path.write_text(self.path.read_text().replace('Read [[id:finding]',
+                             'Read [[file:../../report.org][Report]] and [[id:finding]'))
+        for build in (
+            lambda pretty: cp.work_packet(self.root, [self.data], pretty=pretty),
+            lambda pretty: cp.peek(self.root, ['file:report.org'], self.root / '.source', pretty=pretty),
+        ):
+            plain = build(False)
+            self.assertEqual(plain.count(declaration), 1)
+            self.assertIn('#+begin_src org\n' + declaration + '\n#+end_src', plain)
+            self.assertNotIn('#+DATE:', plain)
+            self.assertNotIn('#+date:', plain)
+            self.assertEqual(build(True).count(declaration), 2)
+
+    def test_plain_settings_filter_keeps_content_directives(self):
+        source = ('* Context\n  #+seq_todo: TODO | DONE\n#+TYP_TODO: IDEA | DONE\n'
+                  '#+OPTIONS: toc:nil\n#+HTML_HEAD: export config\n'
+                  '#+CUSTOM_FILE_SETTING: config\n#+NAME: example\n#+CAPTION: Explanation\n'
+                  '#+ATTR_HTML: :width 100\n#+RESULTS: example\n#+TBLFM: $2=$1\n')
+        body = cp.sections(source)[1].body
+        self.assertEqual(body, ['#+NAME: example', '#+CAPTION: Explanation',
+                                '#+ATTR_HTML: :width 100', '#+RESULTS: example', '#+TBLFM: $2=$1'])
+
     def test_org_body_keeps_markup_blocks_and_indentation(self):
         self.renderer.stop()
         text = '  first\n  second\n#+begin_src sh\necho hi\n#+end_src\n| a | b |'
