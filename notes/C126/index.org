@@ -122,3 +122,8 @@ User follow-up: stale rows now include =created:= alongside =last-work:=
 and inactivity age. Creation comes from metadata ADDED (the card heading
 for legacy layouts); date-only timestamps stay date-only, and absent or
 invalid creation dates are shown as unknown. Creation does not count as work.
+
+Presentation follow-up: stale entries now match the CID/title shape of
+=c list=, with Last work, Created and Inactive metadata in indented Org
+definition-list items below each entry. Dates use =<timestamp>= syntax;
+pipe separators have been removed.

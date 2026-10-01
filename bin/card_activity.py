@@ -27,11 +27,11 @@ def creation_date(value: str | None) -> str:
         return 'unknown'
     recorded = timestamp(value)
     if recorded is not None:
-        return recorded.strftime('%Y-%m-%d %H:%M')
+        return recorded.strftime('<%Y-%m-%d %a %H:%M>')
     match = re.fullmatch(r'\[(\d{4}-\d{2}-\d{2}) \S+\]', value)
     if match:
         try:
-            return datetime.strptime(match[1], '%Y-%m-%d').strftime('%Y-%m-%d')
+            return datetime.strptime(match[1], '%Y-%m-%d').strftime('<%Y-%m-%d %a>')
         except ValueError:
             pass
     return 'unknown'

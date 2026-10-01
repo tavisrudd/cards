@@ -317,3 +317,7 @@ and elapsed inactivity, oldest known work first; unknown evidence sorts last.
 It covers all lanes unless =--lane NAME= is selected. =--limit= bounds each
 lane (20 plain, 2000 rich by default). Plain/pretty output follows the existing
 viewer rules. None of these queries mutates lifecycle or activity records.
+
+Stale entries use =- C<ID> Title= followed by indented definition-list items
+for Last work, Created and Inactive (=term :: value=). Dates use Org active
+=<YYYY-MM-DD Day HH:MM>= timestamps; date-only creation records omit time.

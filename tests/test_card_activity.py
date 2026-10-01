@@ -113,8 +113,9 @@ CLOCK: [2026-10-01 Thu 12:00]
         path.write_text(text)
         for pretty in (False, True):
             report = cards.stale_report(self.root, cards.cards(self.root), None, pretty, 20, self.now)
-            self.assertIn('last-work:2026-09-29 12:00 | created:2026-09-01 09:30', report)
-        self.assertEqual(creation_date('[2026-09-01 Tue]'), '2026-09-01')
+            self.assertIn('  - Last work :: <2026-09-29 Tue 12:00>\n  - Created :: <2026-09-01 Tue 09:30>', report)
+            self.assertNotIn('|', report)
+        self.assertEqual(creation_date('[2026-09-01 Tue]'), '<2026-09-01 Tue>')
         self.assertEqual(creation_date('[2026-99-99 Tue]'), 'unknown')
         self.assertEqual(creation_date(None), 'unknown')
 
@@ -131,9 +132,9 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertIn('stale:3', report)
         self.assertLess(report.index('C2'), report.index('C1'))
         self.assertLess(report.index('C1'), report.index('C5'))
-        self.assertIn('inactive:5d 1h 0m', report)
-        self.assertIn('last-work:2026-09-26 11:00', report)
-        self.assertIn('inactive:unknown | last-work:unknown', report)
+        self.assertIn('  - Inactive :: 5d 1h 0m', report)
+        self.assertIn('  - Last work :: <2026-09-26 Sat 11:00>', report)
+        self.assertIn('  - Last work :: unknown', report)
         for cid in ('C3', 'C4', 'C6', 'C7'):
             self.assertNotIn(cid, report)
         limited = cards.stale_report(self.root, data, None, True, 1, self.now)

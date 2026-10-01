@@ -91,3 +91,8 @@ oldest first, with last-work time, creation date and elapsed inactivity. Missing
 reported as unknown and sorted last. =--lane= selects a lane; otherwise the
 report covers all lanes. =--limit= defaults to 20 per lane for plain output,
 2000 for rich output. Queries never change activity records or task state.
+
+Stale report entries follow the list shape =- C<ID> Title=. Indented Org
+definition-list items underneath show =Last work :: <timestamp>=,
+=Created :: <timestamp>= and =Inactive :: age=, without pipe separators.
+Dates include the weekday and preserve date-only creation records.

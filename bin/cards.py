@@ -564,9 +564,11 @@ def stale_report(root: Path, all_cards: dict, selected_lane: str | None,
                                         int(item[1]['id'][1:])))
         rows = [f'* {name} :: stale:{len(selected)}']
         for last_work, data in selected[:limit]:
-            when = last_work.strftime('%Y-%m-%d %H:%M') if last_work else 'unknown'
-            rows.append(f"- {card_label(data, pretty)} | inactive:{inactivity_age(last_work, now)}"
-                        f" | last-work:{when} | created:{creation_date(data.get('created'))} | {data['title']}")
+            when = last_work.strftime('<%Y-%m-%d %a %H:%M>') if last_work else 'unknown'
+            rows.append(f"- {card_label(data, pretty)} {data['title']}\n"
+                        f"  - Last work :: {when}\n"
+                        f"  - Created :: {creation_date(data.get('created'))}\n"
+                        f"  - Inactive :: {inactivity_age(last_work, now)}")
         if len(selected) > limit:
             rows.append(f'** omitted\n- {len(selected) - limit} cards; increase --limit')
         output.append('\n'.join(rows))
