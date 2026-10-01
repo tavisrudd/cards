@@ -66,7 +66,7 @@ class OutputTests(unittest.TestCase):
         (self.root/'notes/lane/sequence.org').write_text('* Sequence\n- [[id:metadata][C1]] — Task (after C9).\n')
         for command in ('status', 'list', 'next'):
             args = SimpleNamespace(command=command, json=False, print=False, pretty=True,
-                                   root=self.root, lane=None, state='next', limit=2000)
+                                   root=self.root, lane=None, state='all', limit=2000)
             output = io.StringIO()
             with patch.object(cards.sys, 'stdout', output), \
                  patch.dict(os.environ, {'C_ORG_PREVIEW_RUST': ''}), \
@@ -82,6 +82,8 @@ class OutputTests(unittest.TestCase):
                 self.assertNotIn('[[id:', rendered)
                 self.assertIn(f'[[file:{self.root}/notes/lane/sequence.org][sequence.org]]', rendered)
                 self.assertNotIn('file-rev:abc1234:notes/lane/sequence.org', rendered)
+                if command == 'status' or command == 'list' and args.state == 'all':
+                    self.assertLess(rendered.index('** active '), rendered.index('** Sequence'))
             args.pretty = False
             args.print = True
             output = io.StringIO()

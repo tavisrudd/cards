@@ -144,7 +144,7 @@ CLOCK: [2026-10-01 Thu 12:00]
             clock.now.return_value = self.now
             status = cards.status(self.root, data)
             self.assertIn('active:2 started:5 stale:3', status)
-            self.assertIn('** active 2\n- C3 Work\n- C4 Work\n** started 5', status)
+            self.assertIn('** active 2\n- C3 Work\n- C4 Work\n** Sequence', status)
             self.assertIn('** started 5\n- C1 Work\n- C2 Work', status)
             self.assertIn('** next 1\n- C7 Work', status)
 

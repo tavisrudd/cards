@@ -114,3 +114,6 @@ card. The dated =c stale= report retains the same stale membership rule.
 Sequence links emitted by =c next=, =c status= and =c list= use plain
 =file:= links to the live =sequence.org= file, never =file-rev:=. This is
 an explicit exception to revision-pinned links for other non-card files.
+
+In =c list= and =c status=, the active section and its cards precede the
+sequence section. Remaining lifecycle sections follow the sequence.

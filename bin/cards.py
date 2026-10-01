@@ -548,10 +548,11 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
                           if label != 'done' or not shortlist)
         rows = [f'* {name} :: {counts} sequenced:{sequenced}']
         if shortlist:
+            rows.extend(group_rows({'active': groups['active']}, all_cards, name, pretty, limit))
             path = lane / 'sequence.org'
             if path.is_file():
                 rows.append(f'** Sequence :: [[file:{path}][sequence.org]]')
-            rows.extend(group_rows({key: ids for key, ids in groups.items() if key != 'done'},
+            rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in ('active', 'done')},
                                    all_cards, name, pretty, limit))
         output.append('\n'.join(rows))
     return '\n\n'.join(output)
@@ -934,10 +935,15 @@ def dispatch(args: argparse.Namespace) -> None:
         groups = {args.state: groups[args.state]}
     selected = {cid for ids in groups.values() for cid in ids}
     print(f"* {lane_name} :: cards:{len(selected)}")
+    pretty = getattr(args, 'pretty_output', False)
+    if 'active' in groups:
+        print('\n'.join(group_rows({'active': groups['active']}, all_cards, lane_name, pretty, args.limit)))
     rendered_sequence = sequence_view(root, lane, all_cards, getattr(args, 'pretty_output', False))
     if rendered_sequence:
         print(rendered_sequence)
-    print('\n'.join(group_rows(groups, all_cards, lane_name, getattr(args, 'pretty_output', False), args.limit)))
+    remaining = {key: ids for key, ids in groups.items() if key != 'active'}
+    if remaining:
+        print('\n'.join(group_rows(remaining, all_cards, lane_name, pretty, args.limit)))
 
 
 

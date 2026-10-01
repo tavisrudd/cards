@@ -160,3 +160,6 @@ The file order still determines dispatch order; no behavior change.
 Sequence-link follow-up: next/status/list now link to the live lane
 =sequence.org= with plain =file:= links. Rich-output regression coverage
 checks all three commands and rejects the former revision-pinned form.
+
+Section-order follow-up: active cards now precede the sequence section
+in both list and status, followed by the remaining lifecycle views.
