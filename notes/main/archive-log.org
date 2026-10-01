@@ -8,6 +8,7 @@
 
 =c set C<ID> done --note ...= appends one short dated completion entry here.
 - [2026-10-01 Thu 13:09] [[file:../C125/index.org][C125]] — Initialized AGENTS.md, three context docs and main lane in 7498cf9; bootstrap 96a8a63; 74 tests and fresh-checkout checks pass
+- [2026-10-01 Thu 14:08] [[file:../C126/index.org][C126]] — d42965f implements activity/started separation and c stale; 85 tests and installed clock/query checks pass; deployed
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

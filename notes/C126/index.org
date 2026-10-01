@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C126
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: distinguish active (clocked in or worked on over the last day) from started tasks
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-01 Thu 14:00]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-01 Thu 14:08]
+  Note: d42965f implements activity/started separation and c stale; 85 tests and installed clock/query checks pass; deployed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
   Model: gpt-6.1-sol
@@ -105,3 +111,9 @@ expiry, old open clocks, clock endpoints, native events, report findings,
 literal examples, missing/malformed/future timestamps, stale membership,
 ages/order, limits, lane selection, empty output, read-only queries and
 started transitions. The allocation ledger and lane checks pass.
+
+Implementation committed as =d42965f= and deployed via =nix profile upgrade c=.
+Installed-command smoke checks in a temporary lane verified stale ages and
+unknown records, status counts, active filters, and clock-in/clock-out
+transitions: clocking into an old started task removed it from stale;
+clocking out kept it active through the recent-work window. Lane check passed.
