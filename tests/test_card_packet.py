@@ -198,6 +198,17 @@ Next task body.
         self.assertIn('Open tasks:',result)
         self.assertIn('** omitted\n- 2 completed tasks.',result)
 
+    def test_new_card_id_prefers_project_file_over_ignored_build_copy(self):
+        subprocess.run(['git', 'init', '-q'], cwd=self.root, check=True)
+        (self.root / '.gitignore').write_text('target/\n')
+        generated = self.root / 'target/copy.org'
+        generated.parent.mkdir()
+        generated.write_text(self.path.read_text())
+        packet = cp.Packet(self.root, 6000, False)
+        path, section = packet.resolve('id:current', self.path)
+        self.assertEqual(path, self.path)
+        self.assertEqual(section.org_id, 'current')
+
     def test_batch_deduplicates_target_and_bounds_total(self):
         other={**self.data,'id':'C2'}
         result=cp.work_packet(self.root,[self.data,other],4000)

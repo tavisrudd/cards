@@ -184,8 +184,9 @@ class Packet:
                         if getattr(section, field) == org_id:
                             matches.append((path, section))
             if len(matches) > 1 and not custom:
-                # Prefer the one tracked project copy over ignored agent worktrees.
-                tracked = subprocess.run(['git', 'ls-files', '-z'], cwd=self.root,
+                # Include new project files while excluding generated/ignored copies.
+                tracked = subprocess.run(['git', 'ls-files', '--cached', '--others',
+                                          '--exclude-standard', '-z'], cwd=self.root,
                                          capture_output=True, timeout=5)
                 if tracked.returncode == 0:
                     names = {self.root / os.fsdecode(name) for name in tracked.stdout.split(b'\0') if name}
