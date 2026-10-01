@@ -524,13 +524,23 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
                     for cid, data in all_cards.items())
         done = sum(data["lane"] == name and data["todo"] == "DONE" for data in all_cards.values())
         rows = [f"* {name} :: active:{active} started:{started} stale:{stale} next:{len(pending)} ranked:{len(ranked)} done:{done}"]
-        for task_id in (pending[:limit] if shortlist else []):
-            if task_id not in all_cards or all_cards[task_id]["lane"] != name:
-                raise ValueError(f"status link has no lane card: {task_id}")
-            data = all_cards[task_id]
-            rows.append(f"- {card_label(data, pretty)} {data['title']}")
-        if shortlist and len(pending) > limit:
-            rows.append("- ...")
+        if shortlist:
+            by_id = lambda cid: int(cid[1:])
+            groups = (
+                ('active', sorted((cid for cid, active in recent.items() if active), key=by_id)),
+                ('started', sorted((cid for cid, data in all_cards.items()
+                                    if data['lane'] == name and data['todo'] == 'STARTED'), key=by_id)),
+                ('next', pending),
+            )
+            for label, task_ids in groups:
+                rows.append(f'** {label} {len(task_ids)}')
+                for task_id in task_ids[:limit]:
+                    if task_id not in all_cards or all_cards[task_id]['lane'] != name:
+                        raise ValueError(f'status link has no lane card: {task_id}')
+                    data = all_cards[task_id]
+                    rows.append(f"- {card_label(data, pretty)} {data['title']}")
+                if len(task_ids) > limit:
+                    rows.append('- ...')
         output.append("\n".join(rows))
     return "\n\n".join(output)
 
@@ -662,7 +672,7 @@ def main() -> None:
     stale_cards = sub.add_parser("stale", help="aged started tasks without an open clock or work in the last 24 hours")
     for command_parser, plain_limit, description in (
         (listing, 20, "maximum cards"),
-        (summary, 5, "maximum next cards per lane"),
+        (summary, 5, "maximum cards per status section"),
         (next_cards, 20, "maximum unranked cards"),
         (stale_cards, 20, "maximum stale cards per lane"),
     ):

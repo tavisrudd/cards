@@ -96,3 +96,9 @@ Stale report entries follow the list shape =- C<ID> Title=. Indented Org
 definition-list items underneath show =Last work :: <timestamp>=,
 =Created :: <timestamp>= and =Inactive :: age=, without pipe separators.
 Dates include the weekday and preserve date-only creation records.
+
+=c status= preserves the lane summary and lists cards under =** active N=,
+=** started N= and =** next N= headings, including empty sections. Activity
+and lifecycle are independent: a recently active STARTED card appears in both
+active and started. Next retains ranked-first order. =--limit= applies to
+each section; counts show the full totals and truncated sections end in =...=.

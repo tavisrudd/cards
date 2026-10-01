@@ -142,7 +142,11 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertIn('2 cards; increase --limit', limited)
         with patch.object(cards, 'datetime') as clock:
             clock.now.return_value = self.now
-            self.assertIn('active:2 started:5 stale:3', cards.status(self.root, data))
+            status = cards.status(self.root, data)
+            self.assertIn('active:2 started:5 stale:3', status)
+            self.assertIn('** active 2\n- C3 Work\n- C4 Work\n** started 5', status)
+            self.assertIn('** started 5\n- C1 Work\n- C2 Work', status)
+            self.assertIn('** next 1\n- C7 Work', status)
 
     def test_empty_report_lane_selection_and_read_only_queries(self):
         self.make('C1', evidence=self.log(self.now))

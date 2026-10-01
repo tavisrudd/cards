@@ -48,14 +48,15 @@ explicitly. Generated views pass `--name` with names such as `*c list*` and
 `*c peek*`; full card views retain their filenames. `--plain` or `--print`
 emits Org text, including on a TTY. Listing
 limits default to 2000 for rich output. Plain output defaults to 20 cards for
-`list`, five next cards per lane for `status`, and 20 unranked cards for `next`;
+`list`, five cards per section for `status`, and 20 unranked cards for `next`;
 `--limit` overrides these limits. Ranked cards in `next` are always included.
 `list` and `next` include the ranked list from `sequence.org`, preserving its
 authored titles and dependency notes. This sequence section is outside the
 card limit and state filter; its rich heading links to the sequence document.
 Plain listings use bare CIDs; rich listings link them to the card
 files, so opening a card keeps its metadata and drawers hidden.
-`c check` validates the lane; `c status` reports counts and a shortlist.
+`c check` validates the lane; `c status` reports lane counts and active, started and next sections,
+with card lists under each heading. `--limit` bounds each section.
 Started is a durable lifecycle state (`c set C123 started`; `active` remains
 an alias). Activity is derived separately from an open clock or recorded
 clock/state work within the last 24 hours in the card or its Org reports.

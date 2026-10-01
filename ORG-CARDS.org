@@ -155,7 +155,7 @@ with =file-rev:=; card entries use =file:= links. An empty sequence is omitted.
 =list= groups cards beneath state headings (=** next=), with rows containing
 only CID and title; =--limit= caps the total across all state groups. Its
 default is 2000 for rich output and 20 for plain/non-TTY output.
-=status= and =next= also accept =--limit=: =status= caps next cards per lane,
+=status= and =next= also accept =--limit=: =status= caps cards per section in each lane,
 and =next= caps its unranked cards while always including ranked cards.
 Their rich defaults are 2000; their plain defaults are five and 20 respectively.
 Mutation receipts are one Org list item. =path= and =agent= remain plain values, and explicit =--json=
@@ -321,3 +321,9 @@ viewer rules. None of these queries mutates lifecycle or activity records.
 Stale entries use =- C<ID> Title= followed by indented definition-list items
 for Last work, Created and Inactive (=term :: value=). Dates use Org active
 =<YYYY-MM-DD Day HH:MM>= timestamps; date-only creation records omit time.
+
+=c status= preserves the lane summary and lists cards under =** active N=,
+=** started N= and =** next N= headings, including empty sections. Activity
+and lifecycle are independent: a recently active STARTED card appears in both
+active and started. Next retains ranked-first order. =--limit= applies to
+each section; counts show the full totals and truncated sections end in =...=.
