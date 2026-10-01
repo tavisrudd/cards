@@ -164,7 +164,7 @@ def lane_lock(lane: Path):
         os.close(descriptor)
 
 
-def sequence(lane: Path) -> list[str]:
+def sequence_entries(lane: Path) -> list[tuple[str, str]]:
     path = lane / "sequence.org"
     if not path.is_file():
         return []
@@ -180,10 +180,14 @@ def sequence(lane: Path) -> list[str]:
             continue
         match = ID_RE.search(line)
         if match:
-            ordered.append(match.group())
-    if len(ordered) != len(set(ordered)):
+            ordered.append((match.group(), line[2:]))
+    if len(ordered) != len({task_id for task_id, _ in ordered}):
         raise ValueError("duplicate C ID in sequence")
     return ordered
+
+
+def sequence(lane: Path) -> list[str]:
+    return [task_id for task_id, _ in sequence_entries(lane)]
 
 
 def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str, str]], states: dict[str, str]) -> str:
@@ -463,6 +467,33 @@ def clock_many(root: Path, all_cards: dict, args: argparse.Namespace, context) -
 
 def card_label(data: dict, pretty: bool = False) -> str:
     return f"[[file:{data['path']}][{data['id']}]]" if pretty else data["id"]
+
+
+def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False) -> str:
+    """Render the ranked list with its authored notes, outside card limits."""
+    from card_packet import LINK, file_target
+    entries = sequence_entries(lane)
+    if not entries:
+        return ''
+    path = lane / 'sequence.org'
+    target = file_target(path, root) if pretty else None
+    label = f'[[{target}][sequence.org]]' if target else 'sequence.org'
+    rows = [f'** Sequence :: {label}']
+    for rank, (task_id, body) in enumerate(entries, 1):
+        data = all_cards[task_id]
+        def link(match):
+            destination, title = match.groups()
+            title = title or destination
+            if title == task_id or (ID_RE.search(destination)
+                                    and ID_RE.search(destination).group() == task_id):
+                return f"[[file:{data['path']}][{title}]]" if pretty else title
+            return match.group() if pretty else title
+        body = LINK.sub(link, body)
+        # Bare C IDs in the authored list should also be actionable in rich views.
+        if pretty:
+            body = re.sub(r'^' + re.escape(task_id) + r'\b', card_label(data, True), body, count=1)
+        rows.append(f'{rank}. {body}')
+    return '\n'.join(rows)
 
 
 def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortlist: bool = True, pretty: bool = False, limit: int | None = None) -> str:
@@ -796,9 +827,9 @@ def dispatch(args: argparse.Namespace) -> None:
     if args.command == "next":
         ranked = sequence(lane)
         print(f"* {lane_name} :: ranked:{len(ranked)}")
-        for rank, task_id in enumerate(ranked, 1):
-            data = all_cards[task_id]
-            print(f"{rank}. {card_label(data, getattr(args, 'pretty_output', False))} {data['title']}")
+        rendered_sequence = sequence_view(root, lane, all_cards, getattr(args, 'pretty_output', False))
+        if rendered_sequence:
+            print(rendered_sequence)
         unranked = sorted((task_id for task_id, state in states.items() if state == "next" and task_id not in ranked), key=lambda x: int(x[1:]))
         print(f"** Unranked :: next:{len(unranked)}")
         limit = args.limit
@@ -817,6 +848,9 @@ def dispatch(args: argparse.Namespace) -> None:
             selected.append((state, int(task_id[1:]), task_id, data["title"]))
     order = {"active": 0, "next": 1, "done": 2, "unlinked": 3}
     print(f"* {lane_name} :: cards:{len(selected)}")
+    rendered_sequence = sequence_view(root, lane, all_cards, getattr(args, 'pretty_output', False))
+    if rendered_sequence:
+        print(rendered_sequence)
     shown_state = None
     for state, _, task_id, title in sorted(selected, key=lambda x: (order[x[0]], x[1]))[: args.limit]:
         if state != shown_state:

@@ -47,6 +47,9 @@ emits Org text, including on a TTY. Listing
 limits default to 2000 for rich output. Plain output defaults to 20 cards for
 `list`, five next cards per lane for `status`, and 20 unranked cards for `next`;
 `--limit` overrides these limits. Ranked cards in `next` are always included.
+`list` and `next` include the ranked list from `sequence.org`, preserving its
+authored titles and dependency notes. This sequence section is outside the
+card limit and state filter; its rich heading links to the sequence document.
 Plain listings use bare CIDs; rich listings link them to the card
 files, so opening a card keeps its metadata and drawers hidden.
 `c check` validates the lane; `c status` reports counts and a shortlist.

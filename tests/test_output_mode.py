@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'bin'))
 import cards
+import card_packet
 
 class OutputTests(unittest.TestCase):
     def setUp(self):
@@ -62,6 +63,7 @@ class OutputTests(unittest.TestCase):
 
     def test_pretty_listings_link_card_files_and_plain_listings_do_not(self):
         cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
+        (self.root/'notes/lane/sequence.org').write_text('* Sequence\n- [[id:metadata][C1]] — Task (after C9).\n')
         for command in ('status', 'list', 'next'):
             args = SimpleNamespace(command=command, json=False, print=False, pretty=True,
                                    root=self.root, lane=None, state='next', limit=2000)
@@ -69,6 +71,7 @@ class OutputTests(unittest.TestCase):
             with patch.object(cards.sys, 'stdout', output), \
                  patch.dict(os.environ, {'C_ORG_PREVIEW_RUST': ''}), \
                  patch.object(cards.shutil, 'which', return_value='/bin/ov'), \
+                 patch.object(card_packet, 'file_revision', return_value='abc1234'), \
                  patch.object(cards.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as run:
                 cards.output_for(args, lambda: cards.dispatch(args))
                 self.assertIn('--pretty', run.call_args.args[0])
@@ -77,14 +80,37 @@ class OutputTests(unittest.TestCase):
                 rendered = run.call_args.kwargs['input']
                 self.assertIn(f'[[file:{self.root}/notes/C1/index.org][C1]]', rendered)
                 self.assertNotIn('[[id:', rendered)
+                if command in ('list', 'next'):
+                    self.assertIn('[[file-rev:abc1234:notes/lane/sequence.org][sequence.org]]', rendered)
             args.pretty = False
             args.print = True
             output = io.StringIO()
             with patch.object(cards.sys, 'stdout', output):
                 cards.output_for(args, lambda: cards.dispatch(args))
-            self.assertIn('C1 Task', output.getvalue())
+            self.assertIn('C1', output.getvalue())
             self.assertNotIn('[[id:', output.getvalue())
             self.assertNotIn('[[file:', output.getvalue())
+            if command in ('list', 'next'):
+                self.assertIn('1. C1 — Task (after C9).', output.getvalue())
+
+    def test_sequence_list_preserves_notes_outside_card_limits_and_state_filter(self):
+        cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
+        cards.create_card(self.root, 'lane', 'C2', 'Second', 'origin', 'test', 'session')
+        path = self.root / 'notes/lane/sequence.org'
+        path.write_text('* Sequence\n- C2 — First ranked.\n- C1 — Authored title (after C9).\n')
+        for command in ('list', 'next'):
+            args = SimpleNamespace(command=command, root=self.root, lane=None,
+                                   state='done', limit=0, pretty_output=False)
+            output = io.StringIO()
+            with patch.object(cards.sys, 'stdout', output):
+                cards.dispatch(args)
+            self.assertIn('** Sequence :: sequence.org\n1. C2 — First ranked.\n2. C1 — Authored title (after C9).', output.getvalue())
+        with patch.object(card_packet, 'file_revision', return_value=None):
+            view = cards.sequence_view(self.root, path.parent, cards.cards(self.root), True)
+            self.assertIn('** Sequence :: sequence.org', view)
+            self.assertIn(f'[[file:{self.root}/notes/C1/index.org][C1]]', view)
+        path.unlink()
+        self.assertEqual(cards.sequence_view(self.root, path.parent, {}, True), '')
 
     def test_non_tty_bypasses_viewer(self):
         output=io.StringIO()
