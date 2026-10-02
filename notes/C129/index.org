@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C129
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: route active/started branch work and restrict worktree writes to its assigned card
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-02 Fri 09:47]
+  Agent: gpt-6.1-sol-low
+  Session-ID: 01a0f988-706f-7c21-967e-756c4ee463f8
+  Model: gpt-6.1-sol
+  Effort: low
+- Card state STARTED → DONE [2026-10-02 Fri 10:03]
+  Note: 3038ace implements ownership guards and _meta_c_state; 114 tests and allocator self-test pass; installed tool and explicit primary-only migration verified
   Agent: gpt-6.1-sol-low
   Session-ID: 01a0f988-706f-7c21-967e-756c4ee463f8
   Model: gpt-6.1-sol
@@ -133,3 +139,9 @@ Real Git fixtures cover index/HEAD preservation, concurrent reservations and
 stale ledger reads, unassigned/assigned boundaries, multi-target and symlink
 escapes, local closeout, primary receipts and dispatch through integration.
 The allocation self-test passed; final suite, install and live migration follow.
+
+Final evidence: 114 Python tests passed, allocation self-test passed, and
+source/installed c check passed. Commit 3038ace was installed. With only the
+primary checkout present, the upgraded installed command explicitly imported
+the committed ledger onto _meta_c_state; allocator check reads that shared
+snapshot. Installed go, worktree list and check were smoke-tested.
