@@ -19,8 +19,8 @@ that adopt it.
 ### C cards
 
 Bare `c` runs `c list`. `c show-brief 123` (also `c 123`) loads a bounded Org work packet: scope, current task, notes, and one
-level of linked context. `c 123 124` batches cards; `--chars` controls the
-shared budget. Cards whose `index.org` has fewer than 50 lines show all their
+level of linked context. `c 123 124` batches cards; `--tokens` sets an estimated tokens cap across the
+batch; `--chars` remains available. Cards whose `index.org` has fewer than 50 lines show all their
 content directly, including completed tasks, without expanding linked context.
 Longer cards hide completed task bodies. Bookkeeping is always hidden. Pretty packet headings link
 to their original Org IDs; plain packets omit heading locators, and linked files have foldable headings. `c peek`
@@ -37,7 +37,7 @@ c list --state started           # durable started tasks
 c list --state active            # open clock or recorded work in the last 24 hours
 c list --state stale             # started tasks without recent activity
 c list --state next              # cards grouped by state
-c 123 124 --plain --chars 6000  # lean Org for agents or a saved file
+c 123 124 --plain --tokens 1500  # lean Org for agents or a saved file
 c peek id:org:example             # destination context from the project
 c show-brief 123 --json         # metadata
 c show-full 123                 # complete card through ov

@@ -115,7 +115,10 @@ context. Bookkeeping stays hidden. Metadata headings are also excluded from peek
 Plain agent packets and linked excerpts omit file settings such as =#+TODO:=,
 =#+DATE:= and =#+OPTIONS:=. Literal blocks keep their text, including keyword
 examples; content directives such as =#+NAME:= and =#+CAPTION:= remain.
-=c 123 124= batches cards under one shared =--chars= budget (default 12000).
+=c 123 124 --tokens 3000= batches cards under one estimated tokens cap.
+=peek= also accepts =--tokens=. Counting uses bundled local cl100k_base data
+with no network access; other model tokenizers may differ. =--chars= remains
+available (default 12000 for packets, 6000 for peek) and conflicts with =--tokens=.
 =--json= retains the metadata output and
 =--no-links= disables automatic one-level local Org reference expansion.
 Generated stdin views pass =--name= to =ov=, so buffers are named for the

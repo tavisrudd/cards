@@ -802,7 +802,7 @@ def dispatch(args: SimpleNamespace) -> None:
     if args.command == "peek":
         from card_packet import peek
         source = args.source.resolve() if args.source else Path.cwd() / ".c-peek"
-        print(peek(root, args.targets, source, args.chars, pretty=getattr(args, "pretty_output", False)))
+        print(peek(root, args.targets, source, args.chars, pretty=getattr(args, "pretty_output", False), tokens=getattr(args, "tokens", None)))
         return
     if args.command == "lanes":
         print(status(root, cards(root), shortlist=False))
@@ -842,7 +842,7 @@ def dispatch(args: SimpleNamespace) -> None:
         if args.json:
             print(json.dumps(selected[0] if len(selected) == 1 else selected, ensure_ascii=False, indent=2))
         else:
-            print(work_packet(root, selected, args.chars, not args.no_links, pretty=getattr(args, "pretty_output", False)))
+            print(work_packet(root, selected, args.chars, not args.no_links, pretty=getattr(args, "pretty_output", False), tokens=getattr(args, "tokens", None)))
         return
     all_cards = cards(root)
     if args.command == 'stale':

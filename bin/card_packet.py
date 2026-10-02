@@ -143,6 +143,25 @@ def bounded(text: str, limit: int, hint: str) -> str:
         available = max(0, available - (len(result) - limit))
 
 
+def token_bounded(text: str, limit: int, hint: str) -> str:
+    from card_tokens import count
+    if count(text) <= limit:
+        return text
+    # Reuse Org-aware character truncation; search for a fitting complete render,
+    # counting its closure and omission note as part of the token budget.
+    low, high = 0, len(text) - 1
+    best = ''
+    while low <= high:
+        middle = (low + high) // 2
+        candidate = bounded(text, middle, hint)
+        if count(candidate) <= limit:
+            best = candidate
+            low = middle + 1
+        else:
+            high = middle - 1
+    return best
+
+
 
 class Packet:
     def __init__(self, root: Path, budget: int, expand: bool, include_lane: bool = False, pretty: bool = False):
@@ -152,8 +171,15 @@ class Packet:
         self.include_lane = include_lane
         self.pretty = pretty
         self.heading_locators = True
+        self.token_budget = False
         self.seen = set()
         self.cache = {}
+
+    def bounded(self, text, limit, hint):
+        if self.token_budget:
+            hint = hint.replace('--chars', '--tokens')
+            return token_bounded(text, limit, hint)
+        return bounded(text, limit, hint)
 
     def read(self, path):
         path = path.resolve()
@@ -302,7 +328,7 @@ class Packet:
                                       + ('\n\n' + render(body) if body.strip() else ''))
                     elif body.strip():
                         chunks.append(render(body))
-            return bounded('\n\n'.join(chunks), limit, f'c {data["id"]} --chars {limit * 2}')
+            return self.bounded('\n\n'.join(chunks), limit, f'c {data["id"][1:]} --chars {limit * 2}')
         tasks = []
         hidden_level = None
         for section in rows:
@@ -363,8 +389,8 @@ class Packet:
                         linked_target += sep + jump if sep else ''
                 rows.append(f'- [[{linked_target}][{label}]]' if self.pretty and linked_target else f'- {label}: {target}')
             chunks.append('** References:\n' + '\n'.join(rows))
-        main = bounded('\n\n'.join(chunks), limit if not self.expand or not references else limit * 2 // 3,
-                       f'c {data["id"]} --chars {limit * 2}')
+        main = self.bounded('\n\n'.join(chunks), limit if not self.expand or not references else limit * 2 // 3,
+                       f'c {data["id"][1:]} --chars {limit * 2}')
         expansions = []
         omitted_links = []
         expanded = []
@@ -384,42 +410,55 @@ class Packet:
                               if next_file != shown_file else '')
                     shown_file = next_file
                     expansions.append(header +
-                                      bounded(self.excerpt(linked_path, section, 3), 2000, f'c peek {target!r} --chars 4000'))
+                                      self.bounded(self.excerpt(linked_path, section, 3), 2000, f'c peek {target!r} --chars 4000'))
                     expanded.append((key, expansions[-1]))
                 except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
                     omitted_links.append(f'- {label}: {exc}')
             if len(references) > 8:
                 omitted_links.append(f'- {len(references)-8} links; limit 8.')
-        output = bounded(main + ('\n\n' + '\n\n'.join(expansions) if expansions else '')
+        output = self.bounded(main + ('\n\n' + '\n\n'.join(expansions) if expansions else '')
                          + ('\n\n** omitted\n' + '\n'.join(omitted_links) if omitted_links else ''),
-                         limit, f'c {data["id"]} --chars {limit * 2}')
+                         limit, f'c {data["id"][1:]} --chars {limit * 2}')
         for key, text in expanded:
             if text in output:
                 self.seen.add(key)
         return output
 
 
-def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool = True, pretty: bool = False) -> str:
-    if budget < 1000 or budget > 1000000:
+def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool = True, pretty: bool = False, tokens: int | None = None) -> str:
+    if tokens is not None:
+        if not 250 <= tokens <= 250000:
+            raise ValueError("--tokens must be between 250 and 250000")
+        budget = tokens
+    if tokens is None and (budget < 1000 or budget > 1000000):
         raise ValueError('--chars must be between 1000 and 1000000')
     from cards import lane_names
     packet = Packet(root, budget, expand, include_lane=len(lane_names(root)) > 1, pretty=pretty)
     packet.heading_locators = pretty
+    packet.token_budget = tokens is not None
     separator = '\n\n'
-    per_card = (budget - len(separator) * (len(data) - 1)) // len(data)
-    if per_card < 500:
-        raise ValueError('too many cards for --chars budget; increase it')
-    return separator.join(packet.card(card, per_card) for card in data)
+    from card_tokens import count
+    size = count if tokens is not None else len
+    per_card = (budget - size(separator) * (len(data) - 1)) // len(data)
+    if per_card < (125 if tokens is not None else 500):
+        raise ValueError("too many cards for budget; increase --tokens or --chars")
+    output = separator.join(packet.card(card, per_card) for card in data)
+    return token_bounded(output + "\n", budget, f"c {data[0]['id'][1:]} --tokens {budget * 2}").rstrip("\n") if tokens is not None else output
 
 
-def peek(root: Path, targets: list[str], source: Path, budget: int = 6000, pretty: bool = False) -> str:
-    if not 1000 <= budget <= 1000000:
+def peek(root: Path, targets: list[str], source: Path, budget: int = 6000, pretty: bool = False, tokens: int | None = None) -> str:
+    if tokens is not None:
+        if not 250 <= tokens <= 250000:
+            raise ValueError("--tokens must be between 250 and 250000")
+        budget = tokens
+    if tokens is None and not 1000 <= budget <= 1000000:
         raise ValueError('--chars must be between 1000 and 1000000')
     packet = Packet(root, budget, False, pretty=pretty)
+    packet.token_budget = tokens is not None
     chunks = []
     per_target = (budget - 7 * (len(targets) - 1)) // len(targets)
-    if per_target < 500:
-        raise ValueError('too many links for --chars budget; increase it')
+    if per_target < (125 if tokens is not None else 500):
+        raise ValueError("too many links for budget; increase --tokens or --chars")
     shown_file = None
     for raw in targets:
         match = LINK.fullmatch(raw)
@@ -434,6 +473,7 @@ def peek(root: Path, targets: list[str], source: Path, budget: int = 6000, prett
         shown_file = next_file
         ancestry = ''.join(heading(path, parent, root, parent.level + 1) + '\n'
                            for parent in packet.parents(path, section))
-        chunks.append(bounded(header + ancestry + packet.excerpt(path, section, max(2, section.level + 1)),
+        chunks.append(packet.bounded(header + ancestry + packet.excerpt(path, section, max(2, section.level + 1)),
                               per_target, f'c peek {target!r} --chars {budget * 2}'))
-    return '\n\n'.join(chunks)
+    output = '\n\n'.join(chunks)
+    return token_bounded(output + '\n', budget, f'c peek {targets[0]!r} --tokens {budget * 2}').rstrip('\n') if tokens is not None else output

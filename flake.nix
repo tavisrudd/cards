@@ -10,7 +10,7 @@
     in {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          packages = [ (pkgs.python3.withPackages (ps: [ ps.click ])) pkgs.util-linux ];
+          packages = [ (pkgs.python3.withPackages (ps: [ ps.click ps.tiktoken ])) pkgs.util-linux ];
         };
       });
       packages = forAllSystems (pkgs:
@@ -20,7 +20,7 @@
             paths = [
               (pkgs.writeShellScriptBin "c" ''
                 export PATH="${pkgs.lib.getBin pkgs.util-linux}/bin:$PATH"
-                exec "${pkgs.python3.withPackages (ps: [ ps.click ])}/bin/python3" "${./bin}/cards.py" "$@"
+                exec "${pkgs.python3.withPackages (ps: [ ps.click ps.tiktoken ])}/bin/python3" "${./bin}/cards.py" "$@"
               '')
             ];
           };

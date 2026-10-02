@@ -133,6 +133,40 @@ Next task body.
         self.assertIn('*** TODO Finding [[id:finding][L:2]]', result)
         self.assertNotIn('** [[file:notes/C1/index.org][C1]]', result)
 
+    def test_local_tokenizer_works_without_network_or_download_helpers(self):
+        import hashlib
+        import card_tokens
+        from unittest.mock import patch
+        vocabulary = Path(card_tokens.__file__).parent / 'data/cl100k_base.tiktoken'
+        self.assertEqual(hashlib.sha256(vocabulary.read_bytes()).hexdigest(),
+                         '223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7')
+        card_tokens.encoder.cache_clear()
+        with patch('socket.socket', side_effect=AssertionError('network forbidden')), \
+             patch('tiktoken.get_encoding', side_effect=AssertionError('downloads forbidden')):
+            self.assertEqual(card_tokens.count('hello world'), 2)
+            self.assertGreater(card_tokens.count('你好 🐈 <|endoftext|>'), 2)
+
+    def test_token_cap_covers_batch_unicode_links_and_block_closures(self):
+        from card_tokens import count
+        self.path.write_text('* Context\n' + ('Token estimates for 漢字, paths/like/this and UUIDs 01a0ee4a.\n' * 40)
+                             + '* Scope and gate\nMust preserve source blocks.\n* TODO Work\n#+begin_src python\n'
+                             + ('print("你好 🐈")\n' * 100) + '#+end_src\n')
+        for pretty in (False, True):
+            with self.subTest(pretty=pretty):
+                result = cp.work_packet(self.root, [self.data, {**self.data, 'id': 'C2'}],
+                                        tokens=500, pretty=pretty)
+                self.assertLessEqual(count(result + '\n'), 500)
+                self.assertIn('* C1', result)
+                self.assertIn('* C2', result)
+                self.assertIn('--tokens', result)
+                self.assertNotIn('--chars', result)
+        block = '* Task\n#+begin_src python\n' + 'print("你好")\n' * 200 + '#+end_src\n'
+        result = cp.token_bounded(block, 250, 'c 1 --tokens 500')
+        self.assertLessEqual(count(result), 250)
+        self.assertIn('#+end_src', result)
+        result = cp.peek(self.root, ['id:finding'], self.path, tokens=250)
+        self.assertLessEqual(count(result + '\n'), 250)
+
     def test_plain_packets_omit_generated_heading_locators(self):
         for short in (False, True):
             with self.subTest(short=short):
