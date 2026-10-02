@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C133
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request after C128: mirror Org TODO state in c UI; retain next/ storage and c next command
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-02 Fri 14:37]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-02 Fri 14:41]
+  Note: 94c9995 exposes todo UI with TODO metadata and next storage; 128 tests and source/installed smoke fixtures pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -45,10 +51,17 @@ remains TODO, with case-insensitive state input.
 Keep c next as status alias and next/ as storage. Pass Python suite,
 allocator/card checks; commit, install and smoke-test fixture mutations.
 
-* TODO Expose the Org TODO state while preserving storage
+* DONE Expose the Org TODO state while preserving storage
 :PROPERTIES:
 :ID: org:01a0fe8d-03a7-72ab-9c16-15a275f126da
 :ADDED: [2026-10-02 Fri 14:37]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-02 Fri 14:41] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 C128 reserves actual NEXT for future selection. Rename today's backlog
@@ -59,3 +72,8 @@ passes with next=C134. The new CLI fixture verifies todo/TODO mutations,
 TODO metadata, next/ symlinks, list filters, status/next equivalence,
 route/packet/JSON state, separate check counts and rejection of next as a
 lifecycle argument. Existing Org heading keywords remain unchanged.
+
+Implementation committed as 94c9995. Source CLI smoke fixture passes;
+nix profile upgrade c installed the change and the same fixture passes
+against installed c. Installed check, status, list --state todo and route
+also show the expected lowercase labels and pass.
