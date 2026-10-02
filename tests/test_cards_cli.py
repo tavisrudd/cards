@@ -71,7 +71,7 @@ class CommandSurfaceTests(unittest.TestCase):
             self.assertIn(':LOGBOOK:', text)
 
     def test_shortcuts_alias_and_global_output_options(self):
-        for argv, command in (([], 'list'), (['--state', 'next'], 'list'),
+        for argv, command in (([], 'list'), (['--state', 'todo'], 'list'),
                               (['--root', '/tmp', '125', '--plain'], 'show-brief'),
                               (['--plain', 'next'], 'status')):
             with self.subTest(argv=argv), patch.object(sys, 'argv', ['c', *argv]), \

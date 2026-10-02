@@ -1,0 +1,61 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C133
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request after C128: mirror Org TODO state in c UI; retain next/ storage and c next command
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a0fe8d-03a9-7eec-8485-ad60e7d9b1a9
+:ADDED: [2026-10-02 Fri 14:37]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-02 Fri 14:37]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C133 — Expose TODO instead of next as the backlog state
+#+date: 2026-10-02
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0fe8d-03a9-762e-b64f-1a7c31b18d93
+:ADDED: [2026-10-02 Fri 14:37]
+:END:
+
+Expose TODO instead of next as the backlog state
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0fe8d-03a8-713b-a7d9-44e080334301
+:ADDED: [2026-10-02 Fri 14:37]
+:END:
+
+Allowed paths: bin/cards.py, bin/cards_cli.py, tests/, README.md,
+ORG-CARDS.org, docs/context/cli.org, docs/context/cards.org, this card
+and its lifecycle records in notes/main/.
+Gate: replace the current next lifecycle UI with TODO in sections/counts,
+packets/routes, set/list state arguments and help; accept lowercase todo.
+Display labels use lowercase todo as explicitly requested; Org metadata
+remains TODO, with case-insensitive state input.
+Keep c next as status alias and next/ as storage. Pass Python suite,
+allocator/card checks; commit, install and smoke-test fixture mutations.
+
+* TODO Expose the Org TODO state while preserving storage
+:PROPERTIES:
+:ID: org:01a0fe8d-03a7-72ab-9c16-15a275f126da
+:ADDED: [2026-10-02 Fri 14:37]
+:END:
+
+C128 reserves actual NEXT for future selection. Rename today's backlog
+state UI to TODO without implementing the separate C130 scheduling contract.
+
+Evidence: all 128 Python tests pass via nix develop path:.; allocator check
+passes with next=C134. The new CLI fixture verifies todo/TODO mutations,
+TODO metadata, next/ symlinks, list filters, status/next equivalence,
+route/packet/JSON state, separate check counts and rejection of next as a
+lifecycle argument. Existing Org heading keywords remain unchanged.

@@ -247,7 +247,9 @@ def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str,
         if states.get(task_id) != "next":
             raise ValueError(f"sequenced card is not in next/: {task_id}; remove its entry from {lane / 'sequence.org'} or restore its next/ link if the card is TODO/WAITING")
     count = sum(data["lane"] == lane_name for data in all_cards.values())
-    return f"PASS {lane_name}: {count} cards, {sum(s == 'active' for s in states.values())} started, {sum(s == 'next' for s in states.values())} next, {len(sequenced)} sequenced"
+    todo_count = sum(data['lane'] == lane_name and data['todo'] == 'TODO' for data in all_cards.values())
+    waiting_count = sum(data['lane'] == lane_name and data['todo'] == 'WAITING' for data in all_cards.values())
+    return f"PASS {lane_name}: {count} cards, {sum(s == 'active' for s in states.values())} started, {todo_count} todo, {waiting_count} waiting, {len(sequenced)} sequenced"
 
 
 def edit_card(data: dict[str, str], action: str, args: SimpleNamespace, todo: str = "") -> None:
@@ -532,7 +534,7 @@ def card_groups(all_cards: dict, name: str, lane: Path, now: datetime) -> dict:
         'started': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED'), key=by_id),
         'stale': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED' and not recent[cid]), key=by_id),
         'waiting': sorted((cid for cid in data if data[cid]['todo'] == 'WAITING'), key=by_id),
-        'next': pending,
+        'todo': pending,
         'done': sorted((cid for cid in data if data[cid]['todo'] == 'DONE'), key=by_id),
     }
 
@@ -593,8 +595,10 @@ def lifecycle(data: dict, states: dict) -> str:
     from card_coordination import repository
     repo = repository(Path(data['path']).parent)
     if repo and repo[0] != repo[1]:
-        return {'STARTED': 'started', 'DONE': 'done', 'WAITING': 'waiting', 'TODO': 'next'}[data['todo']]
+        return {'STARTED': 'started', 'DONE': 'done', 'WAITING': 'waiting', 'TODO': 'todo'}[data['todo']]
     state = states.get(data['id'], 'done' if data['todo'] == 'DONE' else 'unlinked')
+    if state == 'next':
+        return 'waiting' if data['todo'] == 'WAITING' else 'todo'
     return 'started' if state == 'active' else state
 
 
@@ -967,12 +971,12 @@ def dispatch(args: SimpleNamespace) -> None:
                         raise SystemExit("closing a card requires --note with its result or report")
                     if args.state == "done" and re.search(r"^CLOCK: \[[^\n]+\]$", Path(data["path"]).read_text(), re.M):
                         raise SystemExit("close the open clock before completing the card")
-                    todo = {"started": "STARTED", "active": "STARTED", "next": "TODO", "waiting": "WAITING", "done": "DONE"}[args.state]
+                    todo = {"started": "STARTED", "active": "STARTED", "todo": "TODO", "waiting": "WAITING", "done": "DONE"}[args.state]
                     edit_card(data, "set", args, todo)
                     if getattr(args, 'worktree_owner', None):
                         print(f'- {task_id} → {args.state}; card-only edit; commit branch work and return to primary for completion/integration receipt')
                         return
-                    storage_state = {'started': 'active', 'waiting': 'next'}.get(args.state, args.state)
+                    storage_state = {'started': 'active', 'todo': 'next', 'waiting': 'next'}.get(args.state, args.state)
                     update_links(lane, task_id, storage_state)
                     if args.state in ("started", "active", "done"):
                         remove_from_sequence(lane, task_id)

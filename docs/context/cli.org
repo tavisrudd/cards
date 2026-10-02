@@ -109,6 +109,13 @@ boundary conditions. Status captures one time for consistent lane counts.
 =active/= remains legacy STARTED storage; query labels use =started= and
 mutation =set started= is preferred (=set active= remains compatible).
 
+The backlog lifecycle UI uses =TODO= rather than the legacy storage name:
+=c set CID TODO= and =c list --state TODO= also accept lowercase =todo=.
+Status/list headings, counts and route/packet states use lowercase =todo=.
+=next/= remains the storage directory for TODO/WAITING; =c next= remains
+the status alias. The state argument =next= is no longer accepted, reserving
+actual NEXT for the separate scheduling implementation.
+
 Stale rows include both last-work and creation dates. Creation uses the
 card metadata ADDED timestamp; legacy cards use the card heading's ADDED.
 Date-only records stay date-only, and missing/invalid values show unknown.
@@ -120,13 +127,13 @@ definition-list items underneath show =Last work :: <timestamp>=,
 Dates include the weekday and preserve date-only creation records.
 
 =c status= and =c list= share activity/lifecycle sections: active, started,
-stale, waiting and next, with counts and CID/title list entries. =c list= additionally
+stale, waiting and todo, with counts and CID/title list entries. =c list= additionally
 includes done; =c status= omits done entirely and links to =sequence.org=
-whenever that file exists, including an empty sequence. Next cards retain
+whenever that file exists, including an empty sequence. Todo cards retain
 sequenced-first order. Activity and lifecycle views overlap: active STARTED
 cards also appear in started, and inactive STARTED cards also appear in stale.
 WAITING cards appear only in waiting among these groups, even with recent work
-or an open clock; next excludes WAITING despite its next/ storage link.
+or an open clock; todo excludes WAITING despite its next/ storage link.
 =list --state waiting= selects the waiting group. Authored sequence entries
 remain visible independently of these groups.
 

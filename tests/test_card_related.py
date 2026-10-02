@@ -266,12 +266,12 @@ class RelatedTests(unittest.TestCase):
         data = cards.cards(self.root)
         result = cards.status(self.root, data)
         rows = result.splitlines()
-        self.assertEqual(rows[0], "* lane :: active:0 started:0 stale:0 waiting:0 next:7 sequenced:2")
+        self.assertEqual(rows[0], "* lane :: active:0 started:0 stale:0 waiting:0 todo:7 sequenced:2")
         self.assertEqual(len(rows), 15)
         self.assertEqual(rows[1], "** active 0")
         self.assertEqual(rows[2], "** sequenced 2 :: sequence.org")
         self.assertEqual(rows[3:5], ["1. C19", "2. C17"])
-        self.assertEqual(rows[5:9], ["** started 0", "** stale 0", "** waiting 0", "** next 7"])
+        self.assertEqual(rows[5:9], ["** started 0", "** stale 0", "** waiting 0", "** todo 7"])
         self.assertEqual(rows[9], "- C19 Task 19")
         self.assertEqual(rows[10], "- C17 Task 17")
         self.assertEqual(rows[11], "- C13 Task 13")
@@ -287,13 +287,13 @@ class RelatedTests(unittest.TestCase):
         self.assertNotIn('][C17]]', limited)
         data["C20"] = {"lane": "lane", "todo": "DONE"}
         summary = cards.status(self.root, data, shortlist=False)
-        self.assertEqual(summary, "* lane :: active:0 started:0 stale:0 waiting:0 next:7 done:1 sequenced:2")
+        self.assertEqual(summary, "* lane :: active:0 started:0 stale:0 waiting:0 todo:7 done:1 sequenced:2")
         second = self.root / "notes/other"
         (second / "active").mkdir(parents=True)
         (second / "next").mkdir()
         (second / "index.org").write_text("* Other\n")
         (second / "sequence.org").write_text("* Sequence\n")
-        self.assertIn("* other :: active:0 started:0 stale:0 waiting:0 next:0 sequenced:0", cards.status(self.root, data))
+        self.assertIn("* other :: active:0 started:0 stale:0 waiting:0 todo:0 sequenced:0", cards.status(self.root, data))
         self.assertNotIn("* other", cards.status(self.root, data, "lane"))
 
     def test_status_sequence_shortlist_preserves_order_notes_and_ellipsis(self):

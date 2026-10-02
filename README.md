@@ -31,13 +31,13 @@ and selected node; a level-3 node becomes level 4 under the file heading.
 ```sh
 c go                             # resolve dispatch with worktree ownership
 c worktree list                  # shared branch/worktree allocation receipts
-c status                         # activity, started/stale counts and next cards
+c status                         # activity, started/stale counts and TODO cards
 c stale                          # aged started tasks without recent activity
 c list --state started           # durable started tasks
 c list --state active            # open clock or recorded work in the last 24 hours
 c list --state stale             # started tasks without recent activity
 c list --state waiting           # cards on hold, even with recent activity
-c list --state next              # queued cards excluding waiting
+c list --state TODO              # queued cards excluding waiting
 c 123 124 --plain --tokens 1500  # lean Org for agents or a saved file
 c peek id:org:example             # destination context from the project
 c show-brief 123 --json         # metadata
@@ -64,15 +64,19 @@ authored titles and dependency notes. This sequence section is outside the
 card limit and state filter; its rich heading links to the sequence document.
 Plain listings use bare CIDs; rich listings link them to the card
 files, so opening a card keeps its metadata and drawers hidden.
-`c check` validates the lane; `c status` reports open-work counts and active, started, stale, waiting and next sections,
+`c check` validates the lane; `c status` reports open-work counts and active, started, stale, waiting and todo sections,
 with card lists under each heading and a link to the lane sequence. It omits
 done tasks; `c list` includes them. `--limit` bounds each section.
 Started is a durable lifecycle state (`c set 123 started`; `active` remains
 an alias). Activity is derived separately from an open clock or recorded
 clock/state work within the last 24 hours in the card or its Org reports.
-WAITING cards appear in their own section, excluded from active and next
+WAITING cards appear in their own section, excluded from active and todo
 even with recent work. `c list --state waiting` selects them; authored
 sequence entries remain visible independently of these groups.
+The backlog is labelled `todo`, matching the stored Org `TODO` state.
+Use `c set CID todo` to return a card to it and `c list --state todo` to
+select it; uppercase `TODO` is also accepted. The `next/` storage directory
+and `c next` status alias remain in use.
 `c stale` shows started but inactive tasks, oldest known work first, with
 last-work time, creation date and elapsed inactivity; missing evidence is shown as unknown.
 Use `--lane NAME` to select a lane and `--limit` to bound the report.

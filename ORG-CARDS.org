@@ -39,8 +39,8 @@ Use heading IDs only for content headings.
 Lane =active/= and =next/= contain Git-tracked symlinks to card directories.
 The card's metadata =TODO_STATE= agrees with the symlink: =STARTED= in the legacy =active/= storage directory,
 =TODO= or =WAITING= in =next/=, and =DONE= with no status link. The lane
-=sequence.org= names only explicitly sequenced next cards in forward order.
-Unsequenced next cards remain open. =sequence.org= never records prior orders or
+=sequence.org= names only explicitly sequenced TODO/WAITING cards in forward order.
+Unsequenced TODO/WAITING cards remain open. =sequence.org= never records prior orders or
 completed work; task reports and the lane =archive-log.org= do that.
 
 * CLI and allocation
@@ -157,8 +157,8 @@ in an editor or browser. =c route 123= and
 =c path 123= resolve a card without guessing its lane. =c lanes=,
 =c next=, =c list=, and =c check= support bounded lane queries.
 =c status= shows every lane as
-=* lane :: active:n started:n stale:n waiting:n next:n sequenced:n=,
-followed by an Org list of next cards (sequenced first, then unsequenced by C ID),
+=* lane :: active:n started:n stale:n waiting:n todo:n sequenced:n=,
+followed by an Org list of TODO cards (sequenced first, then unsequenced by C ID),
 with =- ...= when more remain. =--lane= restricts this overview.
 Only =c check= emits a =PASS= validation receipt (under =* Check ::=).
 PASS always prints plain text, bypasses =ov=, and exits 0.
@@ -173,7 +173,7 @@ headings and lists; plain output uses bare CIDs (implicit links). Rich
 authored titles and dependency notes in sequence order. This section is outside
 the card limit and state filter. Its rich heading links to the sequence document
 with =file:=; card entries also use =file:= links. An empty sequence is omitted.
-=list= groups cards beneath state headings (=** next=), with rows containing
+=list= groups cards beneath state headings (=** todo=), with rows containing
 only CID and title; =--limit= caps each section. Its
 default is 2000 per section for rich list output and 20 per section for
 plain/non-TTY list output. Status defaults to five per section in both modes.
@@ -234,8 +234,12 @@ requires a nonempty reason, logs provenance and preserves the old closeout
 archive as history. Task worktrees cannot reopen cards or use this flag to
 bypass ownership. Ordinary set commands continue to reject reopening.
 
-=c set 123 started|next|waiting|done= changes the card metadata state and
+=c set 123 started|TODO|waiting|done= changes the card metadata state and
 records context in =LOGBOOK=.
+The backlog UI is labelled =todo=; =todo= and =TODO= are both accepted by
+=set= and =list --state=. The previous =next= state argument is replaced
+by =todo=; =c next= remains the status alias. TODO and WAITING cards still
+use the =next/= symlink directory.
 The CLI then moves the symlink, removes an activated or completed card from
 the forward sequence, and appends a one-line archive entry on completion. It
 serializes writes within a lane. A
@@ -345,7 +349,7 @@ count. Timestamps use the local time recorded by Org. DONE cards are inactive.
 =c list --state started= lists all started cards; =--state active= selects
 unfinished cards with recent activity except WAITING, which has its own
 =--state waiting= filter. Recorded activity remains independent of lifecycle.
-Status reports active, started, stale, waiting and next counts.
+Status reports active, started, stale, waiting and todo counts.
 
 =c stale= prints plain text when the selected lanes have zero stale cards,
 including on a terminal or with =--pretty=. Nonempty reports use the usual
@@ -363,13 +367,13 @@ for Last work, Created and Inactive (=term :: value=). Dates use Org active
 =<YYYY-MM-DD Day HH:MM>= timestamps; date-only creation records omit time.
 
 =c status= and =c list= share activity/lifecycle sections: active, started,
-stale, waiting and next, with counts and CID/title list entries. =c list= additionally
+stale, waiting and todo, with counts and CID/title list entries. =c list= additionally
 includes done; =c status= omits done entirely and links to =sequence.org=
-whenever that file exists, including an empty sequence. Next cards retain
+whenever that file exists, including an empty sequence. Todo cards retain
 sequenced-first order. Activity and lifecycle views overlap: active STARTED
 cards also appear in started, and inactive STARTED cards also appear in stale.
 WAITING cards appear only in waiting among these groups, even with recent work
-or an open clock; next excludes WAITING despite its next/ storage link.
+or an open clock; todo excludes WAITING despite its next/ storage link.
 =list --state waiting= selects the waiting group. Authored sequence entries
 remain visible independently of these groups.
 

@@ -148,7 +148,7 @@ CLOCK: [2026-10-01 Thu 12:00]
             self.assertIn('** active 2\n- C3 Work\n- C4 Work\n** sequenced 0 ::', status)
             self.assertIn('** started 5\n- C1 Work\n- C2 Work', status)
             self.assertIn('** waiting 1\n- C7 Work', status)
-            self.assertIn('** next 0', status)
+            self.assertIn('** todo 0', status)
 
     def test_waiting_has_its_own_section_despite_recent_work_or_open_clock(self):
         now = datetime.now()
@@ -165,13 +165,13 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertTrue(cards.is_active(data['C3'], now))
         self.assertEqual(cards.card_groups(data, 'main', lane, now), {
             'active': ['C5'], 'started': ['C5'], 'stale': [],
-            'waiting': ['C1', 'C2', 'C3'], 'next': ['C4'], 'done': [],
+            'waiting': ['C1', 'C2', 'C3'], 'todo': ['C4'], 'done': [],
         })
         before = recent.read_bytes(), sequence.read_bytes()
         for pretty in (False, True):
             report = cards.status(self.root, data, pretty=pretty, limit=1)
-            self.assertIn('active:1 started:1 stale:0 waiting:3 next:1', report)
-            waiting = report.split('** waiting 3\n')[1].split('** next')[0]
+            self.assertIn('active:1 started:1 stale:0 waiting:3 todo:1', report)
+            waiting = report.split('** waiting 3\n')[1].split('** todo')[0]
             self.assertIn('C1', waiting)
             self.assertNotIn('C2', waiting)
             self.assertIn('2 more; increase --limit', waiting)
@@ -182,7 +182,7 @@ CLOCK: [2026-10-01 Thu 12:00]
             return subprocess.run(cli + list(args), capture_output=True, text=True, check=True).stdout
         listing = run('list')
         self.assertIn('** waiting 3\n- C1 Work\n- C2 Work\n- C3 Work', listing)
-        for state in ('active', 'started', 'stale', 'next'):
+        for state in ('active', 'started', 'stale', 'todo'):
             report = run('list', '--state', state).split(f'** {state} ')[1]
             for cid in ('C1', 'C2', 'C3'):
                 self.assertNotIn(cid, report)
@@ -213,7 +213,7 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertIn('** done 1\n- C4 Work', listing)
         self.assertNotIn('done', status)
         self.assertNotIn('C4', status)
-        for group in ('active', 'started', 'stale', 'waiting', 'next'):
+        for group in ('active', 'started', 'stale', 'waiting', 'todo'):
             block = listing.split(f'** {group} ', 1)[1].split('** ', 1)[0]
             self.assertIn(f'** {group} ' + block, status)
         sequence = self.root / 'notes/main/sequence.org'
@@ -221,6 +221,37 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertNotIn('[[file:', status)
         sequence.unlink()
         self.assertNotIn('** sequenced ', run('status'))
+
+    def test_todo_ui_and_mutations_keep_legacy_storage_and_next_alias(self):
+        import json
+        path = self.make('C1', state='STARTED')
+        self.make('C2', state='WAITING')
+        cli = [sys.executable, str(Path(cards.__file__)), '--root', str(self.root)]
+        def run(*args):
+            return subprocess.run(cli + list(args), capture_output=True, text=True, check=True).stdout
+        for state in ('todo', 'TODO'):
+            run('set', '1', 'started', '--session-id', 'fixture', '--agent', 'test')
+            result = run('set', '1', state, '--session-id', 'fixture', '--agent', 'test')
+            self.assertIn('C1 → todo', result)
+            self.assertEqual(cards.card(path)['todo'], 'TODO')
+            self.assertTrue((self.root / 'notes/main/next/C1').is_symlink())
+            self.assertFalse((self.root / 'notes/main/active/C1').exists())
+            self.assertFalse((self.root / 'notes/main/todo').exists())
+            self.assertIn('** todo 1\n- C1 Work', run('list', '--state', state))
+        for command in ('status', 'next', 'list'):
+            report = run(command)
+            self.assertIn('** todo 1\n- C1 Work', report)
+            self.assertNotIn('** next', report)
+            self.assertNotIn(' next:', report)
+        self.assertEqual(run('status'), run('next'))
+        self.assertIn('| todo |', run('route', '1'))
+        self.assertIn('| waiting |', run('route', '2'))
+        self.assertIn('| todo |', run('show-brief', '1'))
+        self.assertEqual(json.loads(run('show-brief', '1', '--json'))['state'], 'todo')
+        self.assertIn('1 todo, 1 waiting', run('check'))
+        for args in (('list', '--state', 'next'), ('set', '1', 'next')):
+            result = subprocess.run(cli + list(args), capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
 
     def test_cli_filters_and_started_command(self):
         old = datetime.now() - timedelta(days=3)
