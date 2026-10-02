@@ -82,18 +82,18 @@ class CommandSurfaceTests(unittest.TestCase):
                 if '--plain' in argv:
                     self.assertTrue(args.print)
 
-    def test_token_caps_and_character_compatibility(self):
+    def test_token_caps_and_defaults(self):
         seen = []
         cli = build_cli(seen.append)
         runner = CliRunner()
         for command in (['show-brief', '125'], ['peek', 'id:example']):
-            for options in (['--tokens', '500'], ['--chars', '2000'], []):
+            for options in (['--tokens', '500'], []):
                 result = runner.invoke(cli, command + options)
                 self.assertEqual(result.exit_code, 0, result.output)
                 if '--tokens' in options:
                     self.assertEqual(seen[-1].tokens, 500)
-                if '--chars' in options:
-                    self.assertEqual(seen[-1].chars, 2000)
+                else:
+                    self.assertEqual(seen[-1].tokens, 1500)
             for options in (['--tokens', '500', '--chars', '2000'],
                             ['--tokens', '249'], ['--tokens', '250001']):
                 result = runner.invoke(cli, command + options)

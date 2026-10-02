@@ -146,7 +146,7 @@ Next task body.
             self.assertEqual(card_tokens.count('hello world'), 2)
             self.assertGreater(card_tokens.count('你好 🐈 <|endoftext|>'), 2)
 
-    def test_token_cap_covers_batch_unicode_links_and_block_closures(self):
+    def test_per_card_token_caps_cover_unicode_links_and_block_closures(self):
         from card_tokens import count
         self.path.write_text('* Context\n' + ('Token estimates for 漢字, paths/like/this and UUIDs 01a0ee4a.\n' * 40)
                              + '* Scope and gate\nMust preserve source blocks.\n* TODO Work\n#+begin_src python\n'
@@ -155,7 +155,10 @@ Next task body.
             with self.subTest(pretty=pretty):
                 result = cp.work_packet(self.root, [self.data, {**self.data, 'id': 'C2'}],
                                         tokens=500, pretty=pretty)
-                self.assertLessEqual(count(result + '\n'), 500)
+                chunks = result.split('\n\n* C2')
+                self.assertEqual(len(chunks), 2)
+                for chunk in (chunks[0], '* C2' + chunks[1]):
+                    self.assertLessEqual(count(chunk + '\n'), 500)
                 self.assertIn('* C1', result)
                 self.assertIn('* C2', result)
                 self.assertIn('--tokens', result)
@@ -399,9 +402,10 @@ Next task body.
         for card in ('C1','C2'):
             cards.create_card(project,'lane',card,'Packet CLI','origin','test','test-session')
         cli=Path(__file__).resolve().parents[1]/'bin/cards.py'
-        run=subprocess.run([sys.executable,str(cli),'--root',str(project),'C1','C2','--chars','3000'],text=True,capture_output=True)
+        run=subprocess.run([sys.executable,str(cli),'--root',str(project),'C1','C2','--tokens','750'],text=True,capture_output=True)
         self.assertEqual(run.returncode,0,run.stderr)
-        self.assertLessEqual(len(run.stdout),3001)
+        from card_tokens import count
+        self.assertLessEqual(count(run.stdout), 1502)
         self.assertIn('C1',run.stdout);self.assertIn('C2',run.stdout)
         run=subprocess.run([sys.executable,str(cli),'--root',str(project),'C1','--json'],text=True,capture_output=True)
         self.assertEqual(run.returncode,0,run.stderr)

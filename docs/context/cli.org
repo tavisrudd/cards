@@ -192,4 +192,6 @@ tokens cap measured locally with cl100k_base. The bundled vocabulary is
 loaded directly; no API call, runtime download or model detection occurs.
 Counts include generated headings, separators, omission hints and closed
 blocks, but differ from other model tokenizers and conversation overhead.
-No counts are printed. =--chars= remains compatible and mutually exclusive.
+No counts are printed. Default caps are 1500 for =show-brief= and 1500 for
+=peek=. Brief packet caps apply separately to each card, including batches;
+peek caps cover its combined destinations. The CLI accepts only token budgets.

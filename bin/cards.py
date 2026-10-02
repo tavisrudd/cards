@@ -782,7 +782,7 @@ def dispatch(args: SimpleNamespace) -> None:
                 print('- Task checkout unavailable; inspect its registered Git branch from primary')
                 return
             dispatch(SimpleNamespace(command='show-brief', root=packet_root, lane=None,
-                                     card_id=[cid], json=False, chars=12000, no_links=False,
+                                     card_id=[cid], json=False, tokens=1500, no_links=False,
                                      pretty_output=getattr(args, 'pretty_output', False)))
         return
     if args.command == "stamp":
@@ -802,7 +802,7 @@ def dispatch(args: SimpleNamespace) -> None:
     if args.command == "peek":
         from card_packet import peek
         source = args.source.resolve() if args.source else Path.cwd() / ".c-peek"
-        print(peek(root, args.targets, source, args.chars, pretty=getattr(args, "pretty_output", False), tokens=getattr(args, "tokens", None)))
+        print(peek(root, args.targets, source, pretty=getattr(args, "pretty_output", False), tokens=getattr(args, "tokens", 1500)))
         return
     if args.command == "lanes":
         print(status(root, cards(root), shortlist=False))
@@ -842,7 +842,7 @@ def dispatch(args: SimpleNamespace) -> None:
         if args.json:
             print(json.dumps(selected[0] if len(selected) == 1 else selected, ensure_ascii=False, indent=2))
         else:
-            print(work_packet(root, selected, args.chars, not args.no_links, pretty=getattr(args, "pretty_output", False), tokens=getattr(args, "tokens", None)))
+            print(work_packet(root, selected, expand=not args.no_links, pretty=getattr(args, "pretty_output", False), tokens=getattr(args, "tokens", 1500)))
         return
     all_cards = cards(root)
     if args.command == 'stale':
