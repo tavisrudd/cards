@@ -563,3 +563,11 @@ roots relative to the application. c does not scan neighboring repositories.
 Related commit/file JSON includes =repository= so paths and hashes from notes
 and application Git remain distinguishable. Session history keeps its existing
 application/declared-import scope.
+
+=c list= starts with its lane heading, never an unlabelled routing dump.
+Assigned started work and pending completion show compact branch/worktree
+routing beneath their card rows (with a linked worktree path in rich output).
+The existing =** Branch work= section from =c next= also follows the list's
+lifecycle sections, retaining full routing and branch-only completion
+receipts. It respects list's lane/state selection. =c next= and =c status=
+retain their existing routing layout.

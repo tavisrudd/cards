@@ -56,7 +56,9 @@ class CoordinationTests(unittest.TestCase):
         return coord.git(self.root, *args).stdout.strip()
 
     def run_cli(self, root, *args, cwd=None):
-        return subprocess.run([sys.executable, str(Path(cards.__file__)), '--root', str(root),
+        executable = os.environ.get('C_TEST_CLI')
+        command = [executable] if executable else [sys.executable, str(Path(cards.__file__))]
+        return subprocess.run([*command, '--root', str(root),
                                '--plain', *args], cwd=cwd or self.root, capture_output=True, text=True)
 
     def test_numeric_card_arguments_across_commands(self):
@@ -277,3 +279,46 @@ class CoordinationTests(unittest.TestCase):
         data['C1']['todo'] = 'TODO'
         data['C1']['active'] = True
         self.assertIn('C1', coord.routes(self.root, data))
+
+
+    def test_list_routes_are_beside_cards_and_in_status_style_section(self):
+        self.assign()
+        context = ('--session-id', 'observed', '--agent', 'test')
+        result = self.run_cli(self.root, 'set', '1', 'started', *context)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_cli(self.root, 'list')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.startswith('* main ::'))
+        self.assertIn(f'- C1 Task\n  - Worktree :: task-C1 at {self.wt}', result.stdout)
+        section = result.stdout.split('** Branch work\n', 1)[1]
+        next_view = self.run_cli(self.root, 'next')
+        self.assertEqual(section, next_view.stdout.split('** Branch work\n', 1)[1])
+        self.assertGreater(result.stdout.index('** Branch work'), result.stdout.index('** done'))
+        filtered = self.run_cli(self.root, 'list', '--state', 'todo')
+        self.assertNotIn('task-C1', filtered.stdout)
+        self.assertNotIn('Branch work', filtered.stdout)
+        from click.testing import CliRunner
+        from cards_cli import build_cli
+        def render(args):
+            args.pretty_output = True
+            args.limit = 2000
+            cards.dispatch(args)
+        rich = CliRunner().invoke(build_cli(render), ['--root', str(self.root), 'list'])
+        self.assertEqual(rich.exit_code, 0, str(rich.exception))
+        self.assertIn(f'  - Worktree :: task-C1 at [[file:{self.wt}][{self.wt}]]', rich.output)
+
+    def test_list_keeps_branch_only_completion_under_branch_work(self):
+        self.assign()
+        result = self.run_cli(self.wt, 'set', '1', 'done', '--note', 'result',
+                              '--session-id', 'observed', '--agent', 'test', cwd=self.wt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        coord.git(self.wt, 'add', 'notes/C1/index.org')
+        coord.git(self.wt, 'commit', '-qm', 'C1 result')
+        # A primary checkout can lack the branch card altogether.
+        shutil.rmtree(self.root / 'notes/C1')
+        (self.root / 'notes/main/next/C1').unlink()
+        result = self.run_cli(self.root, 'list')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.startswith('* main ::'))
+        self.assertIn('** Branch work\n- C1\n', result.stdout)
+        self.assertIn('Integration :: awaiting integration', result.stdout)

@@ -1,0 +1,65 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C137
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: branch/worktree details at top of c list are ugly and out of context
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a0ff04-c098-7084-9d4d-b1448f051804
+:ADDED: [2026-10-02 Fri 16:48]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-02 Fri 16:48]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C137 — Show worktree routing in context in c list
+#+date: 2026-10-02
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0ff04-c097-7399-9224-38adf3dab5cb
+:ADDED: [2026-10-02 Fri 16:48]
+:END:
+
+Show worktree routing in context in c list
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0ff04-c097-7b93-a6ca-29ec152eb9a4
+:ADDED: [2026-10-02 Fri 16:48]
+:END:
+
+Allowed paths: bin/cards.py, tests/test_coordination.py, ORG-CARDS.org,
+docs/context/cli.org, docs/context/cards.org, this card and main lifecycle.
+Preserve unrelated C130 work.
+
+Gate: remove detached routing dumps; list uses c next's existing
+Branch work section after lifecycle listings, respecting selected lane/state.
+Also place compact routing beneath each listed card. Preserve c next/status
+output and pending branch-only completion discovery.
+Validate real worktree output, update docs, commit, deploy and smoke-test.
+
+* TODO Render routing in card context
+:PROPERTIES:
+:ID: org:01a0ff04-c096-7b34-a3b8-13c9994bb89a
+:ADDED: [2026-10-02 Fri 16:48]
+:END:
+
+User clarified: c next looks better; make c list use that layout.
+Keep the existing Branch work section and routing fields after the card
+listings, instead of dumping them ahead of the lane heading.
+
+Final clarification: retain the Branch work section and also add compact
+worktree routing beneath each card row in c list.
+
+Evidence: list starts at the lane heading, with one compact Worktree line
+beneath each routed card. Full Branch work follows the lifecycle listings,
+matching c next, with lane/state filtering and branch-only completion
+preserved. Plain and rich real-Git fixtures cover both layouts and filtering.
+Source suite: 146 tests passed. Source c check passed.

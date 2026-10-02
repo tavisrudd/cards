@@ -605,7 +605,7 @@ def card_groups(all_cards: dict, name: str, lane: Path, now: datetime) -> dict:
     }
 
 
-def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: int) -> list[str]:
+def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: int, routing=None) -> list[str]:
     rows = []
     for label, task_ids in groups.items():
         rows.append(f'** {label} {len(task_ids)}')
@@ -614,6 +614,12 @@ def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: in
                 raise ValueError(f'status link has no lane card: {cid}')
             data = all_cards[cid]
             rows.append(f"- {card_label(data, pretty)} {data['title']}")
+            if cid in (routing or {}):
+                item = routing[cid]
+                path = item['worktree']
+                destination = f'[[file:{path}][{path}]]' if pretty else path
+                pending = ' (awaiting integration)' if item.get('awaiting_integration') else ''
+                rows.append(f"  - Worktree :: {item['branch']} at {destination}{pending}")
         if len(task_ids) > limit:
             rows.append(f'- ... ({len(task_ids) - limit} more; increase --limit)')
     return rows
@@ -1091,9 +1097,7 @@ def dispatch(args: SimpleNamespace) -> None:
         print(json.dumps({**data, "state": state}, ensure_ascii=False, indent=2))
         return
     from card_coordination import routes, route_lines
-    for cid, item in routes(root, {cid: dict(data, active=is_active(data, datetime.now())) for cid, data in all_cards.items()}).items():
-        if not args.lane or item.get('lane', all_cards.get(cid, {}).get('lane')) == args.lane:
-            print('- ' + cid + '\n' + '\n'.join(route_lines(root, item)))
+    routing = routes(root, {cid: dict(data, active=is_active(data, datetime.now())) for cid, data in all_cards.items()})
     groups = card_groups(all_cards, lane_name, lane, datetime.now())
     if args.state != 'all':
         groups = {args.state: groups[args.state]}
@@ -1101,13 +1105,19 @@ def dispatch(args: SimpleNamespace) -> None:
     print(f"* {lane_name} :: cards:{len(selected)}")
     pretty = getattr(args, 'pretty_output', False)
     if 'active' in groups:
-        print('\n'.join(group_rows({'active': groups['active']}, all_cards, lane_name, pretty, args.limit)))
+        print('\n'.join(group_rows({'active': groups['active']}, all_cards, lane_name, pretty, args.limit, routing)))
     rendered_sequence = sequence_view(root, lane, all_cards, getattr(args, 'pretty_output', False))
     if rendered_sequence:
         print(rendered_sequence)
     remaining = {key: ids for key, ids in groups.items() if key != 'active'}
     if remaining:
-        print('\n'.join(group_rows(remaining, all_cards, lane_name, pretty, args.limit)))
+        print('\n'.join(group_rows(remaining, all_cards, lane_name, pretty, args.limit, routing)))
+
+    visible = [(cid, item) for cid, item in routing.items()
+               if item.get('lane', all_cards.get(cid, {}).get('lane')) == lane_name
+               and (args.state == 'all' or cid in selected)]
+    if visible:
+        print('** Branch work\n' + '\n'.join('- ' + cid + '\n' + '\n'.join(route_lines(root, item)) for cid, item in visible))
 
 
 
