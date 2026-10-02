@@ -213,6 +213,13 @@ can name former project paths; the CLI resolves them through =asg +projects=.
 :ADDED:    [2026-09-25 Fri 14:14]
 :END:
 
+A completed card can be reopened explicitly with
+=c set CID started --reopen --note "Reviewed reason"= from the primary
+checkout. The flag permits only DONE to STARTED (including the active alias),
+requires a nonempty reason, logs provenance and preserves the old closeout
+archive as history. Task worktrees cannot reopen cards or use this flag to
+bypass ownership. Ordinary set commands continue to reject reopening.
+
 =c set C123 started|next|waiting|done= changes the card metadata state and
 records context in =LOGBOOK=.
 The CLI then moves the symlink, removes an activated or completed card from

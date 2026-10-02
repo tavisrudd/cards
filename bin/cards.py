@@ -936,8 +936,16 @@ def dispatch(args: SimpleNamespace) -> None:
             with lane_lock(lane):
                 data = card(Path(data["path"]))
                 if args.command == "set":
-                    if data["todo"] == "DONE" and args.state != "done":
-                        raise SystemExit("reopening a completed card requires a separate reviewed edit")
+                    reopen = getattr(args, "reopen", False)
+                    if reopen:
+                        from card_coordination import primary_only
+                        primary_only(root)
+                        if data["todo"] != "DONE" or args.state not in ("started", "active"):
+                            raise ValueError("--reopen requires a DONE card and started state")
+                        if not args.note or not args.note.strip():
+                            raise ValueError("--reopen requires --note with the reviewed reason")
+                    if data["todo"] == "DONE" and args.state != "done" and not reopen:
+                        raise ValueError("reopening a completed card requires --reopen and --note in the primary checkout")
                     if args.state == "done" and not args.note:
                         raise SystemExit("closing a card requires --note with its result or report")
                     if args.state == "done" and re.search(r"^CLOCK: \[[^\n]+\]$", Path(data["path"]).read_text(), re.M):

@@ -37,6 +37,13 @@ Missing provenance fails before mutation. Do not guess caller identity or run
 Emacs hooks. Lane-level transitions additionally lock the lane entry and
 maintain symlink/metadata consistency.
 
+A completed card can be reopened explicitly with
+=c set CID started --reopen --note "Reviewed reason"= from the primary
+checkout. The flag permits only DONE to STARTED (including the active alias),
+requires a nonempty reason, logs provenance and preserves the old closeout
+archive as history. Task worktrees cannot reopen cards or use this flag to
+bypass ownership. Ordinary set commands continue to reject reopening.
+
 Before migration, the allocator script and committed ledger supply the ID
 bootstrap. The protected legacy range remains C1-C124. After an explicit
 =c worktree init=, =_meta_c_state= owns the allocator state and owner mappings;

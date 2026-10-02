@@ -61,6 +61,48 @@ class CoordinationTests(unittest.TestCase):
     def assign(self):
         coord.assign(self.root, 'C1', self.wt)
 
+    def test_reviewed_reopen_requires_explicit_flag_and_reason(self):
+        context = ('--session-id', 'observed', '--agent', 'test')
+        closed = self.run_cli(self.root, 'set', 'C1', 'done', '--note', 'earlier closeout', *context)
+        self.assertEqual(closed.returncode, 0, closed.stderr)
+        card = self.root / 'notes/C1/index.org'
+        archive = self.root / 'notes/main/archive-log.org'
+        before, history = card.read_bytes(), archive.read_bytes()
+        for options in ((), ('--reopen',), ('--reopen', '--note', ' ')):
+            result = self.run_cli(self.root, 'set', 'C1', 'started', *options, *context)
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(card.read_bytes(), before)
+            self.assertEqual(archive.read_bytes(), history)
+        result = self.run_cli(self.root, 'set', 'C1', 'started', '--reopen',
+                              '--note', 'integration review found blockers', *context)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(cards.card(card)['todo'], 'STARTED')
+        self.assertTrue((self.root / 'notes/main/active/C1').is_symlink())
+        self.assertFalse((self.root / 'notes/main/next/C1').exists())
+        self.assertEqual(archive.read_bytes(), history)
+        self.assertIn('integration review found blockers', card.read_text())
+        self.assertIn('DONE → STARTED', card.read_text())
+
+    def test_reopen_does_not_override_worktree_ownership_or_current_state(self):
+        context = ('--session-id', 'observed', '--agent', 'test')
+        result = self.run_cli(self.root, 'set', 'C1', 'started', '--reopen', '--note', 'reason', *context)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(cards.card(self.root / 'notes/C1/index.org')['todo'], 'TODO')
+        self.assign()
+        result = self.run_cli(self.wt, 'set', 'C1', 'done', '--note', 'branch closeout', *context, cwd=self.wt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        card = self.wt / 'notes/C1/index.org'
+        before = card.read_bytes()
+        state = coord.snapshot(self.root)
+        result = self.run_cli(self.wt, 'set', 'C1', 'started', '--reopen', '--note', 'reason', *context, cwd=self.wt)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('primary checkout', result.stderr)
+        self.assertEqual(card.read_bytes(), before)
+        self.assertEqual(coord.snapshot(self.root), state)
+        result = self.run_cli(self.wt, 'set', 'C2', 'started', '--reopen', '--note', 'reason', *context, cwd=self.wt)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('owns C1 only', result.stderr)
+
     def test_orphan_state_updates_do_not_touch_checkout_or_index(self):
         (self.root / 'unrelated').write_text('staged')
         self.git('add', 'unrelated')

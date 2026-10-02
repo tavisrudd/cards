@@ -45,6 +45,13 @@ symlink. Use =c set= for card state and =c todo= for content headings; both
 log observed caller provenance. Do not hand-edit existing states. =c stamp=
 adds missing heading properties with time-v7 IDs without replacing old values.
 
+A completed card can be reopened explicitly with
+=c set CID started --reopen --note "Reviewed reason"= from the primary
+checkout. The flag permits only DONE to STARTED (including the active alias),
+requires a nonempty reason, logs provenance and preserves the old closeout
+archive as history. Task worktrees cannot reopen cards or use this flag to
+bypass ownership. Ordinary set commands continue to reject reopening.
+
 =c set ... done= removes the status link and sequence entry and appends the archive
 line. It requires a result note and rejects an open clock. =c clock-in= and
 =c clock-out= are optional explicit work clocks, not background timers.

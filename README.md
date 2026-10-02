@@ -74,6 +74,11 @@ Org mutations run natively without Emacs. New heading IDs use `uuidgen --time-v7
 `CLOCK-WHEN-ADDED` on newly dated headings. `c todo FILE ID STATE` changes a
 content heading and logs its provenance; `c set` changes card state.
 
+To reopen completed work explicitly, run
+`c set CID started --reopen --note "Reviewed reason"` from the primary
+checkout. This logs the reason and preserves the earlier closeout history.
+Task worktrees cannot use reopening to change their allocation.
+
 Mutations infer caller provenance in Claude Code and Codex, including subagents.
 `c agent` prints the signature. Clock commands accept several cards or ranges;
 coordinator tmux titles stay within 10 characters and preserve manual names.
