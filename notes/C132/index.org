@@ -1,0 +1,63 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C132
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: distinguish WAITING from active/started in c status/list; org-view C173 is an example
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a0fe86-36f8-7554-b762-8c3edba22eaa
+:ADDED: [2026-10-02 Fri 14:30]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-02 Fri 14:31]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C132 — Separate waiting cards in status and list
+#+date: 2026-10-02
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0fe86-36f7-71fb-abcd-989ca50f6267
+:ADDED: [2026-10-02 Fri 14:30]
+:END:
+
+Separate waiting cards in status and list
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0fe86-36f6-7971-a1c8-9d4b6fbd6e9c
+:ADDED: [2026-10-02 Fri 14:30]
+:END:
+
+Allowed paths: bin/cards.py, bin/cards_cli.py, tests/test_card_activity.py,
+tests/test_card_related.py (existing status-count assertion),
+README.md, ORG-CARDS.org, docs/context/cli.org, docs/context/cards.org,
+this card and its lifecycle records in notes/main/.
+Gate: status/list show WAITING separately, excluding it from active/started,
+stale and next groups; list supports --state waiting. Preserve recorded
+activity and authored sequence. Pass Python suite, allocator and card checks;
+commit, install and verify source/installed CLI fixtures and org-view C173.
+
+* TODO Separate waiting cards in shared query groups
+:PROPERTIES:
+:ID: org:01a0fe86-36f5-7045-b2c5-0e42e06d304a
+:ADDED: [2026-10-02 Fri 14:30]
+:END:
+
+C173 in org-view is WAITING but its recent transition appears in active,
+and next/ storage puts it in next. Add a waiting section and filter, with
+fixture coverage for recent work, old work, open clocks, sequence and limits.
+
+Evidence: all 127 Python tests pass via nix develop path:.; allocator check
+passes with next=C133; source c check passes. The regression fixture verifies
+WAITING with recent/old work and an open clock, plain/rich status counts,
+waiting limits, list filters, authored sequence preservation and read-only
+behavior. A source CLI smoke test against org-view verifies C173 appears in
+waiting and not active, started, stale or next, in status and list; the
+--state waiting filter finds it without changing its card file.

@@ -526,10 +526,12 @@ def card_groups(all_cards: dict, name: str, lane: Path, now: datetime) -> dict:
     sequenced = [cid for cid in sequence(lane) if states.get(cid) == 'next']
     pending = sequenced + sorted((cid for cid, state in states.items()
                                if state == 'next' and cid not in sequenced), key=by_id)
+    pending = [cid for cid in pending if data.get(cid, {}).get('todo') != 'WAITING']
     return {
-        'active': sorted((cid for cid in data if recent[cid]), key=by_id),
+        'active': sorted((cid for cid in data if recent[cid] and data[cid]['todo'] != 'WAITING'), key=by_id),
         'started': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED'), key=by_id),
         'stale': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED' and not recent[cid]), key=by_id),
+        'waiting': sorted((cid for cid in data if data[cid]['todo'] == 'WAITING'), key=by_id),
         'next': pending,
         'done': sorted((cid for cid in data if data[cid]['todo'] == 'DONE'), key=by_id),
     }

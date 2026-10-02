@@ -56,7 +56,7 @@ bypass ownership. Ordinary set commands continue to reject reopening.
 line. It requires a result note and rejects an open clock. =c clock-in= and
 =c clock-out= are optional explicit work clocks, not background timers.
 
-Bare =c= lists cards. =c status= shows separate active, started and stale counts; =c next= is an alias for the same status view. =c <ID>= loads a bounded packet; cards under 50 lines show
+Bare =c= lists cards. =c status= shows separate active, started, stale and waiting counts; =c next= is an alias for the same status view. =c <ID>= loads a bounded packet; cards under 50 lines show
 all content. =c show-full= loads the whole card; =c peek= follows content
 IDs and CUSTOM_IDs. Agent output is plain implicitly; TTY output uses =ov=.
 
@@ -89,7 +89,8 @@ native Org mutations. DONE cards are excluded from activity.
 =c set <ID> started= sets STARTED; the old =active= command remains an alias.
 No other projects need their symlink directories migrated. =c list --state
 started= includes all started cards, while =--state active= includes unfinished
-cards with recent activity, including TODO or WAITING cards when applicable.
+cards with recent activity, including TODO cards. WAITING cards are shown
+separately by =--state waiting=, even when they have recent activity.
 Packets, routes and listings distinguish lifecycle from active/inactive.
 
 =c stale= lists started cards without activity, sorted by last recorded work
@@ -104,11 +105,15 @@ definition-list items underneath show =Last work :: <timestamp>=,
 Dates include the weekday and preserve date-only creation records.
 
 =c status= and =c list= share activity/lifecycle sections: active, started,
-stale and next, with counts and CID/title list entries. =c list= additionally
+stale, waiting and next, with counts and CID/title list entries. =c list= additionally
 includes done; =c status= omits done entirely and links to =sequence.org=
 whenever that file exists, including an empty sequence. Next cards retain
 sequenced-first order. Activity and lifecycle views overlap: active STARTED
 cards also appear in started, and inactive STARTED cards also appear in stale.
+WAITING cards appear only in waiting among these groups, even with recent work
+or an open clock; next excludes WAITING despite its next/ storage link.
+=list --state waiting= selects the waiting group. Authored sequence entries
+remain visible independently of these groups.
 
 Status defaults to five cards per section in plain and rich output, for an
 agent's next-work overview. List defaults to 20 per section in plain output

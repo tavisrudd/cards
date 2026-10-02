@@ -147,7 +147,49 @@ CLOCK: [2026-10-01 Thu 12:00]
             self.assertIn('active:2 started:5 stale:3', status)
             self.assertIn('** active 2\n- C3 Work\n- C4 Work\n** sequenced 0 ::', status)
             self.assertIn('** started 5\n- C1 Work\n- C2 Work', status)
-            self.assertIn('** next 1\n- C7 Work', status)
+            self.assertIn('** waiting 1\n- C7 Work', status)
+            self.assertIn('** next 0', status)
+
+    def test_waiting_has_its_own_section_despite_recent_work_or_open_clock(self):
+        now = datetime.now()
+        recent = self.make('C1', state='WAITING', evidence=self.log(now - timedelta(hours=1)))
+        self.make('C2', state='WAITING', evidence=self.log(now - timedelta(days=3)))
+        self.make('C3', state='WAITING', evidence='\n:CLOCK:\nCLOCK: [2026-01-01 Thu 12:00]\n:END:\n')
+        self.make('C4', state='TODO')
+        self.make('C5', evidence=self.log(now - timedelta(hours=1)))
+        lane = self.root / 'notes/main'
+        sequence = lane / 'sequence.org'
+        sequence.write_text(sequence.read_text() + '\n1. C2 Waiting prerequisite\n2. C4 Ready\n')
+        data = cards.cards(self.root)
+        self.assertTrue(cards.is_active(data['C1'], now))
+        self.assertTrue(cards.is_active(data['C3'], now))
+        self.assertEqual(cards.card_groups(data, 'main', lane, now), {
+            'active': ['C5'], 'started': ['C5'], 'stale': [],
+            'waiting': ['C1', 'C2', 'C3'], 'next': ['C4'], 'done': [],
+        })
+        before = recent.read_bytes(), sequence.read_bytes()
+        for pretty in (False, True):
+            report = cards.status(self.root, data, pretty=pretty, limit=1)
+            self.assertIn('active:1 started:1 stale:0 waiting:3 next:1', report)
+            waiting = report.split('** waiting 3\n')[1].split('** next')[0]
+            self.assertIn('C1', waiting)
+            self.assertNotIn('C2', waiting)
+            self.assertIn('2 more; increase --limit', waiting)
+            if pretty:
+                self.assertIn(f'[[file:{recent}][C1]]', waiting)
+        cli = [sys.executable, str(Path(cards.__file__)), '--root', str(self.root)]
+        def run(*args):
+            return subprocess.run(cli + list(args), capture_output=True, text=True, check=True).stdout
+        listing = run('list')
+        self.assertIn('** waiting 3\n- C1 Work\n- C2 Work\n- C3 Work', listing)
+        for state in ('active', 'started', 'stale', 'next'):
+            report = run('list', '--state', state).split(f'** {state} ')[1]
+            for cid in ('C1', 'C2', 'C3'):
+                self.assertNotIn(cid, report)
+        report = run('list', '--state', 'waiting', '--limit', '1')
+        self.assertIn('cards:3', report)
+        self.assertIn('** waiting 3\n- C1 Work\n- ... (2 more; increase --limit)', report)
+        self.assertEqual((recent.read_bytes(), sequence.read_bytes()), before)
 
     def test_empty_report_lane_selection_and_read_only_queries(self):
         self.make('C1', evidence=self.log(self.now))
@@ -171,7 +213,7 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertIn('** done 1\n- C4 Work', listing)
         self.assertNotIn('done', status)
         self.assertNotIn('C4', status)
-        for group in ('active', 'started', 'stale', 'next'):
+        for group in ('active', 'started', 'stale', 'waiting', 'next'):
             block = listing.split(f'** {group} ', 1)[1].split('** ', 1)[0]
             self.assertIn(f'** {group} ' + block, status)
         sequence = self.root / 'notes/main/sequence.org'
