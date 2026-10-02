@@ -113,6 +113,34 @@ def heading(path: Path, section: Section, root: Path, level: int | None = None, 
     return (title + ' ' if title else '') + locator(path, section, root) if locators else title
 
 
+def plain_links(text: str) -> str:
+    """Simplify file links for agent output without rewriting literal blocks."""
+    def simplify(match):
+        target = match[1]
+        if target.startswith('file-rev:'):
+            parts = target.split(':', 2)
+            if len(parts) == 3 and parts[1] and parts[2]:
+                return '[[' + parts[2] + ']]'
+        elif target.startswith('file:') and target[5:]:
+            return '[[' + target[5:] + ']]'
+        return match[0]
+    rows = []
+    block = None
+    for line in text.splitlines(keepends=True):
+        if block:
+            rows.append(line)
+            if re.match(r'^\s*#\+end_' + re.escape(block) + r'\s*$', line, re.I):
+                block = None
+        else:
+            begin = re.match(r'^\s*#\+begin_(\w+)\b', line, re.I)
+            if begin:
+                block = begin[1]
+                rows.append(line)
+            else:
+                rows.append(LINK.sub(simplify, line))
+    return ''.join(rows)
+
+
 def render(text: str) -> str:
     """Keep selected bodies as Org, so a viewer can render them exactly once."""
     return text.strip('\n')
@@ -176,11 +204,15 @@ class Packet:
         self.cache = {}
 
     def bounded(self, text, limit, hint, suffix=None):
+        if not self.pretty:
+            text = plain_links(text)
+            suffix = plain_links(suffix) if suffix is not None else None
         if self.token_budget:
             return token_bounded(text, limit, hint, suffix=suffix)
         return bounded(text, limit, hint, suffix=suffix)
 
     def fragment(self, text, limit, hint):
+        text = text if self.pretty else plain_links(text)
         output = self.bounded(text, limit, hint, suffix='')
         if output != text:
             self.truncated = True
@@ -189,6 +221,7 @@ class Packet:
     def finish_card(self, text, limit, hint, notes):
         from card_tokens import count
         size = count if self.token_budget else len
+        text = text if self.pretty else plain_links(text)
         footer = '\n\n** omitted\n' + '\n'.join(notes) if notes else ''
         if self.truncated or size(text + footer) > limit:
             notes = [*notes, f'- More context; {hint}']
@@ -402,7 +435,10 @@ class Packet:
                     linked_target = file_target(destination.resolve(), self.root)
                     if linked_target:
                         linked_target += sep + jump if sep else ''
-                rows.append(f'- [[{linked_target}][{label}]]' if self.pretty and linked_target else f'- {label}: {target}')
+                if not self.pretty and target.startswith(('file:', 'file-rev:')):
+                    rows.append('- ' + plain_links(f'[[{target}][{label}]]'))
+                else:
+                    rows.append(f'- [[{linked_target}][{label}]]' if self.pretty and linked_target else f'- {label}: {target}')
             chunks.append('** References:\n' + '\n'.join(rows))
         main = self.fragment('\n\n'.join(chunks), limit if not self.expand or not references else limit * 2 // 3,
                        f'c {data["id"][1:]} --tokens {hint_budget * 2}')
@@ -424,6 +460,8 @@ class Packet:
                     header = (file_header(linked_path, self.root, section.revision) + '\n'
                               if next_file != shown_file else '')
                     shown_file = next_file
+                    if not self.pretty:
+                        header = plain_links(header)
                     expansions.append(header +
                                       self.fragment(self.excerpt(linked_path, section, 3), 2000, f'c peek {target!r} --tokens 4000'))
                     expanded.append((key, expansions[-1]))

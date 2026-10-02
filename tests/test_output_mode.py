@@ -185,8 +185,14 @@ cards.main()
                  patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
                  patch.object(cards.subprocess, 'run') as run:
                 run.return_value.returncode = 0
-                cards.main()
-            run.assert_called_once_with(['/bin/ov', str(path), *flags], check=True)
+                run.return_value.stdout = '[[file-rev:abcd:docs/input.org][Input]]\n'
+                with patch.object(cards.sys, 'stdout', io.StringIO()) as output:
+                    output.isatty = lambda: tty
+                    cards.main()
+                if flags == ['--plain']:
+                    self.assertEqual(output.getvalue(), '[[docs/input.org]]\n')
+            kwargs = dict(check=True, stdout=subprocess.PIPE, text=True) if flags == ['--plain'] else dict(check=True)
+            run.assert_called_once_with(['/bin/ov', str(path), *flags], **kwargs)
 
     def test_brief_viewer_cwd_tracks_single_card_and_preserves_batch_root(self):
         for task_id in ('C1', 'C2'):

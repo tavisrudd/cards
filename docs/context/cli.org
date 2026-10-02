@@ -184,8 +184,8 @@ Stale cards are query results, so successful reports still exit 0.
 
 Plain =show-brief= packets omit generated heading locators, including linked
 excerpts and short cards. Pretty packets retain ID links and line markers.
-Authored body links and file-boundary headings are preserved; =peek= retains
-its destination locators.
+Authored body content and file-boundary headings are retained, with plain
+file links simplified as described below; =peek= retains destination locators.
 
 =show-brief= and =peek= accept =--tokens= (250–250000), an estimated
 tokens cap measured locally with cl100k_base. The bundled vocabulary is
@@ -198,3 +198,9 @@ peek caps cover its combined destinations. The CLI accepts only token budgets.
 
 Brief packets consolidate generated truncation, completed-task and linked
 reference omissions in one trailing =** omitted= section per card.
+
+In plain packets, peek and show-full output, c simplifies file and revision-pinned
+file links to =[[path]]=, retaining any =::heading= selector and omitting
+labels and revision prefixes. Literal blocks, ID and URL links stay intact.
+References resolve against their original targets before display changes;
+pretty output preserves full links. ov performs no rewriting.

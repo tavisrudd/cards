@@ -88,8 +88,8 @@ Next task body.
         self.assertEqual(cp.file_header(self.path.parent / 'report.org', self.root), '** [[file-rev:abc1234:notes/C1/report.org][C1/report.org]]')
         self.assertEqual(cp.file_header(self.root / 'docs/design.org', self.root), '** [[file-rev:abc1234:docs/design.org][docs/design.org]]')
         result = cp.work_packet(self.root, [self.data])
-        self.assertEqual(result.count('** [[file:notes/C1/index.org][C1]]'), 0)
-        self.assertEqual(result.count('** [[file-rev:abc1234:report.org][report.org]]'), 1)
+        self.assertEqual(result.count('** [[notes/C1/index.org]]'), 0)
+        self.assertEqual(result.count('** [[report.org]]'), 1)
         self.assertNotIn('notes/C1/index.org:', result)
 
     def test_file_targets_pin_non_cards_and_leave_uncommitted_files_unlinked(self):
@@ -133,6 +133,26 @@ Next task body.
         self.assertIn('*** TODO Finding [[id:finding][L:2]]', result)
         self.assertNotIn('** [[file:notes/C1/index.org][C1]]', result)
 
+    def test_plain_file_links_are_compact_and_literal_blocks_are_preserved(self):
+        link = '[[file-rev:abc1234:docs/context/input.org::#anchor][Input]]'
+        literal = '#+begin_src org\n' + link + '\n#+end_src'
+        text = link + '\n[[file:notes/C1/index.org][Card]]\n[[https://example.com][Web]]\n[[id:finding][Finding]]\n' + literal
+        compact = cp.plain_links(text)
+        self.assertIn('[[docs/context/input.org::#anchor]]', compact)
+        self.assertIn('[[notes/C1/index.org]]', compact)
+        self.assertIn('[[https://example.com][Web]]', compact)
+        self.assertIn('[[id:finding][Finding]]', compact)
+        self.assertIn(literal, compact)
+        self.assertEqual(cp.plain_links(compact), compact)
+        for short in (False, True):
+            self.path.write_text('* Context\n' + text + '\n* Scope and gate\nGate.\n* TODO Work\nTask.\n'
+                                 + ('' if short else 'More body.\n' * 60))
+            plain = cp.work_packet(self.root, [self.data], expand=False, tokens=1500)
+            rich = cp.work_packet(self.root, [self.data], expand=False, tokens=1500, pretty=True)
+            self.assertIn('[[docs/context/input.org::#anchor]]', plain)
+            self.assertIn(literal, plain)
+            self.assertIn(link, rich)
+
     def test_local_tokenizer_works_without_network_or_download_helpers(self):
         import hashlib
         import card_tokens
@@ -161,7 +181,7 @@ Next task body.
                     self.assertIn('1 completed task.', result)
                     self.assertIn(f'c 1 --tokens {cap * 2}', result)
                     self.assertLessEqual(count(result + '\n'), cap)
-                    self.assertIn('** [[file-rev:', result)
+                    self.assertIn('** [[file-rev:' if pretty else '** [[report.org]]', result)
 
     def test_per_card_token_caps_cover_unicode_links_and_block_closures(self):
         from card_tokens import count
@@ -203,9 +223,9 @@ Next task body.
         self.path.write_text(self.path.read_text().replace('and [[https://example.com][Spec]]',
                                                             'and [[id:current][Return]]'))
         result = cp.work_packet(self.root, [self.data])
-        self.assertEqual(result.count('** [[file:notes/C1/index.org][C1]]'), 1)
-        self.assertLess(result.index('** [[file-rev:abc1234:report.org][report.org]]'), result.index('** [[file:notes/C1/index.org][C1]]'))
-        self.assertNotIn('F:', result.split('** [[file-rev:abc1234:report.org][report.org]]')[0])
+        self.assertEqual(result.count('** [[notes/C1/index.org]]'), 1)
+        self.assertLess(result.index('** [[report.org]]'), result.index('** [[notes/C1/index.org]]'))
+        self.assertNotIn('F:', result.split('** [[report.org]]')[0])
 
     def test_pinned_link_reads_revision_instead_of_working_copy(self):
         def git(*args):
@@ -344,7 +364,7 @@ Next task body.
                                '*** Leaf\n:PROPERTIES:\n:ID: leaf\n:END:\nSelected body.\n'
                                '**** Child\nChild body.\n** Sibling\nSibling body.\n')
         result = cp.peek(self.root, ['id:leaf'], self.path)
-        self.assertTrue(result.startswith('* [[file-rev:abc1234:report.org][report.org]]\n'))
+        self.assertTrue(result.startswith('* [[report.org]]\n'))
         self.assertIn('** Root [[id:root][L:1]]\n*** Branch [[id:branch][L:6]]\n'
                       '**** Leaf [[id:leaf][L:11]]', result)
         self.assertIn('Selected body.', result)

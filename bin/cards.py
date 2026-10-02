@@ -817,11 +817,17 @@ def dispatch(args: SimpleNamespace) -> None:
             if args.lane and card(source)["lane"] != args.lane:
                 raise ValueError(f"{task_id} belongs to {card(source)['lane']}")
             command = [binary, str(source)]
-            if args.print or not sys.stdout.isatty() and not args.pretty:
+            plain = args.print or not sys.stdout.isatty() and not args.pretty
+            if plain:
                 command.append("--plain")
             elif args.pretty:
                 command.append("--pretty")
-            subprocess.run(command, check=True)
+            if plain:
+                from card_packet import plain_links
+                result = subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True)
+                print(plain_links(result.stdout), end='')
+            else:
+                subprocess.run(command, check=True)
         return
     if args.command == "show-brief":
         from card_packet import work_packet
