@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C128
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: sequence.org can become outdated; explore Org properties or metadata managed by c for sequencing and dependencies
 :CREATED_BY: gpt-6.1-sol-low
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-01 Thu 16:56]
+  Agent: gpt-6.1-sol-low
+  Session-ID: 01a0f988-706f-7c21-967e-756c4ee463f8
+  Model: gpt-6.1-sol
+  Effort: low
+- Card state STARTED → DONE [2026-10-01 Thu 17:00]
+  Note: Design recorded in commit 7a02a94 and report--sequencing-and-dependencies.org; recommends lane CARD_ORDER, card DEPENDS_ON, derived readiness and explicit migration; design experiment and c check passed
   Agent: gpt-6.1-sol-low
   Session-ID: 01a0f988-706f-7c21-967e-756c4ee463f8
   Model: gpt-6.1-sol
