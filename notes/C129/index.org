@@ -57,8 +57,8 @@ coordination updates without changing the current checkout, and discovery
 of completed but unintegrated work. Cover assigned-card writes, rejection
 of other-card and shared state writes, unassigned worktrees, and attempts
 to bypass the guard with --root or file paths. Cover bare go, go CID,
-explicit start commands and aliases, and completion without dispatching
-another card from a worktree. Run the Python suite and card validation. Commit and
+explicit start commands and aliases, completion without dispatching
+another card from a task worktree, and unchanged dispatch from main. Run the Python suite and card validation. Commit and
 install the tool, then smoke-test the installed commands.
 
 * TODO Worktree routing and mutation boundaries
@@ -73,6 +73,11 @@ Define the minimal coordination schema, ownership registration, completion
 and integration receipts, and consistent reads. Keep coordination mutations
 and shared lane bookkeeping under main-checkout authority. Reject worktree
 attempts to write other cards or shared coordination state before any writes.
+
+In the main branch/worktree, go retains its current behavior: resume started
+work, otherwise select the next eligible task using the existing workflow.
+The task-allocation restriction applies to allocated task branches/worktrees;
+it does not change dispatch from main.
 
 In a linked worktree, go means continue or close out its allocated task.
 Bare go and go for that card remain bound to the existing allocation through
