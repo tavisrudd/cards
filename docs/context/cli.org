@@ -195,3 +195,6 @@ blocks, but differ from other model tokenizers and conversation overhead.
 No counts are printed. Default caps are 1500 for =show-brief= and 1500 for
 =peek=. Brief packet caps apply separately to each card, including batches;
 peek caps cover its combined destinations. The CLI accepts only token budgets.
+
+Brief packets consolidate generated truncation, completed-task and linked
+reference omissions in one trailing =** omitted= section per card.

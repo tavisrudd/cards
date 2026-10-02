@@ -125,7 +125,8 @@ Generated stdin views pass =--name= to =ov=, so buffers are named for the
 command, such as =*c list*=, =*c show-brief*= or =*c peek*=. Full card views
 open the original files and retain their filenames.
 Linked excerpts show the destination body and child outline, deduplicated
-across cards; omissions and failed or ambiguous references have terse =** omitted= sections.
+across cards; truncation and failed or ambiguous references share one trailing
+=** omitted= section per card, along with completed-task omissions.
 Heading depth is retained. Plain =show-brief= packets omit generated heading
 locators; pretty packets use =** Title [[id:org:...][L:50]]= combines the heading
 and its clickable locator on one line, avoiding repeated file paths.

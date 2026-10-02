@@ -118,10 +118,10 @@ def render(text: str) -> str:
     return text.strip('\n')
 
 
-def bounded(text: str, limit: int, hint: str) -> str:
-    if len(text) <= limit:
-        return text
-    suffix = f'\n\n** omitted\n- More context; {hint}'
+def bounded(text: str, limit: int, hint: str, suffix: str | None = None) -> str:
+    if len(text) + len(suffix or "") <= limit:
+        return text + (suffix or "")
+    suffix = suffix if suffix is not None else f'\n\n** omitted\n- More context; {hint}'
     available = max(0, limit - len(suffix))
     while True:
         prefix = text[:available]
@@ -143,17 +143,17 @@ def bounded(text: str, limit: int, hint: str) -> str:
         available = max(0, available - (len(result) - limit))
 
 
-def token_bounded(text: str, limit: int, hint: str) -> str:
+def token_bounded(text: str, limit: int, hint: str, suffix: str | None = None) -> str:
     from card_tokens import count
-    if count(text) <= limit:
-        return text
+    if count(text + (suffix or "")) <= limit:
+        return text + (suffix or "")
     # Reuse Org-aware character truncation; search for a fitting complete render,
     # counting its closure and omission note as part of the token budget.
     low, high = 0, len(text) - 1
     best = ''
     while low <= high:
         middle = (low + high) // 2
-        candidate = bounded(text, middle, hint)
+        candidate = bounded(text, middle, hint, suffix=suffix)
         if count(candidate) <= limit:
             best = candidate
             low = middle + 1
@@ -175,10 +175,25 @@ class Packet:
         self.seen = set()
         self.cache = {}
 
-    def bounded(self, text, limit, hint):
+    def bounded(self, text, limit, hint, suffix=None):
         if self.token_budget:
-            return token_bounded(text, limit, hint)
-        return bounded(text, limit, hint)
+            return token_bounded(text, limit, hint, suffix=suffix)
+        return bounded(text, limit, hint, suffix=suffix)
+
+    def fragment(self, text, limit, hint):
+        output = self.bounded(text, limit, hint, suffix='')
+        if output != text:
+            self.truncated = True
+        return output.rstrip('\n')
+
+    def finish_card(self, text, limit, hint, notes):
+        from card_tokens import count
+        size = count if self.token_budget else len
+        footer = '\n\n** omitted\n' + '\n'.join(notes) if notes else ''
+        if self.truncated or size(text + footer) > limit:
+            notes = [*notes, f'- More context; {hint}']
+            footer = '\n\n** omitted\n' + '\n'.join(notes)
+        return self.bounded(text, limit, hint, suffix=footer)
 
     def read(self, path):
         path = path.resolve()
@@ -305,6 +320,8 @@ class Packet:
                 and parent.title not in ('meta', 'COMMENT meta')]
 
     def card(self, data: dict, limit: int) -> str:
+        self.truncated = False
+        hint_budget = limit + 2 if self.token_budget else limit
         path = Path(data['path'])
         rows = self.read(path)
         if len(path.read_text().splitlines()) < 50:
@@ -327,7 +344,7 @@ class Packet:
                                       + ('\n\n' + render(body) if body.strip() else ''))
                     elif body.strip():
                         chunks.append(render(body))
-            return self.bounded('\n\n'.join(chunks), limit, f'c {data["id"][1:]} --tokens {limit * 2}')
+            return self.finish_card('\n\n'.join(chunks), limit, f'c {data["id"][1:]} --tokens {hint_budget * 2}', [])
         tasks = []
         hidden_level = None
         for section in rows:
@@ -366,8 +383,7 @@ class Packet:
             chunks.append('** Open tasks:\n' + '\n'.join(
                 heading(path, s, self.root, 3, locators=self.heading_locators) for s in others))
         completed = sum(s.state in ('DONE', 'CANCELLED') for s in rows)
-        if completed:
-            chunks.append(f'** omitted\n- {completed} completed task' + ('.' if completed == 1 else 's.'))
+        omissions = [f'- {completed} completed task' + ('.' if completed == 1 else 's.')] if completed else []
         references = []
         for section in selected:
             for match in LINK.finditer('\n'.join(section.body)):
@@ -388,8 +404,8 @@ class Packet:
                         linked_target += sep + jump if sep else ''
                 rows.append(f'- [[{linked_target}][{label}]]' if self.pretty and linked_target else f'- {label}: {target}')
             chunks.append('** References:\n' + '\n'.join(rows))
-        main = self.bounded('\n\n'.join(chunks), limit if not self.expand or not references else limit * 2 // 3,
-                       f'c {data["id"][1:]} --tokens {limit * 2}')
+        main = self.fragment('\n\n'.join(chunks), limit if not self.expand or not references else limit * 2 // 3,
+                       f'c {data["id"][1:]} --tokens {hint_budget * 2}')
         expansions = []
         omitted_links = []
         expanded = []
@@ -409,15 +425,15 @@ class Packet:
                               if next_file != shown_file else '')
                     shown_file = next_file
                     expansions.append(header +
-                                      self.bounded(self.excerpt(linked_path, section, 3), 2000, f'c peek {target!r} --tokens 4000'))
+                                      self.fragment(self.excerpt(linked_path, section, 3), 2000, f'c peek {target!r} --tokens 4000'))
                     expanded.append((key, expansions[-1]))
                 except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
                     omitted_links.append(f'- {label}: {exc}')
             if len(references) > 8:
                 omitted_links.append(f'- {len(references)-8} links; limit 8.')
-        output = self.bounded(main + ('\n\n' + '\n\n'.join(expansions) if expansions else '')
-                         + ('\n\n** omitted\n' + '\n'.join(omitted_links) if omitted_links else ''),
-                         limit, f'c {data["id"][1:]} --tokens {limit * 2}')
+        output = self.finish_card(main + ('\n\n' + '\n\n'.join(expansions) if expansions else ''),
+                                  limit, f'c {data["id"][1:]} --tokens {hint_budget * 2}',
+                                  omissions + omitted_links)
         for key, text in expanded:
             if text in output:
                 self.seen.add(key)
@@ -443,7 +459,7 @@ def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool 
         raise ValueError("too many cards for budget; increase --tokens")
     chunks = []
     for card in data:
-        output = packet.card(card, per_card)
+        output = packet.card(card, per_card - 2 if tokens is not None else per_card)
         if tokens is not None:
             output = token_bounded(output + '\n', tokens,
                                    f'c {card["id"][1:]} --tokens {tokens * 2}').rstrip('\n')

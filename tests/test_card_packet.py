@@ -146,6 +146,23 @@ Next task body.
             self.assertEqual(card_tokens.count('hello world'), 2)
             self.assertGreater(card_tokens.count('你好 🐈 <|endoftext|>'), 2)
 
+    def test_truncation_consolidates_generated_omissions_per_card(self):
+        from card_tokens import count
+        self.path.write_text('* Context\nRead [[id:finding][Finding]].\n' + 'Card context.\n' * 90
+                             + '* Scope and gate\nGate.\n* DONE Old task\nClosed.\n* TODO Work\nOpen.\n')
+        self.target.write_text('* TODO Finding\n:PROPERTIES:\n:ID: finding\n:END:\n'
+                               + 'Linked context.\n' * 1000)
+        for pretty in (False, True):
+            for cap in (250, 1500):
+                with self.subTest(pretty=pretty, cap=cap):
+                    result = cp.work_packet(self.root, [self.data], tokens=cap, pretty=pretty)
+                    self.assertEqual(result.count('** omitted\n'), 1)
+                    self.assertEqual(result.count('More context;'), 1)
+                    self.assertIn('1 completed task.', result)
+                    self.assertIn(f'c 1 --tokens {cap * 2}', result)
+                    self.assertLessEqual(count(result + '\n'), cap)
+                    self.assertIn('** [[file-rev:', result)
+
     def test_per_card_token_caps_cover_unicode_links_and_block_closures(self):
         from card_tokens import count
         self.path.write_text('* Context\n' + ('Token estimates for 漢字, paths/like/this and UUIDs 01a0ee4a.\n' * 40)
