@@ -530,7 +530,7 @@ def card_groups(all_cards: dict, name: str, lane: Path, now: datetime) -> dict:
                                if state == 'next' and cid not in sequenced), key=by_id)
     pending = [cid for cid in pending if data.get(cid, {}).get('todo') != 'WAITING']
     return {
-        'active': sorted((cid for cid in data if recent[cid] and data[cid]['todo'] != 'WAITING'), key=by_id),
+        'active': sorted((cid for cid in data if recent[cid]), key=by_id),
         'started': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED'), key=by_id),
         'stale': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED' and not recent[cid]), key=by_id),
         'waiting': sorted((cid for cid in data if data[cid]['todo'] == 'WAITING'), key=by_id),
@@ -588,7 +588,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
 
 def is_active(data: dict, now: datetime) -> bool:
     from card_activity import card_activity
-    return data['todo'] != 'DONE' and card_activity(Path(data['path'])).active(now)
+    return data['todo'] == 'STARTED' and card_activity(Path(data['path'])).active(now)
 
 
 def lifecycle(data: dict, states: dict) -> str:

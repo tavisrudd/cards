@@ -102,7 +102,9 @@ Per-node base directories for combined views remain tracked in C127.
 =card_activity.py= reads real CLOCK and LOGBOOK drawers through the shared
 Org parser, including task-owned reports. It uses recorded clock endpoints
 and state/clock events, excluding literal blocks and property timestamps.
-An open clock or last work within 24 hours makes an unfinished card active.
+An open clock or last work within 24 hours makes a STARTED card active.
+TODO, WAITING and DONE remain excluded from active even with recorded work;
+the same rule applies to query groups, packet/route labels and routing.
 The =stale= report covers STARTED cards without that activity; unknown dates
 sort last and remain explicit. Test time is injectable to cover expiry and
 boundary conditions. Status captures one time for consistent lane counts.

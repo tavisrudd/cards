@@ -161,8 +161,9 @@ CLOCK: [2026-10-01 Thu 12:00]
         sequence = lane / 'sequence.org'
         sequence.write_text(sequence.read_text() + '\n1. C2 Waiting prerequisite\n2. C4 Ready\n')
         data = cards.cards(self.root)
-        self.assertTrue(cards.is_active(data['C1'], now))
-        self.assertTrue(cards.is_active(data['C3'], now))
+        self.assertTrue(card_activity(recent).active(now))
+        self.assertFalse(cards.is_active(data['C1'], now))
+        self.assertFalse(cards.is_active(data['C3'], now))
         self.assertEqual(cards.card_groups(data, 'main', lane, now), {
             'active': ['C5'], 'started': ['C5'], 'stale': [],
             'waiting': ['C1', 'C2', 'C3'], 'todo': ['C4'], 'done': [],
@@ -221,6 +222,46 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertNotIn('[[file:', status)
         sequence.unlink()
         self.assertNotIn('** sequenced ', run('status'))
+
+    def test_active_requires_started_even_with_recent_work_or_open_clock(self):
+        import json
+        now = datetime.now()
+        recent = self.log(now - timedelta(hours=1))
+        clock = '\n:CLOCK:\nCLOCK: [2026-01-01 Thu 12:00]\n:END:\n'
+        self.make('C1', state='TODO', evidence=recent)
+        self.make('C2', state='TODO', evidence=clock)
+        self.make('C3', evidence=recent)
+        self.make('C4', evidence=clock)
+        self.make('C5', evidence=self.log(now - timedelta(days=3)))
+        self.make('C6', state='WAITING', evidence=recent)
+        self.make('C7', state='DONE', evidence=recent)
+        data = cards.cards(self.root)
+        self.assertTrue(card_activity(Path(data['C1']['path'])).active(now))
+        self.assertTrue(card_activity(Path(data['C2']['path'])).active(now))
+        groups = cards.card_groups(data, 'main', self.root / 'notes/main', now)
+        self.assertEqual(groups['active'], ['C3', 'C4'])
+        self.assertEqual(groups['started'], ['C3', 'C4', 'C5'])
+        self.assertEqual(groups['stale'], ['C5'])
+        self.assertEqual(groups['todo'], ['C1', 'C2'])
+        cli = [sys.executable, str(Path(cards.__file__)), '--root', str(self.root)]
+        def run(*args):
+            return subprocess.run(cli + list(args), capture_output=True, text=True, check=True).stdout
+        for command in ('status', 'next', 'list'):
+            report = run(command)
+            block = report.split('** active 2\n')[1].split('** ', 1)[0]
+            self.assertEqual(block, '- C3 Work\n- C4 Work\n')
+        for pretty in (False, True):
+            report = cards.status(self.root, data, pretty=pretty)
+            self.assertIn('active:2 started:3 stale:1 waiting:1 todo:2', report)
+        filtered = run('list', '--state', 'active')
+        self.assertIn('cards:2', filtered)
+        for cid in ('C1', 'C2', 'C5', 'C6', 'C7'):
+            self.assertNotIn(cid, filtered)
+        for cid in ('C1', 'C2', 'C5', 'C6', 'C7'):
+            self.assertFalse(json.loads(run('show-brief', cid, '--json'))['active'])
+            self.assertIn('| inactive', run('route', cid))
+        for cid in ('C3', 'C4'):
+            self.assertTrue(json.loads(run('show-brief', cid, '--json'))['active'])
 
     def test_todo_ui_and_mutations_keep_legacy_storage_and_next_alias(self):
         import json

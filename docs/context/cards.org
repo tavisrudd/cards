@@ -83,18 +83,18 @@ report may live in =notes/C<ID>/report--<slug>.org= and be linked from the card.
   For new uncommitted documents, name the path as code text; add pinned links
   after the document has a commit.
 
-Recent activity is independent of lifecycle: an unfinished card is active
+Recorded work is independent of lifecycle: a STARTED card is active
 when it has an open clock or recorded work in the preceding 24 hours
 (including the boundary). Work means CLOCK entries and native or Org state,
 card-state and clock events in LOGBOOK drawers of the card or task-owned
 =report--*.org= files. Literal examples, ADDED dates, other notes, filesystem
 mtimes and read queries do not count. Timestamps use local time, as stored by
-native Org mutations. DONE cards are excluded from activity.
+native Org mutations. Other lifecycle states are excluded from active views.
 
 =c set <ID> started= sets STARTED; the old =active= command remains an alias.
 No other projects need their symlink directories migrated. =c list --state
-started= includes all started cards, while =--state active= includes unfinished
-cards with recent activity, including TODO cards. WAITING cards are shown
+started= includes all started cards, while =--state active= includes STARTED
+cards with recent activity. WAITING cards are shown
 separately by =--state waiting=, even when they have recent activity.
 Packets, routes and listings distinguish lifecycle from active/inactive.
 

@@ -1,0 +1,60 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C134
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User bug report: active includes TODO cards; active must contain only STARTED cards
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a0fe92-36b7-7f8d-ace4-0e14421d1b4b
+:ADDED: [2026-10-02 Fri 14:43]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-02 Fri 14:43]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C134 — Limit active listings to recently active STARTED cards
+#+date: 2026-10-02
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0fe92-36b6-767c-ad4c-ab80d1a21fba
+:ADDED: [2026-10-02 Fri 14:43]
+:END:
+
+Limit active listings to recently active STARTED cards
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0fe92-36b5-71f1-9f0b-f385630f4759
+:ADDED: [2026-10-02 Fri 14:43]
+:END:
+
+Allowed paths: bin/cards.py, bin/cards_cli.py, tests/test_card_activity.py,
+README.md, ORG-CARDS.org, docs/context/cli.org, docs/context/cards.org,
+this card and its lifecycle records in notes/main/.
+Gate: active means STARTED plus recent work/open clock in status/list/next,
+filters and packet/route activity labels. Preserve raw work evidence and
+stale membership. Pass Python suite, allocator/card checks; commit,
+install and smoke-test the affected CLI against a temporary project.
+
+* TODO Require STARTED for derived card activity
+:PROPERTIES:
+:ID: org:01a0fe92-36b4-7969-83b2-162bcdb5c423
+:ADDED: [2026-10-02 Fri 14:43]
+:END:
+
+Cover TODO cards with recent work and open clocks alongside recent/stale
+STARTED cards. Keep waiting and done cards excluded from active as well.
+
+Evidence: all 129 Python tests pass via nix develop path:.; allocator check
+passes with next=C135 and c check passes. Regression fixtures cover TODO
+with recent work/open clocks, recent/open-clock STARTED, stale STARTED,
+WAITING and DONE, with plain/rich counts, list filter and route/packet labels.
+Source CLI smoke verifies a recently returned-to-TODO card stays out of
+active while a recently STARTED card appears, and validation passes.

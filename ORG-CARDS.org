@@ -340,14 +340,15 @@ STARTED is durable lifecycle state. =c set 123 started= starts a card;
 =active= remains a compatible alias and =active/= symlinks still store STARTED.
 Queries label that state =started=, independently of derived activity.
 
-An unfinished card is active if currently clocked in, or if its last recorded
+A STARTED card is active if currently clocked in, or if its last recorded
 work is within the preceding 24 hours, inclusive. Evidence is CLOCK records
 and state/card-state/clock events in real LOGBOOK drawers of the card and its
 =report--*.org= files. Literal examples, ADDED dates, mtimes and reads do not
-count. Timestamps use the local time recorded by Org. DONE cards are inactive.
+count. Timestamps use the local time recorded by Org. Other states are inactive
+even with recent work or an open clock; their recorded work remains available.
 
 =c list --state started= lists all started cards; =--state active= selects
-unfinished cards with recent activity except WAITING, which has its own
+STARTED cards with recent activity. WAITING has its own
 =--state waiting= filter. Recorded activity remains independent of lifecycle.
 Status reports active, started, stale, waiting and todo counts.
 

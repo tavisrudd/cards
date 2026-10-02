@@ -34,7 +34,7 @@ c worktree list                  # shared branch/worktree allocation receipts
 c status                         # activity, started/stale counts and TODO cards
 c stale                          # aged started tasks without recent activity
 c list --state started           # durable started tasks
-c list --state active            # open clock or recorded work in the last 24 hours
+c list --state active            # STARTED with open clock or work in the last 24 hours
 c list --state stale             # started tasks without recent activity
 c list --state waiting           # cards on hold, even with recent activity
 c list --state TODO              # queued cards excluding waiting
@@ -70,6 +70,8 @@ done tasks; `c list` includes them. `--limit` bounds each section.
 Started is a durable lifecycle state (`c set 123 started`; `active` remains
 an alias). Activity is derived separately from an open clock or recorded
 clock/state work within the last 24 hours in the card or its Org reports.
+Active requires STARTED; TODO cards stay in todo even with recent work or
+an open clock. Packet and route activity labels follow the same rule.
 WAITING cards appear in their own section, excluded from active and todo
 even with recent work. `c list --state waiting` selects them; authored
 sequence entries remain visible independently of these groups.
