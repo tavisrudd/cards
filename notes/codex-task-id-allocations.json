@@ -44,8 +44,17 @@
       "last": 128,
       "purpose": "Explore CLI-managed sequencing and dependencies without sequence.org",
       "sequence": 5
+    },
+    {
+      "count": 1,
+      "first": 129,
+      "kind": "reservation",
+      "lane": "main",
+      "last": 129,
+      "purpose": "Guard card worktree ownership and shared-state writes",
+      "sequence": 6
     }
   ],
-  "next_id": 129,
+  "next_id": 130,
   "schema": "codex-task-id-allocations-v1"
 }
