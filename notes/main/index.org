@@ -10,7 +10,7 @@ The sole live lane owns this repository's CLI, workflow documentation, and
 context guides. Read =AGENTS.md= and the context doc for the paths a card touches.
 
 Cards live at =notes/C<ID>/index.org=. =active/C<ID>= is the legacy storage symlink for durable STARTED work; =next/C<ID>= is a symlink to open TODO or WAITING work. DONE cards
-have no status link. Use =c set C<ID> started= to start work (=active= remains
+have no status link. Use =c set <ID> started= to start work (=active= remains
 an alias). Activity is derived from clock/work records over the last 24 hours,
 not from these symlinks. =c stale= reports started cards without recent work.
 

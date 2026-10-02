@@ -36,7 +36,7 @@
 User requirement: distinguish active tasks (currently clocked in or worked on
 over the last day) from started tasks.
 
-Today =c set C<ID> active= maps to durable STARTED state and the lane's
+Today =c set <ID> active= maps to durable STARTED state and the lane's
 =active/= symlink. Listings and counts therefore conflate having started a
 task with being active recently. A started task can remain idle for days.
 

@@ -127,11 +127,23 @@ Next task body.
         self.assertIn('- [[file-rev:abc1234:report.org][Report]]', references)
 
     def test_heading_locators_preserve_depth(self):
-        result = cp.work_packet(self.root, [self.data])
+        result = cp.work_packet(self.root, [self.data], pretty=True)
         self.assertIn('** STARTED Current task [[id:current][L:20]]', result)
         self.assertIn('*** Notes [L:28]', result)
         self.assertIn('*** TODO Finding [[id:finding][L:2]]', result)
         self.assertNotIn('** [[file:notes/C1/index.org][C1]]', result)
+
+    def test_plain_packets_omit_generated_heading_locators(self):
+        for short in (False, True):
+            with self.subTest(short=short):
+                if short:
+                    self.path.write_text('* Context\n:PROPERTIES:\n:ID: context\n:END:\nBody [[id:finding][Finding]].\n* TODO Task\nTask body.\n')
+                plain = cp.work_packet(self.root, [self.data])
+                rich = cp.work_packet(self.root, [self.data], pretty=True)
+                self.assertNotRegex(plain, r'(?m)^\*+ .*\[L:\d+\]')
+                self.assertRegex(rich, r'(?m)^\*+ .*\[L:\d+\]')
+                self.assertIn('[[id:finding][Finding]]', plain)
+                self.assertIn('* C1', plain)
 
     def test_return_to_card_emits_file_header(self):
         self.path.write_text(self.path.read_text().replace('and [[https://example.com][Spec]]',
@@ -191,7 +203,7 @@ Next task body.
 
     def test_current_task_context_and_linked_finding(self):
         result=cp.work_packet(self.root,[self.data])
-        for content in ['Current task body','Keep nested decisions','acceptance criteria','Fix this important defect','id:current','id:finding','https://example.com']:
+        for content in ['Current task body','Keep nested decisions','acceptance criteria','Fix this important defect','STARTED Current task','id:finding','https://example.com']:
             self.assertIn(content,result)
         for hidden in ['secret','Old evidence','Secret old','First task body','Next task body','Stale child','Unrelated evidence',':PROPERTIES:']:
             self.assertNotIn(hidden,result)

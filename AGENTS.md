@@ -24,7 +24,7 @@ change makes it inaccurate. Org context files declare their paths with
 The live lane is `main`, entered through `notes/main/index.org`. `go`, `next?`,
 and `go main` select it. `go C<ID>` or a bare `C<ID>` selects that card.
 
-1. Resolve checkout ownership with `c go` (or `c go C<ID>` for explicit work)
+1. Resolve checkout ownership with `c go` (or `c go <ID>` for explicit work)
    before selecting or mutating a card. In a linked worktree, continue only
    its assigned card; a completed/integration-pending allocation stops here.
    Never fall back to its branch-local queue. An unassigned worktree returns
@@ -33,17 +33,17 @@ and `go main` select it. `go C<ID>` or a bare `C<ID>` selects that card.
    `notes/main/sequence.org` and select the first sequenced card whose gate is
    met. If there is no sequenced card, use `c next` to inspect unsequenced work;
    if no work is available, report that the queue is empty.
-2. Read `c C<ID>`, its scope and gate, and each applicable context doc.
-   Start selected work with `c set C<ID> started`.
+2. Read `c <ID>`, its scope and gate, and each applicable context doc.
+   Start selected work with `c set <ID> started`.
 3. Work the open task headings in order. Keep evidence under the task that
    produced it. Record unrelated discoveries as a new card rather than
    expanding the current task.
 4. Run the relevant checks, update docs and task states, and commit explicit
    paths with the C ID in the message. Run `c check` before committing card
    or lane files.
-5. When the gate is met, use `c set C<ID> done --note ...` naming the result
+5. When the gate is met, use `c set <ID> done --note ...` naming the result
    or commits, then commit the closeout. If a user decision or external
-   dependency blocks work, use `c set C<ID> waiting --note ...` stating it.
+   dependency blocks work, use `c set <ID> waiting --note ...` stating it.
 
 `go` authorizes commits and card transitions within the selected scope. It
 also authorizes a necessary fix to `c` when the tool blocks that work. Pushing,
@@ -63,15 +63,15 @@ instruction. End a work session with its outcome and the next route, usually
   index. Future reservations commit only `_meta_c_state`; stale checkout
   ledgers are ignored. `c worktree list` and allocator `check` inspect it.
 - From primary, create a fresh task branch/worktree containing the card, then
-  `c worktree assign C<ID> --path PATH`. A branch/worktree is bound to that
+  `c worktree assign <ID> --path PATH`. A branch/worktree is bound to that
   card; never reuse or infer an allocation from a branch name.
 - In the task checkout, `set`, clocks, `todo` and `stamp` may edit only the
   assigned card directory. New allocations, other-card and shared-state edits
   are rejected, including through `--root`, absolute paths and symlinks.
   Local lifecycle transitions do not rewrite lane links, sequence or archive.
 - Commit the completed card and implementation on its branch, then return to
-  primary for `c worktree complete C<ID>`. Integrate using an explicitly
-  authorized Git operation; record `c worktree integrate C<ID> --commit SHA`.
+  primary for `c worktree complete <ID>`. Integrate using an explicitly
+  authorized Git operation; record `c worktree integrate <ID> --commit SHA`.
   Completion stays discoverable until that receipt. A task worktree never
   dispatches a different card after completion or integration.
 

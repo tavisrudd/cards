@@ -107,10 +107,10 @@ def locator(path: Path, section: Section, root: Path) -> str:
     return f'[[id:{section.org_id}][{label}]]' if section.org_id else f'[{label}]'
 
 
-def heading(path: Path, section: Section, root: Path, level: int | None = None) -> str:
+def heading(path: Path, section: Section, root: Path, level: int | None = None, locators: bool = True) -> str:
     depth = max(1, section.level) if level is None else level
     title = '*' * depth + ' ' + section.title if section.title else ''
-    return (title + ' ' if title else '') + locator(path, section, root)
+    return (title + ' ' if title else '') + locator(path, section, root) if locators else title
 
 
 def render(text: str) -> str:
@@ -151,6 +151,7 @@ class Packet:
         self.expand = expand
         self.include_lane = include_lane
         self.pretty = pretty
+        self.heading_locators = True
         self.seen = set()
         self.cache = {}
 
@@ -259,8 +260,8 @@ class Packet:
             if metadata_level is not None:
                 continue
             children.append(heading(path, child, self.root,
-                                    None if level is None else level + child.level - section.level - (1 if section.level == 0 else 0)))
-        output = (heading(path, section, self.root, level) + '\n\n' if section.title else '')
+                                    None if level is None else level + child.level - section.level - (1 if section.level == 0 else 0), locators=self.heading_locators))
+        output = (heading(path, section, self.root, level, locators=self.heading_locators) + '\n\n' if section.title else '')
         output += render(body) if body.strip() else ''
         if children:
             output += ('\n\n' if output else '') + '\n'.join(children)
@@ -297,7 +298,7 @@ class Packet:
                 if hidden_level is None:
                     body = '\n'.join(section.body)
                     if section.level:
-                        chunks.append(heading(path, section, self.root, section.level + 1)
+                        chunks.append(heading(path, section, self.root, section.level + 1, locators=self.heading_locators)
                                       + ('\n\n' + render(body) if body.strip() else ''))
                     elif body.strip():
                         chunks.append(render(body))
@@ -334,11 +335,11 @@ class Packet:
             chunks.append('** Branch routing\n' + '\n'.join(route_lines(self.root, data['routing'])))
         for section in selected:
             body = '\n'.join(section.body)
-            chunks.append(heading(path, section, self.root, section.level + 1) + '\n\n' + (render(body) if body.strip() else ''))
+            chunks.append(heading(path, section, self.root, section.level + 1, locators=self.heading_locators) + '\n\n' + (render(body) if body.strip() else ''))
         others = [s for s in tasks if s not in selected]
         if others:
             chunks.append('** Open tasks:\n' + '\n'.join(
-                heading(path, s, self.root, 3) for s in others))
+                heading(path, s, self.root, 3, locators=self.heading_locators) for s in others))
         completed = sum(s.state in ('DONE', 'CANCELLED') for s in rows)
         if completed:
             chunks.append(f'** omitted\n- {completed} completed task' + ('.' if completed == 1 else 's.'))
@@ -403,6 +404,7 @@ def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool 
         raise ValueError('--chars must be between 1000 and 1000000')
     from cards import lane_names
     packet = Packet(root, budget, expand, include_lane=len(lane_names(root)) > 1, pretty=pretty)
+    packet.heading_locators = pretty
     separator = '\n\n'
     per_card = (budget - len(separator) * (len(data) - 1)) // len(data)
     if per_card < 500:

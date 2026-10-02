@@ -180,3 +180,8 @@ and bypasses ov, including on a TTY or with =--pretty=. Nonempty reports
 retain the usual viewer rules and explicit =--plain=/=--print= override.
 The full stale count controls this decision even when =--limit= hides rows.
 Stale cards are query results, so successful reports still exit 0.
+
+Plain =show-brief= packets omit generated heading locators, including linked
+excerpts and short cards. Pretty packets retain ID links and line markers.
+Authored body links and file-boundary headings are preserved; =peek= retains
+its destination locators.

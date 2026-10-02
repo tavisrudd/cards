@@ -18,12 +18,12 @@ that adopt it.
 
 ### C cards
 
-Bare `c` runs `c list`. `c show-brief C123` (also `c C123`) loads a bounded Org work packet: scope, current task, notes, and one
-level of linked context. `c C123 C124` batches cards; `--chars` controls the
+Bare `c` runs `c list`. `c show-brief 123` (also `c 123`) loads a bounded Org work packet: scope, current task, notes, and one
+level of linked context. `c 123 124` batches cards; `--chars` controls the
 shared budget. Cards whose `index.org` has fewer than 50 lines show all their
 content directly, including completed tasks, without expanding linked context.
-Longer cards hide completed task bodies. Bookkeeping is always hidden. Sections link
-to their original Org IDs, and linked files have foldable headings. `c peek`
+Longer cards hide completed task bodies. Bookkeeping is always hidden. Pretty packet headings link
+to their original Org IDs; plain packets omit heading locators, and linked files have foldable headings. `c peek`
 accepts raw UUIDs, `org:UUID`, `id:org:UUID`, and `CUSTOM_ID` names (bare,
 `#name`, or `custom-id:name`). It shows the containing file, outline parents,
 and selected node; a level-3 node becomes level 4 under the file heading.
@@ -37,10 +37,10 @@ c list --state started           # durable started tasks
 c list --state active            # open clock or recorded work in the last 24 hours
 c list --state stale             # started tasks without recent activity
 c list --state next              # cards grouped by state
-c C123 C124 --plain --chars 6000  # lean Org for agents or a saved file
+c 123 124 --plain --chars 6000  # lean Org for agents or a saved file
 c peek id:org:example             # destination context from the project
-c show-brief C123 --json         # metadata
-c show-full C123                 # complete card through ov
+c show-brief 123 --json         # metadata
+c show-full 123                 # complete card through ov
 c stamp notes/C123/index.org     # missing ID and ADDED on every heading
 c todo notes/C123/index.org org:HEADING-ID DONE  # logged heading transition
 ```
@@ -62,7 +62,7 @@ files, so opening a card keeps its metadata and drawers hidden.
 `c check` validates the lane; `c status` reports open-work counts and active, started, stale and next sections,
 with card lists under each heading and a link to the lane sequence. It omits
 done tasks; `c list` includes them. `--limit` bounds each section.
-Started is a durable lifecycle state (`c set C123 started`; `active` remains
+Started is a durable lifecycle state (`c set 123 started`; `active` remains
 an alias). Activity is derived separately from an open clock or recorded
 clock/state work within the last 24 hours in the card or its Org reports.
 `c stale` shows started but inactive tasks, oldest known work first, with

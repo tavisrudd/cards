@@ -23,7 +23,7 @@ historical C1017 sessions in the declared Othello/rust scope. Its exact
 #+begin_src sh
 python3 -m unittest discover -s tests -p 'test_card_finder.py' -q
 c --root ~/src/ergodis-private check
-c --root ~/src/ergodis-private related C1017 sessions --json
+c --root ~/src/ergodis-private related 1017 sessions --json
 #+end_src
 
 * DONE Terminal UX

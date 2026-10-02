@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'bin'))
 import card_coordination as coord
@@ -57,6 +58,42 @@ class CoordinationTests(unittest.TestCase):
     def run_cli(self, root, *args, cwd=None):
         return subprocess.run([sys.executable, str(Path(cards.__file__)), '--root', str(root),
                                '--plain', *args], cwd=cwd or self.root, capture_output=True, text=True)
+
+    def test_numeric_card_arguments_across_commands(self):
+        context = ('--session-id', 'numeric-session', '--agent', 'test')
+        for argv in [('show-brief', '1'), ('show-brief', '1', '2'),
+                     ('show-brief', '1-2'), ('path', '1'), ('route', '1'),
+                     ('go', '1'), ('related', '1', 'commits', '--json'),
+                     ('related', '1', 'files', '--json'),
+                     ('related', '1', 'sessions', '--json'),
+                     ('set', '1', 'started', *context),
+                     ('clock-in', '1-2', *context),
+                     ('clock-out', '1', '2', *context),
+                     ('set', '1', 'done', '--note', 'verified', *context)]:
+            with self.subTest(argv=argv):
+                result = self.run_cli(self.root, *argv)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        with unittest.mock.patch.object(cards, 'viewer_binary', return_value=shutil.which('true')):
+            from click.testing import CliRunner
+            from cards_cli import build_cli
+            result = CliRunner().invoke(build_cli(cards.run_command),
+                ['--root', str(self.root), 'show-full', '1-2', '--plain'])
+            self.assertEqual(result.exit_code, 0, f"{result.output} {result.exception!r}")
+        result = self.run_cli(self.root, 'worktree', 'assign', '1', '--path', str(self.wt))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = self.run_cli(self.wt, 'set', '1', 'started', *context)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('C1', result.stdout)
+        result = self.run_cli(self.wt, 'set', '1', 'done', '--note', 'verified', *context)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        coord.git(self.wt, 'add', 'notes/C1/index.org')
+        coord.git(self.wt, 'commit', '-qm', 'Complete C1')
+        result = self.run_cli(self.root, 'worktree', 'complete', '1')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.git('checkout', 'task-C1', '--', 'notes/C1/index.org')
+        self.git('commit', '-qm', 'Integrate C1 result')
+        result = self.run_cli(self.root, 'worktree', 'integrate', '1', '--commit', 'HEAD')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def assign(self):
         coord.assign(self.root, 'C1', self.wt)

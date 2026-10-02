@@ -103,7 +103,7 @@ A project supplies its own =AGENTS.md=,
 
 =c= finds its project by walking up from the current directory to =AGENTS.md=
 and =notes/=. Pass =--root PATH= to select one explicitly. Bare =c= runs =c list=
-on a terminal and in scripts. =c show-brief C123=, =c C123= or =c 123=
+on a terminal and in scripts. =c show-brief 123= or =c 123=
 prints a bounded working packet. Its header is =* CID | state | title=;
 projects with multiple lanes use =* CID | lane | state | title=, including
 when only one card is requested. The packet contains: scope and gate, Context, the current
@@ -115,7 +115,7 @@ context. Bookkeeping stays hidden. Metadata headings are also excluded from peek
 Plain agent packets and linked excerpts omit file settings such as =#+TODO:=,
 =#+DATE:= and =#+OPTIONS:=. Literal blocks keep their text, including keyword
 examples; content directives such as =#+NAME:= and =#+CAPTION:= remain.
-=c C123 C124= batches cards under one shared =--chars= budget (default 12000).
+=c 123 124= batches cards under one shared =--chars= budget (default 12000).
 =--json= retains the metadata output and
 =--no-links= disables automatic one-level local Org reference expansion.
 Generated stdin views pass =--name= to =ov=, so buffers are named for the
@@ -123,7 +123,8 @@ command, such as =*c list*=, =*c show-brief*= or =*c peek*=. Full card views
 open the original files and retain their filenames.
 Linked excerpts show the destination body and child outline, deduplicated
 across cards; omissions and failed or ambiguous references have terse =** omitted= sections.
-Heading depth is retained: =** Title [[id:org:...][L:50]]= combines the heading
+Heading depth is retained. Plain =show-brief= packets omit generated heading
+locators; pretty packets use =** Title [[id:org:...][L:50]]= combines the heading
 and its clickable locator on one line, avoiding repeated file paths.
 Additional files use linked headings in both plain and rich output, for example
 =** [[file-rev:REV:notes/C208/index.org][C208]]= or
@@ -133,7 +134,7 @@ files (including returning to the card) starts a new file heading; excerpts
 are its children so folding and the outline follow file boundaries. The path
 and pinned revision remain in the link destination, while the label stays
 short. Rich =** References= entries are explicit links, with relative file
-targets resolved against their original source base. Sections without IDs use
+targets resolved against their original source base. Pretty sections without IDs use
 only =[L:50]=. =c peek id:org:...= reads a bounded destination directly,
 without a source-file argument. Raw UUIDs and =org:UUID= are normalized to
 =id:org:UUID=. =CUSTOM_ID= accepts a bare name, =#name= or =custom-id:name=;
@@ -145,8 +146,8 @@ other files use their latest containing commit in =file-rev:=. Files without
 a containing commit are shown as labels until they can be pinned.
 Several links share a budget (default 6000);
 =--from FILE= supplies the base for relative file links. No links are opened
-in an editor or browser. =c route C123= and
-=c path C123= resolve a card without guessing its lane. =c lanes=,
+in an editor or browser. =c route 123= and
+=c path 123= resolve a card without guessing its lane. =c lanes=,
 =c next=, =c list=, and =c check= support bounded lane queries.
 =c status= shows every lane as
 =* lane :: active:n started:n stale:n next:n sequenced:n=,
@@ -192,7 +193,7 @@ operator can fill its gate and commit the card before dispatch.
 :ADDED:    [2026-09-25 Fri 14:55]
 :END:
 
-=c show-full C123= opens the complete card file in =ov= on a terminal. It
+=c show-full 123= opens the complete card file in =ov= on a terminal. It
 includes completed task bodies; drawer visibility and folds belong to the
 viewer. =--plain= or non-TTY output renders the complete card to stdout with
 Org metadata hidden. =--pretty= prints its decorated render. A single-card
@@ -200,7 +201,7 @@ view passes the card directory as =ov --cwd= so relative links resolve from
 their source. Several cards or ranges open or print in C-ID order;
 their viewer arguments remain unchanged. Use =ov PATH= directly for other files.
 
-=c related C123 sessions|commits|files --json= exposes project-scoped records
+=c related 123 sessions|commits|files --json= exposes project-scoped records
 for scripts. Commit results include exact C-ID messages and card-path
 history. File results include the card files, existing linked targets and
 files touched by those commits. Session results are exact C-ID mentions
@@ -220,7 +221,7 @@ requires a nonempty reason, logs provenance and preserves the old closeout
 archive as history. Task worktrees cannot reopen cards or use this flag to
 bypass ownership. Ordinary set commands continue to reject reopening.
 
-=c set C123 started|next|waiting|done= changes the card metadata state and
+=c set 123 started|next|waiting|done= changes the card metadata state and
 records context in =LOGBOOK=.
 The CLI then moves the symlink, removes an activated or completed card from
 the forward sequence, and appends a one-line archive entry on completion. It
@@ -230,7 +231,7 @@ and next steps in the card folder, not the lane entry.
 
 =c clock-in= and =c clock-out= write standard Org =CLOCK= drawer lines plus
 dated =LOGBOOK= context. They do not start a background timer. Accept several
-cards or ranges: =c clock-in C123-C125 C130=, then the same =clock-out=.
+cards or ranges: =c clock-in 123-125 130=, then the same =clock-out=.
 Repeated clocks are harmless; the same caller must close its open clock.
 Mutations print one short receipt; =--verbose= adds the lane check receipt.
 
@@ -318,7 +319,7 @@ heading level for the unnamed document root.
 :ADDED: [2026-10-01 Thu 14:06]
 :END:
 
-STARTED is durable lifecycle state. =c set C123 started= starts a card;
+STARTED is durable lifecycle state. =c set 123 started= starts a card;
 =active= remains a compatible alias and =active/= symlinks still store STARTED.
 Queries label that state =started=, independently of derived activity.
 
@@ -406,12 +407,12 @@ bootstrap history. Old tools must not reserve after migration.
 #+begin_src sh
 c worktree init
 # Create a fresh linked worktree containing the card using Git, then register it
-c worktree assign C129 --path ../task-C129
+c worktree assign 129 --path ../task-C129
 c worktree list
 # After committing DONE and implementation on the task branch, from primary
-c worktree complete C129
+c worktree complete 129
 # After an authorized integration into primary, record the resulting commit
-c worktree integrate C129 --commit SHA
+c worktree integrate 129 --commit SHA
 #+end_src
 
 A registration binds card, branch and checkout; no reassignment or branch reuse

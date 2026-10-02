@@ -87,7 +87,7 @@ python3 bench.py ~/src/ergodis-private/notes/C1190/index.org ~/src/agentic-workf
 :END:
 
 The Nix =c= package now includes =c-org-preview=, and the installed
-=~/.nix-profile/bin/c= points to it. =c find C1190= showed the colored native
+=~/.nix-profile/bin/c= points to it. =c find 1190= showed the colored native
 card preview. =Alt-/= opened that preview in =less=; =Alt-F= showed the
 project-scoped files, including a native =index.org= preview, and =Alt-/=
 opened that file preview in =less=. =Ctrl-G= exited the picker. The CLI
@@ -111,7 +111,7 @@ directly for cards and Org files.
 The [[file-rev:dd0c9bc:~/src/agentic-workflow/spikes/org-preview/src/tui.rs][native explorer]] adds read-only folding, outline movement, incremental
 search, and a title/path header over the same colored renderer. Inline Org
 emphasis uses the theme's code, verbatim, bold, italic, underline, and strike
-faces. =c org C1190= or =c org notes/path/file.org= opens a project-local
+faces. =c org 1190= or =c org notes/path/file.org= opens a project-local
 document; =Alt-V= opens it from the card or files picker.
 
 The [[file-rev:dd0c9bc:~/src/agentic-workflow/bin/card_finder.py][finder]] now starts every mode with a bottom preview, leaving space for up to
