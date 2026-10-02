@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C137
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: branch/worktree details at top of c list are ugly and out of context
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-02 Fri 16:48]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-02 Fri 16:53]
+  Note: Deployed e65f781; list routing beside cards and in trailing Branch work; 146 source tests and 16 installed coordination fixtures passed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -45,10 +51,17 @@ Also place compact routing beneath each listed card. Preserve c next/status
 output and pending branch-only completion discovery.
 Validate real worktree output, update docs, commit, deploy and smoke-test.
 
-* TODO Render routing in card context
+* DONE Render routing in card context
 :PROPERTIES:
 :ID: org:01a0ff04-c096-7b34-a3b8-13c9994bb89a
 :ADDED: [2026-10-02 Fri 16:48]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-02 Fri 16:53] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 User clarified: c next looks better; make c list use that layout.
@@ -63,3 +76,7 @@ beneath each routed card. Full Branch work follows the lifecycle listings,
 matching c next, with lane/state filtering and branch-only completion
 preserved. Plain and rich real-Git fixtures cover both layouts and filtering.
 Source suite: 146 tests passed. Source c check passed.
+
+Implementation: e65f781. Deployed with nix profile upgrade c.
+All 16 coordination fixtures passed through installed c; 146 source tests
+and c check passed. Next: C138, home-path display, as directed by user.
