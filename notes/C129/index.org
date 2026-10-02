@@ -46,7 +46,7 @@ views; this card must not introduce another scheduling source of truth.
 :ADDED: [2026-10-02 Fri 09:27]
 :END:
 
-Allowed paths: bin/, tests/, notes/scripts/, ORG-CARDS.org, README.md,
+Allowed paths: bin/, tests/, notes/scripts/, AGENTS.md, ORG-CARDS.org, README.md,
 docs/context/, and this card. Any allocation ledger changes are limited to
 the explicit transition to shared coordination storage. No implementation or
 workflow documentation changes belong in the org-view repository.
@@ -56,8 +56,9 @@ boundaries. Cover unique allocations across stale worktrees, serialized
 coordination updates without changing the current checkout, and discovery
 of completed but unintegrated work. Cover assigned-card writes, rejection
 of other-card and shared state writes, unassigned worktrees, and attempts
-to bypass the guard with
---root or file paths. Run the Python suite and card validation. Commit and
+to bypass the guard with --root or file paths. Cover bare go, go CID,
+explicit start commands and aliases, and completion without dispatching
+another card from a worktree. Run the Python suite and card validation. Commit and
 install the tool, then smoke-test the installed commands.
 
 * TODO Worktree routing and mutation boundaries
@@ -72,6 +73,21 @@ Define the minimal coordination schema, ownership registration, completion
 and integration receipts, and consistent reads. Keep coordination mutations
 and shared lane bookkeeping under main-checkout authority. Reject worktree
 attempts to write other cards or shared coordination state before any writes.
+
+In a linked worktree, bare go resumes only its registered card. It must
+never select another active card or fall back to the lane queue. An explicit
+go CID for another card fails with the assigned card and main-checkout route.
+An unassigned worktree cannot start work; return the main-checkout assignment
+route rather than guessing ownership from a branch name. When the assigned
+card is complete or awaiting integration, stop instead of selecting next work.
+
+The CLI must enforce the same boundary independently of agent instructions.
+Reject attempts to start or claim another card, including set started and its
+active alias, clocks on another card, and indirect or cross-root mutations.
+Registration and reassignment require main-checkout authority. Read-only
+inspection of other cards remains available. Implement a shared ownership
+resolver for CLI guards and workflow entry, and update AGENTS.md and the
+command contract so go does not rely on branch-local lane state.
 
 Show branch/worktree details for active or started work; preserve visibility
 of completed branch work awaiting integration. Ordinary untouched cards need
