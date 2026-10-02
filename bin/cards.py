@@ -16,6 +16,8 @@ import shutil
 import subprocess
 import sys
 
+from card_locations import notes_root, project, discover
+
 try:
     import click
 except ModuleNotFoundError as exc:
@@ -79,14 +81,11 @@ def heading_ids(path: Path) -> list[str]:
 
 
 def root_from(path: Path) -> Path:
-    for candidate in (path, *path.parents):
-        if (candidate / "notes").is_dir() and (candidate / "AGENTS.md").is_file():
-            return candidate
-    raise ValueError("no project root with notes/ and AGENTS.md; pass --root")
+    return discover(path)
 
 
 def lane_from(root: Path, name: str | None) -> tuple[str, Path]:
-    notes = root / "notes"
+    notes = notes_root(root)
     if name:
         lane = notes / name
         if not (lane / "index.org").is_file():
@@ -99,7 +98,7 @@ def lane_from(root: Path, name: str | None) -> tuple[str, Path]:
 
 
 def lane_names(root: Path) -> list[str]:
-    notes = root / "notes"
+    notes = notes_root(root)
     return sorted(p.name for p in notes.iterdir() if p.is_dir() and
                   (p / "index.org").is_file() and (p / "active").is_dir() and (p / "next").is_dir())
 
@@ -145,7 +144,7 @@ def card(path: Path) -> dict[str, str]:
 
 def cards(root: Path) -> dict[str, dict[str, str]]:
     result = {}
-    for directory in (root / "notes").iterdir():
+    for directory in (notes_root(root)).iterdir():
         if directory.is_dir() and CARD_RE.fullmatch(directory.name):
             index = directory / "index.org"
             if not index.is_file():
@@ -176,13 +175,11 @@ def links(lane: Path) -> dict[str, str]:
 @contextmanager
 def lane_lock(lane: Path):
     """Serialize card edits that also change lane symlinks or log files."""
-    descriptor = os.open(lane / "index.org", os.O_RDONLY)
-    try:
-        fcntl.flock(descriptor, fcntl.LOCK_EX)
+    from card_store import lane_paths
+    lockfile, _ = lane_paths(lane)
+    with lockfile.open('a') as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
         yield
-    finally:
-        fcntl.flock(descriptor, fcntl.LOCK_UN)
-        os.close(descriptor)
 
 
 def sequence_document(lane: Path) -> tuple[list[str], list[tuple[int, str, str]]]:
@@ -231,7 +228,10 @@ def sequence(lane: Path) -> list[str]:
     return [task_id for task_id, _ in sequence_entries(lane)]
 
 
-def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str, str]], states: dict[str, str]) -> str:
+def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str, str]], states: dict[str, str], *, pending=True) -> str:
+    from card_store import assert_clean
+    if pending and project(root).mode == 'shared':
+        assert_clean(lane)
     locations = {}
     for path in [*(lane / name for name in ("index.org", "sequence.org", "archive-log.org")),
                  *(Path(data["path"]) for data in all_cards.values())]:
@@ -244,7 +244,7 @@ def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str,
     snapshot(root)  # Validate shared reservation/ownership schema too.
     owner = ownership(root)
     for task_id, data in all_cards.items():
-        if owner and task_id == owner['card']:
+        if owner and project(root).mode != 'shared' and task_id == owner['card']:
             continue
         if data["lane"] != lane_name:
             continue
@@ -262,7 +262,7 @@ def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str,
             raise ValueError(f"status link has no lane card: {task_id}; inspect {lane / states[task_id] / task_id} and the card metadata LANE; remove or relocate the stray link")
     sequenced = sequence(lane)
     for task_id in sequenced:
-        if owner and task_id == owner['card']:
+        if owner and project(root).mode != 'shared' and task_id == owner['card']:
             continue
         if states.get(task_id) != "next":
             raise ValueError(f"sequenced card is not in next/: {task_id}; remove its entry from {lane / 'sequence.org'} or restore its next/ link if the card is TODO/WAITING")
@@ -295,7 +295,8 @@ def remove_from_sequence(lane: Path, task_id: str) -> None:
     lines = old.splitlines(keepends=True)
     kept = [line for line in lines if not (line.startswith("- ") and ID_RE.search(line) and ID_RE.search(line).group() == task_id)]
     if len(kept) != len(lines):
-        path.write_text("".join(kept))
+        from card_store import atomic_text
+        atomic_text(path, "".join(kept))
 
 
 def card_link_target(lane: Path, task_id: str) -> str:
@@ -317,9 +318,11 @@ def append_archive(lane: Path, task_id: str, note: str) -> None:
         # Metadata precedes the archive body; append within the body's last heading.
         if end == len(text):
             raise ValueError(f"archive has no body heading: {path}")
-        path.write_text(text.rstrip("\n") + "\n" + line)
+        from card_store import atomic_text
+        atomic_text(path, text.rstrip("\n") + "\n" + line)
     else:
-        path.write_text(text[:start].rstrip("\n") + "\n" + line + text[start:])
+        from card_store import atomic_text
+        atomic_text(path, text[:start].rstrip("\n") + "\n" + line + text[start:])
 
 
 def allocate(root: Path, lane_name: str, count: int, purpose: str) -> dict:
@@ -327,40 +330,33 @@ def allocate(root: Path, lane_name: str, count: int, purpose: str) -> dict:
     primary_only(root)
     if snapshot(root) is not None:
         return reserve(root, count, lane_name, purpose)
-    script = root / "notes" / "scripts" / "allocate_codex_task_ids.py"
-    ledger = root / "notes" / "codex-task-id-allocations.json"
-    if not script.is_file() or not ledger.is_file():
-        raise ValueError("project has no C allocator or ledger")
-    common = subprocess.run(["git", "rev-parse", "--git-common-dir"], cwd=root,
-                            text=True, capture_output=True, check=True).stdout.strip()
-    common_dir = Path(common) if Path(common).is_absolute() else root / common
-    descriptor = os.open(common_dir / "c-allocate-commit.lock", os.O_CREAT | os.O_RDWR, 0o600)
-    try:
-        fcntl.flock(descriptor, fcntl.LOCK_EX)
-        status = subprocess.run(["git", "status", "--porcelain=v1", "--", str(ledger)],
-                                cwd=root, text=True, capture_output=True, check=True)
-        if status.stdout.strip():
-            raise ValueError("allocation ledger is dirty; commit or resolve it first")
-        run = subprocess.run([sys.executable, str(script), "reserve", "--count", str(count),
-                              "--lane", lane_name, "--purpose", purpose, "--json"],
-                             cwd=root, text=True, capture_output=True, check=True)
-        reservation = json.loads(run.stdout)
-        subprocess.run(["git", "commit", "--only", "-m",
-                        f"Reserve C{reservation['first']}" +
-                        (f"-C{reservation['last']}" if count > 1 else "") +
-                        f" for {lane_name}", "--", str(ledger)],
-                       cwd=root, text=True, capture_output=True, check=True)
+    from card_allocator import reserve_block
+    location = project(root)
+    if location.mode == 'shared':
+        raise ValueError('shared notes coordination not initialized; commit the notes allocation ledger, then run c worktree init in primary')
+    ledger = location.notes / 'codex-task-id-allocations.json'
+    repo = location.notes_repo
+    if not ledger.is_file() or repo is None:
+        raise ValueError('project has no C allocation ledger or Git repository')
+    from card_coordination import git
+    relative = ledger.relative_to(repo[0]).as_posix()
+    with (repo[2] / 'c-allocate-commit.lock').open('a') as stream:
+        fcntl.flock(stream, fcntl.LOCK_EX)
+        if git(repo[0], 'status', '--porcelain', '--', relative).stdout.strip():
+            raise ValueError('allocation ledger is dirty; commit or resolve it first')
+        if git(repo[0], 'cat-file', '-e', 'HEAD:' + relative, check=False).returncode:
+            raise ValueError('allocation ledger must be tracked and committed')
+        reservation = reserve_block(ledger, repo[2] / 'codex-task-id-allocations.lock', count, lane_name, purpose)
+        git(repo[0], 'commit', '--only', '-m', f"Reserve C{reservation['first']}" +
+            (f"-C{reservation['last']}" if count > 1 else '') + f' for {lane_name}', '--', relative)
         return reservation
-    finally:
-        fcntl.flock(descriptor, fcntl.LOCK_UN)
-        os.close(descriptor)
 
 
 def create_card(root: Path, lane_name: str, task_id: str, title: str,
                 origin: str, agent: str, session_id: str) -> Path:
     if any("\n" in field or "\r" in field for field in (title, origin, agent, session_id)):
         raise ValueError("card fields must be one line")
-    folder = root / "notes" / task_id
+    folder = notes_root(root) / task_id
     folder.mkdir()
     path = folder / "index.org"
     path.write_text(f"""* COMMENT meta
@@ -394,7 +390,7 @@ Keep task notes under the relevant TODO heading. Add reports and pinned
 """)
     from org_edit import stamp
     stamp(path)
-    update_links(root / "notes" / lane_name, task_id, "next")
+    update_links(notes_root(root) / lane_name, task_id, "next")
     return path
 
 
@@ -447,7 +443,7 @@ def update_clock_window(root: Path, context) -> None:
                 r"C\d+(?:-\d+|\+\d+)?(?:,C\d+(?:-\d+)?)*", name):
             return
         active = []
-        for path in (root / "notes").glob("C*/index.org"):
+        for path in (notes_root(root)).glob("C*/index.org"):
             if meta_properties(path.read_text()).get("CLOCK_SESSION_ID") == context.session_id:
                 active.append(path.parent.name)
         original = tmux("show-options", "-w", "-t", pane, "-v", "@c-clock-original-name")
@@ -499,7 +495,7 @@ def clock_many(root: Path, all_cards: dict, args: SimpleNamespace, context) -> N
                 if (args.command == "clock-in") == bool(owner):
                     continue
                 edit_card(data, args.command, args)
-            receipt = check(root, lane_name, lane, cards(root), links(lane))
+            receipt = check(root, lane_name, lane, cards(root), links(lane), pending=False)
             if args.verbose:
                 print("* Check :: " + receipt)
     update_clock_window(root, context)
@@ -742,7 +738,7 @@ def output_for(args: SimpleNamespace, action) -> None:
     if args.command == "show-brief":
         task_ids = expand_card_ids(args.card_id)
         if len(task_ids) == 1:
-            viewer_cwd = root / "notes" / task_ids[0]
+            viewer_cwd = notes_root(root) / task_ids[0]
     command = [binary, "-", "--cwd", str(viewer_cwd), "--name", f"*c {args.command}*"]
     if getattr(args, "pretty", False):
         command.append("--pretty")
@@ -755,11 +751,11 @@ def main() -> None:
     argv = sys.argv[1:]
     first = 0
     while first < len(argv):
-        if argv[first] in ("--root", "--lane"):
+        if argv[first] in ("--root", "--lane", "--notes-dir"):
             first += 2
         elif argv[first] in ("--print", "--plain", "--pretty"):
             first += 1
-        elif argv[first].startswith(("--root=", "--lane=")):
+        elif argv[first].startswith(("--root=", "--lane=", "--notes-dir=")):
             first += 1
         else:
             break
@@ -774,16 +770,36 @@ def main() -> None:
 
 
 def run_command(args: SimpleNamespace) -> None:
+    from card_locations import using
+    if args.command == 'agent' or (args.command in ('stamp', 'todo') and args.root is None and not any((p / 'AGENTS.md').is_file() for p in (Path.cwd(), *Path.cwd().parents))):
+        return run_resolved_command(args)
+    root = discover(args.root or Path.cwd(), explicit=args.root is not None, notes_dir=getattr(args, 'notes_dir', None))
+    location = project(root, getattr(args, 'notes_dir', None))
+    args.explicit_root = args.root is not None
+    args.root = root
+    with using(location):
+        from card_store import mutation_lock
+        mutations = ('new', 'allocate', 'set', 'clock-in', 'clock-out', 'todo', 'stamp', 'repair')
+        mutating = args.command in mutations or (args.command == 'worktree' and args.action != 'list')
+        if mutating:
+            location.mutation_ready()
+        with mutation_lock(location, mutating):
+            if mutating:
+                location.verify_binding()
+            return run_resolved_command(args)
+
+
+def run_resolved_command(args: SimpleNamespace) -> None:
     from card_coordination import guard
-    if args.command in ('new', 'allocate', 'worktree', 'set', 'clock-in', 'clock-out', 'todo', 'stamp'):
-        if args.command != 'worktree' or args.action != 'list':
+    if args.command in ('new', 'allocate', 'repair', 'worktree', 'set', 'clock-in', 'clock-out', 'todo', 'stamp'):
+        if args.command != 'worktree' or args.action not in ('list', 'init'):
             root = (args.root or Path.cwd()).resolve()
             ids = expand_card_ids(args.card_id) if args.command in ('clock-in', 'clock-out') else [normalize_card_id(args.card_id)] if args.command == 'set' else []
             paths = []
             if args.command in ('todo', 'stamp'):
                 paths = args.files if args.command == 'stamp' else [args.file]
-                paths = [root / path if args.root and not path.is_absolute() else path for path in paths]
-            args.worktree_owner = guard(root, ids, paths, shared=args.command in ('new', 'allocate', 'worktree'))
+                paths = [root / path if getattr(args, "explicit_root", args.root is not None) and not path.is_absolute() else path for path in paths]
+            args.worktree_owner = guard(root, ids, paths, shared=args.command in ('new', 'allocate', 'repair', 'worktree'))
     if args.command == "check":
         try:
             output_for(args, lambda: dispatch(args))
@@ -842,7 +858,7 @@ def dispatch(args: SimpleNamespace) -> None:
                     raise ValueError('assignment requires --path')
                 result = assign(root, cid, args.path)
             else:
-                result = receipt(root, cid, args.action, args.commit)
+                result = receipt(root, cid, args.action, args.commit, getattr(args, "notes_only", False))
             print(f'- {cid}: {result["phase"]} on {result["branch"]} at {result["worktree"]}')
         return
     if args.command == 'go':
@@ -854,7 +870,7 @@ def dispatch(args: SimpleNamespace) -> None:
             from card_coordination import snapshot
             pointer = (snapshot(root) or {}).get('owners', {}).get(cid)
             packet_root = Path(pointer['worktree']) if pointer and pointer['phase'] != 'integrated' else root
-            if not (packet_root / 'notes' / cid / 'index.org').is_file():
+            if not (notes_root(packet_root) / cid / 'index.org').is_file():
                 print('- Task checkout unavailable; inspect its registered Git branch from primary')
                 return
             dispatch(SimpleNamespace(command='show-brief', root=packet_root, lane=None,
@@ -864,12 +880,12 @@ def dispatch(args: SimpleNamespace) -> None:
     if args.command == "stamp":
         from org_edit import stamp
         for file in args.files:
-            path = args.root / file if args.root and not file.is_absolute() else file
+            path = args.root / file if getattr(args, "explicit_root", args.root is not None) and not file.is_absolute() else file
             print(f"- {path}: stamped {stamp(path, args.clock_id)} headings")
         return
     if args.command == "todo":
         from org_edit import edit_heading, normalize_id
-        path = args.root / args.file if args.root and not args.file.is_absolute() else args.file
+        path = args.root / args.file if getattr(args, "explicit_root", args.root is not None) and not args.file.is_absolute() else args.file
         org_id = normalize_id(args.org_id)
         final = edit_heading(path, org_id, "set", args, args.state)
         print(f"- {org_id} {final}")
@@ -888,7 +904,7 @@ def dispatch(args: SimpleNamespace) -> None:
         task_ids = expand_card_ids(args.card_id)
         selected = []
         for task_id in task_ids:
-            source = root / "notes" / task_id / "index.org"
+            source = notes_root(root) / task_id / "index.org"
             if not source.is_file():
                 raise ValueError(f"unknown card: {task_id}")
             data = card(source)
@@ -920,7 +936,7 @@ def dispatch(args: SimpleNamespace) -> None:
         from card_packet import work_packet
         selected = []
         for task_id in expand_card_ids(args.card_id):
-            source = root / "notes" / task_id / "index.org"
+            source = notes_root(root) / task_id / "index.org"
             if not source.is_file():
                 raise ValueError(f"unknown card: {task_id}")
             data = card(source)
@@ -966,10 +982,10 @@ def dispatch(args: SimpleNamespace) -> None:
                 if args.kind == "sessions":
                     print(f"- {row['locator']} | {row['date']} | {row['project']} | {row['summary']}")
                 elif args.kind == "commits":
-                    print(f"- {row['sha'][:10]} | {row['date']} | {row['source']} | {row['subject']}")
+                    print(f"- {row['sha'][:10]} | {row['date']} | {row['source']} | {row['subject']}" + (f" | {row['repository']}" if project(root).mode == 'shared' else ''))
                 else:
                     from card_packet import file_target
-                    target = file_target(root / row['path'], root)
+                    target = file_target(Path(row.get('repository', str(root))) / row['path'], root)
                     label = f"[[{target}][{row['path']}]]" if target else row['path']
                     print(f"- {label} | {row['source']} | {row['via']}")
         return
@@ -1000,6 +1016,14 @@ def dispatch(args: SimpleNamespace) -> None:
         path = create_card(root, lane_name, task_id, args.title, args.origin, args.agent, args.session_id)
         print(f"- {task_id} created")
         return
+    if args.command == 'repair':
+        from card_coordination import primary_only
+        from card_store import recover
+        primary_only(root)
+        if project(root).mode != 'shared':
+            raise ValueError('repair applies to shared notes lane journals')
+        print('- Shared lane ' + ('restored' if recover(lane) else 'has no pending journal'))
+        return
     if args.command == "check":
         print("* Check :: " + check(root, lane_name, lane, all_cards, states))
         return
@@ -1024,7 +1048,8 @@ def dispatch(args: SimpleNamespace) -> None:
         if args.command in ("set", "clock-in", "clock-out"):
             if args.note and ("\n" in args.note or "\r" in args.note):
                 raise SystemExit("--note must be one line")
-            with lane_lock(lane):
+            from card_store import transaction
+            with lane_lock(lane), transaction(project(root), lane, data['path']):
                 data = card(Path(data["path"]))
                 if args.command == "set":
                     reopen = getattr(args, "reopen", False)
@@ -1043,7 +1068,7 @@ def dispatch(args: SimpleNamespace) -> None:
                         raise SystemExit("close the open clock before completing the card")
                     todo = {"started": "STARTED", "active": "STARTED", "todo": "TODO", "waiting": "WAITING", "done": "DONE"}[args.state]
                     edit_card(data, "set", args, todo)
-                    if getattr(args, 'worktree_owner', None):
+                    if getattr(args, 'worktree_owner', None) and project(root).mode != 'shared':
                         print(f'- {task_id} → {args.state}; card-only edit; commit branch work and return to primary for completion/integration receipt')
                         return
                     storage_state = {'started': 'active', 'todo': 'next', 'waiting': 'next'}.get(args.state, args.state)
@@ -1058,7 +1083,7 @@ def dispatch(args: SimpleNamespace) -> None:
                         raise SystemExit("cannot clock a completed card")
                     edit_card(data, args.command, args)
                     print(f"- {task_id} {args.command}")
-                receipt = check(root, lane_name, lane, cards(root), links(lane))
+                receipt = check(root, lane_name, lane, cards(root), links(lane), pending=False)
                 if args.verbose:
                     print("* Check :: " + receipt)
             return

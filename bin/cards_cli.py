@@ -8,7 +8,7 @@ import click
 GROUPS = {
     "Inspect work": ("status", "list", "stale", "show-brief", "show-full", "peek"),
     "Record work": ("new", "set", "todo", "stamp", "clock-in", "clock-out"),
-    "Resolve and validate": ("go", "worktree", "help", "check", "path", "route", "lanes", "related", "agent", "allocate", "claude-hook"),
+    "Resolve and validate": ("go", "worktree", "help", "check", "path", "route", "lanes", "related", "agent", "allocate", "allocator", "repair", "claude-hook"),
 }
 
 
@@ -50,7 +50,7 @@ def argument(name, many=False, path=False, choices=None):
 
 
 def build_cli(run):
-    root_options = [option("--root", type=click.Path(path_type=Path), help="Project directory; otherwise search upward from cwd."),
+    root_options = [option("--notes-dir", type=click.Path(path_type=Path), help="Notes directory override, relative to cwd; configuration/default otherwise."), option("--root", type=click.Path(path_type=Path), help="Project directory; otherwise search upward from cwd."),
                     option("--lane", help="Select a lane when the project has several."), *output_options()]
     cli = WorkGroup("c", params=root_options, callback=lambda **kwargs: None,
                     context_settings={"help_option_names": ["-h", "--help"], "max_content_width": 88},
@@ -87,7 +87,7 @@ def build_cli(run):
     cid = lambda many=False: argument("card_id", many=many)
     json_flag = lambda: option("--json", is_flag=True, help="Write machine-readable JSON instead of Org text.")
     add("go", "Resolve work without escaping task ownership.", "Resolve session work: primary resumes started/queued work; a linked checkout stays bound to its assigned card through integration. Read the returned packet before starting.", "c go 129", [click.Argument(['card_id'], required=False)])
-    add("worktree", "Register task checkouts and integration receipts.", "Primary-only coordination mutations on orphan _meta_c_state, without switching checkout or index. Upgrade all allocation tools before init. Assign requires a fresh linked checkout containing the card; complete requires committed DONE; integrate requires a primary commit containing the result.", "c worktree assign 129 --path ../task-C129", [argument('action', choices=['init', 'assign', 'complete', 'integrate', 'list']), click.Argument(['card_id'], required=False), option('--path', type=click.Path(path_type=Path)), option('--commit')])
+    add("worktree", "Register task checkouts and integration receipts.", "Primary-only coordination mutations on orphan _meta_c_state, without switching checkout or index. Upgrade all allocation tools before init. Assign requires a fresh linked checkout containing the card; complete requires committed DONE; integrate requires a primary commit containing the result.", "c worktree assign 129 --path ../task-C129", [argument('action', choices=['init', 'assign', 'complete', 'integrate', 'list']), click.Argument(['card_id'], required=False), option('--path', type=click.Path(path_type=Path)), option('--commit'), option('--notes-only', is_flag=True, help='Complete shared-notes work with no application implementation commit.')])
     add("status", "Find started and TODO work (alias: next).", "Inspect open work and the first five sequence entries per lane. Resume started work before selecting a ready TODO card.", "c status --limit 10", [limit("Maximum cards and sequence entries per section; default 5.")])
     add("list", "List cards, including done work.", "List activity and lifecycle sections plus the complete authored sequence. Active means STARTED with recent work; started is durable lifecycle state. WAITING cards have their own section and are excluded from active and TODO.", "c list --state started", [option("--state", type=click.Choice(["active", "started", "stale", "waiting", "todo", "done", "all"], case_sensitive=False), default="all", show_default=True), limit("Maximum cards per list section; default 20 plain, 2000 rich.")])
     add("stale", "Find started cards with no recent work.", "Show started cards with no open clock or recorded work in the last 24 hours, oldest known work first. Zero stale cards prints plain text; otherwise terminals use ov unless --plain is explicit. This query exits 0 on success, including when stale cards exist.", "c stale --limit 10", [limit("Maximum stale cards per lane; default 20 plain, 2000 rich.")])
@@ -101,6 +101,15 @@ def build_cli(run):
     for name in ("clock-in", "clock-out"):
         add(name, "Record an explicit work clock.", "Record Org clock and provenance entries for cards or inclusive ranges. No background timer runs. The same caller must close its open clock.", f"c {name} 125-127", [cid(True)], True)
     add("check", "Validate cards, links and sequence.", "Check card structure, heading IDs, lifecycle links and the lane sequence. PASS prints plain text and exits 0. Failure exits 1 and shows paths and repair guidance in the TTY viewer; use --plain to print it instead. Run before committing card or lane edits.", "c check")
+    add("repair", "Restore an interrupted shared lane update.", "From primary, restore the journaled card/lane state after a failed shared-store transaction, then rerun check.", "c --lane main repair")
+    def allocator(**values):
+        ctx = click.get_current_context()
+        from card_allocator import main
+        main(values['arguments'], root=ctx.parent.params['root'], notes_dir=ctx.parent.params['notes_dir'])
+    cli.add_command(click.Command('allocator', callback=allocator,
+        params=[click.Argument(['arguments'], nargs=-1, type=click.UNPROCESSED)],
+        context_settings={'ignore_unknown_options': True}, short_help='Inspect or reserve notes-store IDs.',
+        help='Packaged allocator compatibility entry point.', epilog='Example: c allocator check'))
     add("path", "Resolve a card's absolute file path.", "Print one card's path without opening a viewer.", "c path 125", [cid()])
     add("route", "Resolve a card's lane and state.", "Find the owning lane and lifecycle state without guessing its location.", "c route 125", [cid()])
     add("lanes", "Inspect lane activity and lifecycle counts.", "Show the project's lanes and their activity/lifecycle counts.", "c lanes")

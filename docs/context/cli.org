@@ -9,6 +9,9 @@
 
 | File | Responsibility |
 |------+----------------|
+| =bin/card_locations.py= | Configured application/notes identity, canonical roots, bindings and source-owned revision lookup |
+| =bin/card_store.py= | Common-Git locks, atomic lane files and recoverable shared transactions |
+| =bin/card_allocator.py= | Packaged allocator, validation, reservations and concurrency self-test |
 | =bin/card_coordination.py= | Orphan _meta_c_state, allocation snapshots, ownership guards and worktree dispatch |
 | =bin/cards_cli.py= | Click commands, grouped help, examples and compatibility options |
 | =bin/cards.py= | CLI dispatch, project/lane discovery, card validation, allocation, lane links, state and clocks, viewer handoff |
@@ -17,11 +20,11 @@
 | =bin/agent_context.py= | Observed Claude/Codex caller provenance, hook context, coordinator tmux titles |
 | =bin/card_activity.py= | Parse recorded clocks/work events and compute rolling activity independently of lifecycle |
 | =bin/card_related.py= | Project-scoped related commits, files and sessions |
-| =notes/scripts/allocate_codex_task_ids.py= | Locked contiguous ID reservations and ledger validation |
+| =notes/scripts/allocate_codex_task_ids.py= | Source wrapper for packaged allocator, or installed c when bin is absent |
 | =flake.nix= | Nix package for =c=, Python with Click and util-linux uuidgen |
 
-The project root normally requires =notes/= and =AGENTS.md=; =--root= overrides
-it. A lane is discovered through =index.org=, =active/= and =next/=. C-named
+The project root requires =AGENTS.md= and =notes/= or =.c.toml=; explicit
+=--root= selects that exact root. =card_locations= owns all notes discovery. A lane is discovered through =index.org=, =active/= and =next/=. C-named
 directories with only =index--*.md= are documentation examples; an =index.org=
 takes precedence if present. Other missing Org card entries remain errors.
 
@@ -34,7 +37,7 @@ takes precedence if present. Other missing Org card entries remain errors.
 =org_edit.py= owns file edits: preserve properties, planning lines, line
 endings and literal blocks; lock writes and atomically replace saved content.
 Missing provenance fails before mutation. Do not guess caller identity or run
-Emacs hooks. Lane-level transitions additionally lock the lane entry and
+Emacs hooks. Lane-level transitions additionally lock a stable common-Git lane lock and
 maintain symlink/metadata consistency.
 
 A completed card can be reopened explicitly with
@@ -59,7 +62,8 @@ interpret the new source of truth and must not be used for reservations.
 mutation/provenance/viewer dispatch. Linked worktrees need explicit matching
 branch/path ownership. Only the assigned card directory may be edited;
 preflight checks all IDs/files and resolved targets before a batch starts.
-Local card lifecycle edits intentionally retain inherited lane files.
+Checkout-local card lifecycle edits intentionally retain inherited lane files.
+Shared mode instead updates the canonical shared card and lane transactionally.
 =c check= exempts the owned card from stale inherited-link consistency while
 still checking its Org structure. Other shared state is primary-owned.
 
@@ -236,3 +240,16 @@ in C-ID order after range expansion and deduplication.
 
 Non-TTY =show-full --pretty= suppresses the stdin buffer title and its leading
 blank lines. Interactive views retain the =*c show-full*= buffer name.
+
+Shared/relocated configuration and adoption are specified in
+=ORG-CARDS.org=, Relocated and shared notes stores. The CLI activates one
+resolved Project per command; all notes paths and coordination backends use
+it. Shared v2 coordination is notes-owned, with store UUID, notes prefix,
+application project registry and separate notes/code completion receipts.
+Application common-Git binding rejects alternate attachments before writes.
+Shared mutations serialize before any reservation or Org edit. Lane journals
+roll back ordinary exceptions; crashes require primary =repair=. Stable Org
+locks use the owning common-Git directory rather than agent cache directories.
+The real-Git shared tests cover separate repositories, indexes, worktrees,
+wrong roots/aliases, pinned context, notes-only results, integration, concurrent
+reservation and crash recovery. Existing fixtures retain checkout-local v1.

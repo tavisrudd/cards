@@ -126,7 +126,9 @@ class RelatedTests(unittest.TestCase):
                                      "snippet": "C12 foreign mention"}]}
             return subprocess.CompletedProcess(args, 0, json.dumps(data), "")
 
-        with patch.object(card_related.shutil, "which", return_value="asg"), \
+        from card_locations import project, using
+        location = project(self.root)
+        with using(location), patch.object(card_related.shutil, "which", return_value="asg"), \
              patch.object(card_related.subprocess, "run", side_effect=fake_run):
             rows = card_related.related_sessions(self.root, "C12")
         self.assertEqual({row["project"] for row in rows}, {"current", "old"})

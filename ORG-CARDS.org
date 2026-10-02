@@ -99,10 +99,12 @@ ov notes/C1222/index.org --jump 'id:org:df000234-e59d-4ebf-a5ce-014ec721d294' --
 =--jump= and =--search= also make =c-org-preview= interactive, and are mutually
 exclusive. Org mutations run natively in =c= and do not require Emacs.
 A project supplies its own =AGENTS.md=,
-=notes/= layout, and =notes/scripts/allocate_codex_task_ids.py= allocator.
+=notes/= layout or an explicit notes attachment. The packaged =c allocator=
+provides reservations and validation; a source allocator wrapper is optional.
 
 =c= finds its project by walking up from the current directory to =AGENTS.md=
-and =notes/=. Pass =--root PATH= to select one explicitly. Bare =c= runs =c list=
+and =notes/= or =.c.toml=. Pass =--root PATH= to select that exact project
+explicitly; an invalid explicit root never falls back to an ancestor. Bare =c= runs =c list=
 on a terminal and in scripts. =c show-brief 123= or =c 123=
 prints a bounded working packet. Its header is =* CID | state | title=;
 projects with multiple lanes use =* CID | lane | state | title=, including
@@ -191,8 +193,8 @@ after the subcommand. =--pretty= explicitly selects rich output, even off a
 TTY; it conflicts with =--plain=/=--print=. Plain-value and JSON commands bypass the viewer.
 Pass =--lane NAME= for lane-wide commands when several lanes exist.
 
-=c allocate --purpose TEXT= calls the repository's atomic allocator and
-commits only its ledger. =c new TITLE --origin TEXT= reserves an ID, commits the ledger, creates a stamped Org card,
+=c allocate --purpose TEXT= calls the packaged atomic allocator and
+commits only its ledger before migration, or only =_meta_c_state= afterward. =c new TITLE --origin TEXT= reserves an ID, commits the ledger, creates a stamped Org card,
 and adds a =next/= symlink. The new contract remains uncommitted so the
 operator can fill its gate and commit the card before dispatch.
 
@@ -462,3 +464,102 @@ priorities and grouping remain in their proper card/lane documents. Show branch
 and worktree routing for started or recently-active cards; completed committed
 branch work remains discoverable until its integration receipt, even if absent
 from the primary checkout. Ordinary untouched cards have no routing noise.
+
+* Relocated and shared notes stores
+:PROPERTIES:
+:ID: org:01a0feb6-dbf1-7fd5-8cee-18bf5934ffd2
+:ADDED: [2026-10-02 Fri 15:23]
+:END:
+
+The application project and its canonical notes directory are resolved
+separately. Without configuration, =<project>/notes/= remains checkout-local:
+its cards, lane files and Git receipts retain the existing behavior above.
+A notes directory in an independent Git repository is readable automatically,
+but mutations require explicit shared-store adoption. Missing or dangling
+attachments fail before reservation or mutation.
+
+Commit project-wide configuration in =.c.toml=, for example:
+
+#+begin_src toml
+[project]
+id = "dentalle"
+
+[notes]
+path = "notes"
+mode = "shared"
+#+end_src
+
+=path= is relative to the application root (or absolute, with =~= expansion).
+It may resolve through a symlink such as =notes -> .claude/notes=. The target
+must be the primary checkout of a Git-backed notes repository. A configured
+checkout-local path such as =research/notes= works without shared adoption
+when it belongs to application Git. =.c.local.toml= overrides individual table
+keys for local attachments; ignore this file in application Git. A command's
+=--notes-dir PATH= overrides the notes path, relative to the invocation
+directory. It does not authorize switching a registered store. From external
+notes, pass =--root APPLICATION=; c does not infer an application from siblings.
+
+Shared mode requires a stable project ID and =c worktree init= in application
+primary. Upgrade all allocation tools and pause allocations before adoption.
+Init imports the tracked, committed =codex-task-id-allocations.json= from
+notes Git and registers the project/store binding. An existing C1-only store
+can use a validated =legacy-bootstrap= record for C1 and =next_id= 2;
+do not copy this repository's protected C1–C124 bootstrap into another store.
+Use =c allocator check= to validate the prepared ledger, then commit it in
+notes Git before init. Initialization preserves both repositories' indexes.
+One notes store per notes Git repository is currently supported, including a
+store beneath a larger repository. Several explicitly registered application
+projects may share that store and one allocator; their ownership records are
+project-qualified. Conflicting project IDs and alternate store prefixes fail.
+Bindings in application common Git and store identity in notes =_meta_c_state=
+reject accidental attachment changes. Moving a registered checkout/store
+requires deliberate reattachment outside this first implementation.
+
+Commands and packet shapes remain the same. =c new= writes the card and lane
+link into the notes store; reservations and ownership receipts commit only
+notes Git's orphan =_meta_c_state=. Contracts, reports and lane ordering
+remain ordinary notes files. Application branches/worktrees belong to
+application Git. Before assignment, a fresh task checkout must resolve the
+same notes store and project ID (a local override can attach it). Shared
+=c set= updates the assigned card and shared links/sequence/archive under a
+store-wide lock and a lane transaction. Other-card and shared-state edits from
+task checkouts are rejected. Primary cannot edit another checkout's assigned
+card. Checkout-local task transitions still edit only their own card.
+
+Native Org locks, allocator locks and lane locks live in common Git, so aliases,
+worktrees and different cache directories serialize together. Ordinary failed
+lane transitions roll back. A process crash leaves a durable before-image;
+=c check= and further lane transitions report it. From application primary,
+=c repair --lane NAME= restores that card/lane state, then rerun =c check=.
+Do not edit affected files between crash and repair.
+
+For shared completion, commit DONE and all card evidence in notes Git and
+commit implementation on its application task branch. From application primary:
+
+#+begin_src sh
+c worktree complete CID
+# After explicitly authorized merge or fast-forward into application primary:
+c worktree integrate CID --commit SHA
+#+end_src
+
+Completion pins the notes commit/path and the implementation commit separately.
+Integration requires a commit reachable from primary HEAD that includes that
+implementation commit; arbitrary reachable commits are insufficient.
+Squash/cherry-pick integration is not supported for shared receipts yet.
+A notes-only result uses =c worktree complete CID --notes-only= and
+=c worktree integrate CID=, recording notes evidence without inventing an
+application commit. Completed/integrated task checkouts still cannot dispatch
+another card. These commands record receipts; they do not merge or push.
+
+Packets search IDs in application and canonical notes roots, deduplicating
+physical aliases; real duplicate IDs remain errors. Generated non-card
+=file-rev:= links use the target's owning Git repository. Revision resolution
+uses the source repository first, then other explicitly declared roots, and
+keeps historical content pinned. Combined shared/relocated rich packets rebase
+=file:= links against each source while preserving literal blocks. Viewer
+working-file behavior remains delegated to =ov=. Optional =context.roots= and
+=related.repositories= arrays in configuration declare extra search/history
+roots relative to the application. c does not scan neighboring repositories.
+Related commit/file JSON includes =repository= so paths and hashes from notes
+and application Git remain distinguishable. Session history keeps its existing
+application/declared-import scope.

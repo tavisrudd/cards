@@ -1,0 +1,84 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C136
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User approved implementing Dentalle separate notes Git support with sane checkout-local defaults and the same CLI functionality
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a0fea2-771a-7c7f-bb88-94ff77b84551
+:ADDED: [2026-10-02 Fri 15:00]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-02 Fri 15:02]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C136 — Support explicit shared and relocated notes stores
+#+date: 2026-10-02
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0fea2-771a-786b-8c79-2958b73fe9e1
+:ADDED: [2026-10-02 Fri 15:00]
+:END:
+
+Support explicit shared and relocated notes stores
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0fea2-7719-7599-bcab-ee79b4fbc0e5
+:ADDED: [2026-10-02 Fri 15:00]
+:END:
+
+Allowed paths: bin/ (except unrelated card_scheduling.py), tests/,
+notes/scripts/allocate_codex_task_ids.py, README.md, ORG-CARDS.org,
+docs/context/, this card and its lifecycle records in notes/main/.
+Dentalle repositories and existing notes are read-only examples, not migration
+targets. Preserve C130 and unrelated changes.
+
+Gate: one project/notes resolver; .c.toml and --notes-dir with existing
+checkout-local defaults; explicitly adopted Git-backed shared stores;
+notes-owned allocator/coordination, project/store binding and worktree guards;
+shared lane/card updates under stable locks with crash repair; pinned
+notes/code completion receipts; source-owned links, external ID search and
+repository-qualified related history. Real temporary Git/worktree fixtures
+cover existing behavior, shared aliases, custom/external stores, wrong-store
+preflight, concurrency and completion/integration. Pass suite, allocator
+check/self-test and c check, commit, upgrade installed c and smoke-test.
+
+* TODO Resolve project and notes locations with compatible defaults
+:PROPERTIES:
+:ID: org:01a0fea2-7717-7792-bd18-56c3ff09bc81
+:ADDED: [2026-10-02 Fri 15:00]
+:END:
+
+Use the Dentalle review as implementation evidence. Keep application and
+notes Git identity separate throughout the command path.
+
+Implementation evidence:
+- Added a central Project resolver with .c.toml/.c.local.toml and --notes-dir.
+  Default checkout-local roots retain their existing lifecycle and receipts.
+- Packaged the allocator; independent shared stores own reservations and
+  coordination, with project/store bindings and guarded worktree attachment.
+- Shared card/lane mutations use stable common-Git locks and durable rollback
+  journals; primary repair restores interrupted transactions.
+- Shared completion pins committed notes evidence and application work
+  separately, including explicit notes-only outcomes. Merge/fast-forward
+  receipts require the completed implementation in the integration history.
+- Packets resolve source-owned Git revisions, external IDs and canonical
+  aliases; related records qualify repositories. Documented adoption and the
+  one-store-per-notes-Git and merge/fast-forward receipt boundaries.
+- Validation: 144 unittest cases passed, including 13 real separate-repo
+  fixtures. They cover prefixed stores, alternate notes paths, worktree
+  ownership and aliases, both staged indexes, concurrent reservations and
+  lane transitions across cache directories, crash repair and dual receipts.
+- Allocator check and concurrent self-test passed; source c check passed.
+  Read-only list against Dentalle's existing notes attachment passed. No
+  Dentalle migration or configuration changes were made.
+
+Installed-command verification and closeout follow the implementation commit.

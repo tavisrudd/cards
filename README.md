@@ -46,6 +46,14 @@ c stamp notes/C123/index.org     # missing ID and ADDED on every heading
 c todo notes/C123/index.org org:HEADING-ID DONE  # logged heading transition
 ```
 
+`c` also supports an explicitly attached, separate notes Git repository via
+`.c.toml` (`[project] id`, `[notes] path` and `mode = "shared"`). Existing
+checkout-local `notes/` projects need no configuration. The commands stay the
+same; shared allocation lives in notes Git and completion records notes and
+application commits separately. See [ORG-CARDS.org](ORG-CARDS.org) for adoption,
+worktree attachment, `--notes-dir` and recovery.
+
+
 Plain `show-full` starts each card with `* C123 - Title:` and preserves content
 heading levels. Its default cap is 5000 estimated tokens per card; `--tokens`
 overrides it. `show-full --pretty` combines cards with file-linked card headings.

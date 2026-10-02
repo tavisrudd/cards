@@ -75,7 +75,7 @@ class CommandSurfaceTests(unittest.TestCase):
                               (['--root', '/tmp', '125', '--plain'], 'show-brief'),
                               (['--plain', 'next'], 'status')):
             with self.subTest(argv=argv), patch.object(sys, 'argv', ['c', *argv]), \
-                    patch.object(cards, 'output_for') as output:
+                    patch.object(cards, 'run_command') as output:
                 cards.main()
                 args = output.call_args.args[0]
                 self.assertEqual(args.command, command)

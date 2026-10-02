@@ -69,24 +69,29 @@ def sections(text: str, pretty: bool = False) -> list[Section]:
 
 
 def file_revision(path: Path, root: Path) -> str | None:
+    from card_locations import path_owner
+    repo = path_owner(path, root)
     run = subprocess.run(['git', 'log', '-1', '--format=%h', '--', str(path)],
-                         cwd=root, capture_output=True, text=True, timeout=5)
+                         cwd=repo[0] if repo else root, capture_output=True, text=True, timeout=5)
     value = run.stdout.strip()
     return value if run.returncode == 0 and re.fullmatch(r'[0-9a-f]{4,64}', value) else None
 
 
 def file_target(path: Path, root: Path, revision: str | None = None) -> str | None:
-    try:
-        target = path.relative_to(root).as_posix()
-    except ValueError:
-        target = str(path)
-    if revision is None and re.fullmatch(r'notes/C[0-9]+/index\.org', target):
+    from card_locations import project, path_owner
+    location = project(root)
+    path = path.resolve()
+    if revision is None and path.parent.parent == location.notes and re.fullmatch(r'C[0-9]+', path.parent.name) and path.name == 'index.org':
+        target = path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
         return 'file:' + target
+    repo = path_owner(path, root)
+    target = path.relative_to(repo[0] if repo else root).as_posix() if path.is_relative_to(root) else str(path)
     revision = revision or file_revision(path, root)
     return f'file-rev:{revision}:{target}' if revision else None
 
 
 def file_header(path: Path, root: Path, revision: str | None = None, level: int = 2) -> str:
+    from card_locations import notes_root
     try:
         relative = path.relative_to(root)
         parts = relative.parts
@@ -96,7 +101,7 @@ def file_header(path: Path, root: Path, revision: str | None = None, level: int 
         else:
             display = relative.as_posix()
     except ValueError:
-        display = str(path)
+        display = path.relative_to(notes_root(root)).as_posix() if path.is_relative_to(notes_root(root)) else str(path)
     target = file_target(path, root, revision)
     label = f'[[{target}][{display}]]' if target else display
     return '*' * level + ' ' + label
@@ -258,6 +263,9 @@ def pretty_full_card(data: dict) -> str:
 class Packet:
     def __init__(self, root: Path, budget: int, expand: bool, include_lane: bool = False, pretty: bool = False):
         self.root = root
+        from card_locations import project
+        location = project(root)
+        self.rebased = pretty and (location.mode != 'checkout-local' or location.notes != root / 'notes')
         self.budget = budget
         self.expand = expand
         self.include_lane = include_lane
@@ -295,7 +303,9 @@ class Packet:
     def read(self, path):
         path = path.resolve()
         if path not in self.cache:
-            self.cache[path] = sections(path.read_text(), pretty=self.pretty)
+            from card_locations import absolute_links
+            text = path.read_text()
+            self.cache[path] = sections(absolute_links(text, path) if self.rebased else text, pretty=self.pretty)
         return self.cache[path]
 
     def resolve(self, target: str, source: Path):
@@ -309,28 +319,38 @@ class Packet:
             if not org_id:
                 raise ValueError('empty Org ID or CUSTOM_ID')
             field = 'custom_id' if custom else 'org_id'
+            from card_locations import project, git_repository
+            roots = project(self.root).context_roots
             run = subprocess.run(['rg', '--no-config', '--hidden', '--no-ignore',
-                '-l', '-0', '-F', '-g', '*.org', '-e', org_id, str(self.root)],
+                '-l', '-0', '-F', '-g', '*.org', '-e', org_id, *(str(root) for root in roots)],
                 capture_output=True, timeout=5)
             if run.returncode not in (0, 1):
                 raise ValueError('Org ID lookup failed')
             matches = []
+            physical = set()
             for name in run.stdout.split(b'\0'):
                 if name:
-                    path = Path(os.fsdecode(name))
+                    path = Path(os.fsdecode(name)).resolve()
+                    if path in physical:
+                        continue
+                    physical.add(path)
                     for section in self.read(path):
                         if getattr(section, field) == org_id:
                             matches.append((path, section))
             if len(matches) > 1:
                 # Include new project files while excluding generated/ignored copies.
-                tracked = subprocess.run(['git', 'ls-files', '--cached', '--others',
-                                          '--exclude-standard', '-z'], cwd=self.root,
-                                         capture_output=True, timeout=5)
-                if tracked.returncode == 0:
-                    names = {self.root / os.fsdecode(name) for name in tracked.stdout.split(b'\0') if name}
-                    preferred = [(path, section) for path, section in matches if path in names]
-                    if len(preferred) == 1:
-                        matches = preferred
+                preferred = []
+                for path, section in matches:
+                    repo = git_repository(path.parent)
+                    if not repo:
+                        continue
+                    tracked = subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], cwd=repo[0], capture_output=True, timeout=5)
+                    if tracked.returncode == 0:
+                        names = {(repo[0] / os.fsdecode(name)).resolve() for name in tracked.stdout.split(b'\0') if name}
+                        if path in names:
+                            preferred.append((path, section))
+                if len(preferred) == 1:
+                    matches = preferred
             if len(matches) != 1:
                 label = 'CUSTOM_ID' if custom else 'ID'
                 raise ValueError(f'{label} has {len(matches)} destinations')
@@ -350,17 +370,11 @@ class Packet:
             if path.suffix.lower() != '.org':
                 raise ValueError('non-Org reference; read its source locator')
             if revision:
-                try:
-                    relative = path.relative_to(self.root).as_posix()
-                except ValueError:
-                    raise ValueError('pinned reference is outside the project') from None
+                from card_locations import pinned_source, absolute_links
+                path, text = pinned_source(self.root, source, filename, revision)
                 key = (path, revision)
                 if key not in self.cache:
-                    run = subprocess.run(['git', 'show', f'{revision}:{relative}'], cwd=self.root,
-                                         capture_output=True, text=True, timeout=5)
-                    if run.returncode:
-                        raise ValueError('pinned revision or path not found')
-                    self.cache[key] = sections(run.stdout, pretty=self.pretty)
+                    self.cache[key] = sections(absolute_links(text, path) if self.rebased else text, pretty=self.pretty)
                     for section in self.cache[key]:
                         section.revision = revision
                 candidates = self.cache[key]

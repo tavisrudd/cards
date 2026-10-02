@@ -166,7 +166,16 @@ Use =c go= before dispatch. Primary retains lane selection; a linked checkout
 stays bound to its registered card through closeout/integration. Card contracts
 and evidence live with their implementation. Branch mappings and reservation
 high-water state live on orphan =_meta_c_state=, with no scheduling queue there.
-Task-checkout =c set= edits only its card; primary owns link/sequence/archive
-bookkeeping. Completed committed branches remain routable until an explicit
+In checkout-local mode task-checkout =c set= edits only its card; primary
+owns link/sequence/archive bookkeeping. Completed committed branches remain routable until an explicit
 primary completion/integration receipt. Never dispatch another task from that
 checkout; return to primary for a fresh allocated branch/worktree.
+
+Shared notes attachments use the same card/lane layout beneath the canonical
+notes root. Explicit shared mode moves allocator/ownership storage to notes
+Git while task branches remain in application Git. Assigned shared-worktree
+transitions update that one card and its lane transaction; unrelated cards
+remain forbidden. Completion pins committed notes evidence separately from
+application implementation. See =ORG-CARDS.org= for configuration, adoption,
+notes-only receipts and interrupted-lane repair. This repository remains
+checkout-local and needs no configuration or migration for these defaults.

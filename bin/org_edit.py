@@ -171,7 +171,9 @@ class Document:
 @contextmanager
 def file_lock(path):
     # Stable lock inode: replacing the document must not invalidate the lock.
-    directory = Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache')) / 'c' / 'locks'
+    from card_locations import git_repository
+    repo = git_repository(Path(path).parent)
+    directory = repo[2] / 'c-org-locks' if repo else Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache')) / 'c' / 'locks'
     directory.mkdir(parents=True, exist_ok=True)
     key = hashlib.sha256(os.fsencode(path.resolve())).hexdigest()
     with (directory / key).open('a') as lock:
