@@ -185,26 +185,46 @@ def lane_lock(lane: Path):
         os.close(descriptor)
 
 
-def sequence_entries(lane: Path) -> list[tuple[str, str]]:
+def sequence_document(lane: Path) -> tuple[list[str], list[tuple[int, str, str]]]:
+    """Read visible sequence structure and locate real top-level card rows."""
+    from card_packet import sections
     path = lane / "sequence.org"
     if not path.is_file():
-        return []
-    text = path.read_text()
-    try:
-        start, end = meta_span(text)
-        text = text[:start] + text[end:]
-    except ValueError:
-        pass
-    ordered = []
-    for line in text.splitlines():
-        if not line.startswith("- "):
+        return [], []
+    lines = []
+    hidden_level = None
+    for section in sections(path.read_text()):
+        if hidden_level is not None and section.level > hidden_level:
             continue
-        match = ID_RE.search(line)
-        if match:
-            ordered.append((match.group(), line[2:]))
-    if len(ordered) != len({task_id for task_id, _ in ordered}):
+        hidden_level = section.level if section.title == 'meta' or section.title.startswith('COMMENT ') else None
+        if hidden_level is not None:
+            continue
+        if section.title:
+            lines.append('*' * section.level + ' ' + section.title)
+        lines.extend(section.body)
+    lines = '\n'.join(lines).strip('\n').splitlines()
+    entries = []
+    block = None
+    for index, line in enumerate(lines):
+        if block:
+            if re.match(r'^\s*#\+end_' + re.escape(block) + r'\s*$', line, re.I):
+                block = None
+            continue
+        begin = re.match(r'^\s*#\+begin_(\w+)\b', line, re.I)
+        if begin:
+            block = begin[1]
+            continue
+        if line.startswith('- '):
+            match = ID_RE.search(line)
+            if match:
+                entries.append((index, match.group(), line[2:]))
+    if len(entries) != len({task_id for _, task_id, _ in entries}):
         raise ValueError(f"duplicate C ID in sequence: {path}; keep one sequence entry per card")
-    return ordered
+    return lines, entries
+
+
+def sequence_entries(lane: Path) -> list[tuple[str, str]]:
+    return [(task_id, body) for _, task_id, body in sequence_document(lane)[1]]
 
 
 def sequence(lane: Path) -> list[str]:
@@ -492,31 +512,81 @@ def card_label(data: dict, pretty: bool = False) -> str:
 
 
 def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False, limit: int | None = None) -> str:
-    """Render the sequenced list with its authored notes, outside card limits."""
+    """Render the authored outline and context around the selected card rows."""
     from card_packet import LINK
-    entries = sequence_entries(lane)
-    if not entries:
-        return ''
+    from org_edit import headings
     path = lane / 'sequence.org'
+    if not path.is_file():
+        return ''
+    lines, entries = sequence_document(lane)
+    if not entries and not any(line.strip() and not re.match(r'^\*+ ', line) for line in lines):
+        return ''
+    shown = entries[:limit]
+    cutoff = len(lines)
+    if len(shown) < len(entries):
+        cutoff = entries[len(shown)][0]
+        if shown:
+            last_row = shown[-1][0]
+            outline = headings(lines)
+            parent = next((entry for entry in reversed(outline) if entry.start < last_row), None)
+            if parent:
+                # Keep child context of the last shown group, not an empty next group.
+                cutoff = next((entry.start for entry in outline
+                               if last_row < entry.start < cutoff and entry.level <= parent.level), cutoff)
+    row_ids = {index: (position, cid) for position, (index, cid, _) in enumerate(shown, 1)}
     label = f'[[file:{path}][sequence.org]]' if pretty else 'sequence.org'
     rows = [f'** sequenced {len(entries)} :: {label}']
-    for position, (task_id, body) in enumerate(entries[:limit], 1):
-        data = all_cards[task_id]
+    block = None
+    continuation_indent = 0
+    for index, line in enumerate(lines[:cutoff]):
+        if block:
+            rows.append(line)
+            if re.match(r'^\s*#\+end_' + re.escape(block) + r'\s*$', line, re.I):
+                block = None
+            continue
+        begin = re.match(r'^\s*#\+begin_(\w+)\b', line, re.I)
+        if begin:
+            block = begin[1]
+            rows.append(line)
+            continue
+        task_id = row_ids.get(index, (None, None))[1]
         def link(match):
             destination, title = match.groups()
-            title = title or destination
-            if title == task_id or (ID_RE.search(destination)
-                                    and ID_RE.search(destination).group() == task_id):
-                return f"[[file:{data['path']}][{title}]]" if pretty else title
-            return match.group() if pretty else title
-        body = LINK.sub(link, body)
-        # Bare C IDs in the authored list should also be actionable in rich views.
-        if pretty:
-            body = re.sub(r'^' + re.escape(task_id) + r'\b', card_label(data, True), body, count=1)
-        rows.append(f'{position}. {body}')
-    if limit is not None and len(entries) > limit:
+            if not pretty:
+                return title or destination
+            if task_id and (title == task_id or (ID_RE.search(destination)
+                                                and ID_RE.search(destination).group() == task_id)):
+                return f"[[file:{all_cards[task_id]['path']}][{title or task_id}]]"
+            if destination.startswith('file:'):
+                filename, sep, jump = destination[5:].partition('::')
+                if filename:
+                    target = Path(filename).expanduser()
+                    if not target.is_absolute():
+                        target = path.parent / target
+                    destination = 'file:' + str(target.resolve()) + sep + jump
+                    return '[[' + destination + ']' + ('[' + title + ']' if title is not None else '') + ']'
+            return match.group()
+        line = LINK.sub(link, line)
+        if index in row_ids:
+            position, task_id = row_ids[index]
+            body = line[2:]
+            if pretty:
+                body = re.sub(r'^' + re.escape(task_id) + r'\b', card_label(all_cards[task_id], True), body, count=1)
+            marker = f'{position}. '
+            continuation_indent = len(marker) - 2
+            line = marker + body
+        elif re.match(r'^\*+ ', line):
+            line = '**' + line
+            continuation_indent = 0
+        elif line.startswith((' ', '\t')) and continuation_indent:
+            line = ' ' * continuation_indent + line
+        elif line:
+            continuation_indent = 0
+        rows.append(line)
+    if len(shown) < len(entries):
+        rows = '\n'.join(rows).rstrip().splitlines()
         rows.append('...')
-    return '\n'.join(rows)
+    return '\n'.join(rows).strip('\n')
 
 
 def card_groups(all_cards: dict, name: str, lane: Path, now: datetime) -> dict:

@@ -106,7 +106,7 @@ class OutputTests(unittest.TestCase):
             output = io.StringIO()
             with patch.object(cards.sys, 'stdout', output):
                 cards.dispatch(args)
-            self.assertIn('** sequenced 2 :: sequence.org\n1. C2 — First sequenced.\n2. C1 — Authored title (after C9).', output.getvalue())
+        self.assertIn('** sequenced 2 :: sequence.org\n*** Sequence\n1. C2 — First sequenced.\n2. C1 — Authored title (after C9).', output.getvalue())
         with patch.object(card_packet, 'file_revision', return_value=None):
             view = cards.sequence_view(self.root, path.parent, cards.cards(self.root), True)
             self.assertIn(f'** sequenced 2 :: [[file:{path}][sequence.org]]', view)

@@ -1,0 +1,68 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C135
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: preserve sequence.org context and subtrees in c list and c next sequenced listings
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a0fe98-ff98-7112-b8ac-7d823f08997d
+:ADDED: [2026-10-02 Fri 14:50]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-02 Fri 14:51]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C135 — Preserve sequence grouping and context in listings
+#+date: 2026-10-02
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0fe98-ff97-7ae7-8e7d-f633be869b09
+:ADDED: [2026-10-02 Fri 14:50]
+:END:
+
+Preserve sequence grouping and context in listings
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0fe98-ff96-7455-bd45-9e21efb02165
+:ADDED: [2026-10-02 Fri 14:50]
+:END:
+
+Allowed paths: bin/cards.py, tests/, README.md, ORG-CARDS.org,
+docs/context/cli.org, docs/context/cards.org, this card and its lifecycle
+records in notes/main/.
+Gate: preserve authored sequence headings, context, nested lists/subtrees
+and literal blocks in list/status/next; hide metadata/drawers/settings;
+retain numbering/card links, source-relative link resolution and entry limits.
+Pass Python suite, allocator/card checks; commit, install and smoke-test.
+Read-only example: ../ergodis-private/notes/ergodis/sequence.org.
+
+* TODO Render authored sequence structure beneath the sequenced section
+:PROPERTIES:
+:ID: org:01a0fe98-ff95-72bf-8491-2329202feb82
+:ADDED: [2026-10-02 Fri 14:50]
+:END:
+
+The Ergodis sequence has a priority preamble and nine numbered group
+subtrees. Current rendering keeps only dash rows and discards that context.
+Retain the authored hierarchy nested under the generated sequenced heading.
+
+Evidence: all 131 Python tests pass via nix develop path:.; allocator check
+passes with next=C136 and source c check passes. Regression fixtures preserve
+group headings, preamble, nested context/subtrees/list continuation, literal
+blocks and source-relative rich links while hiding metadata/settings/drawers.
+Literal card examples no longer become sequence entries. The shortlist retains
+child context of its last shown group and stops before an omitted next group.
+Context-only sequences remain visible; empty outlines remain omitted in list.
+
+Read-only source CLI smoke against the Ergodis sequence confirms list retains
+all nine groups and priority guidance; next/status with limit 5 retain the
+first two groups and context, with five entries and an omission marker.
+The original sequence file remains byte-for-byte unchanged.

@@ -184,7 +184,7 @@ CLOCK: [2026-10-01 Thu 12:00]
         listing = run('list')
         self.assertIn('** waiting 3\n- C1 Work\n- C2 Work\n- C3 Work', listing)
         for state in ('active', 'started', 'stale', 'todo'):
-            report = run('list', '--state', state).split(f'** {state} ')[1]
+            report = run('list', '--state', state).split(f'** {state} ')[1].split('\n** ', 1)[0]
             for cid in ('C1', 'C2', 'C3'):
                 self.assertNotIn(cid, report)
         report = run('list', '--state', 'waiting', '--limit', '1')

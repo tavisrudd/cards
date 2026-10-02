@@ -135,9 +135,15 @@ In =c list= and =c status=, the active section and its cards precede the
 sequence section. Remaining lifecycle sections follow the sequence.
 
 Status's sequence section includes the first five authored entries in file
-order, preserving titles and dependency notes, followed by =...= if more
-remain. =--limit= also overrides this shortlist length. List retains
-the complete authored sequence outside their card limits.
+order, preserving the priority preamble, grouping headings, context and
+subtrees around those entries, followed by =...= if more remain. Headings
+are nested beneath the sequenced section; metadata, drawers and file settings
+are hidden, and literal blocks stay unchanged. The shortlist stops before
+the next omitted entry/group while retaining child context of the last shown
+group. Rich context file links resolve from sequence.org, not the project root. =--limit= also overrides this shortlist length. List retains
+the complete authored sequence outline outside their card limits. Sequences
+with context but no cards retain that context; an empty outline is omitted
+from list while status keeps its sequence link.
 
 The sequence heading in list/status/next is =** sequenced N :: sequence.org=
 (with the live file link when linked). N is the full number of authored

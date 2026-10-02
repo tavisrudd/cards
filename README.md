@@ -60,7 +60,10 @@ per section. Plain output defaults to 20 cards per section for `list`, five
 per section for `status` and its alias `next`.
 `--limit` overrides these limits. `list` includes the complete sequenced list
 from `sequence.org`, preserving its
-authored titles and dependency notes. This sequence section is outside the
+authored grouping headings, context, subtrees, titles and dependency notes.
+Source headings nest beneath the sequenced section, with metadata hidden
+and literal blocks preserved. Status/next retain context around their
+limited entries; rich context links resolve from sequence.org. This section is outside the
 card limit and state filter; its rich heading links to the sequence document.
 Plain listings use bare CIDs; rich listings link them to the card
 files, so opening a card keeps its metadata and drawers hidden.

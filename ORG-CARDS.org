@@ -170,9 +170,11 @@ Human-facing =lanes=, =next=, =list=, =route= and =related= outputs use Org
 headings and lists; plain output uses bare CIDs (implicit links). Rich
 =status=, =list= and =next= output uses file links labelled by CID.
 =list= includes the lane's complete =sequence.org= list, keeping its
-authored titles and dependency notes in sequence order. This section is outside
+authored headings, context, subtrees, titles and dependency notes in sequence
+order. Source headings are nested under the sequenced section, metadata is
+hidden and literal blocks are preserved. This section is outside
 the card limit and state filter. Its rich heading links to the sequence document
-with =file:=; card entries also use =file:= links. An empty sequence is omitted.
+with =file:=; card entries also use =file:= links. An outline without cards or context is omitted; context-only sequences remain visible.
 =list= groups cards beneath state headings (=** todo=), with rows containing
 only CID and title; =--limit= caps each section. Its
 default is 2000 per section for rich list output and 20 per section for
@@ -393,9 +395,15 @@ In =c list= and =c status=, the active section and its cards precede the
 sequence section. Remaining lifecycle sections follow the sequence.
 
 Status's sequence section includes the first five authored entries in file
-order, preserving titles and dependency notes, followed by =...= if more
-remain. =--limit= also overrides this shortlist length. List retains
-the complete authored sequence outside their card limits.
+order, preserving the priority preamble, grouping headings, context and
+subtrees around those entries, followed by =...= if more remain. Headings
+are nested beneath the sequenced section; metadata, drawers and file settings
+are hidden, and literal blocks stay unchanged. The shortlist stops before
+the next omitted entry/group while retaining child context of the last shown
+group. Rich context file links resolve from sequence.org, not the project root. =--limit= also overrides this shortlist length. List retains
+the complete authored sequence outline outside their card limits. Sequences
+with context but no cards retain that context; an empty outline is omitted
+from list while status keeps its sequence link.
 
 The sequence heading in list/status/next is =** sequenced N :: sequence.org=
 (with the live file link when linked). N is the full number of authored

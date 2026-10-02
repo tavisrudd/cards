@@ -267,22 +267,22 @@ class RelatedTests(unittest.TestCase):
         result = cards.status(self.root, data)
         rows = result.splitlines()
         self.assertEqual(rows[0], "* lane :: active:0 started:0 stale:0 waiting:0 todo:7 sequenced:2")
-        self.assertEqual(len(rows), 15)
+        self.assertEqual(len(rows), 16)
         self.assertEqual(rows[1], "** active 0")
         self.assertEqual(rows[2], "** sequenced 2 :: sequence.org")
-        self.assertEqual(rows[3:5], ["1. C19", "2. C17"])
-        self.assertEqual(rows[5:9], ["** started 0", "** stale 0", "** waiting 0", "** todo 7"])
-        self.assertEqual(rows[9], "- C19 Task 19")
-        self.assertEqual(rows[10], "- C17 Task 17")
-        self.assertEqual(rows[11], "- C13 Task 13")
+        self.assertEqual(rows[3:6], ["*** Sequence", "1. C19", "2. C17"])
+        self.assertEqual(rows[6:10], ["** started 0", "** stale 0", "** waiting 0", "** todo 7"])
+        self.assertEqual(rows[10], "- C19 Task 19")
+        self.assertEqual(rows[11], "- C17 Task 17")
+        self.assertEqual(rows[12], "- C13 Task 13")
         self.assertEqual(rows[-1], "- ... (2 more; increase --limit)")
         self.assertNotIn("PASS", result)
         rich = cards.status(self.root, data, pretty=True, limit=20)
-        self.assertEqual(len(rich.splitlines()), 16)
+        self.assertEqual(len(rich.splitlines()), 17)
         self.assertIn('][C19]]', rich)
         self.assertNotIn('- ...', rich)
         limited = cards.status(self.root, data, pretty=True, limit=1)
-        self.assertEqual(len(limited.splitlines()), 11)
+        self.assertEqual(len(limited.splitlines()), 12)
         self.assertIn('][C19]]', limited)
         self.assertNotIn('][C17]]', limited)
         data["C20"] = {"lane": "lane", "todo": "DONE"}
@@ -317,6 +317,84 @@ class RelatedTests(unittest.TestCase):
         full = cards.sequence_view(self.root, lane, data)
         self.assertIn('7. C36', full)
         self.assertNotIn('\n...', full)
+
+    def test_sequence_preserves_group_context_subtrees_and_literal_blocks(self):
+        lane = self.root / 'notes/lane'
+        for cid in ('C30', 'C31'):
+            cards.create_card(self.root, 'lane', cid, 'Task', 'test', 'test', 'session')
+        path = lane / 'sequence.org'
+        text = '''#+title: Forward order
+#+date: 2026-10-02
+
+Preamble before the outline.
+* Forward priority order
+:PROPERTIES:
+:ID: org:priority
+:ADDED: [2026-10-02 Fri 12:00]
+:END:
+
+Take the first card whose gate is met. WAITING retains priority.
+** 1. Language and host
+Group context with [[file:guide.org][Guide]].
+- [[file:../C30/index.org][C30]] — authored acceptance gate.
+  - Nested evidence and context.
+*** Acceptance details
+Useful subtree body.
+#+begin_example
+* Literal heading
+- C999 is an example, not a sequence entry.
+[[file:literal.org][Literal]]
+#+end_example
+** 2. Checked structure
+Second group context.
+- C31 — checked structure gate.
+  Continuation note.
+* COMMENT meta
+:PROPERTIES:
+:ID: org:meta
+:END:
+Hidden bookkeeping.
+** Hidden child
+Secret.
+'''
+        path.write_text(text)
+        data = cards.cards(self.root)
+        self.assertEqual(cards.sequence(lane), ['C30', 'C31'])
+        for pretty in (False, True):
+            full = cards.sequence_view(self.root, lane, data, pretty=pretty)
+            for expected in ('Preamble before the outline.', '*** Forward priority order',
+                             'Take the first card whose gate is met.', '**** 1. Language and host',
+                             '   - Nested evidence and context.', '***** Acceptance details',
+                             'Useful subtree body.', '**** 2. Checked structure',
+                             'Second group context.', '   Continuation note.'):
+                self.assertIn(expected, full)
+            literal = text.split('#+begin_example')[1].split('#+end_example')[0]
+            self.assertIn('#+begin_example' + literal + '#+end_example', full)
+            for hidden in ('PROPERTIES', 'ADDED', '#+title:', '#+date:', 'org:priority',
+                           'Hidden bookkeeping', 'Hidden child', 'Secret'):
+                self.assertNotIn(hidden, full)
+            if pretty:
+                self.assertIn(f'[[file:{lane / "guide.org"}][Guide]]', full)
+                self.assertIn(f'1. [[file:{self.root / "notes/C30/index.org"}][C30]]', full)
+                self.assertIn(f'2. [[file:{self.root / "notes/C31/index.org"}][C31]]', full)
+            else:
+                self.assertIn('Group context with Guide.', full)
+                self.assertIn('1. C30 — authored acceptance gate.', full)
+                self.assertIn('2. C31 — checked structure gate.', full)
+            limited = cards.sequence_view(self.root, lane, data, pretty=pretty, limit=1)
+            self.assertIn('sequenced 2 ::', limited)
+            self.assertIn('Useful subtree body.', limited)
+            self.assertNotIn('Checked structure', limited)
+            self.assertNotIn('C31', limited)
+            self.assertTrue(limited.endswith('\n...'))
+        self.assertEqual(path.read_text(), text)
+
+    def test_sequence_without_cards_retains_its_context(self):
+        lane = self.root / 'notes/lane'
+        (lane / 'sequence.org').write_text('* Planned work\nContext without card entries.\n** Decision\nAwaiting direction.\n')
+        view = cards.sequence_view(self.root, lane, cards.cards(self.root))
+        self.assertIn('** sequenced 0 :: sequence.org\n*** Planned work', view)
+        self.assertIn('**** Decision\nAwaiting direction.', view)
 
     def test_missing_asg_is_empty(self):
         with patch.object(card_related.shutil, "which", return_value=None):
