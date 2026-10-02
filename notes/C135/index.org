@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C135
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: preserve sequence.org context and subtrees in c list and c next sequenced listings
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-02 Fri 14:51]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-02 Fri 14:56]
+  Note: 50d682f preserves authored sequence outline/context; installed c upgraded; 131 tests and Ergodis source/installed smoke checks pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -44,10 +50,17 @@ retain numbering/card links, source-relative link resolution and entry limits.
 Pass Python suite, allocator/card checks; commit, install and smoke-test.
 Read-only example: ../ergodis-private/notes/ergodis/sequence.org.
 
-* TODO Render authored sequence structure beneath the sequenced section
+* DONE Render authored sequence structure beneath the sequenced section
 :PROPERTIES:
 :ID: org:01a0fe98-ff95-72bf-8491-2329202feb82
 :ADDED: [2026-10-02 Fri 14:50]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-02 Fri 14:56] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 The Ergodis sequence has a priority preamble and nine numbered group
@@ -66,3 +79,7 @@ Read-only source CLI smoke against the Ergodis sequence confirms list retains
 all nine groups and priority guidance; next/status with limit 5 retain the
 first two groups and context, with five entries and an omission marker.
 The original sequence file remains byte-for-byte unchanged.
+
+Implementation committed as 50d682f. Upgraded installed c with
+nix profile upgrade c; the same read-only Ergodis smoke passes against
+installed c. Installed c check and status --plain also pass.

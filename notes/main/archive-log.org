@@ -15,6 +15,7 @@
 - [2026-10-02 Fri 14:34] [[file:../C132/index.org][C132]] — 38ce2b4 separates WAITING in status/list; 127 tests and source/installed C173 smoke checks pass
 - [2026-10-02 Fri 14:41] [[file:../C133/index.org][C133]] — 94c9995 exposes todo UI with TODO metadata and next storage; 128 tests and source/installed smoke fixtures pass
 - [2026-10-02 Fri 14:45] [[file:../C134/index.org][C134]] — 0d646b4 limits active to STARTED with recent work; deployed installed c; 129 tests and source/installed smoke checks pass
+- [2026-10-02 Fri 14:56] [[file:../C135/index.org][C135]] — 50d682f preserves authored sequence outline/context; installed c upgraded; 131 tests and Ergodis source/installed smoke checks pass
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
