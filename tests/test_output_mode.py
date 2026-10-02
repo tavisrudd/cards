@@ -186,7 +186,7 @@ cards.main()
                  patch.object(cards.subprocess, 'run') as run:
                 run.return_value.returncode = 0
                 cards.main()
-            run.assert_called_once_with(['/bin/ov', str(path), '--cwd', str(path.parent), *flags], check=True)
+            run.assert_called_once_with(['/bin/ov', str(path), *flags], check=True)
 
     def test_brief_viewer_cwd_tracks_single_card_and_preserves_batch_root(self):
         for task_id in ('C1', 'C2'):

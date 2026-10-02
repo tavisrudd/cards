@@ -196,9 +196,9 @@ operator can fill its gate and commit the card before dispatch.
 =c show-full 123= opens the complete card file in =ov= on a terminal. It
 includes completed task bodies; drawer visibility and folds belong to the
 viewer. =--plain= or non-TTY output renders the complete card to stdout with
-Org metadata hidden. =--pretty= prints its decorated render. A single-card
-view passes the card directory as =ov --cwd= so relative links resolve from
-their source. Several cards or ranges open or print in C-ID order;
+Org metadata hidden. =--pretty= prints its decorated render. File views
+pass the original path without =--cwd=; ov resolves relative links from
+their source file. Several cards or ranges open or print in C-ID order;
 their viewer arguments remain unchanged. Use =ov PATH= directly for other files.
 
 =c related 123 sessions|commits|files --json= exposes project-scoped records

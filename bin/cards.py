@@ -817,8 +817,6 @@ def dispatch(args: SimpleNamespace) -> None:
             if args.lane and card(source)["lane"] != args.lane:
                 raise ValueError(f"{task_id} belongs to {card(source)['lane']}")
             command = [binary, str(source)]
-            if len(task_ids) == 1:
-                command.extend(["--cwd", str(source.parent)])
             if args.print or not sys.stdout.isatty() and not args.pretty:
                 command.append("--plain")
             elif args.pretty:
