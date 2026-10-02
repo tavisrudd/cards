@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C132
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: distinguish WAITING from active/started in c status/list; org-view C173 is an example
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-02 Fri 14:31]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-02 Fri 14:34]
+  Note: 38ce2b4 separates WAITING in status/list; 127 tests and source/installed C173 smoke checks pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -44,10 +50,17 @@ stale and next groups; list supports --state waiting. Preserve recorded
 activity and authored sequence. Pass Python suite, allocator and card checks;
 commit, install and verify source/installed CLI fixtures and org-view C173.
 
-* TODO Separate waiting cards in shared query groups
+* DONE Separate waiting cards in shared query groups
 :PROPERTIES:
 :ID: org:01a0fe86-36f5-7045-b2c5-0e42e06d304a
 :ADDED: [2026-10-02 Fri 14:30]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-02 Fri 14:34] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 C173 in org-view is WAITING but its recent transition appears in active,
@@ -61,3 +74,7 @@ waiting limits, list filters, authored sequence preservation and read-only
 behavior. A source CLI smoke test against org-view verifies C173 appears in
 waiting and not active, started, stale or next, in status and list; the
 --state waiting filter finds it without changing its card file.
+
+Implementation committed as 38ce2b4. Upgraded installed c with
+nix profile upgrade c; the C173 smoke test passes against installed c too.
+Installed c check, status --plain and list --state waiting --plain pass.

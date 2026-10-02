@@ -12,6 +12,7 @@
 - [2026-10-01 Thu 17:00] [[file:../C128/index.org][C128]] — Design recorded in commit 7a02a94 and report--sequencing-and-dependencies.org; recommends lane CARD_ORDER, card DEPENDS_ON, derived readiness and explicit migration; design experiment and c check passed
 - [2026-10-02 Fri 10:03] [[file:../C129/index.org][C129]] — 3038ace implements ownership guards and _meta_c_state; 114 tests and allocator self-test pass; installed tool and explicit primary-only migration verified
 - [2026-10-02 Fri 13:26] [[file:../C131/index.org][C131]] — 9e54126 batches TTY full-card paths in one ov call; 126 tests and source/installed PTY smoke tests pass
+- [2026-10-02 Fri 14:34] [[file:../C132/index.org][C132]] — 38ce2b4 separates WAITING in status/list; 127 tests and source/installed C173 smoke checks pass
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
