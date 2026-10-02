@@ -191,6 +191,70 @@ def token_bounded(text: str, limit: int, hint: str, suffix: str | None = None) -
 
 
 
+def plain_full_card(data: dict, rendered: str, tokens: int = 5000) -> str:
+    if not 250 <= tokens <= 250000:
+        raise ValueError('--tokens must be between 250 and 250000')
+    rows = rendered.splitlines()
+    cid = data['id']
+    # ov's plain file preamble is a title and source path; replace only that
+    # recognized preamble, preserving all source heading levels and bodies.
+    if rows and re.fullmatch(re.escape(cid) + r'\s*[—-]\s*.+', rows[0]):
+        rows.pop(0)
+        if rows and (rows[0] == str(data['path']) or rows[0].endswith(f'notes/{cid}/index.org')):
+            rows.pop(0)
+    body = '\n'.join(rows).strip('\n')
+    title = plain_links(data['title'])
+    text = f'* {cid} - {title}:' + ('\n\n' + plain_links(body) if body else '')
+    return token_bounded(text, tokens - 2,
+                         f'c show-full {cid[1:]} --tokens {tokens * 2}')
+
+
+def pretty_full_card(data: dict) -> str:
+    path = Path(data['path'])
+    chunks = [f'* [[file:{path}][{data["id"]} - {data["title"]}:]]']
+    hidden_level = None
+    for section in sections(path.read_text(), pretty=True):
+        if hidden_level is not None and section.level > hidden_level:
+            continue
+        hidden_level = section.level if section.title == 'meta' or section.title.startswith('COMMENT ') else None
+        if hidden_level is not None:
+            continue
+        body = '\n'.join(section.body).strip('\n')
+        text = heading(path, section, path.parent, locators=False) if section.title else ''
+        text += ('\n\n' if text and body else '') + body
+        # Combined cards retain their source bases without reparenting headings.
+        def absolute_file(match):
+            target = match[1]
+            if not target.startswith('file:'):
+                return match[0]
+            filename, sep, jump = target[5:].partition('::')
+            if not filename:
+                return match[0]
+            destination = Path(filename).expanduser()
+            if not destination.is_absolute():
+                destination = path.parent / destination
+            target = 'file:' + str(destination.resolve()) + sep + jump
+            return '[[' + target + ']' + ('[' + match[2] + ']' if match[2] is not None else '') + ']'
+        # Rewrite real file links; examples inside literal blocks remain exact.
+        output = []
+        block = None
+        for line in text.splitlines():
+            if block:
+                output.append(line)
+                if re.match(r'^\s*#\+end_' + re.escape(block) + r'\s*$', line, re.I):
+                    block = None
+            else:
+                begin = re.match(r'^\s*#\+begin_(\w+)\b', line, re.I)
+                if begin:
+                    block = begin[1]
+                    output.append(line)
+                else:
+                    output.append(LINK.sub(absolute_file, line))
+        if output:
+            chunks.append('\n'.join(output))
+    return '\n\n'.join(chunks)
+
+
 class Packet:
     def __init__(self, root: Path, budget: int, expand: bool, include_lane: bool = False, pretty: bool = False):
         self.root = root

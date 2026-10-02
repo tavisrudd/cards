@@ -177,7 +177,7 @@ cards.main()
 
     def test_full_cards_use_ov_with_original_file_path(self):
         path = cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
-        for tty, flags in ((True, []), (False, ['--plain']), (True, ['--plain']), (False, ['--pretty'])):
+        for tty, flags in ((True, []), (False, ['--plain']), (True, ['--plain'])):
             argv = ['c', '--root', str(self.root), 'show-full', 'C1']
             explicit = flags if tty or flags == ['--pretty'] else []
             with patch.object(cards.sys, 'argv', argv + explicit), \
@@ -190,9 +190,36 @@ cards.main()
                     output.isatty = lambda: tty
                     cards.main()
                 if flags == ['--plain']:
-                    self.assertEqual(output.getvalue(), '[[docs/input.org]]\n')
+                    self.assertEqual(output.getvalue(), '* C1 - Task:\n\n[[docs/input.org]]\n\n')
             kwargs = dict(check=True, stdout=subprocess.PIPE, text=True) if flags == ['--plain'] else dict(check=True)
             run.assert_called_once_with(['/bin/ov', str(path), *flags], **kwargs)
+
+    def test_plain_full_batch_has_document_headings_and_per_card_caps(self):
+        from card_tokens import count
+        for cid in ('C1', 'C2'):
+            cards.create_card(self.root, 'lane', cid, 'Task ' + cid, 'origin', 'test', 'session')
+        def render(command, **kwargs):
+            cid = Path(command[1]).parent.name
+            text = f'{cid} — Task {cid}\nnotes/{cid}/index.org\n\n* Context\nBody.\n** Details\n'
+            text += '#+begin_src python\n' + 'print("你好 🐈")\n' * 300 + '#+end_src\n'
+            return subprocess.CompletedProcess(command, 0, stdout=text)
+        argv = ['c', '--root', str(self.root), 'show-full', '1', 'C2', '--plain', '--tokens', '250']
+        output = io.StringIO()
+        with patch.object(cards.sys, 'argv', argv), patch.object(cards.sys, 'stdout', output), \
+             patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
+             patch.object(cards.subprocess, 'run', side_effect=render):
+            cards.main()
+        text = output.getvalue()
+        self.assertTrue(text.startswith('* C1 - Task C1:\n\n* Context'))
+        self.assertIn('\n\n* C2 - Task C2:\n\n* Context', text)
+        self.assertNotIn('notes/C1/index.org', text)
+        self.assertNotIn('** Context', text)
+        self.assertIn('** Details', text)
+        chunks = text.split('\n\n* C2')
+        for chunk in (chunks[0], '* C2' + chunks[1]):
+            self.assertLessEqual(count(chunk), 250)
+            self.assertEqual(chunk.count('#+begin_src'), chunk.count('#+end_src'))
+            self.assertIn('--tokens 500', chunk)
 
     def test_brief_viewer_cwd_tracks_single_card_and_preserves_batch_root(self):
         for task_id in ('C1', 'C2'):
@@ -211,12 +238,19 @@ cards.main()
                              ['/bin/ov', '-', '--cwd', str(base), '--name', '*c show-brief*', '--pretty'])
             self.assertIn('[[file:report.org][Report]]', run.call_args.kwargs['input'])
 
-    def test_full_batch_preserves_original_viewer_arguments(self):
+    def test_pretty_full_batch_links_cards_and_preserves_heading_levels(self):
         paths = [cards.create_card(self.root, 'lane', task_id, 'Task', 'origin', 'test', 'session')
                  for task_id in ('C1', 'C2')]
         with patch.object(cards.sys, 'argv', ['c', '--root', str(self.root), 'show-full', 'C1-C2', '--pretty']), \
              patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
              patch.object(cards.subprocess, 'run') as run:
             cards.main()
-        self.assertEqual([call.args[0] for call in run.call_args_list],
-                         [['/bin/ov', str(path), '--pretty'] for path in paths])
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0],
+                         ['/bin/ov', '-', '--cwd', str(self.root), '--name', '*c show-full*', '--pretty'])
+        text = run.call_args.kwargs['input']
+        for path in paths:
+            cid = path.parent.name
+            self.assertIn(f'* [[file:{path}][{cid} - Task:]]\n\n* Context', text)
+        self.assertNotIn('** Context', text)
+        self.assertNotIn('* COMMENT meta', text)

@@ -86,14 +86,14 @@ class CommandSurfaceTests(unittest.TestCase):
         seen = []
         cli = build_cli(seen.append)
         runner = CliRunner()
-        for command in (['show-brief', '125'], ['peek', 'id:example']):
+        for command in (['show-brief', '125'], ['peek', 'id:example'], ['show-full', '125']):
             for options in (['--tokens', '500'], []):
                 result = runner.invoke(cli, command + options)
                 self.assertEqual(result.exit_code, 0, result.output)
                 if '--tokens' in options:
                     self.assertEqual(seen[-1].tokens, 500)
                 else:
-                    self.assertEqual(seen[-1].tokens, 1500)
+                    self.assertEqual(seen[-1].tokens, 5000 if command[0] == 'show-full' else 1500)
             for options in (['--tokens', '500', '--chars', '2000'],
                             ['--tokens', '249'], ['--tokens', '250001']):
                 result = runner.invoke(cli, command + options)

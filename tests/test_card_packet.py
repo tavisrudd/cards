@@ -133,6 +133,17 @@ Next task body.
         self.assertIn('*** TODO Finding [[id:finding][L:2]]', result)
         self.assertNotIn('** [[file:notes/C1/index.org][C1]]', result)
 
+    def test_pretty_full_preserves_file_bases_and_literal_examples(self):
+        link = '[[file:report.org::#anchor][Report]]'
+        literal = '#+begin_src org\n' + link + '\n#+end_src'
+        self.path.write_text('* Context\n' + link + '\n** Details\nNested body.\n' + literal)
+        result = cp.pretty_full_card(self.data)
+        self.assertIn(f'* [[file:{self.path}][C1 - Work:]]', result)
+        self.assertIn(f'[[file:{self.path.parent}/report.org::#anchor][Report]]', result)
+        self.assertIn('\n\n* Context', result)
+        self.assertIn('\n\n** Details', result)
+        self.assertIn(literal, result)
+
     def test_plain_file_links_are_compact_and_literal_blocks_are_preserved(self):
         link = '[[file-rev:abc1234:docs/context/input.org::#anchor][Input]]'
         literal = '#+begin_src org\n' + link + '\n#+end_src'

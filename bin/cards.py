@@ -810,22 +810,29 @@ def dispatch(args: SimpleNamespace) -> None:
     if args.command == "show-full":
         binary = viewer_binary()
         task_ids = expand_card_ids(args.card_id)
+        selected = []
         for task_id in task_ids:
             source = root / "notes" / task_id / "index.org"
             if not source.is_file():
                 raise ValueError(f"unknown card: {task_id}")
-            if args.lane and card(source)["lane"] != args.lane:
-                raise ValueError(f"{task_id} belongs to {card(source)['lane']}")
-            command = [binary, str(source)]
-            plain = args.print or not sys.stdout.isatty() and not args.pretty
+            data = card(source)
+            if args.lane and data["lane"] != args.lane:
+                raise ValueError(f"{task_id} belongs to {data['lane']}")
+            selected.append(data)
+        if args.pretty:
+            from card_packet import pretty_full_card
+            text = '\n\n'.join(pretty_full_card(data) for data in selected) + '\n'
+            subprocess.run([binary, '-', '--cwd', str(root), '--name', '*c show-full*', '--pretty'],
+                           input=text, text=True, check=True)
+            return
+        plain = args.print or not sys.stdout.isatty()
+        for data in selected:
+            command = [binary, str(data['path'])]
             if plain:
                 command.append("--plain")
-            elif args.pretty:
-                command.append("--pretty")
-            if plain:
-                from card_packet import plain_links
+                from card_packet import plain_full_card
                 result = subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True)
-                print(plain_links(result.stdout), end='')
+                print(plain_full_card(data, result.stdout, getattr(args, 'tokens', 5000)), end='\n\n')
             else:
                 subprocess.run(command, check=True)
         return

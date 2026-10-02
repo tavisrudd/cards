@@ -45,6 +45,10 @@ c stamp notes/C123/index.org     # missing ID and ADDED on every heading
 c todo notes/C123/index.org org:HEADING-ID DONE  # logged heading transition
 ```
 
+Plain `show-full` starts each card with `* C123 - Title:` and preserves content
+heading levels. Its default cap is 5000 estimated tokens per card; `--tokens`
+overrides it. `show-full --pretty` combines cards with file-linked card headings.
+
 Install `org-view` separately; `c` uses the `ov` found on `PATH` for every viewer command.
 TTY output goes through `ov -` for rich viewing; `--pretty` selects it
 explicitly. Generated views pass `--name` with names such as `*c list*` and

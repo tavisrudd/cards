@@ -204,3 +204,12 @@ file links to =[[path]]=, retaining any =::heading= selector and omitting
 labels and revision prefixes. Literal blocks, ID and URL links stay intact.
 References resolve against their original targets before display changes;
 pretty output preserves full links. ov performs no rewriting.
+
+Plain =show-full= has a default 5000 estimated-token cap per card, including
+batches and ranges; =--tokens= overrides it. Each card begins with
+=* C<ID> - Title:= and a blank line. Content headings keep their original
+levels, and blank lines separate cards. c replaces ov’s title/path preamble,
+simplifies links and bounds each result. Explicit =show-full --pretty=
+combines cards in one stdin view with file-linked card headings; it preserves
+content heading levels and resolves relative file links from each source card.
+Default TTY file views continue opening originals directly.
