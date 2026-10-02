@@ -73,8 +73,20 @@ and migration with enough detail for a scoped implementation card.
 
 Design and investigation: [[file:report--sequencing-and-dependencies.org][Sequencing and dependencies proposal]].
 
-Recommended lane CARD_ORDER plus card DEPENDS_ON, with derived ready/blocked
-views, cycle validation, serialized native writes and explicit migration.
+The original lane CARD_ORDER recommendation was superseded by the follow-up
+user discussion. Current direction: card-owned lifecycle and priority,
+DEPENDS_ON prerequisites, NEXT selection, and member-owned GROUPS for
+containers. Use a rolling pull/Kanban workflow, with tags for areas/themes
+and generated group/backlog views. Fixed plans and lane-owned order are out.
+
+Proposed state vocabulary: TODO NEXT STARTED WAITING | DONE CANCELLED.
+CANCELLED semantics, final property/command names and container completion
+rules still need implementation design; no production state was added here.
+KIND is unnecessary initially if containers are inferred from membership.
+
+Dynamic table/list/include rendering is queued in
+[[file:../../../org-view/notes/C278/index.org][org-view C278]]. The revised report
+records the decisions, remaining questions and implementation/migration gate.
 A disposable design experiment checked ordering, completion, manual waiting,
 cross-lane prerequisites and invalid/cyclic references. No production behavior
 has changed under this card.
