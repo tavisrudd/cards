@@ -241,16 +241,25 @@ cards.main()
     def test_pretty_full_batch_links_cards_and_preserves_heading_levels(self):
         paths = [cards.create_card(self.root, 'lane', task_id, 'Task', 'origin', 'test', 'session')
                  for task_id in ('C1', 'C2')]
-        with patch.object(cards.sys, 'argv', ['c', '--root', str(self.root), 'show-full', 'C1-C2', '--pretty']), \
-             patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
-             patch.object(cards.subprocess, 'run') as run:
-            cards.main()
-        self.assertEqual(run.call_count, 1)
-        self.assertEqual(run.call_args.args[0],
-                         ['/bin/ov', '-', '--cwd', str(self.root), '--name', '*c show-full*', '--pretty'])
-        text = run.call_args.kwargs['input']
-        for path in paths:
-            cid = path.parent.name
-            self.assertIn(f'* [[file:{path}][{cid} - Task:]]\n\n* Context', text)
-        self.assertNotIn('** Context', text)
-        self.assertNotIn('* COMMENT meta', text)
+        for tty in (False, True):
+            with self.subTest(tty=tty), \
+                 patch.object(cards.sys, 'argv', ['c', '--root', str(self.root), 'show-full', 'C1-C2', '--pretty']), \
+                 patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
+                 patch.object(cards.subprocess, 'run') as run, \
+                 patch.object(cards.sys, 'stdout', io.StringIO()) as output:
+                output.isatty = lambda: tty
+                run.return_value.stdout = '\n\n● C1 - Task:\n'
+                cards.main()
+                self.assertEqual(run.call_count, 1)
+                self.assertEqual(run.call_args.args[0],
+                                 ['/bin/ov', '-', '--cwd', str(self.root), '--name',
+                                  '*c show-full*' if tty else '', '--pretty'])
+                text = run.call_args.kwargs['input']
+                for path in paths:
+                    cid = path.parent.name
+                    self.assertIn(f'* [[file:{path}][{cid} - Task:]]\n\n* Context', text)
+                self.assertNotIn('** Context', text)
+                self.assertNotIn('* COMMENT meta', text)
+                if not tty:
+                    self.assertEqual(output.getvalue(), '● C1 - Task:\n')
+                    self.assertEqual(run.call_args.kwargs['stdout'], subprocess.PIPE)

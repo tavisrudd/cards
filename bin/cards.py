@@ -822,8 +822,13 @@ def dispatch(args: SimpleNamespace) -> None:
         if args.pretty:
             from card_packet import pretty_full_card
             text = '\n\n'.join(pretty_full_card(data) for data in selected) + '\n'
-            subprocess.run([binary, '-', '--cwd', str(root), '--name', '*c show-full*', '--pretty'],
-                           input=text, text=True, check=True)
+            tty = sys.stdout.isatty()
+            command = [binary, '-', '--cwd', str(root), '--name', '*c show-full*' if tty else '', '--pretty']
+            if tty:
+                subprocess.run(command, input=text, text=True, check=True)
+            else:
+                result = subprocess.run(command, input=text, text=True, check=True, stdout=subprocess.PIPE)
+                print(result.stdout.lstrip('\n'), end='')
             return
         plain = args.print or not sys.stdout.isatty()
         for data in selected:
