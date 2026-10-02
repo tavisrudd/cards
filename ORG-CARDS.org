@@ -569,5 +569,13 @@ Assigned started work and pending completion show compact branch/worktree
 routing beneath their card rows (with a linked worktree path in rich output).
 The existing =** Branch work= section from =c next= also follows the list's
 lifecycle sections, retaining full routing and branch-only completion
-receipts. It respects list's lane/state selection. =c next= and =c status=
-retain their existing routing layout.
+receipts. It respects list's lane/state selection. =c next= and =c status= also show the compact routing beneath
+their card rows, retaining the trailing Branch work section.
+
+Generated c output uses =~= for the current user's home directory in printed
+paths, including file links, JSON path values, worktree routing and errors.
+Operational paths passed to Git/ov and persisted coordination stay canonical;
+consumers of printed JSON paths should expand =~= before filesystem use.
+Substrings belonging to another home name or an unrelated path remain exact.
+Authored literal blocks remain verbatim. The display formatter is applied to
+stdout/stderr and generated viewer stdin, so plain and rich views agree.

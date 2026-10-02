@@ -17,17 +17,18 @@ import subprocess
 import sys
 
 from card_locations import notes_root, project, discover
+from card_display import display_text, display_streams
 
 try:
     import click
 except ModuleNotFoundError as exc:
     if exc.name != "click":
         raise
-    raise SystemExit(
+    raise SystemExit(display_text(
         "c: Click is missing from this Python environment.\n"
         "For source work: nix develop path:" + str(Path(__file__).resolve().parents[1]) +
         "\nThen run python3 bin/cards.py, or install requirements.txt in your Python environment."
-    ) from None
+    )) from None
 
 
 CARD_RE = re.compile(r"C[0-9]+$")
@@ -631,6 +632,8 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
     now = datetime.now()
     if limit is None:
         limit = 5
+    from card_coordination import routes, route_lines
+    routing = routes(root, {cid: dict(data, active=is_active(data, now)) for cid, data in all_cards.items()})
     for name in ([selected_lane] if selected_lane else lane_names(root)):
         _, lane = lane_from(root, name)
         groups = card_groups(all_cards, name, lane, now)
@@ -639,7 +642,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
                           if label != 'done' or not shortlist)
         rows = [f'* {name} :: {counts} sequenced:{sequenced}']
         if shortlist:
-            rows.extend(group_rows({'active': groups['active']}, all_cards, name, pretty, limit))
+            rows.extend(group_rows({'active': groups['active']}, all_cards, name, pretty, limit, routing))
             path = lane / 'sequence.org'
             if path.is_file():
                 label = f'[[file:{path}][sequence.org]]' if pretty else 'sequence.org'
@@ -647,10 +650,8 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
                 view = sequence_view(root, lane, all_cards, pretty, limit=limit)
                 rows.extend(view.splitlines()[1:])
             rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in ('active', 'done')},
-                                   all_cards, name, pretty, limit))
+                                   all_cards, name, pretty, limit, routing))
         output.append('\n'.join(rows))
-    from card_coordination import routes, route_lines
-    routing = routes(root, {cid: dict(data, active=is_active(data, now)) for cid, data in all_cards.items()})
     visible = [(cid, item) for cid, item in routing.items()
                if not selected_lane or item.get('lane', all_cards.get(cid, {}).get('lane')) == selected_lane]
     if visible:
@@ -748,7 +749,7 @@ def output_for(args: SimpleNamespace, action) -> None:
     command = [binary, "-", "--cwd", str(viewer_cwd), "--name", f"*c {args.command}*"]
     if getattr(args, "pretty", False):
         command.append("--pretty")
-    result = subprocess.run(command, input=output.getvalue(), text=True)
+    result = subprocess.run(command, input=display_text(output.getvalue()), text=True)
     if result.returncode:
         raise SystemExit(result.returncode)
 
@@ -821,7 +822,7 @@ def run_resolved_command(args: SimpleNamespace) -> None:
                     binary = viewer_binary()
                     viewer_root = (args.root or Path.cwd()).resolve()
                     result = subprocess.run([binary, "-", "--cwd", str(viewer_root),
-                                             "--name", "*c check*"], input=report, text=True)
+                                             "--name", "*c check*"], input=display_text(report), text=True)
                     if result.returncode:
                         print(f"c: diagnostic viewer exited {result.returncode}; see failure above", file=sys.stderr)
                 except (OSError, ValueError) as viewer_error:
@@ -923,9 +924,9 @@ def dispatch(args: SimpleNamespace) -> None:
             tty = sys.stdout.isatty()
             command = [binary, '-', '--cwd', str(root), '--name', '*c show-full*' if tty else '', '--pretty']
             if tty:
-                subprocess.run(command, input=text, text=True, check=True)
+                subprocess.run(command, input=display_text(text), text=True, check=True)
             else:
-                result = subprocess.run(command, input=text, text=True, check=True, stdout=subprocess.PIPE)
+                result = subprocess.run(command, input=display_text(text), text=True, check=True, stdout=subprocess.PIPE)
                 print(result.stdout.lstrip('\n'), end='')
             return
         plain = args.print or not sys.stdout.isatty()
@@ -1121,14 +1122,26 @@ def dispatch(args: SimpleNamespace) -> None:
 
 
 
+def cli_entry():
+    with display_streams():
+        try:
+            main()
+        except click.ClickException as exc:
+            exc.show()
+            raise SystemExit(exc.exit_code) from None
+        except subprocess.CalledProcessError as exc:
+            detail = (exc.stderr or "").strip().splitlines()
+            print(f"c: {detail[-1] if detail else exc}", file=sys.stderr)
+            raise SystemExit(1) from None
+        except (OSError, ValueError) as exc:
+            print(f"c: {exc}", file=sys.stderr)
+            raise SystemExit(1) from None
+        except SystemExit as exc:
+            if isinstance(exc.code, str):
+                print(exc.code, file=sys.stderr)
+                raise SystemExit(1) from None
+            raise
+
+
 if __name__ == "__main__":
-    try:
-        main()
-    except click.ClickException as exc:
-        exc.show()
-        raise SystemExit(exc.exit_code) from None
-    except subprocess.CalledProcessError as exc:
-        detail = (exc.stderr or "").strip().splitlines()
-        raise SystemExit(f"c: {detail[-1] if detail else exc}") from None
-    except (OSError, ValueError) as exc:
-        raise SystemExit(f"c: {exc}") from None
+    cli_entry()

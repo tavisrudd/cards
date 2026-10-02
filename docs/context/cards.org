@@ -185,5 +185,5 @@ Assigned started work and pending completion show compact branch/worktree
 routing beneath their card rows (with a linked worktree path in rich output).
 The existing =** Branch work= section from =c next= also follows the list's
 lifecycle sections, retaining full routing and branch-only completion
-receipts. It respects list's lane/state selection. =c next= and =c status=
-retain their existing routing layout.
+receipts. It respects list's lane/state selection. =c next= and =c status= also show the compact routing beneath
+their card rows, retaining the trailing Branch work section.

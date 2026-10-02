@@ -1,0 +1,75 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C138
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: use ~ rather than long form for homedir in all paths c prints
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a0ff08-9886-71cd-869b-f4d5dea9a32e
+:ADDED: [2026-10-02 Fri 16:52]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-02 Fri 16:54]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C138 — Use tilde for home paths in c output
+#+date: 2026-10-02
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0ff08-9886-7d30-b415-21344ef3b7b8
+:ADDED: [2026-10-02 Fri 16:52]
+:END:
+
+Use tilde for home paths in c output
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0ff08-9885-7469-9d02-eb08d5c4a619
+:ADDED: [2026-10-02 Fri 16:52]
+:END:
+
+Allowed paths: bin/card_display.py, bin/cards.py, tests/, ORG-CARDS.org,
+docs/context/cli.org, docs/context/cards.org, this card and main lifecycle. Preserve C130 work.
+
+Gate: all generated c stdout/stderr and rich viewer input shorten the actual
+home path to ~ at path boundaries, including JSON and file links. Keep paths
+in subprocess calls and coordination storage canonical. Preserve literal
+blocks, unrelated paths and longer home-name prefixes. Test plain/rich/JSON
+output, errors and untouched persisted/operational paths; full suite and
+c check, commit, deploy and verify installed output. User also requested
+the list-style beside-card worktree line in next/status; use the same row
+renderer while retaining the trailing Branch work section.
+
+* TODO Shorten home paths at the output boundary
+:PROPERTIES:
+:ID: org:01a0ff08-9884-75e1-bbd2-87f505586f33
+:ADDED: [2026-10-02 Fri 16:52]
+:END:
+
+Use one display-only formatter for every c command, including the allocator
+compatibility entry point. Apply it before passing generated stdin to ov.
+
+* TODO Show worktree routing beside next/status cards
+:PROPERTIES:
+:ID: org:01a0ff0b-8852-7264-8758-51f100560b40
+:ADDED: [2026-10-02 Fri 16:55]
+:END:
+
+User follow-up: c next needs the worktree beside each card, as in list.
+Use the shared row renderer; keep the trailing Branch work section.
+
+Evidence: added card_display at the CLI output boundary, covering stdout,
+stderr, JSON values and generated viewer stdin. It shortens only the exact
+home prefix at path boundaries and retains literal blocks across writes.
+Git/ov arguments and persisted coordination retain canonical paths.
+Next/status now pass routing to the same compact card-row renderer as list;
+all retain the trailing Branch work section. Source tests verify next/list
+alignment, rich links, errors, JSON paths and unchanged storage/viewer cwd.
+All 149 source tests passed; source c check and allocator check passed.

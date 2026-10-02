@@ -293,6 +293,7 @@ class CoordinationTests(unittest.TestCase):
         section = result.stdout.split('** Branch work\n', 1)[1]
         next_view = self.run_cli(self.root, 'next')
         self.assertEqual(section, next_view.stdout.split('** Branch work\n', 1)[1])
+        self.assertIn(f'- C1 Task\n  - Worktree :: task-C1 at {self.wt}', next_view.stdout)
         self.assertGreater(result.stdout.index('** Branch work'), result.stdout.index('** done'))
         filtered = self.run_cli(self.root, 'list', '--state', 'todo')
         self.assertNotIn('task-C1', filtered.stdout)
