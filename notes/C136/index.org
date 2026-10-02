@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C136
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User approved implementing Dentalle separate notes Git support with sane checkout-local defaults and the same CLI functionality
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-02 Fri 15:02]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-02 Fri 15:25]
+  Note: Implemented and deployed fbf7e21; 144 source tests and 13 installed shared-store fixtures passed; checkout-local defaults preserved, explicit shared adoption documented
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -51,10 +57,17 @@ cover existing behavior, shared aliases, custom/external stores, wrong-store
 preflight, concurrency and completion/integration. Pass suite, allocator
 check/self-test and c check, commit, upgrade installed c and smoke-test.
 
-* TODO Resolve project and notes locations with compatible defaults
+* DONE Resolve project and notes locations with compatible defaults
 :PROPERTIES:
 :ID: org:01a0fea2-7717-7792-bd18-56c3ff09bc81
 :ADDED: [2026-10-02 Fri 15:00]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-02 Fri 15:25] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 Use the Dentalle review as implementation evidence. Keep application and
@@ -81,4 +94,9 @@ Implementation evidence:
   Read-only list against Dentalle's existing notes attachment passed. No
   Dentalle migration or configuration changes were made.
 
-Installed-command verification and closeout follow the implementation commit.
+Implementation commit: fbf7e21.
+Installed verification: nix profile upgrade c completed; all 13 separate-repo
+fixtures passed through /home/tavis/.nix-profile/bin/c. Installed c check,
+c allocator check, c status and read-only Dentalle list passed.
+Gate met; Dentalle adoption remains a separately scoped configuration/migration
+step as specified above. Next route: go.
