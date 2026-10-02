@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C131
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: ov supports multiple files; c show-full 1 2 should invoke ov once
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-02 Fri 13:24]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-02 Fri 13:26]
+  Note: 9e54126 batches TTY full-card paths in one ov call; 126 tests and source/installed PTY smoke tests pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -41,10 +47,17 @@ Gate: default TTY show-full batches invoke ov once with all original paths;
 single-card, plain and explicit pretty behavior remain covered. Pass the
 Python suite, allocator check and c check; commit, install and smoke-test.
 
-* TODO Batch original file paths for the TTY viewer
+* DONE Batch original file paths for the TTY viewer
 :PROPERTIES:
 :ID: org:01a0fe4a-1f2f-7302-9412-539c005d0e37
 :ADDED: [2026-10-02 Fri 13:24]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-02 Fri 13:26] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 Update the viewer dispatch and contract; verify batches, ranges and duplicate
@@ -54,3 +67,7 @@ Evidence: all 126 Python tests pass via nix develop path:.; allocator check
 passes with next=C132; c check passes. A source CLI smoke test in a temporary
 project with a real PTY and recording ov executable confirms one invocation
 with both original paths for reversed IDs plus an overlapping range.
+
+Implementation committed as 9e54126. Upgraded the installed c with
+nix profile upgrade c; the same PTY fixture passes against installed c.
+Installed c check and c status --plain also pass.
