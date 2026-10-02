@@ -74,8 +74,10 @@ and integration receipts, and consistent reads. Keep coordination mutations
 and shared lane bookkeeping under main-checkout authority. Reject worktree
 attempts to write other cards or shared coordination state before any writes.
 
-In a linked worktree, bare go resumes only its registered card. It must
-never select another active card or fall back to the lane queue. An explicit
+In a linked worktree, go means continue or close out its allocated task.
+Bare go and go for that card remain bound to the existing allocation through
+completion and integration handoff. They must never select another active
+card, fall back to the lane queue, or pull another task onto the branch. An explicit
 go CID for another card fails with the assigned card and main-checkout route.
 An unassigned worktree cannot start work; return the main-checkout assignment
 route rather than guessing ownership from a branch name. When the assigned
@@ -84,7 +86,10 @@ card is complete or awaiting integration, stop instead of selecting next work.
 The CLI must enforce the same boundary independently of agent instructions.
 Reject attempts to start or claim another card, including set started and its
 active alias, clocks on another card, and indirect or cross-root mutations.
-Registration and reassignment require main-checkout authority. Read-only
+Initial registration requires main-checkout authority. The allocation stays
+bound to that task and branch through closeout; starting a different task
+requires a separate branch/worktree allocated from the main checkout. There
+is no automatic reassignment or branch reuse during go. Read-only
 inspection of other cards remains available. Implement a shared ownership
 resolver for CLI guards and workflow entry, and update AGENTS.md and the
 command contract so go does not rely on branch-local lane state.
