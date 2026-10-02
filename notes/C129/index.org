@@ -24,19 +24,39 @@ The card CLI must expose branch and worktree routing when a card is active
 or started. A linked worktree must not mutate another card or shared lane
 and allocation state. This task belongs to agentic-workflow.
 
+Use a dedicated orphan branch for minimal cross-branch coordination: the
+allocated ID high-water mark and reservation data needed to prevent reuse,
+and card-to-branch/worktree mappings for started, active, or unintegrated
+work. Retain a mapping after branch completion until integration is recorded;
+a completed branch must remain discoverable from a checkout without its work.
+Card contracts, task notes, and evidence stay alongside their implementation.
+The coordination branch points to that content rather than duplicating it.
+
+Existing lane ordering remains on main. Selection, priorities, prerequisites,
+and grouping are separate work described in
+[[file:../C128/index.org][the sequencing exploration]] and
+[[file-rev:83c4707153d056ab75d178e287f5eaaf3eb15176:notes/C128/report--sequencing-and-dependencies.org][the rolling backlog proposal]].
+Do not store lane order, a dispatch queue, or the full card lifecycle on the
+coordination branch. C128 proposes card-owned scheduling metadata and generated
+views; this card must not introduce another scheduling source of truth.
+
 * Scope and gate
 :PROPERTIES:
 :ID: org:01a0fd71-06cc-799d-9f74-4badcd577fd1
 :ADDED: [2026-10-02 Fri 09:27]
 :END:
 
-Allowed paths: bin/, tests/, ORG-CARDS.org, README.md, docs/context/, and
-this card. No implementation or workflow documentation changes belong in
-the org-view repository.
+Allowed paths: bin/, tests/, notes/scripts/, ORG-CARDS.org, README.md,
+docs/context/, and this card. Any allocation ledger changes are limited to
+the explicit transition to shared coordination storage. No implementation or
+workflow documentation changes belong in the org-view repository.
 
 The gate is tested conditional routing output and enforced mutation
-boundaries. Cover assigned-card writes, rejection of other-card and shared
-state writes, unassigned worktrees, and attempts to bypass the guard with
+boundaries. Cover unique allocations across stale worktrees, serialized
+coordination updates without changing the current checkout, and discovery
+of completed but unintegrated work. Cover assigned-card writes, rejection
+of other-card and shared state writes, unassigned worktrees, and attempts
+to bypass the guard with
 --root or file paths. Run the Python suite and card validation. Commit and
 install the tool, then smoke-test the installed commands.
 
@@ -48,7 +68,15 @@ install the tool, then smoke-test the installed commands.
 
 Define how a worktree owns a card, show its routing only for active or
 started work, and guard every mutation entry point before any writes.
-Keep shared lifecycle and allocation changes in the main checkout.
+Define the minimal coordination schema, ownership registration, completion
+and integration receipts, and consistent reads. Keep coordination mutations
+and shared lane bookkeeping under main-checkout authority. Reject worktree
+attempts to write other cards or shared coordination state before any writes.
+
+Show branch/worktree details for active or started work; preserve visibility
+of completed branch work awaiting integration. Ordinary untouched cards need
+no additional routing output. Do not implement the C128 scheduling migration
+under this card.
 
 This replaces the misplaced org-view C295 task. Implementation has not
 started.
