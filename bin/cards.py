@@ -831,15 +831,14 @@ def dispatch(args: SimpleNamespace) -> None:
                 print(result.stdout.lstrip('\n'), end='')
             return
         plain = args.print or not sys.stdout.isatty()
+        if not plain:
+            subprocess.run([binary, *(str(data['path']) for data in selected)], check=True)
+            return
         for data in selected:
-            command = [binary, str(data['path'])]
-            if plain:
-                command.append("--plain")
-                from card_packet import plain_full_card
-                result = subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True)
-                print(plain_full_card(data, result.stdout, getattr(args, 'tokens', 5000)), end='\n\n')
-            else:
-                subprocess.run(command, check=True)
+            command = [binary, str(data['path']), "--plain"]
+            from card_packet import plain_full_card
+            result = subprocess.run(command, check=True, stdout=subprocess.PIPE, text=True)
+            print(plain_full_card(data, result.stdout, getattr(args, 'tokens', 5000)), end='\n\n')
         return
     if args.command == "show-brief":
         from card_packet import work_packet

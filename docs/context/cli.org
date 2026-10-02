@@ -212,7 +212,8 @@ levels, and blank lines separate cards. c replaces ov’s title/path preamble,
 simplifies links and bounds each result. Explicit =show-full --pretty=
 combines cards in one stdin view with file-linked card headings; it preserves
 content heading levels and resolves relative file links from each source card.
-Default TTY file views continue opening originals directly.
+Default TTY file views open all original paths directly in one ov invocation,
+in C-ID order after range expansion and deduplication.
 
 Non-TTY =show-full --pretty= suppresses the stdin buffer title and its leading
 blank lines. Interactive views retain the =*c show-full*= buffer name.

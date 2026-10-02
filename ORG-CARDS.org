@@ -209,9 +209,10 @@ and a blank line, with source heading levels preserved. Blank lines separate
 cards in batches and ranges. =--pretty= combines cards into a decorated
 stdin render; card headings link to their files, and content heading levels
 are unchanged. Default TTY file views
-pass the original path without =--cwd=; ov resolves relative links from
-their source file. Several cards or ranges open or print in C-ID order;
-their viewer arguments remain unchanged. Use =ov PATH= directly for other files.
+pass all original paths to one =ov FILE...= invocation without =--cwd=;
+ov resolves relative links from their source files. Several cards or ranges
+open or print in C-ID order after deduplication. Use =ov PATH= directly for
+other files.
 
 =c related 123 sessions|commits|files --json= exposes project-scoped records
 for scripts. Commit results include exact C-ID messages and card-path

@@ -194,6 +194,18 @@ cards.main()
             kwargs = dict(check=True, stdout=subprocess.PIPE, text=True) if flags == ['--plain'] else dict(check=True)
             run.assert_called_once_with(['/bin/ov', str(path), *flags], **kwargs)
 
+    def test_tty_full_batch_opens_all_original_paths_in_one_viewer(self):
+        paths = [cards.create_card(self.root, 'lane', cid, 'Task', 'origin', 'test', 'session')
+                 for cid in ('C1', 'C2')]
+        for ids in (['1', '2'], ['C1-C2'], ['2', 'C1', '1-2']):
+            with self.subTest(ids=ids), \
+                 patch.object(cards.sys, 'argv', ['c', '--root', str(self.root), 'show-full', *ids]), \
+                 patch.object(cards.sys.stdout, 'isatty', return_value=True), \
+                 patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
+                 patch.object(cards.subprocess, 'run') as run:
+                cards.main()
+            run.assert_called_once_with(['/bin/ov', *(str(path) for path in paths)], check=True)
+
     def test_plain_full_batch_has_document_headings_and_per_card_caps(self):
         from card_tokens import count
         for cid in ('C1', 'C2'):
