@@ -1,0 +1,271 @@
+#+title: C128 — Sequencing and dependencies managed by c
+
+* Recommendation
+:PROPERTIES:
+:ID: org:01a0f9e9-0f44-7f30-8944-e477a9a0d474
+:ADDED: [2026-10-01 Thu 16:59]
+:END:
+
+Keep explicit dispatch preference in the lane entry's COMMENT meta drawer,
+and prerequisite card IDs in each card's COMMENT meta drawer. Make c the
+writer and derive the visible queue from live card metadata. Retire
+sequence.org as a source of truth.
+
+Proposed lane properties:
+
+#+begin_example
+:CARD_ORDER: C130 C129 C128
+:QUEUE_SCHEMA: 1
+#+end_example
+
+Proposed card property:
+
+#+begin_example
+:DEPENDS_ON: C127 C129
+#+end_example
+
+These are proposed names, not implemented properties. CARD_ORDER records
+preference only; it does not duplicate titles, state or readiness. An absent
+or empty order means no explicit preference. An absent or empty dependency
+property means no prerequisites. Store canonical C IDs separated by spaces,
+with one property occurrence in the designated metadata drawer. Do not
+inherit these fields from other headings or accept properties inside examples.
+
+A lane-owned list is still an authored ordering decision. The improvement is
+that c manages it atomically and renders it against current state, rather
+than expecting a prose queue to remain synchronized. If the requirement is
+no centralized ordering data at all, per-card ranks are the alternative below.
+
+* Findings in current source
+:PROPERTIES:
+:ID: org:01a0f9e9-0f43-7073-9f9d-26512ee131c2
+:ADDED: [2026-10-01 Thu 16:59]
+:END:
+
+Investigation used the working tree, including the uncommitted Click changes.
+Source paths below identify observations, not a claim about a committed release.
+
+- =bin/cards.py:sequence_entries= reads the first C ID from each dash row and
+  preserves the row's authored title/dependency text. It does not parse deps.
+- =card_groups= places sequenced next/ cards first, then unsequenced cards by
+  numeric ID. =next= remains an exact alias for =status=.
+- =check= rejects duplicate sequence IDs and entries outside next/. It has
+  no dependency graph, missing-dependency or cycle checks.
+- =set started= and =set done= remove entries using =remove_from_sequence=.
+  That writer uses direct =write_text=, unlike the native atomic Org writer.
+- =check= currently requires sequence.org as one of the lane files. Status
+  links it even when empty; tests assert this behavior in several modules.
+- =AGENTS.md= asks the agent to inspect sequence.org and decide whether a
+  card's gate is met. No command computes dependency readiness.
+- =bin/org_edit.py= already provides =Document.put=, =modify= and observed
+  provenance logging. These can update properties without replacing body
+  text, planning lines, drawers or literal blocks.
+- The current main sequence has no authored entries. This project's initial
+  order migration can be empty, but fixtures and other projects still need
+  migration support.
+
+* Alternatives and tradeoffs
+:PROPERTIES:
+:ID: org:01a0f9e9-0f43-7697-ad5c-93b0f3eda74f
+:ADDED: [2026-10-01 Thu 16:59]
+:END:
+
+| Representation | Benefit | Cost or failure mode |
+|----------------+---------+----------------------|
+| Lane CARD_ORDER plus per-card DEPENDS_ON | Exact preference order in one atomic edit; prerequisites follow their card | Central order property can grow; commands must validate references |
+| Per-card QUEUE_RANK plus DEPENDS_ON | Everything travels with each card; independent priority edits touch different files | Exact insertion eventually needs renumbering or fractional ranks; multi-card renumbering is not one atomic file edit |
+| Only DEPENDS_ON with deterministic topological ordering | No separate order metadata; readiness entirely derived | Cannot express which independent ready card should go first without misusing dependencies |
+| Org ORDERED on a parent heading | Native sibling ordering in Org | Cards live in separate files; it does not describe arbitrary cross-card prerequisites |
+
+Recommend the first option for the present layout. Keep order distinct from
+prerequisites: moving a card earlier must never imply that its neighbors
+must finish first. Do not add a prerequisite solely to express priority.
+Per-card integer ranks could instead use ties broken by C ID, but then the
+interface expresses priority groups rather than arbitrary exact ordering.
+
+Org supports custom single-line properties in drawers. Its built-in ORDERED
+behavior operates on TODO siblings; arbitrary cross-file dependencies need
+additional machinery. c should evaluate this graph natively and preserve
+its existing no-Emacs requirement. Sources:
+[[https://orgmode.org/manual/Property-Syntax.html][Org property syntax]] and
+[[https://orgmode.org/manual/TODO-dependencies.html][Org TODO dependencies]].
+
+* Readiness and lifecycle rules
+:PROPERTIES:
+:ID: org:01a0f9e9-0f42-79e9-ba34-68713e0b8d31
+:ADDED: [2026-10-01 Thu 16:59]
+:END:
+
+1. Dependency satisfaction means the referenced card's TODO_STATE is DONE.
+   All prerequisites must be satisfied. A STARTED or recently active
+   prerequisite is not complete. Dependencies may cross lanes within one
+   project; cross-project references are outside the initial design.
+2. Ready means TODO with satisfied prerequisites. WAITING remains a manual
+   hold even after its prerequisites complete; =c set CID next= releases it.
+   Keep card lifecycle and recent activity independent of dependency status.
+3. Render ordered TODO/WAITING cards by CARD_ORDER, then unordered pending
+   cards by numeric ID. Filter ready work from that order. A blocked first
+   card does not prevent selection of a later independent ready card.
+4. STARTED/DONE IDs retained in CARD_ORDER are inactive preferences and do
+   not appear in the pending order. Starting/completing a card need not edit
+   lane ordering metadata. Returning a started card to next restores its
+   prior preference; =c order remove= explicitly removes that preference.
+5. Reject nonexistent order/dependency IDs, wrong-lane order IDs, duplicate
+   tokens, self-dependencies and cycles. Cross-lane dependencies are valid.
+   A dependency on an unsequenced card is valid. A blocked queue is valid
+   data, not a c check failure.
+6. =c set CID started= must validate readiness before any mutation, including
+   the legacy active alias. An existing STARTED transition is an idempotent
+   receipt. Adding an unmet prerequisite to STARTED or editing dependencies
+   on DONE cards is rejected; do not invalidate work already in progress.
+7. Readiness reports only prerequisite completion and manual holds. Agents
+   still read scope, context and acceptance criteria; no automatic evaluator
+   can establish that a prose acceptance gate has passed.
+
+Retained completed IDs are ordering preferences, not completion history.
+An optional explicit prune operation removes DONE IDs in one lane edit;
+it must not remove STARTED IDs, which may return to next. Unknown IDs fail
+validation rather than being silently discarded.
+
+* Proposed command contract
+:PROPERTIES:
+:ID: org:01a0f9e9-0f41-7e30-96d9-c4b723201b89
+:ADDED: [2026-10-01 Thu 16:59]
+:END:
+
+All commands below are proposals, not available commands yet.
+
+#+begin_src sh
+# Inspect and replace the lane's ordered preference IDs
+c order
+c order set C130 C129 C128
+# Move or insert one pending card relative to an existing ordered anchor
+c order move C128 --before C130
+c order move C128 --after C129
+c order remove C128
+c order clear
+c order prune
+
+# Inspect, add, remove or clear a card's prerequisite set
+c deps C130
+c deps add C130 C127 C129
+c deps remove C130 C127
+c deps clear C130
+# Convenience during card creation: repeat the option for multiple deps
+c new 'Follow-up' --origin 'User request' --depends-on C130
+
+# Queries preserve status/next aliasing, with ready and blocked projections
+c status
+c next
+c list --state ready
+c list --state blocked
+c C130
+c check
+#+end_src
+
+Use the existing global --lane for ordering mutations when the project has
+multiple lanes; dependency commands infer their source card's lane. Order
+set accepts only pending cards in that lane, replaces preference membership
+without changing lifecycle, and preserves the supplied token order. Move
+requires exactly one before/after anchor in the explicit order; reject
+self-anchors or anchors outside it. Remove is idempotent; clear is the
+unambiguous empty-list operation. Dependency sets are sorted numerically for
+stable storage; repeated add/remove operations are idempotent and no-ops
+produce no extra provenance event.
+
+Status/next should show ready and blocked counts and reasons. The ordered
+section is generated from pending cards and current titles, with blocker
+IDs attached to affected rows. Keep ready/blocked projections visibly
+separate from lifecycle sections, which can overlap them. List retains the
+complete generated preference section; status retains its bounded shortlist.
+Packets must explicitly expose prerequisites and blockers even though the
+metadata drawer remains hidden. Rich links point to card content, never meta.
+Do not create a replacement generated file that agents must keep in sync.
+
+* Concurrency and write boundaries
+:PROPERTIES:
+:ID: org:01a0f9e9-0f40-7e76-9cf6-c0addd136ff4
+:ADDED: [2026-10-01 Thu 16:59]
+:END:
+
+Use =org_edit.modify= to change exactly one Org file per order or dependency
+mutation, including the logged old/new value and observed caller context.
+Validate the full graph before writing. Reject missing provenance before
+mutation. Read the current property inside the lock, not from a stale packet.
+
+Use one stable project scheduling lock for graph edits and card lifecycle
+changes, followed by lane locks and per-file locks in a documented order.
+This serializes two concurrent dependency additions that individually look
+acyclic but together form a cycle, including across lanes. Reuse the stable
+lock-inode approach in =org_edit.file_lock=; do not use only the lane entry's
+current inode for atomic property replacements. Replacing a file can leave
+an inode-based flock protecting the old inode.
+
+Consistent scheduling queries should read under a shared project lock, or
+use a validated snapshot with change detection and retry. Native scheduling
+mutations take the exclusive lock. Ordinary Org task-heading edits can stay
+under their existing per-file locks; they do not alter card prerequisites or
+lifecycle. Manual external edits remain detectable through c check and the
+existing original-content check; commands cannot serialize unrelated editors.
+
+Keeping CARD_ORDER across lifecycle changes avoids a new cross-file queue
+transaction. Existing state/symlink/archive transitions still span files;
+this proposal does not claim crash-atomicity for those existing operations.
+
+* Migration
+:PROPERTIES:
+:ID: org:01a0f9e9-0f3f-7a4a-be40-bf3433e50bb8
+:ADDED: [2026-10-01 Thu 16:59]
+:END:
+
+Introduce a version marker in lane metadata so an intentionally empty new
+order is distinguishable from a lane not yet migrated. New schema readers
+must not silently fall back to sequence.org once the marker is present.
+
+Provide an explicit migration preview, showing old order, planned properties,
+all free-text annotations and any unresolved references. Parse only the
+existing authoritative sequence entries. Copy exact annotations into card
+Context/evidence with attribution after review; do not infer dependency edges
+from phrases such as "after C9" or silently replace current card titles.
+Explicitly supply confirmed edges through c deps after migration.
+
+Migration commits should include the schema/order property, preserved notes,
+removal of sequence.org and updates to AGENTS.md, ORG-CARDS.org and matching
+context docs. Multi-file migration is an explicit maintenance operation,
+not an atomic transaction: stage the previewed changes together, validate
+before dispatch, and use the commit as the rollback boundary. If both the
+new marker and a populated legacy sequence exist, fail with instructions
+to finish migration rather than choosing one silently. An empty legacy file
+may exist transiently with an explicit retirement warning.
+
+For this repo, preserve the explanatory prose where useful in lane routing,
+initialize an empty CARD_ORDER and QUEUE_SCHEMA 1, then remove sequence.org.
+Update =check= to stop requiring it after migration; retain legacy handling
+only for unmigrated lanes during a bounded compatibility period. Never let
+both legacy prose and new properties independently drive selection.
+
+* Acceptance evidence for implementation
+:PROPERTIES:
+:ID: org:01a0f9e9-0f3d-7258-82c1-67e993a88bab
+:ADDED: [2026-10-01 Thu 16:59]
+:END:
+
+The subsequent implementation card should cover =bin/cards.py=,
+=bin/cards_cli.py=, =bin/org_edit.py= or a scheduling module, =tests/*=,
+=AGENTS.md=, =ORG-CARDS.org=, =docs/context/*= and the explicit live migration.
+Do not expand this exploration into those implementation changes.
+
+Observable checks should cover reordered independent cards, blocked-first
+selection, multiple prerequisites, cross-lane edges, completion unlocking,
+manual WAITING holds, returning STARTED cards to next, missing IDs, invalid
+lane anchors, cycle paths and simultaneous opposite-edge additions. Check
+preservation of literal blocks/properties, observed provenance, no-op logs,
+plain/TTY views, bounded counts, packets and pre-mutation start rejection.
+Migration tests must retain prose without inventing dependencies, handle an
+empty order, reject dual populated sources and stop requiring sequence.org.
+
+A disposable pure-Python design experiment passed assertions for derived
+pending/ready order, completion and start filtering, manual waiting,
+cross-lane satisfaction, invalid order references, missing prerequisites and
+cycle detection. This validates the proposed semantics only; it is not
+production implementation or proof of locking/migration behavior.

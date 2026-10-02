@@ -1,0 +1,74 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C128
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: sequence.org can become outdated; explore Org properties or metadata managed by c for sequencing and dependencies
+:CREATED_BY: gpt-6.1-sol-low
+:SESSION_ID: 01a0f988-706f-7c21-967e-756c4ee463f8
+:ID: org:01a0f9e5-61ba-7f8f-a12c-7e6ed99d913a
+:ADDED: [2026-10-01 Thu 16:55]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-01 Thu 16:56]
+  Agent: gpt-6.1-sol-low
+  Session-ID: 01a0f988-706f-7c21-967e-756c4ee463f8
+  Model: gpt-6.1-sol
+  Effort: low
+:END:
+#+title: C128 — Explore CLI-managed sequencing and dependencies without sequence.org
+#+date: 2026-10-01
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0f9e5-61ba-77ca-b69f-c0f672a03b7c
+:ADDED: [2026-10-01 Thu 16:55]
+:END:
+
+The user wants to replace the separately maintained sequence.org with
+sequencing and dependency data in Org properties or metadata managed by c.
+The current sequence preserves authored order and dependency prose, but c
+only validates next/ membership; it does not evaluate dependency readiness.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0f9e5-61b9-74d5-90ff-e155ed74e711
+:ADDED: [2026-10-01 Thu 16:55]
+:END:
+
+Allowed paths: notes/C128/index.org and notes/C128/report--*.org.
+Read-only investigation: bin/*, tests/*, AGENTS.md, ORG-CARDS.org,
+docs/context/* and notes/main/*.
+
+Gate: record a recommended source of truth, separate ordering from dependency
+readiness, define proposed c mutations and query behavior, explain validation,
+concurrency and migration from existing sequence.org, and identify tradeoffs
+and implementation checks. This card explores the design; production changes
+belong in a subsequent implementation card.
+
+* DONE Explore sequencing and dependency design
+:PROPERTIES:
+:ID: org:01a0f9e5-61b8-7a7d-a6bb-e0b7406d8f68
+:ADDED: [2026-10-01 Thu 16:55]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-01 Thu 17:00] \\
+  Agent: gpt-6.1-sol-low
+  Session-ID: 01a0f988-706f-7c21-967e-756c4ee463f8
+  Model: gpt-6.1-sol
+  Effort: low
+:END:
+
+Trace the present sequence readers, lifecycle writers and validation rules.
+Compare per-card and lane-owned Org metadata. Recommend a command contract
+and migration with enough detail for a scoped implementation card.
+
+Design and investigation: [[file:report--sequencing-and-dependencies.org][Sequencing and dependencies proposal]].
+
+Recommended lane CARD_ORDER plus card DEPENDS_ON, with derived ready/blocked
+views, cycle validation, serialized native writes and explicit migration.
+A disposable design experiment checked ordering, completion, manual waiting,
+cross-lane prerequisites and invalid/cyclic references. No production behavior
+has changed under this card.
