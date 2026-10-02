@@ -8,7 +8,7 @@ import click
 GROUPS = {
     "Inspect work": ("status", "list", "stale", "show-brief", "show-full", "peek"),
     "Record work": ("new", "set", "todo", "stamp", "clock-in", "clock-out"),
-    "Resolve and validate": ("help", "check", "path", "route", "lanes", "related", "agent", "allocate", "claude-hook"),
+    "Resolve and validate": ("go", "worktree", "help", "check", "path", "route", "lanes", "related", "agent", "allocate", "claude-hook"),
 }
 
 
@@ -86,6 +86,8 @@ def build_cli(run):
     limit = lambda text: option("--limit", type=int, help=text)
     cid = lambda many=False: argument("card_id", many=many)
     json_flag = lambda: option("--json", is_flag=True, help="Write machine-readable JSON instead of Org text.")
+    add("go", "Resolve work without escaping task ownership.", "Resolve session work: primary resumes started/queued work; a linked checkout stays bound to its assigned card through integration. Read the returned packet before starting.", "c go C129", [click.Argument(['card_id'], required=False)])
+    add("worktree", "Register task checkouts and integration receipts.", "Primary-only coordination mutations on orphan _meta_c_state, without switching checkout or index. Upgrade all allocation tools before init. Assign requires a fresh linked checkout containing the card; complete requires committed DONE; integrate requires a primary commit containing the result.", "c worktree assign C129 --path ../task-C129", [argument('action', choices=['init', 'assign', 'complete', 'integrate', 'list']), click.Argument(['card_id'], required=False), option('--path', type=click.Path(path_type=Path)), option('--commit')])
     add("status", "Find started and next work (alias: next).", "Inspect open work and the first five sequence entries per lane. Resume started work before selecting a ready next card.", "c status --limit 10", [limit("Maximum cards and sequence entries per section; default 5.")])
     add("list", "List cards, including done work.", "List activity and lifecycle sections plus the complete authored sequence. Active means recent work; started is durable lifecycle state.", "c list --state started", [option("--state", type=click.Choice(["active", "started", "stale", "next", "done", "all"]), default="all", show_default=True), limit("Maximum cards per list section; default 20 plain, 2000 rich.")])
     add("stale", "Find started cards with no recent work.", "Show started cards with no open clock or recorded work in the last 24 hours, oldest known work first. Zero stale cards prints plain text; otherwise terminals use ov unless --plain is explicit. This query exits 0 on success, including when stale cards exist.", "c stale --limit 10", [limit("Maximum stale cards per lane; default 20 plain, 2000 rich.")])

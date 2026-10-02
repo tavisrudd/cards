@@ -9,6 +9,7 @@
 
 | File | Responsibility |
 |------+----------------|
+| =bin/card_coordination.py= | Orphan _meta_c_state, allocation snapshots, ownership guards and worktree dispatch |
 | =bin/cards_cli.py= | Click commands, grouped help, examples and compatibility options |
 | =bin/cards.py= | CLI dispatch, project/lane discovery, card validation, allocation, lane links, state and clocks, viewer handoff |
 | =bin/org_edit.py= | Native Org parsing, stamping, logged state/clock edits, per-file locking and atomic replacement |
@@ -36,13 +37,31 @@ Missing provenance fails before mutation. Do not guess caller identity or run
 Emacs hooks. Lane-level transitions additionally lock the lane entry and
 maintain symlink/metadata consistency.
 
-The allocator script and ledger must exist before =c new= can work. The ledger
-protects C1-C124 as a legacy bootstrap range, including the synthetic C123 and
-C124 examples. Live allocations start at C125 and advance monotonically.
-=c allocate= and =c new= commit only the ledger under a shared Git-directory
-lock, leaving other staged paths untouched. Never reuse a reservation.
-The allocator was copied from =../org-view/notes/scripts/allocate_codex_task_ids.py=
-when initializing this repository; it is now this repo's own implementation.
+Before migration, the allocator script and committed ledger supply the ID
+bootstrap. The protected legacy range remains C1-C124. After an explicit
+=c worktree init=, =_meta_c_state= owns the allocator state and owner mappings;
+branch-local ledgers remain historical bootstrap snapshots and are ignored.
+The primary-only reserve path serializes under a common Git-directory lock,
+creates blob/tree/commit objects and updates the orphan ref with compare-and-
+swap, without touching HEAD, the working tree or index. Initialization holds
+both legacy allocator locks as well as the new coordination lock. Upgrade
+all allocation entry points before migrating; old binaries/scripts cannot
+interpret the new source of truth and must not be used for reservations.
+
+=card_coordination.guard= checks caller checkout and effective root before
+mutation/provenance/viewer dispatch. Linked worktrees need explicit matching
+branch/path ownership. Only the assigned card directory may be edited;
+preflight checks all IDs/files and resolved targets before a batch starts.
+Local card lifecycle edits intentionally retain inherited lane files.
+=c check= exempts the owned card from stale inherited-link consistency while
+still checking its Org structure. Other shared state is primary-owned.
+
+=c go= uses the same resolver: primary resumes/dispatches using the current
+lane contract; linked checkouts continue their one task, stop on completion
+or integration receipts, and reject explicit other-card selection. Owner
+registration is primary-only. Completed branch metadata and retained receipts
+support discovery even when a checkout lacks that card. Routing appears only
+for started/recently-active work or completed work awaiting integration.
 
 * Validation and packaging
 :PROPERTIES:

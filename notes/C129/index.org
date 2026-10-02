@@ -2,13 +2,20 @@
 :PROPERTIES:
 :CARD_ID:  C129
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   User request: route active/started branch work and restrict worktree writes to its assigned card
 :CREATED_BY: gpt-6.1-sol-medium
 :SESSION_ID: 01a0fd23-8a32-7a81-8004-7ef928e52979
 :ID: org:01a0fd71-06ce-7fa7-a2df-9c6ac15717de
 :ADDED: [2026-10-02 Fri 09:27]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-02 Fri 09:47]
+  Agent: gpt-6.1-sol-low
+  Session-ID: 01a0f988-706f-7c21-967e-756c4ee463f8
+  Model: gpt-6.1-sol
+  Effort: low
 :END:
 #+title: C129 — Guard card worktree ownership and shared-state writes
 #+date: 2026-10-02
@@ -61,10 +68,17 @@ explicit start commands and aliases, completion without dispatching
 another card from a task worktree, and unchanged dispatch from main. Run the Python suite and card validation. Commit and
 install the tool, then smoke-test the installed commands.
 
-* TODO Worktree routing and mutation boundaries
+* DONE Worktree routing and mutation boundaries
 :PROPERTIES:
 :ID: org:01a0fd71-06cb-7d26-ab83-e81a9fad17f3
 :ADDED: [2026-10-02 Fri 09:27]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-02 Fri 10:02] \\
+  Agent: gpt-6.1-sol-low
+  Session-ID: 01a0f988-706f-7c21-967e-756c4ee463f8
+  Model: gpt-6.1-sol
+  Effort: low
 :END:
 
 Define how a worktree owns a card, show its routing only for active or
@@ -104,5 +118,18 @@ of completed branch work awaiting integration. Ordinary untouched cards need
 no additional routing output. Do not implement the C128 scheduling migration
 under this card.
 
-This replaces the misplaced org-view C295 task. Implementation has not
-started.
+This replaces the misplaced org-view C295 task. Implementation proceeds under this card. User specified orphan branch
+=_meta_c_state= and a coordinated upgrade before migration. Upgrade every
+allocation entry point before =c worktree init=; no implicit migration during
+ordinary reads or allocations.
+
+Implemented =card_coordination.py= with orphan-ref snapshots/CAS writes,
+primary-only registration and completion/integration receipts, ownership
+preflight for all mutations, and =c go= using the same resolver. Task-local
+lifecycle edits preserve inherited shared lane files. Packets, route and lane
+reports expose conditional routing, including committed work awaiting integration.
+
+Real Git fixtures cover index/HEAD preservation, concurrent reservations and
+stale ledger reads, unassigned/assigned boundaries, multi-target and symlink
+escapes, local closeout, primary receipts and dispatch through integration.
+The allocation self-test passed; final suite, install and live migration follow.

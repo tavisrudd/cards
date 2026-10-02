@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import tempfile
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -216,6 +217,19 @@ def main() -> None:
         print("PASS atomic concurrent task-ID reservation self-test")
         return
 
+    sys.path.insert(0, str(REPOSITORY / 'bin'))
+    import card_coordination as coordination
+    shared = coordination.snapshot(REPOSITORY)
+    if args.command == 'reserve':
+        coordination.primary_only(REPOSITORY)
+    if shared is not None:
+        if args.command == 'reserve':
+            allocation = coordination.reserve(REPOSITORY, args.count, args.lane, args.purpose)
+            print(json.dumps(allocation, indent=2) if args.json else f"RESERVED {display_range(allocation['first'], allocation['last'])}")
+            return
+        state = validate_state(shared['allocator'])
+        print(f"C{state['next_id']}" if args.command == 'peek' else f"PASS _meta_c_state next=C{state['next_id']} allocations={len(state['allocations'])}")
+        return
     state_path = DEFAULT_STATE
     lock_path = default_lock_path()
     if args.command == "reserve":

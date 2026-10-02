@@ -285,6 +285,9 @@ class Packet:
             lane = f" | {data['lane']}" if self.include_lane else ""
             recent = (' | active' if data['active'] else ' | inactive') if 'active' in data else ''
             chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])}{recent} | {data['title']}"]
+            if data.get('routing'):
+                from card_coordination import route_lines
+                chunks.append('** Branch routing\n' + '\n'.join(route_lines(self.root, data['routing'])))
             hidden_level = None
             for section in rows:
                 if hidden_level is not None and section.level > hidden_level:
@@ -326,6 +329,9 @@ class Packet:
         lane = f" | {data['lane']}" if self.include_lane else ""
         recent = (' | active' if data['active'] else ' | inactive') if 'active' in data else ''
         chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])}{recent} | {data['title']}"]
+        if data.get('routing'):
+            from card_coordination import route_lines
+            chunks.append('** Branch routing\n' + '\n'.join(route_lines(self.root, data['routing'])))
         for section in selected:
             body = '\n'.join(section.body)
             chunks.append(heading(path, section, self.root, section.level + 1) + '\n\n' + (render(body) if body.strip() else ''))

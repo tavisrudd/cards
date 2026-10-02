@@ -132,3 +132,18 @@ plain list/next. Rich status retains the plain =file:= link to the live file.
 =c next= is an exact alias for =c status=. Both show the same open-work
 sections, sequence shortlist, lane selection and limits, and use the
 =*c status*= viewer buffer. The complete sequence remains in =c list=.
+
+* Task checkout ownership
+:PROPERTIES:
+:ID: org:01a0fd8d-df00-7e77-939b-496f7bc778bc
+:ADDED: [2026-10-02 Fri 09:58]
+:END:
+
+Use =c go= before dispatch. Primary retains lane selection; a linked checkout
+stays bound to its registered card through closeout/integration. Card contracts
+and evidence live with their implementation. Branch mappings and reservation
+high-water state live on orphan =_meta_c_state=, with no scheduling queue there.
+Task-checkout =c set= edits only its card; primary owns link/sequence/archive
+bookkeeping. Completed committed branches remain routable until an explicit
+primary completion/integration receipt. Never dispatch another task from that
+checkout; return to primary for a fresh allocated branch/worktree.

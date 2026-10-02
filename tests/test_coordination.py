@@ -1,0 +1,200 @@
+"""Real Git worktree fixtures for shared allocation, ownership and handoff."""
+import concurrent.futures
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'bin'))
+import card_coordination as coord
+import cards
+from org_edit import stamp
+
+
+class CoordinationTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / 'primary'
+        self.root.mkdir()
+        self.wt = Path(self.temp.name) / 'task'
+        self.git('init', '-q')
+        self.git('config', 'user.name', 'Test')
+        self.git('config', 'user.email', 'test@example.invalid')
+        self.git('config', 'commit.gpgsign', 'false')
+        self.git('config', 'core.hooksPath', '/dev/null')
+        (self.root / 'AGENTS.md').write_text('Guide\n')
+        lane = self.root / 'notes/main'
+        (lane / 'active').mkdir(parents=True)
+        (lane / 'next').mkdir()
+        for name in ('index.org', 'sequence.org', 'archive-log.org'):
+            path = lane / name
+            path.write_text('* Content\n* COMMENT meta\n')
+            stamp(path)
+        for name in ('active', 'next'):
+            (lane / name / '.gitignore').write_text('# keep directory\n')
+        for cid in ('C1', 'C2'):
+            cards.create_card(self.root, 'main', cid, 'Task', 'origin', 'test', 'session')
+        state = {'schema': 'codex-task-id-allocations-v1', 'next_id': 3, 'allocations': [dict(
+            sequence=1, kind='legacy-bootstrap', first=1, last=2, count=2, lane='legacy', purpose='test')]}
+        (self.root / 'notes/codex-task-id-allocations.json').write_text(json.dumps(state))
+        scripts = self.root / 'notes/scripts'
+        scripts.mkdir()
+        shutil.copy(Path(cards.__file__).parents[1] / 'notes/scripts/allocate_codex_task_ids.py', scripts)
+        shutil.copytree(Path(cards.__file__).parent, self.root / 'bin', ignore=shutil.ignore_patterns('__pycache__'))
+        self.git('add', '.')
+        self.git('commit', '-qm', 'Base')
+        self.git('worktree', 'add', '-qb', 'task-C1', str(self.wt))
+        coord.initialize(self.root)
+
+    def git(self, *args):
+        return coord.git(self.root, *args).stdout.strip()
+
+    def run_cli(self, root, *args, cwd=None):
+        return subprocess.run([sys.executable, str(Path(cards.__file__)), '--root', str(root),
+                               '--plain', *args], cwd=cwd or self.root, capture_output=True, text=True)
+
+    def assign(self):
+        coord.assign(self.root, 'C1', self.wt)
+
+    def test_orphan_state_updates_do_not_touch_checkout_or_index(self):
+        (self.root / 'unrelated').write_text('staged')
+        self.git('add', 'unrelated')
+        before = self.git('status', '--porcelain')
+        head = self.git('rev-parse', 'HEAD')
+        index = self.git('write-tree')
+        coord.reserve(self.root, 1, 'main', 'next')
+        self.assertEqual(self.git('rev-parse', 'HEAD'), head)
+        self.assertEqual(self.git('write-tree'), index)
+        self.assertEqual(self.git('status', '--porcelain'), before)
+        first = self.git('rev-list', '--max-parents=0', coord.REF)
+        self.assertEqual(self.git('rev-list', '--parents', '-n', '1', first), first)
+        self.assertEqual(self.git('ls-tree', '--name-only', coord.REF), 'coordination.json')
+
+    def test_serialized_reservations_ignore_stale_branch_ledger(self):
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            records = list(pool.map(lambda n: coord.reserve(self.root, 1, 'main', f'task {n}'), range(8)))
+        self.assertEqual(sorted(item['first'] for item in records), list(range(3, 11)))
+        self.assertEqual(coord.snapshot(self.wt)['allocator']['next_id'], 11)
+        self.assertEqual(json.loads((self.wt / 'notes/codex-task-id-allocations.json').read_text())['next_id'], 3)
+        run = subprocess.run([sys.executable, str(self.wt / 'notes/scripts/allocate_codex_task_ids.py'), 'peek'],
+                             cwd=self.wt, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout.strip(), 'C11')
+
+    def test_unassigned_worktree_cannot_mutate_or_dispatch(self):
+        for args in (('set', 'C1', 'started'), ('go',), ('new', 'Task', '--origin', 'test'),
+                     ('stamp', 'notes/C1/index.org')):
+            result = self.run_cli(self.wt, *args, cwd=self.wt)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('unassigned worktree', result.stderr)
+
+    def test_assigned_card_writes_and_other_card_rejection(self):
+        self.assign()
+        result = self.run_cli(self.wt, 'set', 'C1', 'started', '--session-id', 'observed', '--agent', 'test', cwd=self.wt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(cards.card(self.wt / 'notes/C1/index.org')['todo'], 'STARTED')
+        self.assertEqual(cards.card(self.root / 'notes/C1/index.org')['todo'], 'TODO')
+        # Branch-local shared lane snapshot is unchanged.
+        self.assertTrue((self.wt / 'notes/main/next/C1').is_symlink())
+        self.assertFalse((self.wt / 'notes/main/active/C1').exists())
+        for command in ('set', 'clock-in', 'clock-out'):
+            args = [command, 'C2'] + (['active'] if command == 'set' else [])
+            result = self.run_cli(self.wt, *args, cwd=self.wt)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('owns C1 only', result.stderr)
+
+    def test_batch_files_and_cross_root_bypasses_fail_before_writes(self):
+        self.assign()
+        own = self.wt / 'notes/C1/index.org'
+        own.write_text(own.read_text() + '\n* Unstamped\n')
+        before = own.read_bytes()
+        for args in (('stamp', str(own), str(self.wt / 'notes/C2/index.org')),
+                     ('stamp', str(self.root / 'notes/C1/index.org')),
+                     ('clock-in', 'C1', 'C2'), ('allocate', '--purpose', 'test')):
+            result = self.run_cli(self.wt, *args, cwd=self.wt)
+            self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(own.read_bytes(), before)
+        result = self.run_cli(self.root, 'set', 'C1', 'started', cwd=self.wt)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('cross-root', result.stderr)
+        link = self.wt / 'notes/C1/escape.org'
+        link.symlink_to(self.wt / 'notes/C2/index.org')
+        result = self.run_cli(self.wt, 'stamp', str(link), cwd=self.wt)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_dispatch_stays_bound_through_completion_and_integration(self):
+        self.assign()
+        for requested in (None, 'C1'):
+            cid, message = coord.dispatch_target(self.wt, requested)
+            self.assertEqual(cid, 'C1')
+        with self.assertRaisesRegex(ValueError, 'owns C1'):
+            coord.dispatch_target(self.wt, 'C2')
+        result = self.run_cli(self.wt, 'set', 'C1', 'done', '--note', 'result',
+                              '--session-id', 'observed', '--agent', 'test', cwd=self.wt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cid, message = coord.dispatch_target(self.wt)
+        self.assertIsNone(cid)
+        self.assertIn('no next dispatch', message)
+        coord.git(self.wt, 'add', 'notes/C1/index.org')
+        coord.git(self.wt, 'commit', '-qm', 'C1 result')
+        routes = coord.routes(self.root, {})
+        self.assertTrue(routes['C1']['awaiting_integration'])
+        coord.receipt(self.root, 'C1', 'complete')
+        self.assertEqual(coord.snapshot(self.wt)['owners']['C1']['phase'], 'completed')
+        tip = coord.snapshot(self.root)['owners']['C1']['commit']
+        self.git('cherry-pick', tip)
+        coord.receipt(self.root, 'C1', 'integrate', self.git('rev-parse', 'HEAD'))
+        self.assertIsNone(coord.dispatch_target(self.wt)[0])
+        self.assertNotIn('C1', coord.routes(self.root, {}))
+
+    def test_main_dispatch_and_read_only_other_card_inspection(self):
+        self.assign()
+        self.assertEqual(coord.dispatch_target(self.root)[0], 'C1')
+        self.assertEqual(coord.dispatch_target(self.root, 'C2')[0], 'C2')
+        run = self.run_cli(self.wt, 'C2', cwd=self.wt)
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_assignment_and_receipts_are_primary_only(self):
+        self.assign()
+        for action in ('init', 'assign', 'complete', 'integrate'):
+            run = self.run_cli(self.wt, 'worktree', action, 'C1', cwd=self.wt)
+            self.assertNotEqual(run.returncode, 0)
+        with self.assertRaisesRegex(ValueError, 'already allocated'):
+            coord.assign(self.root, 'C2', self.wt)
+        with self.assertRaisesRegex(ValueError, 'committed DONE'):
+            coord.receipt(self.root, 'C1', 'complete')
+
+    def test_migration_is_explicit_idempotent_and_legacy_reserve_is_guarded(self):
+        before = self.git('rev-parse', coord.REF)
+        coord.initialize(self.root)
+        self.assertEqual(self.git('rev-parse', coord.REF), before)
+        result = subprocess.run([sys.executable, str(self.wt / 'notes/scripts/allocate_codex_task_ids.py'),
+                                 'reserve', '--count', '1', '--lane', 'main', '--purpose', 'escape'],
+                                cwd=self.wt, text=True, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.git('rev-parse', coord.REF), before)
+
+    def test_card_directory_alias_is_rejected(self):
+        self.assign()
+        folder = self.wt / 'notes/C1'
+        shutil.rmtree(folder)
+        folder.symlink_to(self.wt / 'notes/C2', target_is_directory=True)
+        result = self.run_cli(self.wt, 'stamp', str(folder / 'index.org'), cwd=self.wt)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('must not alias', result.stderr)
+
+    def test_routing_is_conditional_and_completion_remains_discoverable(self):
+        self.assign()
+        data = cards.cards(self.root)
+        self.assertEqual(coord.routes(self.root, data), {})
+        data['C1']['todo'] = 'STARTED'
+        route = coord.routes(self.root, data)['C1']
+        self.assertEqual(route['branch'], 'task-C1')
+        data['C1']['todo'] = 'TODO'
+        data['C1']['active'] = True
+        self.assertIn('C1', coord.routes(self.root, data))

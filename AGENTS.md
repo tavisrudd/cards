@@ -24,7 +24,12 @@ change makes it inaccurate. Org context files declare their paths with
 The live lane is `main`, entered through `notes/main/index.org`. `go`, `next?`,
 and `go main` select it. `go C<ID>` or a bare `C<ID>` selects that card.
 
-1. Read the lane entry. Resume its started card; otherwise read
+1. Resolve checkout ownership with `c go` (or `c go C<ID>` for explicit work)
+   before selecting or mutating a card. In a linked worktree, continue only
+   its assigned card; a completed/integration-pending allocation stops here.
+   Never fall back to its branch-local queue. An unassigned worktree returns
+   the primary-checkout assignment route. In the primary checkout, read the
+   lane entry and resume its started card; otherwise read
    `notes/main/sequence.org` and select the first sequenced card whose gate is
    met. If there is no sequenced card, use `c next` to inspect unsequenced work;
    if no work is available, report that the queue is empty.
@@ -46,10 +51,35 @@ rewriting history, and discarding someone else's changes need explicit user
 instruction. End a work session with its outcome and the next route, usually
 `go` when there is another ready card.
 
+## Worktree ownership and shared coordination
+
+- `_meta_c_state` is an orphan Git branch containing only ID reservations and
+  card-to-branch/worktree ownership/integration receipts. No queue, lane order,
+  card contract, task notes or full lifecycle belongs there.
+- Upgrade installed `c` and source allocator copies before migration. Pause
+  allocations while upgrading; do not run old allocators afterward. From the
+  primary checkout run `c worktree init` once. It imports the committed legacy
+  ledger under both legacy locks without switching branches or touching the
+  index. Future reservations commit only `_meta_c_state`; stale checkout
+  ledgers are ignored. `c worktree list` and allocator `check` inspect it.
+- From primary, create a fresh task branch/worktree containing the card, then
+  `c worktree assign C<ID> --path PATH`. A branch/worktree is bound to that
+  card; never reuse or infer an allocation from a branch name.
+- In the task checkout, `set`, clocks, `todo` and `stamp` may edit only the
+  assigned card directory. New allocations, other-card and shared-state edits
+  are rejected, including through `--root`, absolute paths and symlinks.
+  Local lifecycle transitions do not rewrite lane links, sequence or archive.
+- Commit the completed card and implementation on its branch, then return to
+  primary for `c worktree complete C<ID>`. Integrate using an explicitly
+  authorized Git operation; record `c worktree integrate C<ID> --commit SHA`.
+  Completion stays discoverable until that receipt. A task worktree never
+  dispatches a different card after completion or integration.
+
 ## Cards and state
 
 - Create tasks with `c new TITLE --origin TEXT`; never choose or reuse an ID.
-  `c new` commits the allocation ledger automatically and leaves the card
+  `c new` commits shared reservations automatically after migration (the legacy
+  ledger before migration) and leaves the card
   uncommitted so its scope and gate can be filled before dispatch.
 - Live cards are `notes/C<ID>/index.org`. Lane `active/` (legacy storage for STARTED) and `next/` symlinks
   plus card metadata own lifecycle state; `sequence.org` sequences only next cards and

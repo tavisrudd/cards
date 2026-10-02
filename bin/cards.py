@@ -220,7 +220,12 @@ def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str,
                 raise ValueError(f"duplicate Org heading ID {org_id}: {locations[org_id]} and {path}; "
                                  "give the duplicated heading a fresh unique ID and update links to it")
             locations[org_id] = path
+    from card_coordination import ownership, snapshot
+    snapshot(root)  # Validate shared reservation/ownership schema too.
+    owner = ownership(root)
     for task_id, data in all_cards.items():
+        if owner and task_id == owner['card']:
+            continue
         if data["lane"] != lane_name:
             continue
         linked = task_id in states
@@ -237,6 +242,8 @@ def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str,
             raise ValueError(f"status link has no lane card: {task_id}; inspect {lane / states[task_id] / task_id} and the card metadata LANE; remove or relocate the stray link")
     sequenced = sequence(lane)
     for task_id in sequenced:
+        if owner and task_id == owner['card']:
+            continue
         if states.get(task_id) != "next":
             raise ValueError(f"sequenced card is not in next/: {task_id}; remove its entry from {lane / 'sequence.org'} or restore its next/ link if the card is TODO/WAITING")
     count = sum(data["lane"] == lane_name for data in all_cards.values())
@@ -294,6 +301,10 @@ def append_archive(lane: Path, task_id: str, note: str) -> None:
 
 
 def allocate(root: Path, lane_name: str, count: int, purpose: str) -> dict:
+    from card_coordination import primary_only, snapshot, reserve
+    primary_only(root)
+    if snapshot(root) is not None:
+        return reserve(root, count, lane_name, purpose)
     script = root / "notes" / "scripts" / "allocate_codex_task_ids.py"
     ledger = root / "notes" / "codex-task-id-allocations.json"
     if not script.is_file() or not ledger.is_file():
@@ -562,6 +573,12 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
             rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in ('active', 'done')},
                                    all_cards, name, pretty, limit))
         output.append('\n'.join(rows))
+    from card_coordination import routes, route_lines
+    routing = routes(root, {cid: dict(data, active=is_active(data, now)) for cid, data in all_cards.items()})
+    visible = [(cid, item) for cid, item in routing.items()
+               if not selected_lane or item.get('lane', all_cards.get(cid, {}).get('lane')) == selected_lane]
+    if visible:
+        output.append('** Branch work\n' + '\n'.join('- ' + cid + '\n' + '\n'.join(route_lines(root, item)) for cid, item in visible))
     return '\n\n'.join(output)
 
 
@@ -571,6 +588,10 @@ def is_active(data: dict, now: datetime) -> bool:
 
 
 def lifecycle(data: dict, states: dict) -> str:
+    from card_coordination import repository
+    repo = repository(Path(data['path']).parent)
+    if repo and repo[0] != repo[1]:
+        return {'STARTED': 'started', 'DONE': 'done', 'WAITING': 'waiting', 'TODO': 'next'}[data['todo']]
     state = states.get(data['id'], 'done' if data['todo'] == 'DONE' else 'unlinked')
     return 'started' if state == 'active' else state
 
@@ -618,7 +639,7 @@ def viewer_binary() -> str:
 def output_for(args: SimpleNamespace, action) -> None:
     """Send human Org output through ov; plain values and JSON stay direct."""
     org_commands = {"show-brief", "peek", "status", "lanes", "list", "next", "stale",
-                    "route", "related", "check", "allocate", "new", "set",
+                    "route", "related", "check", "allocate", "new", "set", "go",
                     "clock-in", "clock-out"}
     if args.command == "check":
         args.pretty_output = False
@@ -677,6 +698,16 @@ def main() -> None:
 
 
 def run_command(args: SimpleNamespace) -> None:
+    from card_coordination import guard
+    if args.command in ('new', 'allocate', 'worktree', 'set', 'clock-in', 'clock-out', 'todo', 'stamp'):
+        if args.command != 'worktree' or args.action != 'list':
+            root = (args.root or Path.cwd()).resolve()
+            ids = expand_card_ids(args.card_id) if args.command in ('clock-in', 'clock-out') else [normalize_card_id(args.card_id)] if args.command == 'set' else []
+            paths = []
+            if args.command in ('todo', 'stamp'):
+                paths = args.files if args.command == 'stamp' else [args.file]
+                paths = [root / path if args.root and not path.is_absolute() else path for path in paths]
+            args.worktree_owner = guard(root, ids, paths, shared=args.command in ('new', 'allocate', 'worktree'))
     if args.command == "check":
         try:
             output_for(args, lambda: dispatch(args))
@@ -718,6 +749,42 @@ def dispatch(args: SimpleNamespace) -> None:
         if args.command == "agent":
             print(json.dumps(context.json(), ensure_ascii=False, indent=2) if args.json else context.agent)
             return
+    if args.command == 'worktree':
+        from card_coordination import initialize, assign, receipt, snapshot
+        root = root_from((args.root or Path.cwd()).resolve())
+        if args.action == 'list':
+            print(json.dumps(snapshot(root) or {'owners': {}}, indent=2))
+        elif args.action == 'init':
+            initialize(root)
+            print('- Shared coordination initialized on _meta_c_state')
+        else:
+            if not args.card_id:
+                raise ValueError('worktree operation requires a card ID')
+            cid = normalize_card_id(args.card_id)
+            if args.action == 'assign':
+                if not args.path:
+                    raise ValueError('assignment requires --path')
+                result = assign(root, cid, args.path)
+            else:
+                result = receipt(root, cid, args.action, args.commit)
+            print(f'- {cid}: {result["phase"]} on {result["branch"]} at {result["worktree"]}')
+        return
+    if args.command == 'go':
+        from card_coordination import dispatch_target
+        root = root_from((args.root or Path.cwd()).resolve())
+        cid, message = dispatch_target(root, args.card_id, args.lane)
+        print('* Dispatch :: ' + message)
+        if cid:
+            from card_coordination import snapshot
+            pointer = (snapshot(root) or {}).get('owners', {}).get(cid)
+            packet_root = Path(pointer['worktree']) if pointer and pointer['phase'] != 'integrated' else root
+            if not (packet_root / 'notes' / cid / 'index.org').is_file():
+                print('- Task checkout unavailable; inspect its registered Git branch from primary')
+                return
+            dispatch(SimpleNamespace(command='show-brief', root=packet_root, lane=None,
+                                     card_id=[cid], json=False, chars=12000, no_links=False,
+                                     pretty_output=getattr(args, 'pretty_output', False)))
+        return
     if args.command == "stamp":
         from org_edit import stamp
         for file in args.files:
@@ -770,7 +837,10 @@ def dispatch(args: SimpleNamespace) -> None:
                 raise ValueError(f"{task_id} belongs to {data['lane']}")
             _, lane = lane_from(root, data["lane"])
             state = lifecycle(data, links(lane))
-            selected.append({**data, "state": state, "active": is_active(data, datetime.now())})
+            from card_coordination import routes
+            packet_data = {**data, "state": state, "active": is_active(data, datetime.now())}
+            packet_data['routing'] = routes(root, {task_id: packet_data}).get(task_id)
+            selected.append(packet_data)
         if args.json:
             print(json.dumps(selected[0] if len(selected) == 1 else selected, ensure_ascii=False, indent=2))
         else:
@@ -812,6 +882,15 @@ def dispatch(args: SimpleNamespace) -> None:
                     label = f"[[{target}][{row['path']}]]" if target else row['path']
                     print(f"- {label} | {row['source']} | {row['via']}")
         return
+    if args.command == 'route':
+        cid = normalize_card_id(args.card_id)
+        if cid not in all_cards:
+            from card_coordination import routes, route_lines
+            item = routes(root, {}).get(cid)
+            if item:
+                print(f'* {cid} | awaiting integration')
+                print('\n'.join(route_lines(root, item)))
+                return
     if args.command in ("path", "route", "set", "clock-in", "clock-out") and not args.lane:
         task_id = normalize_card_id(args.card_id)
         if task_id not in all_cards:
@@ -846,6 +925,10 @@ def dispatch(args: SimpleNamespace) -> None:
         if args.command == "route":
             recent = 'active' if is_active(data, datetime.now()) else 'inactive'
             print(f"* {task_id} | {lane_name} | {lifecycle(data, states)} | {recent}")
+            from card_coordination import routes, route_lines
+            routing = routes(root, {task_id: dict(data, active=recent == 'active')}).get(task_id)
+            if routing:
+                print('\n'.join(route_lines(root, routing)))
             return
         if args.command in ("set", "clock-in", "clock-out"):
             if args.note and ("\n" in args.note or "\r" in args.note):
@@ -861,6 +944,9 @@ def dispatch(args: SimpleNamespace) -> None:
                         raise SystemExit("close the open clock before completing the card")
                     todo = {"started": "STARTED", "active": "STARTED", "next": "TODO", "waiting": "WAITING", "done": "DONE"}[args.state]
                     edit_card(data, "set", args, todo)
+                    if getattr(args, 'worktree_owner', None):
+                        print(f'- {task_id} → {args.state}; card-only edit; commit branch work and return to primary for completion/integration receipt')
+                        return
                     storage_state = {'started': 'active', 'waiting': 'next'}.get(args.state, args.state)
                     update_links(lane, task_id, storage_state)
                     if args.state in ("started", "active", "done"):
@@ -880,6 +966,10 @@ def dispatch(args: SimpleNamespace) -> None:
         state = states.get(task_id, "done" if data["todo"] == "DONE" else "unlinked")
         print(json.dumps({**data, "state": state}, ensure_ascii=False, indent=2))
         return
+    from card_coordination import routes, route_lines
+    for cid, item in routes(root, {cid: dict(data, active=is_active(data, datetime.now())) for cid, data in all_cards.items()}).items():
+        if not args.lane or item.get('lane', all_cards.get(cid, {}).get('lane')) == args.lane:
+            print('- ' + cid + '\n' + '\n'.join(route_lines(root, item)))
     groups = card_groups(all_cards, lane_name, lane, datetime.now())
     if args.state != 'all':
         groups = {args.state: groups[args.state]}

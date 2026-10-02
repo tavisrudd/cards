@@ -376,3 +376,50 @@ plain list/next. Rich status retains the plain =file:= link to the live file.
 =c next= is an exact alias for =c status=. Both show the same open-work
 sections, sequence shortlist, lane selection and limits, and use the
 =*c status*= viewer buffer. The complete sequence remains in =c list=.
+
+* Shared allocation and task worktrees
+:PROPERTIES:
+:ID: org:01a0fd8d-df0b-7595-be5d-0eb476cfee92
+:ADDED: [2026-10-02 Fri 09:58]
+:END:
+
+=c go [CID]= resolves session dispatch. In primary it resumes started work or
+selects sequenced/unsequenced TODO work for agent gate review. In a linked
+worktree it resolves only its registered card and stops after completion or
+integration. An explicit different CID fails with the primary route. Read-only
+card inspection remains unrestricted.
+
+Upgrade installed c and all source allocator entry points before migrating;
+pause allocation during the switch. Run =c worktree init= in primary to import
+the committed ledger onto orphan =_meta_c_state=. Updates create Git objects
+and change only that ref, under the common lock and compare-and-swap; they
+never switch checkout or rewrite its index. Old branch-local ledgers become
+bootstrap history. Old tools must not reserve after migration.
+
+#+begin_src sh
+c worktree init
+# Create a fresh linked worktree containing the card using Git, then register it
+c worktree assign C129 --path ../task-C129
+c worktree list
+# After committing DONE and implementation on the task branch, from primary
+c worktree complete C129
+# After an authorized integration into primary, record the resulting commit
+c worktree integrate C129 --commit SHA
+#+end_src
+
+A registration binds card, branch and checkout; no reassignment or branch reuse
+is automatic. Linked worktrees can mutate only their assigned card directory
+through set, clocks, todo and stamp. Allocate/new, other-card writes and shared
+coordination/lane writes fail before mutation, including root/path/symlink
+bypasses. Task-local lifecycle updates leave inherited lane links and archive
+unchanged; check accounts for that one owned card. Primary reconciles shared
+lane bookkeeping after integrating the branch content using the normal native
+transition commands. Integration receipts require a reachable primary commit
+containing the completed card. Receipts are bookkeeping, not automatic merges.
+
+The coordination branch stores reservation data and ownership/completion/
+integration pointers only. Contracts, evidence, lane ordering, dependencies,
+priorities and grouping remain in their proper card/lane documents. Show branch
+and worktree routing for started or recently-active cards; completed committed
+branch work remains discoverable until its integration receipt, even if absent
+from the primary checkout. Ordinary untouched cards have no routing noise.
