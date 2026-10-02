@@ -1,0 +1,54 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C129
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User request: route active/started branch work and restrict worktree writes to its assigned card
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fd23-8a32-7a81-8004-7ef928e52979
+:ID: org:01a0fd71-06ce-7fa7-a2df-9c6ac15717de
+:ADDED: [2026-10-02 Fri 09:27]
+:END:
+#+title: C129 — Guard card worktree ownership and shared-state writes
+#+date: 2026-10-02
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a0fd71-06cd-70e7-bab2-007dcb32cae8
+:ADDED: [2026-10-02 Fri 09:27]
+:END:
+
+The card CLI must expose branch and worktree routing when a card is active
+or started. A linked worktree must not mutate another card or shared lane
+and allocation state. This task belongs to agentic-workflow.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0fd71-06cc-799d-9f74-4badcd577fd1
+:ADDED: [2026-10-02 Fri 09:27]
+:END:
+
+Allowed paths: bin/, tests/, ORG-CARDS.org, README.md, docs/context/, and
+this card. No implementation or workflow documentation changes belong in
+the org-view repository.
+
+The gate is tested conditional routing output and enforced mutation
+boundaries. Cover assigned-card writes, rejection of other-card and shared
+state writes, unassigned worktrees, and attempts to bypass the guard with
+--root or file paths. Run the Python suite and card validation. Commit and
+install the tool, then smoke-test the installed commands.
+
+* TODO Worktree routing and mutation boundaries
+:PROPERTIES:
+:ID: org:01a0fd71-06cb-7d26-ab83-e81a9fad17f3
+:ADDED: [2026-10-02 Fri 09:27]
+:END:
+
+Define how a worktree owns a card, show its routing only for active or
+started work, and guard every mutation entry point before any writes.
+Keep shared lifecycle and allocation changes in the main checkout.
+
+This replaces the misplaced org-view C295 task. Implementation has not
+started.
