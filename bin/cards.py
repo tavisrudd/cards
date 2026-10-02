@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-import argparse
+from types import SimpleNamespace
 from contextlib import contextmanager, redirect_stdout
 from datetime import datetime
 import fcntl
@@ -15,6 +15,17 @@ import re
 import shutil
 import subprocess
 import sys
+
+try:
+    import click
+except ModuleNotFoundError as exc:
+    if exc.name != "click":
+        raise
+    raise SystemExit(
+        "c: Click is missing from this Python environment.\n"
+        "For source work: nix develop path:" + str(Path(__file__).resolve().parents[1]) +
+        "\nThen run python3 bin/cards.py, or install requirements.txt in your Python environment."
+    ) from None
 
 
 CARD_RE = re.compile(r"C[0-9]+$")
@@ -62,7 +73,7 @@ def heading_ids(path: Path) -> list[str]:
     for entry in entries:
         props = document.properties(entry)
         if not props.get("ID") or not props.get("ADDED"):
-            raise ValueError(f"heading lacks ID or ADDED: {path}: {entry.title}")
+            raise ValueError(f"heading lacks ID or ADDED: {path}: {entry.title}; run c stamp {path}")
         ids.append(props["ID"])
     return ids
 
@@ -96,13 +107,16 @@ def lane_names(root: Path) -> list[str]:
 def card(path: Path) -> dict[str, str]:
     heading_ids(path)
     text = path.read_text()
-    props = meta_properties(text)
+    try:
+        props = meta_properties(text)
+    except ValueError as exc:
+        raise ValueError(f"{path}: {exc}; restore the COMMENT meta heading and its PROPERTIES drawer") from None
     task_id = path.parent.name
     if props.get("CARD_ID") != task_id or not props.get("LANE"):
-        raise ValueError(f"bad card properties: {path}")
+        raise ValueError(f"bad card properties: {path}; set metadata CARD_ID to {task_id} and LANE to its owning lane")
     if state := props.get("TODO_STATE"):
         if state not in ("TODO", "STARTED", "WAITING", "DONE"):
-            raise ValueError(f"bad card TODO_STATE: {path}: {state}")
+            raise ValueError(f"bad card TODO_STATE: {path}: {state}; expected TODO, STARTED, WAITING or DONE")
         title_match = re.search(r"^#\+title:[ \t]*(.+)$", text, re.M | re.I)
         context = re.search(r"^\* Context[ \t]*$", text, re.M)
         if title_match is None or context is None or not props.get("ID"):
@@ -150,11 +164,11 @@ def links(lane: Path) -> dict[str, str]:
             if link.name == ".gitignore" and link.is_file() and not link.is_symlink():
                 continue
             if not CARD_RE.fullmatch(link.name) or not link.is_symlink():
-                raise ValueError(f"unexpected status entry: {link}")
+                raise ValueError(f"unexpected status entry: {link}; status directories allow only C-ID symlinks and .gitignore; relocate other entries")
             if link.name in result:
-                raise ValueError(f"duplicate status link: {link.name}")
+                raise ValueError(f"duplicate status link: {lane / 'active' / link.name} and {lane / 'next' / link.name}; retain only the link matching card TODO_STATE")
             if link.resolve() != (lane.parent / link.name).resolve():
-                raise ValueError(f"wrong status target: {link}")
+                raise ValueError(f"wrong status target: {link} -> {os.readlink(link)}; expected {lane.parent / link.name}")
             result[link.name] = state
     return result
 
@@ -189,7 +203,7 @@ def sequence_entries(lane: Path) -> list[tuple[str, str]]:
         if match:
             ordered.append((match.group(), line[2:]))
     if len(ordered) != len({task_id for task_id, _ in ordered}):
-        raise ValueError("duplicate C ID in sequence")
+        raise ValueError(f"duplicate C ID in sequence: {path}; keep one sequence entry per card")
     return ordered
 
 
@@ -198,37 +212,38 @@ def sequence(lane: Path) -> list[str]:
 
 
 def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str, str]], states: dict[str, str]) -> str:
-    ids = []
-    for name in ("index.org", "sequence.org", "archive-log.org"):
-        ids.extend(heading_ids(lane / name))
-    for data in all_cards.values():
-        ids.extend(heading_ids(Path(data["path"])))
-    if len(ids) != len(set(ids)):
-        raise ValueError("duplicate Org heading ID in live cards or lane entries")
+    locations = {}
+    for path in [*(lane / name for name in ("index.org", "sequence.org", "archive-log.org")),
+                 *(Path(data["path"]) for data in all_cards.values())]:
+        for org_id in heading_ids(path):
+            if org_id in locations:
+                raise ValueError(f"duplicate Org heading ID {org_id}: {locations[org_id]} and {path}; "
+                                 "give the duplicated heading a fresh unique ID and update links to it")
+            locations[org_id] = path
     for task_id, data in all_cards.items():
         if data["lane"] != lane_name:
             continue
         linked = task_id in states
         if data["todo"] != "DONE" and not linked:
-            raise ValueError(f"open card has no status link: {task_id}")
+            raise ValueError(f"open card has no status link: {task_id}; create {lane / ('active' if data['todo'] == 'STARTED' else 'next') / task_id} -> {Path(data['path']).parent} to match {data['todo']}")
         if data["todo"] == "DONE" and linked:
-            raise ValueError(f"closed card has status link: {task_id}")
+            raise ValueError(f"closed card has status link: {task_id}; remove {lane / states[task_id] / task_id} because TODO_STATE is DONE")
         if linked and data["todo"] == "STARTED" and states[task_id] != "active":
-            raise ValueError(f"STARTED card is not active: {task_id}")
+            raise ValueError(f"STARTED card is not in active/: {task_id}; move {lane / states[task_id] / task_id} to {lane / 'active' / task_id}")
         if linked and data["todo"] in ("TODO", "WAITING") and states[task_id] != "next":
-            raise ValueError(f"TODO/WAITING card is not in next: {task_id}")
+            raise ValueError(f"TODO/WAITING card is not in next: {task_id}; move {lane / states[task_id] / task_id} to {lane / 'next' / task_id}")
     for task_id in states:
         if task_id not in all_cards or all_cards[task_id]["lane"] != lane_name:
-            raise ValueError(f"status link has no lane card: {task_id}")
+            raise ValueError(f"status link has no lane card: {task_id}; inspect {lane / states[task_id] / task_id} and the card metadata LANE; remove or relocate the stray link")
     sequenced = sequence(lane)
     for task_id in sequenced:
         if states.get(task_id) != "next":
-            raise ValueError(f"sequenced card is not in next/: {task_id}")
+            raise ValueError(f"sequenced card is not in next/: {task_id}; remove its entry from {lane / 'sequence.org'} or restore its next/ link if the card is TODO/WAITING")
     count = sum(data["lane"] == lane_name for data in all_cards.values())
     return f"PASS {lane_name}: {count} cards, {sum(s == 'active' for s in states.values())} started, {sum(s == 'next' for s in states.values())} next, {len(sequenced)} sequenced"
 
 
-def edit_card(data: dict[str, str], action: str, args: argparse.Namespace, todo: str = "") -> None:
+def edit_card(data: dict[str, str], action: str, args: SimpleNamespace, todo: str = "") -> None:
     from org_edit import edit_heading
     edit_heading(data["path"], data["org_id"], action, args, todo, card=True)
 
@@ -276,19 +291,6 @@ def append_archive(lane: Path, task_id: str, note: str) -> None:
         path.write_text(text.rstrip("\n") + "\n" + line)
     else:
         path.write_text(text[:start].rstrip("\n") + "\n" + line + text[start:])
-
-
-def add_context_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--session-id", help="actual session identifier; defaults to caller environment")
-    parser.add_argument("--agent", help="signature override; defaults to the caller's model and effort")
-    parser.add_argument("--harness", choices=("claude-code", "codex"), help="caller harness; normally inferred")
-    parser.add_argument("--subagent-id", help="Claude subagent ID; normally supplied by the Bash hook")
-    parser.add_argument("--verbose", action="store_true", help="also print the lane validation receipt")
-    parser.add_argument("--turn-id")
-    parser.add_argument("--msg-idx", type=int, help="observed message index, when available")
-    parser.add_argument("--model")
-    parser.add_argument("--effort")
-    parser.add_argument("--note", help="one-line reason or work description")
 
 
 def allocate(root: Path, lane_name: str, count: int, purpose: str) -> dict:
@@ -433,7 +435,7 @@ def update_clock_window(root: Path, context) -> None:
         return
 
 
-def clock_many(root: Path, all_cards: dict, args: argparse.Namespace, context) -> None:
+def clock_many(root: Path, all_cards: dict, args: SimpleNamespace, context) -> None:
     task_ids = expand_card_ids(args.card_id)
     if args.note and ("\n" in args.note or "\r" in args.note):
         raise ValueError("--note must be one line")
@@ -574,7 +576,8 @@ def lifecycle(data: dict, states: dict) -> str:
 
 
 def stale_report(root: Path, all_cards: dict, selected_lane: str | None,
-                 pretty: bool, limit: int, now: datetime | None = None) -> str:
+                 pretty: bool, limit: int, now: datetime | None = None,
+                 counts: dict[str, int] | None = None) -> str:
     from card_activity import card_activity, inactivity_age, creation_date
     now = now or datetime.now()
     output = []
@@ -590,6 +593,8 @@ def stale_report(root: Path, all_cards: dict, selected_lane: str | None,
         # Known ages sort oldest first; missing evidence is explicit and last.
         selected.sort(key=lambda item: (item[0] is None, item[0] or datetime.max,
                                         int(item[1]['id'][1:])))
+        if counts is not None:
+            counts[name] = len(selected)
         rows = [f'* {name} :: stale:{len(selected)}']
         for last_work, data in selected[:limit]:
             when = last_work.strftime('<%Y-%m-%d %a %H:%M>') if last_work else 'unknown'
@@ -610,22 +615,31 @@ def viewer_binary() -> str:
     return binary
 
 
-def output_for(args: argparse.Namespace, action) -> None:
+def output_for(args: SimpleNamespace, action) -> None:
     """Send human Org output through ov; plain values and JSON stay direct."""
     org_commands = {"show-brief", "peek", "status", "lanes", "list", "next", "stale",
                     "route", "related", "check", "allocate", "new", "set",
                     "clock-in", "clock-out"}
+    if args.command == "check":
+        args.pretty_output = False
+        action()
+        return
     args.pretty_output = (getattr(args, "pretty", False) or sys.stdout.isatty()) and not args.print
     if (args.command not in org_commands or getattr(args, "json", False)
             or args.print or not args.pretty_output):
         action()
         return
-    binary = viewer_binary()
+    binary = None if args.command == "stale" else viewer_binary()
     output = io.StringIO()
     with redirect_stdout(output):
         action()
     if not output.getvalue():
         return
+    if args.command == "stale" and hasattr(args, "stale_counts") and not sum(args.stale_counts.values()):
+        args.pretty_output = False
+        print(output.getvalue(), end="")
+        return
+    binary = binary or viewer_binary()
     root = root_from((args.root or Path.cwd()).resolve())
     viewer_cwd = root
     if args.command == "show-brief":
@@ -658,97 +672,40 @@ def main() -> None:
         argv.insert(first, "list")
     elif CARD_RE.fullmatch(argv[first].upper()) or NUMBER_RE.fullmatch(argv[first]):
         argv.insert(first, "show-brief")
-    parser = argparse.ArgumentParser(
-        description="Org C cards: lean work packets for agents, rich ov views on a TTY.",
-        epilog="Examples: c C123 C124 --plain; c peek id:org:UUID; c status; "
-               "c list --state next --pretty. Non-TTY output is Org text; "
-               "--plain/--print forces text, --pretty uses ov. "
-               "Caller provenance is inferred for mutations.")
-    parser.add_argument("--root", type=Path, help="project root; defaults to the current project's root")
-    parser.add_argument("--lane", help="lane alias; optional when there is one lane")
-    parser.add_argument("--print", "--plain", dest="print", action="store_true",
-                        help="emit lean Org text even on a TTY")
-    parser.add_argument("--pretty", action="store_true", help="render rich linked output through ov")
-    sub = parser.add_subparsers(dest="command", required=True)
-    agent = sub.add_parser("agent", help="print the caller's resolved provenance, without changing cards")
-    add_context_options(agent)
-    agent.add_argument("--json", action="store_true", help="include model, effort and observation source")
-    stamping = sub.add_parser("stamp", help="add missing ID and ADDED properties to every Org heading")
-    stamping.add_argument("files", nargs="+", type=Path)
-    stamping.add_argument("--clock-id", help="Org ID for CLOCK-WHEN-ADDED on newly dated headings")
-    heading_state = sub.add_parser("todo", help="change one content heading's TODO state and log caller provenance")
-    heading_state.add_argument("file", type=Path)
-    heading_state.add_argument("org_id", help="Org ID, org:UUID or raw UUID")
-    heading_state.add_argument("state", help="TODO keyword declared by the file")
-    add_context_options(heading_state)
-    sub.add_parser("claude-hook", help="PreToolUse Bash hook: propagate caller and subagent identity")
-    sub.add_parser("lanes", help="Org lane headings with activity and lifecycle counts")
-    listing = sub.add_parser("list", help="short card/state listing")
-    listing.add_argument("--state", choices=("active", "started", "stale", "next", "done", "all"), default="all")
-    summary = sub.add_parser("status", aliases=["next"], help="Org lane counts and next cards (next is an alias)")
-    stale_cards = sub.add_parser("stale", help="aged started tasks without an open clock or work in the last 24 hours")
-    for command_parser, plain_limit, description in (
-        (listing, 20, "maximum cards per list section"),
-        (summary, 5, "maximum cards per status section"),
-        (stale_cards, 20, "maximum stale cards per lane"),
-    ):
-        defaults = '5 in plain and rich output' if command_parser is summary else f'{RICH_LIMIT} in rich output, {plain_limit} in plain output'
-        command_parser.add_argument("--limit", type=int,
-                                    help=f"{description} (default: {defaults})")
-    relation = sub.add_parser("related", help="list project-scoped records related to one card")
-    relation.add_argument("card_id")
-    relation.add_argument("kind", choices=("sessions", "commits", "files"))
-    relation.add_argument("--json", action="store_true")
-    show = sub.add_parser("show-brief", help="bounded Org work packet; accepts several CIDs or ranges")
-    show.add_argument("card_id", nargs="+")
-    show.add_argument("--json", action="store_true", help="original metadata instead of a work packet")
-    show.add_argument("--chars", type=int, default=12000, help="total output character budget (default: 12000)")
-    show.add_argument("--no-links", action="store_true", help="omit automatic linked context")
-    full = sub.add_parser("show-full", help="view complete card files through ov")
-    full.add_argument("card_id", nargs="+")
-    peek = sub.add_parser("peek", help="bounded local Org link context, without recursive expansion")
-    peek.add_argument("targets", nargs="+")
-    peek.add_argument("--from", dest="source", type=Path, help="source file for relative links; IDs need no source")
-    peek.add_argument("--chars", type=int, default=6000, help="total output character budget (default: 6000)")
-    path = sub.add_parser("path", help="print one card's absolute path")
-    path.add_argument("card_id")
-    route = sub.add_parser("route", help="print a card's owning lane and status")
-    route.add_argument("card_id")
-    sub.add_parser("check", help="validate cards, status links and sequence")
-    reservation = sub.add_parser("allocate", help="reserve and commit one or more C IDs")
-    reservation.add_argument("--count", type=int, default=1)
-    reservation.add_argument("--purpose", required=True)
-    new = sub.add_parser("new", help="reserve an ID and create a next/ Org card")
-    new.add_argument("title")
-    new.add_argument("--purpose", help="allocator purpose; defaults to title")
-    new.add_argument("--origin", required=True, help="source or reason for this task")
-    add_context_options(new)
-    set_state = sub.add_parser("set", help="logged Org transition and lane symlink update")
-    set_state.add_argument("card_id")
-    set_state.add_argument("state", choices=("started", "active", "next", "waiting", "done"))
-    add_context_options(set_state)
-    for action in ("clock-in", "clock-out"):
-        clock = sub.add_parser(action, help=f"write a {action} drawer entry and context log")
-        clock.add_argument("card_id", nargs="+", help="card IDs or inclusive ranges such as C12-C15")
-        add_context_options(clock)
-    for command_parser in set(sub.choices.values()):
-        command_parser.add_argument("--print", "--plain", dest="print", action="store_true",
-                                    default=argparse.SUPPRESS, help="emit lean Org text even on a TTY")
-        command_parser.add_argument("--pretty", action="store_true", default=argparse.SUPPRESS,
-                                    help="render rich linked output through ov")
-    args = parser.parse_args(argv)
-    if args.command == 'next':
-        args.command = 'status'
-    if args.pretty and args.print:
-        parser.error("--pretty conflicts with --plain/--print")
-    if args.command in ("list", "status", "next", "stale") and args.limit is None:
-        plain_limit = 5 if args.command == "status" else 20
+    from cards_cli import build_cli
+    build_cli(run_command).main(args=argv, prog_name="c", standalone_mode=False)
+
+
+def run_command(args: SimpleNamespace) -> None:
+    if args.command == "check":
+        try:
+            output_for(args, lambda: dispatch(args))
+        except (OSError, ValueError) as exc:
+            report = f"* Check :: FAIL\n- {exc}\n"
+            if isinstance(exc, FileNotFoundError):
+                report += "- Restore the missing required file or directory at the path above.\n"
+            report += "- Correct the reported issue and rerun c check; further issues may then be reported.\n"
+            # Keep a failure receipt and exit status even if the viewer fails.
+            print(report, file=sys.stderr, end="")
+            if sys.stdout.isatty() and not args.print:
+                try:
+                    binary = viewer_binary()
+                    viewer_root = (args.root or Path.cwd()).resolve()
+                    result = subprocess.run([binary, "-", "--cwd", str(viewer_root),
+                                             "--name", "*c check*"], input=report, text=True)
+                    if result.returncode:
+                        print(f"c: diagnostic viewer exited {result.returncode}; see failure above", file=sys.stderr)
+                except (OSError, ValueError) as viewer_error:
+                    print(f"c: diagnostic viewer unavailable: {viewer_error}", file=sys.stderr)
+            raise SystemExit(1) from None
+        return
+    if args.command in ("list", "status", "stale") and args.limit is None:
         rich = (args.pretty or sys.stdout.isatty()) and not args.print
-        args.limit = 5 if args.command == 'status' else RICH_LIMIT if rich else plain_limit
+        args.limit = 5 if args.command == "status" else RICH_LIMIT if rich else 20
     output_for(args, lambda: dispatch(args))
 
 
-def dispatch(args: argparse.Namespace) -> None:
+def dispatch(args: SimpleNamespace) -> None:
     if args.command == "claude-hook":
         from agent_context import claude_hook
         result = claude_hook(json.load(sys.stdin))
@@ -821,7 +778,9 @@ def dispatch(args: argparse.Namespace) -> None:
         return
     all_cards = cards(root)
     if args.command == 'stale':
-        print(stale_report(root, all_cards, args.lane, getattr(args, 'pretty_output', False), args.limit))
+        args.stale_counts = {}
+        print(stale_report(root, all_cards, args.lane, getattr(args, 'pretty_output', False),
+                           args.limit, counts=args.stale_counts))
         return
     if args.command in ("status", "next"):
         print(status(root, all_cards, args.lane, pretty=getattr(args, "pretty_output", False),
@@ -941,6 +900,9 @@ def dispatch(args: argparse.Namespace) -> None:
 if __name__ == "__main__":
     try:
         main()
+    except click.ClickException as exc:
+        exc.show()
+        raise SystemExit(exc.exit_code) from None
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or "").strip().splitlines()
         raise SystemExit(f"c: {detail[-1] if detail else exc}") from None

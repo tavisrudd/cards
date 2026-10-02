@@ -1,5 +1,5 @@
 #+title: CLI implementation and validation
-#+routes: bin/* tests/* flake.nix flake.lock notes/scripts/* notes/codex-task-id-allocations.json
+#+routes: bin/* tests/* requirements.txt flake.nix flake.lock notes/scripts/* notes/codex-task-id-allocations.json
 
 * Module map
 :PROPERTIES:
@@ -9,6 +9,7 @@
 
 | File | Responsibility |
 |------+----------------|
+| =bin/cards_cli.py= | Click commands, grouped help, examples and compatibility options |
 | =bin/cards.py= | CLI dispatch, project/lane discovery, card validation, allocation, lane links, state and clocks, viewer handoff |
 | =bin/org_edit.py= | Native Org parsing, stamping, logged state/clock edits, per-file locking and atomic replacement |
 | =bin/card_packet.py= | Bounded Org packets, linked excerpts, ID/CUSTOM_ID lookup, revision-aware context |
@@ -16,7 +17,7 @@
 | =bin/card_activity.py= | Parse recorded clocks/work events and compute rolling activity independently of lifecycle |
 | =bin/card_related.py= | Project-scoped related commits, files and sessions |
 | =notes/scripts/allocate_codex_task_ids.py= | Locked contiguous ID reservations and ledger validation |
-| =flake.nix= | Nix package for =c=, Python and util-linux uuidgen |
+| =flake.nix= | Nix package for =c=, Python with Click and util-linux uuidgen |
 
 The project root normally requires =notes/= and =AGENTS.md=; =--root= overrides
 it. A lane is discovered through =index.org=, =active/= and =next/=. C-named
@@ -127,3 +128,29 @@ plain list/next. Rich status retains the plain =file:= link to the live file.
 =c next= is an exact alias for =c status=. Both show the same open-work
 sections, sequence shortlist, lane selection and limits, and use the
 =*c status*= viewer buffer. The complete sequence remains in =c list=.
+
+The command surface uses Click (the only third-party Python dependency).
+Top-level help groups commands by purpose and shows the agent work loop;
+command help provides intent and an example. =c help= shows the overview;
+=c help COMMAND= matches =c COMMAND --help=, including aliases. Help runs
+without project discovery, provenance resolution or viewer dispatch. Provenance overrides remain
+accepted but hidden from ordinary help; integrations use the flags documented
+in =ORG-CARDS.org=. =--note= and =--verbose= remain visible.
+For source work, run =nix develop path:.= to get Python with Click and uuidgen,
+then run the source commands and tests above. The explicit =path:.= includes
+new untracked modules during development. Alternatively install
+=requirements.txt= into your Python environment. Bare system Python may lack Click.
+
+=c check= success always prints plain PASS to stdout and exits 0, bypassing
+ov even on a TTY or with =--pretty=. Validation/filesystem failure writes
+FAIL and repair guidance to stderr and exits 1. On a TTY failure also opens
+the report in ov, unless =--plain=/=--print= is explicit. Viewer failure
+cannot hide the report or change validation's exit 1. Argument errors exit 2.
+Validation stops at the first blocking issue; rerun after repair. Duplicate
+heading errors name the ID and both file paths.
+
+=c stale= with zero stale cards in the selected lanes prints plain text
+and bypasses ov, including on a TTY or with =--pretty=. Nonempty reports
+retain the usual viewer rules and explicit =--plain=/=--print= override.
+The full stale count controls this decision even when =--limit= hides rows.
+Stale cards are query results, so successful reports still exit 0.

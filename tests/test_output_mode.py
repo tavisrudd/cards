@@ -170,7 +170,7 @@ cards.main()
         for command in ('org', 'find', 'f', 'show', 'brief'):
             run = subprocess.run([sys.executable, str(cli), command], capture_output=True, text=True)
             self.assertNotEqual(run.returncode, 0)
-            self.assertIn('invalid choice', run.stderr)
+            self.assertIn('No such command', run.stderr)
         for command in ('show-brief', 'show-full', 'stamp', 'todo'):
             run = subprocess.run([sys.executable, str(cli), command, '--help'], capture_output=True, text=True)
             self.assertEqual(run.returncode, 0, run.stderr)

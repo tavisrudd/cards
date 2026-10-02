@@ -1,0 +1,126 @@
+"""Click command surface; card operations remain in cards.py."""
+from pathlib import Path
+from types import SimpleNamespace
+
+import click
+
+
+GROUPS = {
+    "Inspect work": ("status", "list", "stale", "show-brief", "show-full", "peek"),
+    "Record work": ("new", "set", "todo", "stamp", "clock-in", "clock-out"),
+    "Resolve and validate": ("help", "check", "path", "route", "lanes", "related", "agent", "allocate", "claude-hook"),
+}
+
+
+class WorkGroup(click.Group):
+    def format_commands(self, ctx, formatter):
+        for title, names in GROUPS.items():
+            with formatter.section(title):
+                formatter.write_dl([(name, self.commands[name].get_short_help_str()) for name in names])
+
+
+def option(name, **kwargs):
+    return click.Option([name], **kwargs)
+
+
+def output_options():
+    return [click.Option(["--plain", "--print", "print"], is_flag=True,
+                         help="Write lean Org text; bypass the TTY viewer."),
+            option("--pretty", is_flag=True, help="Use the rich ov viewer (conflicts with --plain).")]
+
+
+def context_options():
+    # Observed caller context is the normal path. Keep integration overrides
+    # parseable without crowding the task-oriented help.
+    params = [option("--note", help="One-line reason or result; required when completing a card."),
+              option("--verbose", is_flag=True, help="Include the lane validation receipt.")]
+    for name in ("session-id", "agent", "harness", "subagent-id", "turn-id", "msg-idx", "model", "effort"):
+        kwargs = {"hidden": True}
+        if name == "harness":
+            kwargs["type"] = click.Choice(["claude-code", "codex"])
+        elif name == "msg-idx":
+            kwargs["type"] = int
+        params.append(option("--" + name, **kwargs))
+    return params
+
+
+def argument(name, many=False, path=False, choices=None):
+    return click.Argument([name], nargs=-1 if many else 1, required=True,
+                          type=click.Path(path_type=Path) if path else click.Choice(choices) if choices else str)
+
+
+def build_cli(run):
+    root_options = [option("--root", type=click.Path(path_type=Path), help="Project directory; otherwise search upward from cwd."),
+                    option("--lane", help="Select a lane when the project has several."), *output_options()]
+    cli = WorkGroup("c", params=root_options, callback=lambda **kwargs: None,
+                    context_settings={"help_option_names": ["-h", "--help"], "max_content_width": 88},
+                    help="Work with project-local Org cards. Bare c lists cards; c C125 reads a work packet.\n\n"
+                         "\b\nTypical work loop:\n"
+                         "  c status                          Find started and next work\n"
+                         "  c C125                            Read scope, gate and open task\n"
+                         "  c set C125 started                Start the selected card\n"
+                         "  c todo notes/C125/index.org ID DONE  Finish a task heading\n"
+                         "  c check                           Validate before committing\n"
+                         "  c set C125 done --note 'Result'    Close the card after its gate passes\n\n"
+                         "Read the project's AGENTS.md before choosing work. Output is plain Org for agents "
+                         "and pipes; terminals use ov. Caller provenance is inferred for mutations.",
+                    epilog="Use c help COMMAND for examples and options. next is an alias for status.")
+
+    def add(name, short, detail, example, params=(), context=False):
+        def invoke(**values):
+            ctx = click.get_current_context()
+            inherited = ctx.parent.params
+            values['print'] = values['print'] or inherited['print']
+            values['pretty'] = values['pretty'] or inherited['pretty']
+            args = SimpleNamespace(**inherited)
+            args.__dict__.update(values)
+            args.command = name
+            if name != 'check' and args.pretty and args.print:
+                raise click.UsageError("--pretty conflicts with --plain/--print")
+            run(args)
+        cli.add_command(click.Command(name, callback=invoke,
+                        params=[*params, *(context_options() if context else []), *output_options()],
+                        short_help=short, help=detail,
+                        epilog="\b\nExample:\n  " + example))
+
+    limit = lambda text: option("--limit", type=int, help=text)
+    cid = lambda many=False: argument("card_id", many=many)
+    json_flag = lambda: option("--json", is_flag=True, help="Write machine-readable JSON instead of Org text.")
+    add("status", "Find started and next work (alias: next).", "Inspect open work and the first five sequence entries per lane. Resume started work before selecting a ready next card.", "c status --limit 10", [limit("Maximum cards and sequence entries per section; default 5.")])
+    add("list", "List cards, including done work.", "List activity and lifecycle sections plus the complete authored sequence. Active means recent work; started is durable lifecycle state.", "c list --state started", [option("--state", type=click.Choice(["active", "started", "stale", "next", "done", "all"]), default="all", show_default=True), limit("Maximum cards per list section; default 20 plain, 2000 rich.")])
+    add("stale", "Find started cards with no recent work.", "Show started cards with no open clock or recorded work in the last 24 hours, oldest known work first. Zero stale cards prints plain text; otherwise terminals use ov unless --plain is explicit. This query exits 0 on success, including when stale cards exist.", "c stale --limit 10", [limit("Maximum stale cards per lane; default 20 plain, 2000 rich.")])
+    add("show-brief", "Read a bounded work packet (shortcut: c CID).", "Read scope, gate, context and the current open task. Accept C IDs, numbers and inclusive ranges; several cards share one character budget.", "c C125 C126 --chars 8000", [cid(True), json_flag(), option("--chars", type=int, default=12000, show_default=True, help="Total character budget."), option("--no-links", is_flag=True, help="Omit automatic linked context.")])
+    add("show-full", "Read complete card files through ov.", "Read the entire card, including completed task bodies. Use this when the brief packet omits needed evidence.", "c show-full C125 --plain", [cid(True)])
+    add("peek", "Read a linked heading or local Org excerpt.", "Follow IDs, CUSTOM_IDs or local file links without recursive expansion. Use --from for relative file links; IDs need no source.", "c peek id:org:UUID", [argument("targets", True), click.Option(["--from", "source"], type=click.Path(path_type=Path), help="Source file for relative links."), option("--chars", type=int, default=6000, show_default=True, help="Total character budget.")])
+    add("new", "Allocate a card and draft its contract.", "Reserve a fresh ID, commit only the allocation ledger, and create an uncommitted next card. Fill its scope and acceptance gate before dispatch.", "c new 'Improve help' --origin 'User request'", [argument("title"), option("--origin", required=True, help="Request or discovery that caused this task."), option("--purpose", help="Allocation purpose; defaults to title.")], True)
+    add("set", "Change card lifecycle state.", "Use started to begin, waiting for a dependency, next to return to the queue, or done after the gate passes. Done requires --note and no open clock. active is a legacy alias for started. Use todo for task headings.", "c set C125 done --note 'Validated in commit abc123'", [cid(), argument("state", choices=["started", "active", "next", "waiting", "done"])], True)
+    add("todo", "Change a task heading by Org ID.", "Set a content heading's declared TODO keyword and log observed provenance. Use set for card lifecycle state. ID accepts raw UUID, org:UUID or id:org:UUID.", "c todo notes/C125/index.org org:UUID DONE", [argument("file", path=True), argument("org_id"), argument("state")], True)
+    add("stamp", "Add missing heading IDs and timestamps.", "Stamp real Org headings without replacing existing IDs, timestamps or literal blocks. Works outside a card project.", "c stamp notes/C125/index.org", [argument("files", True, True), option("--clock-id", help="CLOCK-WHEN-ADDED value for newly dated headings.")])
+    for name in ("clock-in", "clock-out"):
+        add(name, "Record an explicit work clock.", "Record Org clock and provenance entries for cards or inclusive ranges. No background timer runs. The same caller must close its open clock.", f"c {name} C125-C127", [cid(True)], True)
+    add("check", "Validate cards, links and sequence.", "Check card structure, heading IDs, lifecycle links and the lane sequence. PASS prints plain text and exits 0. Failure exits 1 and shows paths and repair guidance in the TTY viewer; use --plain to print it instead. Run before committing card or lane edits.", "c check")
+    add("path", "Resolve a card's absolute file path.", "Print one card's path without opening a viewer.", "c path C125", [cid()])
+    add("route", "Resolve a card's lane and state.", "Find the owning lane and lifecycle state without guessing its location.", "c route C125", [cid()])
+    add("lanes", "Inspect lane activity and lifecycle counts.", "Show the project's lanes and their activity/lifecycle counts.", "c lanes")
+    add("related", "Find sessions, commits or files for a card.", "Inspect project-scoped records related to one card; use JSON for scripts.", "c related C125 commits --json", [cid(), argument("kind", choices=["sessions", "commits", "files"]), json_flag()])
+    add("agent", "Inspect observed caller provenance.", "Print the inferred caller signature. JSON includes session, model, effort and observation source. Works outside a project; never invent provenance.", "c agent --json", [json_flag()], True)
+    add("allocate", "Reserve IDs and commit the ledger.", "Reserve fresh C IDs without creating cards. Prefer new for tasks. This command commits only the allocation ledger.", "c allocate --count 2 --purpose 'Imported tasks'", [option("--count", type=int, default=1, show_default=True), option("--purpose", required=True)])
+    add("claude-hook", "Propagate Claude caller context from stdin.", "Integration command for the Claude PreToolUse Bash hook. Reads hook JSON from stdin and emits updated input when needed.", "c claude-hook < hook-input.json")
+    cli.add_command(cli.commands['status'], 'next')
+    def show_help(command=None):
+        ctx = click.get_current_context().parent
+        if command is None:
+            click.echo(ctx.get_help())
+            return
+        target = cli.get_command(ctx, command)
+        if target is None:
+            raise click.UsageError(f"No such command '{command}'.")
+        with click.Context(target, info_name=command, parent=ctx) as target_ctx:
+            click.echo(target_ctx.get_help())
+
+    cli.add_command(click.Command("help", callback=show_help,
+        params=[click.Argument(["command"], required=False)],
+        short_help="Show the overview or help for a command.",
+        help="Show usage without opening a project or changing cards.",
+        epilog="\b\nExample:\n  c help set"))
+    return cli

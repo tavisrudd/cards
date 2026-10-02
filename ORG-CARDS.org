@@ -55,7 +55,15 @@ Install the CLI as one Nix profile element:
 nix profile add "path:$HOME/src/agentic-workflow#c"
 #+end_src
 
-The package supplies =c=, Python, and =uuidgen --time-v7= for heading IDs.
+The package supplies =c=, Python with Click, and =uuidgen --time-v7= for heading IDs.
+For source execution, enter =nix develop path:.= in the repository, then run
+=python3 bin/cards.py=. Alternatively install =requirements.txt= into your
+Python environment.
+=c --help= shows the agent work loop and commands grouped by purpose.
+=c help= also shows the overview. =c help COMMAND= (or =c COMMAND --help=)
+explains when to use a command and gives an example. Help works outside a project.
+Provenance integration overrides are accepted but hidden from ordinary help;
+they are listed in the provenance section below.
 Install =org-view= separately. Every viewer command resolves =ov= from =PATH=,
 so upgrading the installed viewer also upgrades the viewer used by =c=.
 =org-view FILE= or
@@ -145,6 +153,11 @@ in an editor or browser. =c route C123= and
 followed by an Org list of next cards (sequenced first, then unsequenced by C ID),
 with =- ...= when more remain. =--lane= restricts this overview.
 Only =c check= emits a =PASS= validation receipt (under =* Check ::=).
+PASS always prints plain text, bypasses =ov=, and exits 0.
+Validation failure exits 1 and writes FAIL plus repair guidance to stderr.
+On a terminal it also opens the failure report in =ov=; =--plain=/=--print=
+keeps failures in text. Viewer errors preserve the validation failure status. Fix the reported issue and rerun to discover any further issues.
+Invalid arguments exit 2.
 Human-facing =lanes=, =next=, =list=, =route= and =related= outputs use Org
 headings and lists; plain output uses bare CIDs (implicit links). Rich
 =status=, =list= and =next= output uses file links labelled by CID.
@@ -311,6 +324,11 @@ count. Timestamps use the local time recorded by Org. DONE cards are inactive.
 =c list --state started= lists all started cards; =--state active= selects
 unfinished cards with recent activity. Packets, routes and listing rows show
 lifecycle and activity separately. Status reports both counts plus stale.
+
+=c stale= prints plain text when the selected lanes have zero stale cards,
+including on a terminal or with =--pretty=. Nonempty reports use the usual
+viewer rules; =--plain=/=--print= keeps text. A successful query exits 0
+whether or not stale cards exist.
 
 =c stale= reports started cards without recent activity, with last-work time, creation date
 and elapsed inactivity, oldest known work first; unknown evidence sorts last.
