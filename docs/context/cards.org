@@ -16,6 +16,12 @@ A live card is =notes/C<ID>/index.org= with top =* COMMENT meta= properties
 follow inside that section. =* Context= and =* Scope and gate= precede top-level
 TODO task headings. Every heading has =ID= and =ADDED= properties.
 
+Task headlines name concrete outcomes, gaps or units of work in short,
+scannable text. Put dependencies in Context and detailed steps in the task
+body. Avoid generic labels such as =First action= and =Next step=. New cards
+seed the first task headline from the supplied title; refine it before dispatch.
+Renaming a headline preserves its Org ID, properties and state keyword.
+
 Card metadata and lane symlinks agree: STARTED in the legacy =active/= directory, TODO or WAITING
 in =next/=, DONE without a link. The lane entry holds stable routing only;
 =sequence.org= sequences TODO/WAITING cards, and =archive-log.org= holds closeouts and requires a =COMMENT meta= heading

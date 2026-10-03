@@ -382,9 +382,11 @@ def create_card(root: Path, lane_name: str, task_id: str, title: str,
 
 Define allowed paths and acceptance evidence before implementation.
 
-* TODO First action
+* TODO {title}
 
-Define the first concrete action and its stopping condition.
+Refine this headline into a short, concrete outcome or unit of work before
+dispatch. Put dependencies in Context and detailed steps and the stopping
+condition in this task body.
 
 Keep task notes under the relevant TODO heading. Add reports and pinned
 =file-rev:= links here as work proceeds.

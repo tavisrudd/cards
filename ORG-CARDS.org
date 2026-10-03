@@ -30,6 +30,12 @@ an Org =ID= and =ADDED= property. Use TODO states on actionable headings,
 =- [ ]= only for a real short checklist within a task, and Org Babel blocks
 for replay commands.
 
+Task headlines are short descriptions of concrete outcomes, gaps or units of
+work. Dependencies belong in Context; detailed steps belong in the task body
+or useful child headings. Avoid generic =First action= or =Next step= labels.
+=c new= seeds the first task headline from the supplied title; refine it before
+dispatch. Preserve existing Org IDs, properties and state keywords when renaming.
+
 Never link to a metadata heading (=* COMMENT meta= or =* meta=), including
 through its Org ID or a file link with a heading or line target. Link to a
 card's =notes/C<ID>/index.org= with =file:=. Link to other repository
