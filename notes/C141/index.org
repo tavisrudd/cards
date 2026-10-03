@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C141
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: c next/status/list should skip state headings whose count is zero
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-03 Sat 13:39]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-03 Sat 13:51]
+  Note: Deployed ffaf22f; empty state headings hidden, rich lane counts link to generated section IDs; 152 source tests, 17 installed fixtures and real ov navigation passed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -46,10 +52,17 @@ zero counts without sections stay plain. Retain lane count summaries and
 authored sequence context. Update observable output checks/docs, pass suite
 and c check, commit, deploy and verify installed views.
 
-* TODO Hide empty state sections and link lane counts
+* DONE Hide empty state sections and link lane counts
 :PROPERTIES:
 :ID: org:01a1037d-aa71-78af-9e63-c64e84745499
 :ADDED: [2026-10-03 Sat 13:38]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-03 Sat 13:51] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 Nonempty lifecycle/activity headings now render normally; empty ones are
@@ -66,3 +79,10 @@ Real ov --jump id:org:706025cc-04ae-57da-9bb8-f9e8c7bb2fad --zoom --print
 --pretty on the generated status view displayed the started section alone.
 
 User added rich heading IDs and clickable lane counts to this same task.
+
+Implementation: ffaf22f. Deployed with nix profile upgrade c.
+Installed verification: 17 coordination fixtures passed. next/status/list and
+an empty --state waiting selection omit zero-count state headings; plain
+views contain no generated ID drawers. Installed status --pretty rendered
+linked counts and hid property drawers through real ov. c check passed.
+Next route: c next.

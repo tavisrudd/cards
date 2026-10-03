@@ -21,6 +21,7 @@
 - [2026-10-02 Fri 17:00] [[file:../C138/index.org][C138]] — Deployed 425b0c5; ~ home paths in output and beside-card routing in next/status; 149 source tests and 16 installed coordination fixtures passed
 - [2026-10-03 Sat 11:04] [[file:../C139/index.org][C139]] — Deployed 697a44b; agents inspect c next, bare go removed; 150 source tests and 30 installed coordination/shared fixtures passed
 - [2026-10-03 Sat 12:09] [[file:../C140/index.org][C140]] — Deployed bc39114; lanes always prints directly, including --pretty on a real TTY; 151 tests and installed smoke checks passed
+- [2026-10-03 Sat 13:51] [[file:../C141/index.org][C141]] — Deployed ffaf22f; empty state headings hidden, rich lane counts link to generated section IDs; 152 source tests, 17 installed fixtures and real ov navigation passed
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
