@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C139
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User wants agents to inspect c next for work and remove bare c go
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-03 Sat 10:58]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-03 Sat 11:04]
+  Note: Deployed 697a44b; agents inspect c next, bare go removed; 150 source tests and 30 installed coordination/shared fixtures passed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -46,10 +52,17 @@ unassigned worktrees return to primary. No automatic primary card selection.
 Update active agent guidance/help, test real worktrees, run suite/checks,
 commit, deploy and verify installed behavior.
 
-* TODO Replace automatic go dispatch with next overview
+* DONE Replace automatic go dispatch with next overview
 :PROPERTIES:
 :ID: org:01a102ea-9574-792b-8ba3-f5bb4a8bb48f
 :ADDED: [2026-10-03 Sat 10:58]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-03 Sat 11:04] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 Agents inspect c next, select a card after scope/gate review, and read c CID.
@@ -65,3 +78,8 @@ use next then c CID. Historical C129 notes remain historical evidence.
 Validation: 150 source tests passed; all 17 coordination fixtures passed again
 with focused and completed/missing-card checks. Source c check and allocator
 check passed. Installed verification follows deployment.
+
+Implementation: 697a44b. Deployed with nix profile upgrade c.
+Installed verification: 17 coordination and 13 shared-notes fixtures passed.
+Bare c go exits 2 with required CARD_ID; c next and c check pass. Help starts
+with c next. Explicit go CID remains guarded. Next route: c next.
