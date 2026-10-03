@@ -1,0 +1,71 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C142
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User request: review MODE GATED, EXPLORATORY, CONTRACT and LEGACY across agentic-workflow, org-view and ergodis-private; reduce leading defaults and improve explicit control and guidance
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a103a2-e397-7e1c-b561-83e2e6e943e3
+:ADDED: [2026-10-03 Sat 14:19]
+:END:
+#+title: C142 — Review card modes, defaults and workflow guidance
+#+date: 2026-10-03
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a103a2-e395-7f29-ab4e-58221a088adf
+:ADDED: [2026-10-03 Sat 14:19]
+:END:
+
+The user requested a review of card mode metadata and creation defaults,
+with less leading defaults and better explicit control and guidance.
+
+Current findings: README describes GATED and EXPLORATORY, while c new
+unconditionally writes MODE: CONTRACT. The CLI reads that property but
+does not validate it or vary behavior by it. org-view and ergodis-private
+use CONTRACT on new cards; Ergodis migration writes LEGACY. Their workflow
+rules govern scope, acceptance gates and stopping conditions independently
+of MODE. Review these findings before choosing a replacement.
+
+The review must not assume that every card needs a bounded implementation
+gate, that exploratory work needs an invented stopping condition, or that
+retaining or removing MODE is already decided.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a103a2-e394-76a4-bd2a-8220ad44c0b1
+:ADDED: [2026-10-03 Sat 14:19]
+:END:
+
+Allowed writes: this card and a task-owned review report if needed. Read
+the CLI, templates, shared Org contract and workflow documentation in
+agentic-workflow, plus relevant guides, migration tooling and representative
+cards in ~/src/org-view and ~/src/ergodis-private.
+
+Gate: provide an evidence-backed recommendation covering the meaning and
+usefulness of each existing mode, neutral creation defaults, explicit user
+control, agent guidance, and any justified validation. Explain what should
+remain descriptive versus enforced, how existing cards would be treated,
+and how documentation and tooling would stay consistent. Include concrete
+examples for bounded work and exploration and identify decisions needing
+user input. Record follow-up implementation scope; this card authorizes
+the review, not mode migration or changes in the sibling repositories.
+
+* TODO Review card modes, defaults and workflow guidance
+:PROPERTIES:
+:ID: org:01a103a2-e393-76f1-86c1-62e52d10fbe3
+:ADDED: [2026-10-03 Sat 14:19]
+:END:
+
+Trace how GATED, EXPLORATORY, CONTRACT and LEGACY entered the templates,
+documentation and migrated cards. Separate actual tooling behavior from
+workflow instructions and inferred conventions.
+
+Review all creation defaults and placeholder guidance that could steer
+users or agents toward an unjustified task type, scope or completion rule.
+Compare removing MODE, making it optional, and supporting explicitly
+selected modes. Recommend the smallest coherent design with useful control
+and guidance, including any command options, checks and compatibility plan.
