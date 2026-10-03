@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C138
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: use ~ rather than long form for homedir in all paths c prints
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-02 Fri 16:54]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-02 Fri 17:00]
+  Note: Deployed 425b0c5; ~ home paths in output and beside-card routing in next/status; 149 source tests and 16 installed coordination fixtures passed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -47,19 +53,33 @@ c check, commit, deploy and verify installed output. User also requested
 the list-style beside-card worktree line in next/status; use the same row
 renderer while retaining the trailing Branch work section.
 
-* TODO Shorten home paths at the output boundary
+* DONE Shorten home paths at the output boundary
 :PROPERTIES:
 :ID: org:01a0ff08-9884-75e1-bbd2-87f505586f33
 :ADDED: [2026-10-02 Fri 16:52]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-02 Fri 17:00] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 Use one display-only formatter for every c command, including the allocator
 compatibility entry point. Apply it before passing generated stdin to ov.
 
-* TODO Show worktree routing beside next/status cards
+* DONE Show worktree routing beside next/status cards
 :PROPERTIES:
 :ID: org:01a0ff0b-8852-7264-8758-51f100560b40
 :ADDED: [2026-10-02 Fri 16:55]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-02 Fri 17:00] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 User follow-up: c next needs the worktree beside each card, as in list.
@@ -73,3 +93,9 @@ Next/status now pass routing to the same compact card-row renderer as list;
 all retain the trailing Branch work section. Source tests verify next/list
 alignment, rich links, errors, JSON paths and unchanged storage/viewer cwd.
 All 149 source tests passed; source c check and allocator check passed.
+
+Implementation: 425b0c5. Deployed with nix profile upgrade c.
+Installed verification: all 16 coordination fixtures passed. c check,
+c allocator check and next passed; c path and show-brief JSON use ~/src/...
+while a missing-file diagnostic also abbreviates the home path and exits 1.
+Next route: go.
