@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C140
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: make c lanes always --print
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-03 Sat 12:07]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-03 Sat 12:09]
+  Note: Deployed bc39114; lanes always prints directly, including --pretty on a real TTY; 151 tests and installed smoke checks passed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -43,10 +49,17 @@ Gate: lanes always writes plain stdout and never invokes ov, including TTY
 and explicit --pretty. Verify fixture output, update help/docs, run checks,
 commit, deploy and smoke-test installed c lanes.
 
-* TODO Always print c lanes directly
+* DONE Always print c lanes directly
 :PROPERTIES:
 :ID: org:01a10329-5ba0-7c25-b7de-9fd2e424c649
 :ADDED: [2026-10-03 Sat 12:06]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-03 Sat 12:09] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 lanes now bypasses viewer selection and forces plain output, including
@@ -55,3 +68,7 @@ Fixture checks cover TTY and pipe output with and without --pretty, checking
 real lane counts and rejecting any viewer invocation.
 
 Validation: all 151 source tests passed; source c check passed.
+
+Implementation: bc39114. Deployed with nix profile upgrade c.
+Installed c lanes and c lanes --pretty in a real TTY both printed counts
+and exited directly. Installed c check passed. Next route: c next.
