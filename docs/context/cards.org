@@ -81,6 +81,18 @@ labels. Keep one or two links per line; use an Org list when naming four or more
 linked items. Preserve identifiers, measured values and raw evidence when
 improving prose.
 
+Cards and reports contain useful findings, decisions and committed changes.
+Do not catalog disposable logs, retained binaries, screenshots or cache paths.
+Disposable working notes belong explicitly in =scratch.org= inside the card
+folder. They contain nothing useful to the user or future agents and are never
+required context. Useful continuation context belongs in the card or report. Keep benchmark reproduction
+instructions only when the comparison is useful, and make them reproducible
+from committed Git revisions and scripts without preexisting local artifacts.
+Intermediate validation runs need only their meaningful conclusions and limits.
+Do not repeat trivial details already available in Git, such as inventories of
+test function names. Describe meaningful coverage and any unresolved risks.
+
+
 - Card entries: =[[file:notes/C<ID>/index.org][label]]= (resolve relative
   paths from the authoring file).
 - Existing non-card repo files: =[[file-rev:SHA:repo/path][label]]=, pinned to
