@@ -21,17 +21,17 @@ change makes it inaccurate. Org context files declare their paths with
 
 ## Session workflow
 
-The live lane is `main`, entered through `notes/main/index.org`. `go`, `next?`,
-and `go main` select it. `go C<ID>` or a bare `C<ID>` selects that card.
+The live lane is `main`, entered through `notes/main/index.org`. Use `c next`
+to inspect work, then `c <ID>` to read the selected card. `c go <ID>` is an
+optional explicit ownership-checked route; bare `c go` is not supported.
 
-1. Resolve checkout ownership with `c go` (or `c go <ID>` for explicit work)
-   before selecting or mutating a card. In a linked worktree, continue only
-   its assigned card; a completed/integration-pending allocation stops here.
-   Never fall back to its branch-local queue. An unassigned worktree returns
-   the primary-checkout assignment route. In the primary checkout, read the
-   lane entry and resume its started card; otherwise read
-   `notes/main/sequence.org` and select the first sequenced card whose gate is
-   met. If there is no sequenced card, use `c next` to inspect unsequenced work;
+1. Inspect checkout ownership and available work with `c next` before selecting
+   or mutating a card. In a linked worktree, continue only its assigned card;
+   a completed/integration-pending allocation stops here. Never fall back to
+   its branch-local queue. An unassigned worktree returns the primary-checkout
+   assignment route. In primary, read the lane entry and resume started work;
+   otherwise review the sequence context and choose the first card whose gate
+   is met. Inspect unsequenced TODO work when no sequenced card is available;
    if no work is available, report that the queue is empty.
 2. Read `c <ID>`, its scope and gate, and each applicable context doc.
    Start selected work with `c set <ID> started`.
@@ -45,7 +45,8 @@ and `go main` select it. `go C<ID>` or a bare `C<ID>` selects that card.
    or commits, then commit the closeout. If a user decision or external
    dependency blocks work, use `c set <ID> waiting --note ...` stating it.
 
-`go` authorizes commits and card transitions within the selected scope. It
+An instruction to work on a selected card authorizes commits and card
+transitions within its scope. It
 also authorizes a necessary fix to `c` when the tool blocks that work. Pushing,
 rewriting history, and discarding someone else's changes need explicit user
 instruction. End a work session with its outcome and the next route, usually

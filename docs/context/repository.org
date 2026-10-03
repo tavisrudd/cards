@@ -51,3 +51,7 @@ Org context documents use =#+routes:= repo-relative paths; a trailing =*=
 means a prefix. Stamp new headings with =c stamp=. Markdown documents use
 ordinary relative links; Org card evidence uses the link forms documented in
 =docs/context/cards.org=.
+
+The agent entry loop is =c next= for the ownership-aware overview, followed
+by =c CID= for chosen work. Bare =c go= is unsupported; explicit =c go CID=
+remains optional. Help and AGENTS.md follow this same manual-selection flow.

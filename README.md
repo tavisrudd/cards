@@ -29,7 +29,7 @@ accepts raw UUIDs, `org:UUID`, `id:org:UUID`, and `CUSTOM_ID` names (bare,
 and selected node; a level-3 node becomes level 4 under the file heading.
 
 ```sh
-c go                             # resolve dispatch with worktree ownership
+c next                           # inspect work with checkout ownership
 c worktree list                  # shared branch/worktree allocation receipts
 c status                         # activity, started/stale counts and TODO cards
 c stale                          # aged started tasks without recent activity
@@ -536,7 +536,7 @@ The template is intentionally explicit. Reproduction is not a promise that a com
 it is a chain from a precise claim to public bytes, a verifier, and a stated boundary of trust.
 
 For task worktrees, register ownership from the primary checkout with
-`c worktree assign CID --path PATH`. `c go` stays bound to that task, and card
+`c worktree assign CID --path PATH`. `c next` shows only that task, and card
 mutations cannot target other cards or shared lane/allocation state. After
 upgrading every allocation entry point, `c worktree init` moves shared
 reservations to orphan `_meta_c_state`; see `ORG-CARDS.org` for migration,

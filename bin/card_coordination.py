@@ -318,8 +318,10 @@ def routes(root, cards):
     return result
 
 
-def dispatch_target(root, requested=None, lane=None):
-    from cards import cards, lane_from, links, sequence, normalize_card_id
+def dispatch_target(root, requested, lane=None):
+    from cards import cards, normalize_card_id
+    if not requested:
+        raise ValueError("c go requires a card ID; use c next to inspect work")
     owner = ownership(root)
     if owner:
         if requested and normalize_card_id(requested) != owner['card']:
@@ -349,21 +351,6 @@ def dispatch_target(root, requested=None, lane=None):
         if data[cid]['todo'] == 'DONE':
             return None, f'{cid} is done; inspect its result rather than starting it'
         return resolved(cid, f'Selected {cid}; read its scope and gate before starting')
-    name, path = lane_from(Path(root), lane)
-    states = links(path)
-    started = sorted((cid for cid, value in data.items() if value['lane'] == name and value['todo'] == 'STARTED'), key=lambda cid: int(cid[1:]))
-    if started:
-        for cid in started:
-            result = resolved(cid, f'Resume {cid}')
-            if result[0]:
-                return result
-    ordered = sequence(path) + sorted((cid for cid in states if cid not in sequence(path)), key=lambda cid: int(cid[1:]))
-    for cid in ordered:
-        if cid in data and data[cid]['todo'] == 'TODO':
-            result = resolved(cid, f'Selected {cid}; inspect scope and gate before starting')
-            if result[0]:
-                return result
-    return None, 'Queue is empty or waiting; no ready card to dispatch'
 
 
 def route_lines(root, data):

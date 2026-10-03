@@ -56,7 +56,7 @@ def build_cli(run):
                     context_settings={"help_option_names": ["-h", "--help"], "max_content_width": 88},
                     help="Work with project-local Org cards. Bare c lists cards; c 125 reads a work packet.\n\n"
                          "\b\nTypical work loop:\n"
-                         "  c status                          Find started and TODO work\n"
+                         "  c next                            Inspect work before choosing a card\n"
                          "  c 125                             Read scope, gate and open task\n"
                          "  c set 125 started                 Start the selected card\n"
                          "  c todo notes/C125/index.org ID DONE  Finish a task heading\n"
@@ -86,7 +86,7 @@ def build_cli(run):
     limit = lambda text: option("--limit", type=int, help=text)
     cid = lambda many=False: argument("card_id", many=many)
     json_flag = lambda: option("--json", is_flag=True, help="Write machine-readable JSON instead of Org text.")
-    add("go", "Resolve work without escaping task ownership.", "Resolve session work: primary resumes started/queued work; a linked checkout stays bound to its assigned card through integration. Read the returned packet before starting.", "c go 129", [click.Argument(['card_id'], required=False)])
+    add("go", "Select an explicit card within task ownership.", "Requires a card ID. Use c next to inspect work before choosing a card. In a linked checkout, explicit selection stays bound to the assigned card and stops after completion.", "c go 129", [argument('card_id')])
     add("worktree", "Register task checkouts and integration receipts.", "Primary-only coordination mutations on orphan _meta_c_state, without switching checkout or index. Upgrade all allocation tools before init. Assign requires a fresh linked checkout containing the card; complete requires committed DONE; integrate requires a primary commit containing the result.", "c worktree assign 129 --path ../task-C129", [argument('action', choices=['init', 'assign', 'complete', 'integrate', 'list']), click.Argument(['card_id'], required=False), option('--path', type=click.Path(path_type=Path)), option('--commit'), option('--notes-only', is_flag=True, help='Complete shared-notes work with no application implementation commit.')])
     add("status", "Find started and TODO work (alias: next).", "Inspect open work and the first five sequence entries per lane. Resume started work before selecting a ready TODO card.", "c status --limit 10", [limit("Maximum cards and sequence entries per section; default 5.")])
     add("list", "List cards, including done work.", "List activity and lifecycle sections plus the complete authored sequence. Active means STARTED with recent work; started is durable lifecycle state. WAITING cards have their own section and are excluded from active and TODO.", "c list --state started", [option("--state", type=click.Choice(["active", "started", "stale", "waiting", "todo", "done", "all"], case_sensitive=False), default="all", show_default=True), limit("Maximum cards per list section; default 20 plain, 2000 rich.")])

@@ -168,7 +168,7 @@ class CoordinationTests(unittest.TestCase):
         self.assertEqual(run.stdout.strip(), 'C11')
 
     def test_unassigned_worktree_cannot_mutate_or_dispatch(self):
-        for args in (('set', 'C1', 'started'), ('go',), ('new', 'Task', '--origin', 'test'),
+        for args in (('set', 'C1', 'started'), ('next',), ('new', 'Task', '--origin', 'test'),
                      ('stamp', 'notes/C1/index.org')):
             result = self.run_cli(self.wt, *args, cwd=self.wt)
             self.assertNotEqual(result.returncode, 0)
@@ -210,7 +210,7 @@ class CoordinationTests(unittest.TestCase):
 
     def test_dispatch_stays_bound_through_completion_and_integration(self):
         self.assign()
-        for requested in (None, 'C1'):
+        for requested in ('C1',):
             cid, message = coord.dispatch_target(self.wt, requested)
             self.assertEqual(cid, 'C1')
         with self.assertRaisesRegex(ValueError, 'owns C1'):
@@ -218,7 +218,7 @@ class CoordinationTests(unittest.TestCase):
         result = self.run_cli(self.wt, 'set', 'C1', 'done', '--note', 'result',
                               '--session-id', 'observed', '--agent', 'test', cwd=self.wt)
         self.assertEqual(result.returncode, 0, result.stderr)
-        cid, message = coord.dispatch_target(self.wt)
+        cid, message = coord.dispatch_target(self.wt, 'C1')
         self.assertIsNone(cid)
         self.assertIn('no next dispatch', message)
         coord.git(self.wt, 'add', 'notes/C1/index.org')
@@ -230,12 +230,12 @@ class CoordinationTests(unittest.TestCase):
         tip = coord.snapshot(self.root)['owners']['C1']['commit']
         self.git('cherry-pick', tip)
         coord.receipt(self.root, 'C1', 'integrate', self.git('rev-parse', 'HEAD'))
-        self.assertIsNone(coord.dispatch_target(self.wt)[0])
+        self.assertIsNone(coord.dispatch_target(self.wt, 'C1')[0])
         self.assertNotIn('C1', coord.routes(self.root, {}))
 
     def test_main_dispatch_and_read_only_other_card_inspection(self):
         self.assign()
-        self.assertEqual(coord.dispatch_target(self.root)[0], 'C1')
+        self.assertEqual(coord.dispatch_target(self.root, 'C1')[0], 'C1')
         self.assertEqual(coord.dispatch_target(self.root, 'C2')[0], 'C2')
         run = self.run_cli(self.wt, 'C2', cwd=self.wt)
         self.assertEqual(run.returncode, 0, run.stderr)
@@ -323,3 +323,49 @@ class CoordinationTests(unittest.TestCase):
         self.assertTrue(result.stdout.startswith('* main ::'))
         self.assertIn('** Branch work\n- C1\n', result.stdout)
         self.assertIn('Integration :: awaiting integration', result.stdout)
+
+
+    def test_next_replaces_bare_go_and_preserves_worktree_boundary(self):
+        bare = self.run_cli(self.root, 'go')
+        self.assertEqual(bare.returncode, 2)
+        self.assertIn("Missing argument 'CARD_ID'", bare.stderr)
+        self.assertNotIn('Dispatch', bare.stdout)
+        primary = self.run_cli(self.root, 'next')
+        self.assertEqual(primary.returncode, 0, primary.stderr)
+        self.assertIn('- C1 Task', primary.stdout)
+        self.assertIn('- C2 Task', primary.stdout)
+        self.assertNotIn('Dispatch', primary.stdout)
+        self.assign()
+        assigned = self.run_cli(self.wt, 'next', cwd=self.wt)
+        self.assertEqual(assigned.returncode, 0, assigned.stderr)
+        self.assertIn('assigned:C1', assigned.stdout)
+        self.assertIn('- C1 Task', assigned.stdout)
+        self.assertNotIn('C2', assigned.stdout)
+        self.assertNotIn('sequenced', assigned.stdout)
+        # Unrelated branch-local card corruption must not block owned work.
+        other = self.wt / 'notes/C2/index.org'
+        original = other.read_text()
+        other.write_text('malformed unrelated card\n')
+        focused = self.run_cli(self.wt, 'next', cwd=self.wt)
+        self.assertEqual(focused.returncode, 0, focused.stderr)
+        self.assertIn('assigned:C1', focused.stdout)
+        other.write_text(original)
+        explicit = self.run_cli(self.wt, 'go', '2', cwd=self.wt)
+        self.assertNotEqual(explicit.returncode, 0)
+        self.assertIn('owns C1', explicit.stderr)
+        closed = self.run_cli(self.wt, 'set', '1', 'done', '--note', 'result',
+                              '--agent', 'test', '--session-id', 'test', cwd=self.wt)
+        self.assertEqual(closed.returncode, 0, closed.stderr)
+        stopped = self.run_cli(self.wt, 'next', cwd=self.wt)
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        self.assertIn('no next dispatch here', stopped.stdout)
+        self.assertNotIn('C2', stopped.stdout)
+
+        coord.git(self.wt, 'add', 'notes/C1/index.org')
+        coord.git(self.wt, 'commit', '-qm', 'C1 done')
+        coord.receipt(self.root, 'C1', 'complete')
+        (self.wt / 'notes/C1/index.org').unlink()
+        completed = self.run_cli(self.wt, 'next', cwd=self.wt)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn('no next dispatch here', completed.stdout)
+        self.assertNotIn('C2', completed.stdout)

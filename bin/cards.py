@@ -626,12 +626,40 @@ def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: in
     return rows
 
 
+def worktree_status(root: Path, all_cards: dict, owner: dict, selected_lane, pretty: bool, limit: int) -> str:
+    from card_coordination import repository, route_lines
+    cid, name = owner['card'], owner['lane']
+    primary = repository(root)[1]
+    if selected_lane and selected_lane != name:
+        raise ValueError(f'{cid} belongs to {name}; return to {primary} for another lane')
+    data = all_cards.get(cid)
+    if owner['phase'] != 'assigned' or (data and data['todo'] == 'DONE'):
+        return (f"* {name} :: {cid} complete/{owner['phase']}\n"
+                f'- Return to primary :: {primary}; no next dispatch here')
+    if data is None:
+        raise ValueError(f'assigned card {cid} is missing; return to {primary}')
+    label = {'STARTED': 'started', 'TODO': 'todo', 'WAITING': 'waiting'}[data['todo']]
+    groups = {label: [cid]}
+    if label == 'started':
+        groups['active' if is_active(data, datetime.now()) else 'stale'] = [cid]
+    routing = {cid: dict(owner, awaiting_integration=False)}
+    rows = [f'* {name} :: assigned:{cid}']
+    rows.extend(group_rows(groups, all_cards, name, pretty, limit, routing))
+    rows.append('** Branch work\n- ' + cid + '\n' + '\n'.join(route_lines(root, routing[cid])))
+    return '\n'.join(rows)
+
+
 def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortlist: bool = True, pretty: bool = False, limit: int | None = None) -> str:
     """Open work for agents; lanes uses the counts-only form."""
     output = []
     now = datetime.now()
     if limit is None:
         limit = 5
+    from card_coordination import ownership
+    if shortlist:
+        owner = ownership(root)
+        if owner:
+            return worktree_status(root, all_cards, owner, selected_lane, pretty, limit)
     from card_coordination import routes, route_lines
     routing = routes(root, {cid: dict(data, active=is_active(data, now)) for cid, data in all_cards.items()})
     for name in ([selected_lane] if selected_lane else lane_names(root)):
@@ -960,7 +988,16 @@ def dispatch(args: SimpleNamespace) -> None:
         else:
             print(work_packet(root, selected, expand=not args.no_links, pretty=getattr(args, "pretty_output", False), tokens=getattr(args, "tokens", 1500)))
         return
-    all_cards = cards(root)
+    if args.command in ('status', 'next'):
+        from card_coordination import ownership
+        owner = ownership(root)
+        if owner:
+            all_cards = ({owner['card']: card(notes_root(root) / owner['card'] / 'index.org')}
+                         if owner['phase'] == 'assigned' else {})
+        else:
+            all_cards = cards(root)
+    else:
+        all_cards = cards(root)
     if args.command == 'stale':
         args.stale_counts = {}
         print(stale_report(root, all_cards, args.lane, getattr(args, 'pretty_output', False),

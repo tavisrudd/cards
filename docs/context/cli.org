@@ -68,12 +68,16 @@ Shared mode instead updates the canonical shared card and lane transactionally.
 =c check= exempts the owned card from stale inherited-link consistency while
 still checking its Org structure. Other shared state is primary-owned.
 
-=c go= uses the same resolver: primary resumes/dispatches using the current
-lane contract; linked checkouts continue their one task, stop on completion
-or integration receipts, and reject explicit other-card selection. Owner
-registration is primary-only. Completed branch metadata and retained receipts
-support discovery even when a checkout lacks that card. Routing appears only
-for started/recently-active work or completed work awaiting integration.
+Agents inspect =c next=, choose a card after reviewing its scope/gate, then
+read =c CID=. Primary next/status stays an overview. In linked worktrees the
+next/status overview is restricted to the registered card, stops after
+completion/integration, and returns unassigned checkouts to primary rather
+than exposing their branch-local queue. =c go CID= is explicit only; Click
+requires its argument and no automatic primary selection remains in the
+resolver. Explicit other-card selection stays forbidden in a task checkout.
+Owner registration is primary-only. Retained completion receipts support
+discovery even when primary lacks the card. Routing remains conditional on
+started/recent work or completion awaiting integration.
 
 * Validation and packaging
 :PROPERTIES:

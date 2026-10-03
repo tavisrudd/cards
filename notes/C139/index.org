@@ -1,0 +1,67 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C139
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User wants agents to inspect c next for work and remove bare c go
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a102ea-9577-7b10-bb3e-5edffbff1f97
+:ADDED: [2026-10-03 Sat 10:58]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-03 Sat 10:58]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C139 — Replace bare c go with c next in the agent workflow
+#+date: 2026-10-03
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a102ea-9576-7e67-a767-ae2da6220448
+:ADDED: [2026-10-03 Sat 10:58]
+:END:
+
+Replace bare c go with c next in the agent workflow
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a102ea-9575-701b-98f4-f188d1a06129
+:ADDED: [2026-10-03 Sat 10:58]
+:END:
+
+Allowed paths: bin/cards.py, bin/cards_cli.py, bin/card_coordination.py,
+tests/, AGENTS.md, README.md, ORG-CARDS.org, docs/context/, this card and
+main lifecycle. Preserve unrelated C130 work.
+
+Gate: bare c go fails with argument guidance; explicit c go CID retains
+ownership checks. c next/status present work for agent choice in primary,
+restrict task-worktree overview to its assigned card and stop at completion;
+unassigned worktrees return to primary. No automatic primary card selection.
+Update active agent guidance/help, test real worktrees, run suite/checks,
+commit, deploy and verify installed behavior.
+
+* TODO Replace automatic go dispatch with next overview
+:PROPERTIES:
+:ID: org:01a102ea-9574-792b-8ba3-f5bb4a8bb48f
+:ADDED: [2026-10-03 Sat 10:58]
+:END:
+
+Agents inspect c next, select a card after scope/gate review, and read c CID.
+Retain c go CID only as an explicit ownership-checked card route.
+
+Evidence: Click requires a go card ID; removed automatic primary selection
+from the resolver. Primary next/status remains an overview for manual gate
+review. Linked next/status loads only its owned card, ignores unrelated queue
+files, and stops on DONE/completed/integrated ownership instead of dispatching
+another card. Unassigned worktrees return the primary assignment route.
+Explicit go CID still checks ownership. Help, AGENTS.md and active docs now
+use next then c CID. Historical C129 notes remain historical evidence.
+Validation: 150 source tests passed; all 17 coordination fixtures passed again
+with focused and completed/missing-card checks. Source c check and allocator
+check passed. Installed verification follows deployment.

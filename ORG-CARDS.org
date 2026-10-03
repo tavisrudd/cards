@@ -424,11 +424,15 @@ sections, sequence shortlist, lane selection and limits, and use the
 :ADDED: [2026-10-02 Fri 09:58]
 :END:
 
-=c go [CID]= resolves session dispatch. In primary it resumes started work or
-selects sequenced/unsequenced TODO work for agent gate review. In a linked
-worktree it resolves only its registered card and stops after completion or
-integration. An explicit different CID fails with the primary route. Read-only
-card inspection remains unrestricted.
+Agents use =c next= to inspect work, then choose a card after reviewing its
+gate and read =c CID=. Primary shows the lane overview and sequence context;
+it does not automatically select a card. In a linked worktree, =c next=
+(and =c status=) shows only the registered card and its worktree, or directs
+back to primary after completion/integration. An unassigned task checkout
+returns the primary assignment route without showing its branch-local queue.
+=c go CID= remains an explicit ownership-checked route; bare =c go= is an
+argument error. Selecting another CID from a task checkout fails with its
+primary route. Read-only card inspection remains unrestricted.
 
 Upgrade installed c and all source allocator entry points before migrating;
 pause allocation during the switch. Run =c worktree init= in primary to import

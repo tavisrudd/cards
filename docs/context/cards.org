@@ -194,7 +194,8 @@ sections, sequence shortlist, lane selection and limits, and use the
 :ADDED: [2026-10-02 Fri 09:58]
 :END:
 
-Use =c go= before dispatch. Primary retains lane selection; a linked checkout
+Use =c next= to inspect work before choosing a card. Primary shows the lane
+overview for scope/gate review; a linked checkout
 stays bound to its registered card through closeout/integration. Card contracts
 and evidence live with their implementation. Branch mappings and reservation
 high-water state live on orphan =_meta_c_state=, with no scheduling queue there.
@@ -219,3 +220,7 @@ The existing =** Branch work= section from =c next= also follows the list's
 lifecycle sections, retaining full routing and branch-only completion
 receipts. It respects list's lane/state selection. =c next= and =c status= also show the compact routing beneath
 their card rows, retaining the trailing Branch work section.
+
+Bare =c go= is removed. =c go CID= requires explicit selection; agents
+use =c next= and then =c CID=. Next/status in a task checkout shows only its
+assigned card or the primary return route after completion/integration.
