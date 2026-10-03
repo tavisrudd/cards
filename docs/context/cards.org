@@ -86,6 +86,11 @@ useful context, tradeoffs, design decisions, desired and delivered outcomes,
 bugs found, open issues and practical notes. A benchmark run is validation,
 not a delivered outcome; include measurements only when they explain a
 meaningful performance result or affect a decision.
+Put the most important information first: current state, delivered outcome,
+and the remaining blocker or decision. Supporting context follows below. Use
+Org outlines, TODO headings, tables and lists to make the work easy for a
+technical program manager to scan; explain terms that depend on session context.
+
 Describe the state of the work and the reasoning behind it. Do not narrate the
 process step by step, including command histories, retries or agent activity.
 
