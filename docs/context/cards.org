@@ -230,3 +230,14 @@ their card rows, retaining the trailing Branch work section.
 Bare =c go= is removed. =c go CID= requires explicit selection; agents
 use =c next= and then =c CID=. Next/status in a task checkout shows only its
 assigned card or the primary return route after completion/integration.
+
+=c next=, =c status= and =c list= omit activity/lifecycle section headings
+when their count is zero. Lane summary counts and authored sequence context
+remain visible; this applies to plain/rich output and selected state views.
+
+Rich next/status/list state headings carry generated, stable Org IDs, and
+lane summary counts link to their matching sections. Zero counts without
+sections remain plain text. Rich list also includes state counts in its lane
+headline. Sequence counts link when a sequence section exists. These IDs
+are scoped by canonical notes store, lane and view; no source files change.
+Plain output retains plain summaries and omits generated ID drawers.

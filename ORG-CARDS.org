@@ -592,3 +592,14 @@ stdout/stderr and generated viewer stdin, so plain and rich views agree.
 
 =c lanes= always prints plain lane counts to stdout, including on terminals
 and with =--pretty=. It never opens =ov=; =--print= is implicit.
+
+=c next=, =c status= and =c list= omit activity/lifecycle section headings
+when their count is zero. Lane summary counts and authored sequence context
+remain visible; this applies to plain/rich output and selected state views.
+
+Rich next/status/list state headings carry generated, stable Org IDs, and
+lane summary counts link to their matching sections. Zero counts without
+sections remain plain text. Rich list also includes state counts in its lane
+headline. Sequence counts link when a sequence section exists. These IDs
+are scoped by canonical notes store, lane and view; no source files change.
+Plain output retains plain summaries and omits generated ID drawers.

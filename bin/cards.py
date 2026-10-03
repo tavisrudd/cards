@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import uuid
 
 from card_locations import notes_root, project, discover
 from card_display import display_text, display_streams
@@ -510,7 +511,7 @@ def card_label(data: dict, pretty: bool = False) -> str:
     return f"[[file:{data['path']}][{data['id']}]]" if pretty else data["id"]
 
 
-def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False, limit: int | None = None) -> str:
+def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False, limit: int | None = None, section_id: str | None = None) -> str:
     """Render the authored outline and context around the selected card rows."""
     from card_packet import LINK
     from org_edit import headings
@@ -535,6 +536,8 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False,
     row_ids = {index: (position, cid) for position, (index, cid, _) in enumerate(shown, 1)}
     label = f'[[file:{path}][sequence.org]]' if pretty else 'sequence.org'
     rows = [f'** sequenced {len(entries)} :: {label}']
+    if section_id:
+        rows.extend(section_properties(section_id))
     block = None
     continuation_indent = 0
     for index, line in enumerate(lines[:cutoff]):
@@ -608,10 +611,32 @@ def card_groups(all_cards: dict, name: str, lane: Path, now: datetime) -> dict:
     }
 
 
-def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: int, routing=None) -> list[str]:
+def section_ids(root: Path, name: str, view: str, groups: dict) -> dict[str, str]:
+    base = notes_root(root).as_uri()
+    return {label: 'org:' + str(uuid.uuid5(uuid.NAMESPACE_URL, f'{base}/{name}/{view}/{label}'))
+            for label, cards in groups.items() if cards}
+
+
+def section_properties(org_id: str) -> list[str]:
+    return [':PROPERTIES:', ':ID: ' + org_id, ':END:']
+
+
+def group_counts(groups: dict, ids=None) -> str:
+    counts = []
+    for label, cards in groups.items():
+        text = f'{label}:{len(cards)}'
+        counts.append(f'[[id:{ids[label]}][{text}]]' if ids and label in ids else text)
+    return ' '.join(counts)
+
+
+def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: int, routing=None, ids=None) -> list[str]:
     rows = []
     for label, task_ids in groups.items():
+        if not task_ids:
+            continue
         rows.append(f'** {label} {len(task_ids)}')
+        if ids and label in ids:
+            rows.extend(section_properties(ids[label]))
         for cid in task_ids[:limit]:
             if cid not in all_cards or all_cards[cid]['lane'] != name:
                 raise ValueError(f'status link has no lane card: {cid}')
@@ -645,8 +670,10 @@ def worktree_status(root: Path, all_cards: dict, owner: dict, selected_lane, pre
     if label == 'started':
         groups['active' if is_active(data, datetime.now()) else 'stale'] = [cid]
     routing = {cid: dict(owner, awaiting_integration=False)}
-    rows = [f'* {name} :: assigned:{cid}']
-    rows.extend(group_rows(groups, all_cards, name, pretty, limit, routing))
+    ids = section_ids(root, name, 'status', groups) if pretty else None
+    counts = ' ' + group_counts(groups, ids) if pretty else ''
+    rows = [f'* {name} :: assigned:{cid}{counts}']
+    rows.extend(group_rows(groups, all_cards, name, pretty, limit, routing, ids))
     rows.append('** Branch work\n- ' + cid + '\n' + '\n'.join(route_lines(root, routing[cid])))
     return '\n'.join(rows)
 
@@ -668,19 +695,28 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
         _, lane = lane_from(root, name)
         groups = card_groups(all_cards, name, lane, now)
         sequenced = len(sequence(lane))
-        counts = ' '.join(f'{label}:{len(ids)}' for label, ids in groups.items()
-                          if label != 'done' or not shortlist)
-        rows = [f'* {name} :: {counts} sequenced:{sequenced}']
+        visible_groups = {label: cards for label, cards in groups.items() if label != 'done' or not shortlist}
+        ids = section_ids(root, name, 'status', visible_groups) if pretty and shortlist else {}
+        sequence_path = lane / 'sequence.org'
+        if pretty and shortlist and sequence_path.is_file():
+            ids.update(section_ids(root, name, 'status', {'sequenced': [sequence_path]}))
+        counts = group_counts(visible_groups, ids)
+        sequence_count = f'sequenced:{sequenced}'
+        if 'sequenced' in ids:
+            sequence_count = f"[[id:{ids['sequenced']}][{sequence_count}]]"
+        rows = [f'* {name} :: {counts} {sequence_count}']
         if shortlist:
-            rows.extend(group_rows({'active': groups['active']}, all_cards, name, pretty, limit, routing))
+            rows.extend(group_rows({'active': groups['active']}, all_cards, name, pretty, limit, routing, ids))
             path = lane / 'sequence.org'
             if path.is_file():
                 label = f'[[file:{path}][sequence.org]]' if pretty else 'sequence.org'
                 rows.append(f'** sequenced {sequenced} :: {label}')
+                if 'sequenced' in ids:
+                    rows.extend(section_properties(ids['sequenced']))
                 view = sequence_view(root, lane, all_cards, pretty, limit=limit)
                 rows.extend(view.splitlines()[1:])
             rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in ('active', 'done')},
-                                   all_cards, name, pretty, limit, routing))
+                                   all_cards, name, pretty, limit, routing, ids))
         output.append('\n'.join(rows))
     visible = [(cid, item) for cid, item in routing.items()
                if not selected_lane or item.get('lane', all_cards.get(cid, {}).get('lane')) == selected_lane]
@@ -1142,16 +1178,21 @@ def dispatch(args: SimpleNamespace) -> None:
     if args.state != 'all':
         groups = {args.state: groups[args.state]}
     selected = {cid for ids in groups.values() for cid in ids}
-    print(f"* {lane_name} :: cards:{len(selected)}")
     pretty = getattr(args, 'pretty_output', False)
-    if 'active' in groups:
-        print('\n'.join(group_rows({'active': groups['active']}, all_cards, lane_name, pretty, args.limit, routing)))
-    rendered_sequence = sequence_view(root, lane, all_cards, getattr(args, 'pretty_output', False))
+    ids = section_ids(root, lane_name, 'list', groups) if pretty else {}
+    ids.update(section_ids(root, lane_name, 'list', {'sequenced': [lane]}) if pretty else {})
+    rendered_sequence = sequence_view(root, lane, all_cards, pretty, section_id=ids.get('sequenced'))
+    counts = group_counts(groups, ids) if pretty else ''
+    if pretty and rendered_sequence:
+        counts += f" [[id:{ids['sequenced']}][sequenced:{len(sequence(lane))}]]"
+    print(f"* {lane_name} :: cards:{len(selected)}" + (' ' + counts if counts else ''))
+    if groups.get('active'):
+        print('\n'.join(group_rows({'active': groups['active']}, all_cards, lane_name, pretty, args.limit, routing, ids)))
     if rendered_sequence:
         print(rendered_sequence)
-    remaining = {key: ids for key, ids in groups.items() if key != 'active'}
+    remaining = {key: ids for key, ids in groups.items() if key != 'active' and ids}
     if remaining:
-        print('\n'.join(group_rows(remaining, all_cards, lane_name, pretty, args.limit, routing)))
+        print('\n'.join(group_rows(remaining, all_cards, lane_name, pretty, args.limit, routing, ids)))
 
     visible = [(cid, item) for cid, item in routing.items()
                if item.get('lane', all_cards.get(cid, {}).get('lane')) == lane_name

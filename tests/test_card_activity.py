@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta
 import io
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -148,7 +149,7 @@ CLOCK: [2026-10-01 Thu 12:00]
             self.assertIn('** active 2\n- C3 Work\n- C4 Work\n** sequenced 0 ::', status)
             self.assertIn('** started 5\n- C1 Work\n- C2 Work', status)
             self.assertIn('** waiting 1\n- C7 Work', status)
-            self.assertIn('** todo 0', status)
+            self.assertNotIn('** todo 0', status)
 
     def test_waiting_has_its_own_section_despite_recent_work_or_open_clock(self):
         now = datetime.now()
@@ -171,7 +172,8 @@ CLOCK: [2026-10-01 Thu 12:00]
         before = recent.read_bytes(), sequence.read_bytes()
         for pretty in (False, True):
             report = cards.status(self.root, data, pretty=pretty, limit=1)
-            self.assertIn('active:1 started:1 stale:0 waiting:3 todo:1', report)
+            self.assertIn('active:1 started:1 stale:0 waiting:3 todo:1',
+                          re.sub(r'\[\[id:[^]]+\]\[([^]]+)\]\]', r'\1', report))
             waiting = report.split('** waiting 3\n')[1].split('** todo')[0]
             self.assertIn('C1', waiting)
             self.assertNotIn('C2', waiting)
@@ -184,7 +186,11 @@ CLOCK: [2026-10-01 Thu 12:00]
         listing = run('list')
         self.assertIn('** waiting 3\n- C1 Work\n- C2 Work\n- C3 Work', listing)
         for state in ('active', 'started', 'stale', 'todo'):
-            report = run('list', '--state', state).split(f'** {state} ')[1].split('\n** ', 1)[0]
+            filtered = run('list', '--state', state)
+            if state == 'stale':
+                self.assertNotIn('** stale ', filtered)
+                continue
+            report = filtered.split(f'** {state} ')[1].split('\n** ', 1)[0]
             for cid in ('C1', 'C2', 'C3'):
                 self.assertNotIn(cid, report)
         report = run('list', '--state', 'waiting', '--limit', '1')
@@ -215,6 +221,10 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertNotIn('done', status)
         self.assertNotIn('C4', status)
         for group in ('active', 'started', 'stale', 'waiting', 'todo'):
+            if group == 'waiting':
+                self.assertNotIn('** waiting ', listing)
+                self.assertNotIn('** waiting ', status)
+                continue
             block = listing.split(f'** {group} ', 1)[1].split('** ', 1)[0]
             self.assertIn(f'** {group} ' + block, status)
         sequence = self.root / 'notes/main/sequence.org'
@@ -252,7 +262,8 @@ CLOCK: [2026-10-01 Thu 12:00]
             self.assertEqual(block, '- C3 Work\n- C4 Work\n')
         for pretty in (False, True):
             report = cards.status(self.root, data, pretty=pretty)
-            self.assertIn('active:2 started:3 stale:1 waiting:1 todo:2', report)
+            self.assertIn('active:2 started:3 stale:1 waiting:1 todo:2',
+                          re.sub(r'\[\[id:[^]]+\]\[([^]]+)\]\]', r'\1', report))
         filtered = run('list', '--state', 'active')
         self.assertIn('cards:2', filtered)
         for cid in ('C1', 'C2', 'C5', 'C6', 'C7'):

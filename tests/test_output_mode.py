@@ -3,6 +3,7 @@ from pathlib import Path
 import io
 import json
 import os
+import re
 import pty
 import subprocess
 import sys
@@ -93,17 +94,26 @@ class OutputTests(unittest.TestCase):
                 self.assertEqual(command_line[command_line.index('--name') + 1], f'*c {command}*')
                 rendered = run.call_args.kwargs['input']
                 self.assertIn(f'[[file:{self.root}/notes/C1/index.org][C1]]', rendered)
-                self.assertNotIn('[[id:', rendered)
+                self.assertNotIn('[[id:metadata][C1]]', rendered)
+                targets = re.findall(r'\[\[id:([^]]+)\]\[(?:todo|sequenced):\d+\]\]', rendered)
+                self.assertEqual(len(targets), 2)
+                self.assertEqual(len(targets), len(set(targets)))
+                for target in targets:
+                    self.assertEqual(rendered.count(':ID: ' + target + '\n'), 1)
+                self.assertIn('active:0', rendered.splitlines()[0])
+                self.assertNotIn('** active 0', rendered)
                 self.assertIn(f'[[file:{self.root}/notes/lane/sequence.org][sequence.org]]', rendered)
                 self.assertNotIn('file-rev:abc1234:notes/lane/sequence.org', rendered)
                 if command == 'status' or command == 'list' and args.state == 'all':
-                    self.assertLess(rendered.index('** active '), rendered.index('** sequenced '))
+                    self.assertLess(rendered.index('** sequenced '), rendered.index('** todo '))
             args.pretty = False
             args.print = True
             output = io.StringIO()
             with patch.object(cards.sys, 'stdout', output):
                 cards.output_for(args, lambda: cards.dispatch(args))
             self.assertIn('C1', output.getvalue())
+            self.assertNotIn('[[id:', output.getvalue())
+            self.assertNotIn(':PROPERTIES:', output.getvalue())
             self.assertNotIn('[[id:', output.getvalue())
             self.assertNotIn(f'[[file:{self.root}/notes/C1/index.org]', output.getvalue())
             if command in ('list', 'next'):
@@ -289,3 +299,28 @@ cards.main()
                 if not tty:
                     self.assertEqual(output.getvalue(), '● C1 - Task:\n')
                     self.assertEqual(run.call_args.kwargs['stdout'], subprocess.PIPE)
+
+    def test_rich_section_links_are_unique_stable_and_read_only_across_lanes(self):
+        cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
+        other = self.root / 'notes/other'
+        (other / 'active').mkdir(parents=True)
+        (other / 'next').mkdir()
+        (other / 'index.org').write_text('* Other\n')
+        (other / 'sequence.org').write_text('* Sequence\n')
+        cards.create_card(self.root, 'other', 'C2', 'Other task', 'origin', 'test', 'session')
+        files = {path: path.read_bytes() for path in (self.root / 'notes').rglob('*.org')}
+        data = cards.cards(self.root)
+        first = cards.status(self.root, data, pretty=True)
+        targets = re.findall(r'\[\[id:([^]]+)\]\[(?:todo|sequenced):\d+\]\]', first)
+        self.assertEqual(len(targets), 4)
+        self.assertEqual(len(set(targets)), 4)
+        for target in targets:
+            self.assertEqual(first.count(':ID: ' + target + '\n'), 1)
+        self.assertEqual(cards.status(self.root, data, pretty=True), first)
+        (self.root / 'notes-alias').symlink_to(self.root / 'notes', target_is_directory=True)
+        (self.root / '.c.toml').write_text('[notes]\npath="notes-alias"\n')
+        self.assertEqual(cards.status(self.root, data, pretty=True), first)
+        self.assertEqual({path: path.read_bytes() for path in files}, files)
+        plain = cards.status(self.root, data)
+        self.assertNotIn(':ID:', plain)
+        self.assertNotIn('[[id:', plain)

@@ -1,0 +1,68 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C141
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: c next/status/list should skip state headings whose count is zero
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a1037d-aa75-7287-8c8b-0de155d4081a
+:ADDED: [2026-10-03 Sat 13:38]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-03 Sat 13:39]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C141 — Hide empty state sections and link lane counts
+#+date: 2026-10-03
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a1037d-aa74-7d31-8e82-d6d1b2e017ce
+:ADDED: [2026-10-03 Sat 13:38]
+:END:
+
+Hide empty state sections and link lane counts
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1037d-aa73-7c9c-98b4-075f3f57b091
+:ADDED: [2026-10-03 Sat 13:38]
+:END:
+
+Allowed paths: bin/cards.py, tests/,
+ORG-CARDS.org, docs/context/cli.org, docs/context/cards.org, this card and
+main lifecycle. Preserve unrelated C130 work.
+
+Gate: omit zero-count activity/lifecycle headings in next/status/list,
+including rich output and state filters. In rich output, generated headings
+have stable Org IDs and lane count links navigate to the matching section;
+zero counts without sections stay plain. Retain lane count summaries and
+authored sequence context. Update observable output checks/docs, pass suite
+and c check, commit, deploy and verify installed views.
+
+* TODO Hide empty state sections and link lane counts
+:PROPERTIES:
+:ID: org:01a1037d-aa71-78af-9e63-c64e84745499
+:ADDED: [2026-10-03 Sat 13:38]
+:END:
+
+Nonempty lifecycle/activity headings now render normally; empty ones are
+omitted from plain and rich next/status/list. Rich headings have stable
+view-scoped Org IDs; lane counts link to existing sections, including sequence
+context. Rich list gains state counts. Plain output contains no generated
+IDs or property drawers. The IDs remain stable across canonical notes aliases,
+are unique across lanes/views and are never saved into source files.
+
+Validation: 152 source tests passed; source c check passed. Fixture checks
+cover plain/rich output, omitted empty states, exact link-to-heading targets,
+multiple lanes, repeated views, notes aliases and unchanged source bytes.
+Real ov --jump id:org:706025cc-04ae-57da-9bb8-f9e8c7bb2fad --zoom --print
+--pretty on the generated status view displayed the started section alone.
+
+User added rich heading IDs and clickable lane counts to this same task.
