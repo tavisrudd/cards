@@ -61,6 +61,20 @@ class OutputTests(unittest.TestCase):
                 self.assertEqual(output.getvalue(),'direct\n')
                 run.assert_not_called()
 
+    def test_lanes_always_prints_even_on_tty_or_with_pretty(self):
+        for tty in (False, True):
+            for pretty in (False, True):
+                with self.subTest(tty=tty, pretty=pretty):
+                    self.args.command = 'lanes'
+                    self.args.pretty = pretty
+                    output = io.StringIO()
+                    with patch.object(cards.sys, 'stdout', output), \
+                         patch.object(output, 'isatty', return_value=tty), \
+                         patch.object(cards, 'viewer_binary', side_effect=AssertionError('viewer invoked')):
+                        cards.output_for(self.args, lambda: cards.dispatch(self.args))
+                    self.assertEqual(output.getvalue(), '* lane :: active:0 started:0 stale:0 waiting:0 todo:0 done:0 sequenced:0\n')
+                    self.assertFalse(self.args.pretty_output)
+
     def test_pretty_listings_link_card_files_and_plain_listings_do_not(self):
         cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
         (self.root/'notes/lane/sequence.org').write_text('* Sequence\n- [[id:metadata][C1]] — Task (after C9).\n')

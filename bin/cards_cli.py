@@ -112,7 +112,7 @@ def build_cli(run):
         help='Packaged allocator compatibility entry point.', epilog='Example: c allocator check'))
     add("path", "Resolve a card's absolute file path.", "Print one card's path without opening a viewer.", "c path 125", [cid()])
     add("route", "Resolve a card's lane and state.", "Find the owning lane and lifecycle state without guessing its location.", "c route 125", [cid()])
-    add("lanes", "Inspect lane activity and lifecycle counts.", "Show the project's lanes and their activity/lifecycle counts.", "c lanes")
+    add("lanes", "Inspect lane activity and lifecycle counts.", "Always print the project's lane activity/lifecycle counts directly, including on a terminal or with --pretty.", "c lanes")
     add("related", "Find sessions, commits or files for a card.", "Inspect project-scoped records related to one card; use JSON for scripts.", "c related 125 commits --json", [cid(), argument("kind", choices=["sessions", "commits", "files"]), json_flag()])
     add("agent", "Inspect observed caller provenance.", "Print the inferred caller signature. JSON includes session, model, effort and observation source. Works outside a project; never invent provenance.", "c agent --json", [json_flag()], True)
     add("allocate", "Reserve IDs and commit the ledger.", "Reserve fresh C IDs without creating cards. Prefer new for tasks. This command commits only the allocation ledger.", "c allocate --count 2 --purpose 'Imported tasks'", [option("--count", type=int, default=1, show_default=True), option("--purpose", required=True)])

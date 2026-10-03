@@ -1,0 +1,57 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C140
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: make c lanes always --print
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10329-5ba3-7bf5-ab66-aaad31da20a1
+:ADDED: [2026-10-03 Sat 12:06]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-03 Sat 12:07]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C140 — Always print c lanes directly
+#+date: 2026-10-03
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a10329-5ba2-7b2d-9763-f7c6ae25413c
+:ADDED: [2026-10-03 Sat 12:06]
+:END:
+
+Always print c lanes directly
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10329-5ba1-78b8-8fe4-e87359361a58
+:ADDED: [2026-10-03 Sat 12:06]
+:END:
+
+Allowed paths: bin/cards.py, bin/cards_cli.py, tests/test_output_mode.py,
+ORG-CARDS.org, docs/context/cli.org, this card and main lifecycle.
+Preserve unrelated C130 work.
+
+Gate: lanes always writes plain stdout and never invokes ov, including TTY
+and explicit --pretty. Verify fixture output, update help/docs, run checks,
+commit, deploy and smoke-test installed c lanes.
+
+* TODO Always print c lanes directly
+:PROPERTIES:
+:ID: org:01a10329-5ba0-7c25-b7de-9fd2e424c649
+:ADDED: [2026-10-03 Sat 12:06]
+:END:
+
+lanes now bypasses viewer selection and forces plain output, including
+explicit --pretty. Help and the CLI contract describe the implicit --print.
+Fixture checks cover TTY and pipe output with and without --pretty, checking
+real lane counts and rejecting any viewer invocation.
+
+Validation: all 151 source tests passed; source c check passed.

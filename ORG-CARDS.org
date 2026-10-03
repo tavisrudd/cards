@@ -589,3 +589,6 @@ consumers of printed JSON paths should expand =~= before filesystem use.
 Substrings belonging to another home name or an unrelated path remain exact.
 Authored literal blocks remain verbatim. The display formatter is applied to
 stdout/stderr and generated viewer stdin, so plain and rich views agree.
+
+=c lanes= always prints plain lane counts to stdout, including on terminals
+and with =--pretty=. It never opens =ov=; =--print= is implicit.

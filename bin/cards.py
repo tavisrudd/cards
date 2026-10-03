@@ -747,10 +747,10 @@ def viewer_binary() -> str:
 
 def output_for(args: SimpleNamespace, action) -> None:
     """Send human Org output through ov; plain values and JSON stay direct."""
-    org_commands = {"show-brief", "peek", "status", "lanes", "list", "next", "stale",
+    org_commands = {"show-brief", "peek", "status", "list", "next", "stale",
                     "route", "related", "check", "allocate", "new", "set", "go",
                     "clock-in", "clock-out"}
-    if args.command == "check":
+    if args.command in ("check", "lanes"):
         args.pretty_output = False
         action()
         return
