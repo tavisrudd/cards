@@ -81,6 +81,14 @@ labels. Keep one or two links per line; use an Org list when naming four or more
 linked items. Preserve identifiers, measured values and raw evidence when
 improving prose.
 
+Write as a careful human would for another person continuing the work. Preserve
+useful context, tradeoffs, design decisions, desired and delivered outcomes,
+bugs found, open issues and practical notes. A benchmark run is validation,
+not a delivered outcome; include measurements only when they explain a
+meaningful performance result or affect a decision.
+Describe the state of the work and the reasoning behind it. Do not narrate the
+process step by step, including command histories, retries or agent activity.
+
 Cards and reports contain useful findings, decisions and committed changes.
 Do not catalog disposable logs, retained binaries, screenshots or cache paths.
 Disposable working notes belong explicitly in =scratch.org= inside the card
