@@ -74,6 +74,13 @@ IDs and CUSTOM_IDs. Agent output is plain implicitly; TTY output uses =ov=.
 Put evidence and results under the task heading that produced them. A large
 report may live in =notes/C<ID>/report--<slug>.org= and be linked from the card.
 
+Write cards and reports for a human reader arriving without session context.
+Use complete sentences and normal spaces between words and numbers. Explain
+abbreviations and avoid shorthand meant only for agents, including slash-packed
+labels. Keep one or two links per line; use an Org list when naming four or more
+linked items. Preserve identifiers, measured values and raw evidence when
+improving prose.
+
 - Card entries: =[[file:notes/C<ID>/index.org][label]]= (resolve relative
   paths from the authoring file).
 - Existing non-card repo files: =[[file-rev:SHA:repo/path][label]]=, pinned to

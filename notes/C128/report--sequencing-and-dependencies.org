@@ -103,12 +103,14 @@ CARD_PRIORITY is proposed rather than PRIORITY because Org reserves PRIORITY
 as a special property reflecting the heading cookie. Match Org's A/B/C
 convention, with B as the default and numeric CID as a deterministic tie-break.
 This stored card priority is not automatically a native Org agenda cookie.
-Sources: [[https://orgmode.org/manual/Priorities.html][Org priorities]],
-[[https://orgmode.org/manual/Special-Properties.html][Org special properties]],
-[[https://orgmode.org/manual/Workflow-states.html][Org workflow states]],
-[[https://scrumguides.org/scrum-guide.html][Scrum Guide]],
-[[https://linear.app/docs/use-cycles][Linear cycles]] and
-[[https://linear.app/docs/issue-relations][Linear issue relations]].
+Sources:
+
+- [[https://orgmode.org/manual/Priorities.html][Org priorities]].
+- [[https://orgmode.org/manual/Special-Properties.html][Org special properties]].
+- [[https://orgmode.org/manual/Workflow-states.html][Org workflow states]].
+- [[https://scrumguides.org/scrum-guide.html][Scrum Guide]].
+- [[https://linear.app/docs/use-cycles][Linear cycles]].
+- [[https://linear.app/docs/issue-relations][Linear issue relations]].
 
 * Readiness and lifecycle rules
 :PROPERTIES:
