@@ -1,0 +1,61 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C146
+:LANE:     main
+:TODO_STATE: WAITING
+:MODE:     CONTRACT
+:ORIGIN:   User request: mark duplicate C145 cancelled; c set currently supports only completed closeout.
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
+:ID: org:01a1078b-12e6-70fe-84b1-ba246c48044a
+:ADDED: [2026-10-04 Sun 08:31]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-04 Sun 08:32]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → WAITING [2026-10-04 Sun 08:32]
+  Note: User deferred cancellation support; continue org-view sequence work.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C146 — Support cancelled card lifecycle state
+#+date: 2026-10-04
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a1078b-12e5-7b1d-a65f-62fc9460ff9f
+:ADDED: [2026-10-04 Sun 08:31]
+:END:
+
+The user requested cancellation of duplicate card C145 in org-view, then
+explicitly deferred the tool change. No implementation has begun. The current
+=c set= command cannot represent a cancelled card independently of DONE.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1078b-12e4-762d-ba5d-54443934f33c
+:ADDED: [2026-10-04 Sun 08:31]
+:END:
+
+When resumed, refine support for CANCELLED as a terminal lifecycle state across
+mutations, lane validation, queries, clocks and ownership routing. Preserve the
+distinction between cancelled work and delivered work. Do not claim completion
+for duplicate cards whose implementation remains open elsewhere.
+
+Gate: a cancelled card leaves the live queue with a provenance-logged reason,
+appears correctly in lifecycle queries, and cannot be reopened accidentally.
+Validate transitions against temporary projects before deploying the tool.
+
+* TODO Support cancelled card lifecycle state
+:PROPERTIES:
+:ID: org:01a1078b-12e3-7d4f-ac18-5795b3640b8b
+:ADDED: [2026-10-04 Sun 08:31]
+:END:
+
+Await the user's decision to resume. No production source changes were made.
