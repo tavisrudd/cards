@@ -1,0 +1,54 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C143
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User decision: restrict print link simplification to C card index.org links; stripping other Org link information is a risk
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a104dc-babe-7049-b5e4-f2a8354b9d7e
+:ADDED: [2026-10-03 Sat 20:02]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-03 Sat 20:02]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C143 — Preserve non-card Org links in print output
+#+date: 2026-10-03
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a104dc-babd-7e91-815b-9668d25ca54b
+:ADDED: [2026-10-03 Sat 20:02]
+:END:
+
+Preserve non-card Org links in print output
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a104dc-babc-7166-85fa-8ea84cafa349
+:ADDED: [2026-10-03 Sat 20:02]
+:END:
+
+Allowed paths: bin/card_packet.py, packet/output tests, ORG-CARDS.org,
+docs/context/cli.org, and this card. Restrict existing plain link simplification
+to file links whose path ends in C<ID>/index.org. Preserve selectors for these
+links and all link information for other paths, including report files and
+revision-pinned context. Keep literal blocks unchanged.
+
+Gate: packet regression checks and the full suite pass; demonstrate source
+and installed print output preserves non-card links, then deploy the change.
+
+* TODO Preserve non-card Org links in print output
+:PROPERTIES:
+:ID: org:01a104dc-babb-705d-bd59-5aaa4360b433
+:ADDED: [2026-10-03 Sat 20:02]
+:END:
+
+Restrict the shared plain link formatter, cover positive and negative path
+matches and short/long packets, and update the documented output contract.

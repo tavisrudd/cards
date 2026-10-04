@@ -227,9 +227,11 @@ peek caps cover its combined destinations. The CLI accepts only token budgets.
 Brief packets consolidate generated truncation, completed-task and linked
 reference omissions in one trailing =** omitted= section per card.
 
-In plain packets, peek and show-full output, c simplifies file and revision-pinned
-file links to =[[path]]=, retaining any =::heading= selector and omitting
-labels and revision prefixes. Literal blocks, ID and URL links stay intact.
+In plain packets, peek and show-full output, c simplifies only file and
+revision-pinned links to C card entries (=C<ID>/index.org=) to =[[path]]=,
+retaining any =::heading= selector and omitting labels and revision prefixes.
+Other links retain their labels, prefixes and revision pins, including card
+reports and context files. Literal blocks, ID and URL links stay intact.
 References resolve against their original targets before display changes;
 pretty output preserves full links. ov performs no rewriting.
 

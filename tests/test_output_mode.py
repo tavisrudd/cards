@@ -214,7 +214,7 @@ cards.main()
                     output.isatty = lambda: tty
                     cards.main()
                 if flags == ['--plain']:
-                    self.assertEqual(output.getvalue(), '* C1 - Task:\n\n[[docs/input.org]]\n\n')
+                    self.assertEqual(output.getvalue(), '* C1 - Task:\n\n[[file-rev:abcd:docs/input.org][Input]]\n\n')
             kwargs = dict(check=True, stdout=subprocess.PIPE, text=True) if flags == ['--plain'] else dict(check=True)
             run.assert_called_once_with(['/bin/ov', str(path), *flags], **kwargs)
 

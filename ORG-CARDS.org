@@ -138,8 +138,10 @@ across cards; truncation and failed or ambiguous references share one trailing
 Heading depth is retained. Plain =show-brief= packets omit generated heading
 locators; pretty packets use =** Title [[id:org:...][L:50]]= combines the heading
 and its clickable locator on one line, avoiding repeated file paths.
-Plain file links use =[[path]]=, dropping file/revision prefixes and labels
-while retaining heading selectors. Literal blocks and ID/URL links are preserved.
+Plain links to C card entries (=C<ID>/index.org=) use =[[path]]=, dropping
+file/revision prefixes and labels while retaining heading selectors. Other
+links preserve their prefixes, revision pins and labels, including card reports
+and context files. Literal blocks and ID/URL links are preserved.
 This formatting belongs to c; pretty output retains complete links.
 Additional files use linked headings; rich output uses, for example
 =** [[file-rev:REV:notes/C208/index.org][C208]]= or

@@ -119,15 +119,18 @@ def heading(path: Path, section: Section, root: Path, level: int | None = None, 
 
 
 def plain_links(text: str) -> str:
-    """Simplify file links for agent output without rewriting literal blocks."""
+    """Simplify only card entry links, preserving other links and literal blocks."""
     def simplify(match):
         target = match[1]
+        path = None
         if target.startswith('file-rev:'):
             parts = target.split(':', 2)
             if len(parts) == 3 and parts[1] and parts[2]:
-                return '[[' + parts[2] + ']]'
+                path = parts[2]
         elif target.startswith('file:') and target[5:]:
-            return '[[' + target[5:] + ']]'
+            path = target[5:]
+        if path is not None and re.search(r'(?:^|/)C[0-9]+/index\.org$', path.split('::', 1)[0]):
+            return '[[' + path + ']]'
         return match[0]
     rows = []
     block = None
