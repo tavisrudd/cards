@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C143
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User decision: restrict print link simplification to C card index.org links; stripping other Org link information is a risk
 :CREATED_BY: gpt-6.1-sol-medium
@@ -40,6 +40,12 @@
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
   Effort: medium
+- Card state STARTED → DONE [2026-10-03 Sat 20:16]
+  Note: 4845cee prints only CIDs for file, revision-pinned and bare path card-entry links. Non-card links remain intact. 154 tests and six installed print-command fixture checks pass; deployed.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 #+title: C143 — Preserve non-card Org links in print output
 #+date: 2026-10-03
@@ -69,7 +75,7 @@ including report files and revision-pinned context. Keep literal blocks unchange
 Gate: packet regression checks and the full suite pass; demonstrate source
 and installed print output preserves non-card links, then deploy the change.
 
-* STARTED Preserve non-card Org links in print output
+* DONE Preserve non-card Org links in print output
 :PROPERTIES:
 :ID: org:01a104dc-babb-705d-bd59-5aaa4360b433
 :ADDED: [2026-10-03 Sat 20:02]
@@ -91,6 +97,11 @@ and installed print output preserves non-card links, then deploy the change.
   Model: gpt-6.1-sol
   Effort: medium
 - State "STARTED"       from "DONE" [2026-10-03 Sat 20:15] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- State "DONE"       from "STARTED" [2026-10-03 Sat 20:16] \\
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
