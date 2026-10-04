@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C150
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User noticed LOGBOOK entries duplicate model and effort already encoded in Agent; requested a card to clean up newly written provenance
 :CREATED_BY: gpt-6.1-sol-medium
@@ -16,6 +16,10 @@
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
   Effort: medium
+- Card state STARTED → DONE [2026-10-04 Sun 16:03]
+  Note: f37cff3 omits Model/Effort in new LOGBOOK entries; deployed; 192 tests and six installed state/clock events passed
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
 #+title: C150 — Remove redundant Model and Effort fields from LOGBOOK provenance
 #+date: 2026-10-04
@@ -57,13 +61,17 @@ not discard useful provenance internally or break history parsing. Verify
 affected mutations in temporary fixtures, run relevant checks, deploy and
 verify the installed command.
 
-* STARTED Remove redundant Model and Effort fields from LOGBOOK provenance
+* DONE Remove redundant Model and Effort fields from LOGBOOK provenance
 :PROPERTIES:
 :ID: org:01a10924-c058-7b8b-af27-f83fd62922ca
 :ADDED: [2026-10-04 Sun 15:59]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-04 Sun 16:01] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 16:03] \\
+  f37cff3 removes duplicate provenance lines; 192 tests and installed mutation fixture passed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -83,3 +91,8 @@ Focused native-edit and caller-context tests passed. A temporary CLI fixture
 verified six events across card state, heading state and clock-in/out, retaining
 the session and Agent signature without duplicate model fields. Agent JSON
 still returned model and effort, and fixture validation passed.
+
+Delivered in f37cff3. All 192 source tests passed. Deployed with nix profile
+upgrade c and repeated the six-event fixture against installed c; all entries
+kept independent provenance without Model/Effort lines, and agent JSON kept
+both fields. Allocator validation and installed check/status passed.

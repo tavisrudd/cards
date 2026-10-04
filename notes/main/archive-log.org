@@ -29,6 +29,7 @@
 - [2026-10-04 Sun 13:08] [[file:../C149/index.org][C149]] — Read-only backend, controller and optional normal-user FUSE delivered in 13049ee.
 - [2026-10-04 Sun 15:47] [[file:../C146/index.org][C146]] — Delivered and deployed under C147, commit 94eec2b; 164 source and 38 installed tests passed; user confirmed done
 - [2026-10-04 Sun 15:58] [[file:../C148/index.org][C148]] — d5cd91f supplies original context for eligible packets; deployed; 191 source tests and 5 installed ov acceptance checks passed
+- [2026-10-04 Sun 16:03] [[file:../C150/index.org][C150]] — f37cff3 omits Model/Effort in new LOGBOOK entries; deployed; 192 tests and six installed state/clock events passed
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
