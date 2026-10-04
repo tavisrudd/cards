@@ -2,13 +2,20 @@
 :PROPERTIES:
 :CARD_ID:  C148
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   C278 integration follow-up: the viewer now accepts explicit original-document context, but c does not supply it for generated packets.
 :CREATED_BY: gpt-6.1-sol-medium
 :SESSION_ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
 :ID: org:01a1079d-e46f-7bf1-ba16-09df8d809cc7
 :ADDED: [2026-10-04 Sun 08:52]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-04 Sun 15:51]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 #+title: C148 — Pass original document context from c packets to ov
 #+date: 2026-10-04
@@ -49,10 +56,17 @@ per-node origins or a clear bounded refusal, never a fabricated single origin.
 The temporary sidecar remains available until the viewer exits and is cleaned
 up afterward. Both ordinary output and TTY handoff retain their expected behavior.
 
-* TODO Single-document viewer context
+* STARTED Single-document viewer context
 :PROPERTIES:
 :ID: org:01a1079d-e46d-79c1-a558-62ad9e6e3cf6
 :ADDED: [2026-10-04 Sun 08:52]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 15:51] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 Inspect packet construction and viewer arguments, then implement the smallest
@@ -60,3 +74,23 @@ valid single-document handoff. Cover omitted metadata, rewritten packet lines,
 query blocks expanded from other files, missing originals, and sidecar cleanup
 on viewer failure. Exercise the actual viewer with plain output and a terminal.
 Coordinate mixed-document support with the existing per-node origin card.
+
+C278 is integrated in org-view main (0eb39c24); its producer implementation
+is 1d6b46e4. Installed ov accepts the version-1 sidecar. A real print check
+evaluated a rewritten packet against CARD_ID in the hidden original metadata;
+the same packet without context failed explicitly. C278 records terminal and
+retained-comparison acceptance, with limited generated-query-row frame coverage
+and no claimed query-load speed improvement.
+
+The c handoff records original paths and revisions during packet construction,
+including linked excerpts. Exactly one live document gets a private temporary
+sidecar for the viewer's lifetime. Brief, peek, explicit go and single-card
+pretty full use this contract; ordinary file-backed full views already have
+their original. Packet text, link bases and displayed positions remain distinct
+from original metadata. Sidecars are removed on viewer exit or launch failure.
+
+Mixed-document and historical packets receive no fabricated original. Even a
+foreign excerpt later truncated by the budget conservatively excludes a packet.
+Native queries then fail through ov's explicit missing-context diagnostic;
+literal examples and ordinary mixed content still render. A single-card brief
+with --no-links remains eligible. Broader per-node packet context stays in C127.

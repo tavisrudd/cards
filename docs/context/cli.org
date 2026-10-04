@@ -108,6 +108,31 @@ retains the project root; full output opens original file paths without =--cwd=;
 from each file. =--cwd= is accepted only for stdin.
 Per-node base directories for combined views remain tracked in C127.
 
+Generated viewer packets carry construction provenance as a set of original
+paths and revisions. For exactly one live original, =viewer_source_context=
+writes a private temporary version-1 JSON sidecar and passes its absolute path
+to =ov --source-context=. The sidecar lives until the subprocess exits and is
+removed on success, nonzero exit or launch failure. Its document path stays
+canonical; display home abbreviation does not affect this protocol.
+
+Brief packets record their card and each successfully constructed linked
+excerpt, conservatively including excerpts later truncated by the budget.
+Missing/unresolved links contribute no foreign document. Same-document
+excerpts retain eligibility; historical excerpts and mixed documents do not.
+Peek records resolved excerpt origins. Explicit go shares its brief packet's
+origin collector. Single-card pretty full has one live original; batches do
+not receive a fabricated original. No sidecar is attached to lane summaries.
+
+The original supplies native query metadata and scopes, while displayed packet
+bytes, heading positions and existing link bases stay distinct. Plain brief
+and peek output bypass the viewer and keep their current serialization.
+Native queries in mixed/historical stdin packets are explicitly rejected by
+ov's missing-context diagnostic. Use =--no-links= for an eligible brief or
+open an individual original with =show-full=; per-node context remains C127.
+Literal query examples remain inert and mixed packets without queries still
+render. =C_TEST_OV=ov= enables optional real print and terminal acceptance
+tests; =C_TEST_CLI=c= additionally exercises the installed producer.
+
 =card_activity.py= reads real CLOCK and LOGBOOK drawers through the shared
 Org parser, including task-owned reports. It uses recorded clock endpoints
 and state/clock events, excluding literal blocks and property timestamps.

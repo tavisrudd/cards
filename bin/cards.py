@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import uuid
 from org_edit import TERMINAL_STATES
 
@@ -787,6 +788,22 @@ def viewer_binary() -> str:
     return binary
 
 
+@contextmanager
+def viewer_source_context(documents):
+    """Keep one live original's version-1 sidecar alive for the viewer process."""
+    if len(documents) != 1:
+        yield []
+        return
+    document, revision = next(iter(documents))
+    if revision is not None:
+        yield []
+        return
+    with tempfile.TemporaryDirectory(prefix='c-source-context-') as directory:
+        sidecar = Path(directory) / 'context.json'
+        sidecar.write_text(json.dumps({'version': 1, 'document': str(document.resolve())}))
+        yield ['--source-context', str(sidecar)]
+
+
 def output_for(args: SimpleNamespace, action) -> None:
     """Send human Org output through ov; plain values and JSON stay direct."""
     org_commands = {"show-brief", "peek", "status", "list", "next", "stale",
@@ -803,6 +820,7 @@ def output_for(args: SimpleNamespace, action) -> None:
         return
     binary = None if args.command == "stale" else viewer_binary()
     output = io.StringIO()
+    args.source_documents = set()
     with redirect_stdout(output):
         action()
     if not output.getvalue():
@@ -821,7 +839,8 @@ def output_for(args: SimpleNamespace, action) -> None:
     command = [binary, "-", "--cwd", str(viewer_cwd), "--name", f"*c {args.command}*"]
     if getattr(args, "pretty", False):
         command.append("--pretty")
-    result = subprocess.run(command, input=display_text(output.getvalue()), text=True)
+    with viewer_source_context(args.source_documents) as context:
+        result = subprocess.run(command + context, input=display_text(output.getvalue()), text=True)
     if result.returncode:
         raise SystemExit(result.returncode)
 
@@ -973,7 +992,8 @@ def dispatch(args: SimpleNamespace) -> None:
                 return
             dispatch(SimpleNamespace(command='show-brief', root=packet_root, lane=None,
                                      card_id=[cid], json=False, tokens=1500, no_links=False,
-                                     pretty_output=getattr(args, 'pretty_output', False)))
+                                     pretty_output=getattr(args, 'pretty_output', False),
+                                     source_documents=getattr(args, 'source_documents', None)))
         return
     if args.command == "stamp":
         from org_edit import stamp
@@ -992,7 +1012,7 @@ def dispatch(args: SimpleNamespace) -> None:
     if args.command == "peek":
         from card_packet import peek
         source = args.source.resolve() if args.source else Path.cwd() / ".c-peek"
-        print(peek(root, args.targets, source, pretty=getattr(args, "pretty_output", False), tokens=getattr(args, "tokens", 1500)))
+        print(peek(root, args.targets, source, pretty=getattr(args, "pretty_output", False), tokens=getattr(args, "tokens", 1500), source_documents=getattr(args, 'source_documents', None)))
         return
     if args.command == "lanes":
         print(status(root, cards(root), shortlist=False))
@@ -1014,11 +1034,13 @@ def dispatch(args: SimpleNamespace) -> None:
             text = '\n\n'.join(pretty_full_card(data) for data in selected) + '\n'
             tty = sys.stdout.isatty()
             command = [binary, '-', '--cwd', str(root), '--name', '*c show-full*' if tty else '', '--pretty']
-            if tty:
-                subprocess.run(command, input=display_text(text), text=True, check=True)
-            else:
-                result = subprocess.run(command, input=display_text(text), text=True, check=True, stdout=subprocess.PIPE)
-                print(result.stdout.lstrip('\n'), end='')
+            documents = {(Path(data['path']).resolve(), None) for data in selected}
+            with viewer_source_context(documents) as context:
+                if tty:
+                    subprocess.run(command + context, input=display_text(text), text=True, check=True)
+                else:
+                    result = subprocess.run(command + context, input=display_text(text), text=True, check=True, stdout=subprocess.PIPE)
+                    print(result.stdout.lstrip('\n'), end='')
             return
         plain = args.print or not sys.stdout.isatty()
         if not plain:
@@ -1049,7 +1071,7 @@ def dispatch(args: SimpleNamespace) -> None:
         if args.json:
             print(json.dumps(selected[0] if len(selected) == 1 else selected, ensure_ascii=False, indent=2))
         else:
-            print(work_packet(root, selected, expand=not args.no_links, pretty=getattr(args, "pretty_output", False), tokens=getattr(args, "tokens", 1500)))
+            print(work_packet(root, selected, expand=not args.no_links, pretty=getattr(args, "pretty_output", False), tokens=getattr(args, "tokens", 1500), source_documents=getattr(args, 'source_documents', None)))
         return
     if args.command in ('status', 'next'):
         from card_coordination import ownership

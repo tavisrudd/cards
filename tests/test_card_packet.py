@@ -83,6 +83,37 @@ Next task body.
         self.assertNotIn('Old evidence must not leak.', result)
         self.assertIn('Fix this important defect.', result)
 
+    def test_packet_provenance_comes_from_construction_and_link_expansion(self):
+        documents = set()
+        cp.work_packet(self.root, [self.data], pretty=True, source_documents=documents)
+        self.assertEqual(documents, {(self.path.resolve(), None), (self.target.resolve(), None)})
+        documents.clear()
+        cp.work_packet(self.root, [self.data], pretty=True, expand=False, source_documents=documents)
+        self.assertEqual(documents, {(self.path.resolve(), None)})
+        self.path.write_text(self.path.read_text().replace('id:finding', 'id:missing'))
+        documents.clear()
+        cp.work_packet(self.root, [self.data], pretty=True, source_documents=documents)
+        self.assertEqual(documents, {(self.path.resolve(), None)})
+
+    def test_same_document_excerpts_retain_single_origin(self):
+        self.path.write_text(self.path.read_text().replace('id:finding', 'id:current'))
+        documents = set()
+        cp.work_packet(self.root, [self.data], pretty=True, source_documents=documents)
+        self.assertEqual(documents, {(self.path.resolve(), None)})
+
+    def test_peek_tracks_live_and_revision_origins(self):
+        documents = set()
+        cp.peek(self.root, ['id:finding'], self.path, pretty=True, source_documents=documents)
+        self.assertEqual(documents, {(self.target.resolve(), None)})
+        historical = cp.Section(1, 'Query', 1, ['Some text'], revision='deadbeef')
+        with patch.object(cp.Packet, 'resolve', return_value=(self.target, historical)), \
+             patch.object(cp.Packet, 'parents', return_value=[]), \
+             patch.object(cp.Packet, 'excerpt', return_value='Some text'):
+            documents.clear()
+            cp.peek(self.root, ['file-rev:deadbeef:report.org'], self.path,
+                    pretty=True, source_documents=documents)
+        self.assertEqual(documents, {(self.target.resolve(), 'deadbeef')})
+
     def test_file_headers_use_card_relative_paths(self):
         self.assertEqual(cp.file_header(self.path, self.root), '** [[file:notes/C1/index.org][C1]]')
         self.assertEqual(cp.file_header(self.path.parent / 'report.org', self.root), '** [[file-rev:abc1234:notes/C1/report.org][C1/report.org]]')

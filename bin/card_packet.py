@@ -280,6 +280,9 @@ class Packet:
         self.token_budget = False
         self.seen = set()
         self.cache = {}
+        # Conservative construction provenance: even a truncated linked fragment
+        # makes this a mixed-document packet. Revisions cannot name live context.
+        self.source_documents = set()
 
     def bounded(self, text, limit, hint, suffix=None):
         if not self.pretty:
@@ -440,6 +443,7 @@ class Packet:
         self.truncated = False
         hint_budget = limit + 2 if self.token_budget else limit
         path = Path(data['path'])
+        self.source_documents.add((path.resolve(), None))
         rows = self.read(path)
         if len(path.read_text().splitlines()) < 50:
             lane = f" | {data['lane']}" if self.include_lane else ""
@@ -548,6 +552,7 @@ class Packet:
                         header = plain_links(header)
                     expansions.append(header +
                                       self.fragment(self.excerpt(linked_path, section, 3), 2000, f'c peek {target!r} --tokens 4000'))
+                    self.source_documents.add((linked_path.resolve(), section.revision))
                     expanded.append((key, expansions[-1]))
                 except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
                     omitted_links.append(f'- {label}: {exc}')
@@ -562,7 +567,7 @@ class Packet:
         return output
 
 
-def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool = True, pretty: bool = False, tokens: int | None = None) -> str:
+def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool = True, pretty: bool = False, tokens: int | None = None, source_documents: set | None = None) -> str:
     if tokens is not None:
         if not 250 <= tokens <= 250000:
             raise ValueError("--tokens must be between 250 and 250000")
@@ -586,10 +591,12 @@ def work_packet(root: Path, data: list[dict], budget: int = 12000, expand: bool 
             output = token_bounded(output + '\n', tokens,
                                    f'c {card["id"][1:]} --tokens {tokens * 2}').rstrip('\n')
         chunks.append(output)
+    if source_documents is not None:
+        source_documents.update(packet.source_documents)
     return separator.join(chunks)
 
 
-def peek(root: Path, targets: list[str], source: Path, budget: int = 6000, pretty: bool = False, tokens: int | None = None) -> str:
+def peek(root: Path, targets: list[str], source: Path, budget: int = 6000, pretty: bool = False, tokens: int | None = None, source_documents: set | None = None) -> str:
     if tokens is not None:
         if not 250 <= tokens <= 250000:
             raise ValueError("--tokens must be between 250 and 250000")
@@ -614,6 +621,8 @@ def peek(root: Path, targets: list[str], source: Path, budget: int = 6000, prett
         next_file = (path, section.revision)
         header = file_header(path, root, section.revision, level=1) + '\n' if next_file != shown_file else ''
         shown_file = next_file
+        if source_documents is not None:
+            source_documents.add((path.resolve(), section.revision))
         ancestry = ''.join(heading(path, parent, root, parent.level + 1) + '\n'
                            for parent in packet.parents(path, section))
         chunks.append(packet.bounded(header + ancestry + packet.excerpt(path, section, max(2, section.level + 1)),

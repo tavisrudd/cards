@@ -202,6 +202,22 @@ after the subcommand. =--pretty= explicitly selects rich output, even off a
 TTY; it conflicts with =--plain=/=--print=. Plain-value and JSON commands bypass the viewer.
 Pass =--lane NAME= for lane-wide commands when several lanes exist.
 
+Generated brief, peek and pretty full viewer packets from exactly one live
+original pass =ov --source-context PATH= with a temporary JSON sidecar:
+={"version":1,"document":"/absolute/path/to/original.org"}=. It remains
+available until the viewer exits, including failure, then is removed. The
+original supplies native query metadata and scopes; displayed packet text,
+positions and relative link bases remain separate.
+
+Eligibility follows packet construction, not the requested CID count. Linked
+excerpts from other files, multi-card batches and historical excerpts cannot
+claim one live original; conservatively, even an excerpt later truncated by
+the packet budget excludes it. Native queries in those stdin packets receive
+ov's explicit missing-context diagnostic. =show-brief CID --no-links= keeps
+one original, or =show-full CID= opens it directly. Literal query examples and
+mixed packets without native queries continue to render. Plain brief/peek
+output keeps its existing serialization and does not invoke query evaluation.
+
 =c allocate --purpose TEXT= calls the packaged atomic allocator and
 commits only its ledger before migration, or only =_meta_c_state= afterward. =c new TITLE --origin TEXT= reserves an ID, commits the ledger, creates a stamped Org card,
 and adds a =next/= symlink. The new contract remains uncommitted so the

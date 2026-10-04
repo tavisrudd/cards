@@ -329,9 +329,69 @@ cards.main()
                  patch.object(cards.subprocess, 'run') as run:
                 run.return_value.returncode = 0
                 cards.main()
-            self.assertEqual(run.call_args.args[0],
+            command = run.call_args.args[0]
+            if len(ids) == 1 and ids[0] == '1':
+                self.assertIn('--source-context', command)
+                sidecar = Path(command[-1])
+                self.assertFalse(sidecar.exists())
+                command = command[:-2]
+            self.assertEqual(command,
                              ['/bin/ov', '-', '--cwd', str(base), '--name', '*c show-brief*', '--pretty'])
             self.assertIn('[[file:report.org][Report]]', run.call_args.kwargs['input'])
+
+    def test_original_context_lifetime_and_viewer_failure_cleanup(self):
+        path = cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
+        args = SimpleNamespace(command='show-brief', root=self.root, lane=None,
+                               card_id=['1'], json=False, print=False, pretty=True,
+                               no_links=True, tokens=1500)
+        sidecars = []
+
+        def viewer(command, **kwargs):
+            sidecar = Path(command[command.index('--source-context') + 1])
+            sidecars.append(sidecar)
+            self.assertEqual(json.loads(sidecar.read_text()),
+                             {'version': 1, 'document': str(path.resolve())})
+            self.assertNotIn(':CARD_ID:', kwargs['input'])
+            self.assertIn('** TODO Task', kwargs['input'])
+            if len(sidecars) == 1:
+                return subprocess.CompletedProcess(command, 7)
+            raise OSError('viewer failed to launch')
+
+        with patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
+             patch.object(cards.subprocess, 'run', side_effect=viewer):
+            with self.assertRaises(SystemExit) as failure:
+                cards.output_for(args, lambda: cards.dispatch(args))
+            self.assertEqual(failure.exception.code, 7)
+            with self.assertRaisesRegex(OSError, 'failed to launch'):
+                cards.output_for(args, lambda: cards.dispatch(args))
+        for sidecar in sidecars:
+            self.assertFalse(sidecar.parent.exists())
+
+    def test_source_context_rejects_historical_or_mixed_construction(self):
+        path = self.root / 'original.org'
+        for documents in (set(), {(path, 'deadbeef')},
+                          {(path, None), (self.root / 'other.org', None)}):
+            with cards.viewer_source_context(documents) as arguments:
+                self.assertEqual(arguments, [])
+
+    def test_pretty_full_single_document_context_and_cleanup(self):
+        path = cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
+        seen = []
+
+        def viewer(command, **kwargs):
+            sidecar = Path(command[command.index('--source-context') + 1])
+            seen.append(sidecar)
+            self.assertEqual(json.loads(sidecar.read_text())['document'], str(path))
+            self.assertNotIn('* COMMENT meta', kwargs['input'])
+            return subprocess.CompletedProcess(command, 0, stdout='Rendered\n')
+
+        with patch.object(cards.sys, 'argv', ['c', '--root', str(self.root), 'show-full', '1', '--pretty']), \
+             patch.object(cards.sys, 'stdout', io.StringIO()) as output, \
+             patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
+             patch.object(cards.subprocess, 'run', side_effect=viewer):
+            cards.main()
+            self.assertEqual(output.getvalue(), 'Rendered\n')
+        self.assertFalse(seen[0].parent.exists())
 
     def test_pretty_full_batch_links_cards_and_preserves_heading_levels(self):
         paths = [cards.create_card(self.root, 'lane', task_id, 'Task', 'origin', 'test', 'session')

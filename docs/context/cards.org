@@ -71,6 +71,15 @@ Bare =c= lists cards. =c status= shows separate active, started, stale and waiti
 all content. =c show-full= loads the whole card; =c peek= follows content
 IDs and CUSTOM_IDs. Agent output is plain implicitly; TTY output uses =ov=.
 
+Generated viewer packets from one live original pass its identity separately
+to ov, allowing native queries to read hidden card metadata without restoring
+that metadata in the displayed packet. Linked excerpts can make even a
+single-card brief a mixed-document packet. Native queries in mixed or
+historical packets receive an explicit missing-context error; =--no-links=
+keeps a brief single-document, and =show-full CID= opens the original directly.
+Single-card =show-full --pretty= also supplies original-document context.
+Existing relative link bases and plain brief output remain unchanged.
+
 * Evidence and links
 :PROPERTIES:
 :ID: org:01a0f914-6d67-724b-b092-35536bc06350
