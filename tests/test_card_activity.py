@@ -160,7 +160,7 @@ CLOCK: [2026-10-01 Thu 12:00]
         with patch.object(cards, 'datetime') as clock:
             clock.now.return_value = self.now
             status = cards.status(self.root, data)
-            self.assertIn('active:2 started:5 stale:3', status)
+            self.assertIn('active:2 next:0 started:5 stale:3', status)
             self.assertIn('** active 2\n- C3 Work\n- C4 Work\n** sequenced 0 ::', status)
             self.assertIn('** started 5\n- C1 Work\n- C2 Work', status)
             self.assertIn('** waiting 1\n- C7 Work', status)
@@ -181,13 +181,13 @@ CLOCK: [2026-10-01 Thu 12:00]
         self.assertFalse(cards.is_active(data['C1'], now))
         self.assertFalse(cards.is_active(data['C3'], now))
         self.assertEqual(cards.card_groups(data, 'main', lane, now), {
-            'active': ['C5'], 'started': ['C5'], 'stale': [],
-            'waiting': ['C1', 'C2', 'C3'], 'todo': ['C4'], 'done': [],
+            'active': ['C5'], 'next': [], 'started': ['C5'], 'stale': [],
+            'waiting': ['C1', 'C2', 'C3'], 'todo': ['C4'], 'done': [], 'cancelled': [],
         })
         before = recent.read_bytes(), sequence.read_bytes()
         for pretty in (False, True):
             report = cards.status(self.root, data, pretty=pretty, limit=1)
-            self.assertIn('active:1 started:1 stale:0 waiting:3 todo:1',
+            self.assertIn('active:1 next:0 started:1 stale:0 waiting:3 todo:1',
                           re.sub(r'\[\[id:[^]]+\]\[([^]]+)\]\]', r'\1', report))
             waiting = report.split('** waiting 3\n')[1].split('** todo')[0]
             self.assertIn('C1', waiting)
@@ -277,7 +277,7 @@ CLOCK: [2026-10-01 Thu 12:00]
             self.assertEqual(block, '- C3 Work\n- C4 Work\n')
         for pretty in (False, True):
             report = cards.status(self.root, data, pretty=pretty)
-            self.assertIn('active:2 started:3 stale:1 waiting:1 todo:2',
+            self.assertIn('active:2 next:0 started:3 stale:1 waiting:1 todo:2',
                           re.sub(r'\[\[id:[^]]+\]\[([^]]+)\]\]', r'\1', report))
         filtered = run('list', '--state', 'active')
         self.assertIn('cards:2', filtered)
@@ -309,16 +309,21 @@ CLOCK: [2026-10-01 Thu 12:00]
             report = run(command)
             self.assertIn('** todo 1\n- C1 Work', report)
             self.assertNotIn('** next', report)
-            self.assertNotIn(' next:', report)
+            if command != 'list':
+                self.assertIn(' next:0', report)
         self.assertEqual(run('status'), run('next'))
         self.assertIn('| todo |', run('route', '1'))
         self.assertIn('| waiting |', run('route', '2'))
         self.assertIn('| todo |', run('show-brief', '1'))
         self.assertEqual(json.loads(run('show-brief', '1', '--json'))['state'], 'todo')
         self.assertIn('1 todo, 1 waiting', run('check'))
-        for args in (('list', '--state', 'next'), ('set', '1', 'next')):
-            result = subprocess.run(cli + list(args), capture_output=True, text=True)
-            self.assertEqual(result.returncode, 2)
+        result = run('set', '1', 'NEXT', '--session-id', 'fixture', '--agent', 'test')
+        self.assertIn('C1 → next', result)
+        self.assertEqual(cards.card(path)['todo'], 'NEXT')
+        self.assertIn('** next 1\n- C1 Work', run('list', '--state', 'next'))
+        self.assertIn('| next |', run('show-brief', '1'))
+        self.assertEqual(json.loads(run('show-brief', '1', '--json'))['state'], 'next')
+        self.assertNotIn('** todo ', run('list', '--state', 'todo'))
 
     def test_cli_filters_and_started_command(self):
         old = datetime.now() - timedelta(days=3)

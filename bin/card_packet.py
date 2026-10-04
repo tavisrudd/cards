@@ -26,7 +26,7 @@ class Section:
     @property
     def state(self):
         word = self.title.split()[0] if self.title else ''
-        return word if word in ('TODO', 'STARTED', 'WAITING', 'DONE', 'CANCELLED') else None
+        return word if word in ('TODO', 'NEXT', 'STARTED', 'WAITING', 'DONE', 'CANCELLED') else None
 
 
 def sections(text: str, pretty: bool = False) -> list[Section]:

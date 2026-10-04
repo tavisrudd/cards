@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import uuid
+from org_edit import TERMINAL_STATES
 
 from card_locations import notes_root, project, discover
 from card_display import display_text, display_streams
@@ -34,7 +35,7 @@ except ModuleNotFoundError as exc:
 
 CARD_RE = re.compile(r"C[0-9]+$")
 NUMBER_RE = re.compile(r"[0-9]+$")
-HEAD_RE = re.compile(r"^\* (TODO|STARTED|WAITING|DONE) (C[0-9]+) [—-] (.+)$", re.M)
+HEAD_RE = re.compile(r"^\* (TODO|NEXT|STARTED|WAITING|DONE|CANCELLED) (C[0-9]+) [—-] (.+)$", re.M)
 PROP_RE = re.compile(r"^:([A-Z_]+):[ \t]*(.*)$", re.M)
 ID_RE = re.compile(r"\bC[0-9]+\b")
 ORG_HEADING_RE = re.compile(r"^\*+ [^\n]+$", re.M)
@@ -116,8 +117,8 @@ def card(path: Path) -> dict[str, str]:
     if props.get("CARD_ID") != task_id or not props.get("LANE"):
         raise ValueError(f"bad card properties: {path}; set metadata CARD_ID to {task_id} and LANE to its owning lane")
     if state := props.get("TODO_STATE"):
-        if state not in ("TODO", "STARTED", "WAITING", "DONE"):
-            raise ValueError(f"bad card TODO_STATE: {path}: {state}; expected TODO, STARTED, WAITING or DONE")
+        if state not in ("TODO", "NEXT", "STARTED", "WAITING", "DONE", "CANCELLED"):
+            raise ValueError(f"bad card TODO_STATE: {path}: {state}; expected TODO, NEXT, STARTED, WAITING, DONE or CANCELLED")
         title_match = re.search(r"^#\+title:[ \t]*(.+)$", text, re.M | re.I)
         context = re.search(r"^\* Context[ \t]*$", text, re.M)
         if title_match is None or context is None or not props.get("ID"):
@@ -251,14 +252,14 @@ def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str,
         if data["lane"] != lane_name:
             continue
         linked = task_id in states
-        if data["todo"] != "DONE" and not linked:
+        if data["todo"] not in TERMINAL_STATES and not linked:
             raise ValueError(f"open card has no status link: {task_id}; create {lane / ('active' if data['todo'] == 'STARTED' else 'next') / task_id} -> {Path(data['path']).parent} to match {data['todo']}")
-        if data["todo"] == "DONE" and linked:
-            raise ValueError(f"closed card has status link: {task_id}; remove {lane / states[task_id] / task_id} because TODO_STATE is DONE")
+        if data["todo"] in TERMINAL_STATES and linked:
+            raise ValueError(f"closed card has status link: {task_id}; remove {lane / states[task_id] / task_id} because TODO_STATE is {data['todo']}")
         if linked and data["todo"] == "STARTED" and states[task_id] != "active":
             raise ValueError(f"STARTED card is not in active/: {task_id}; move {lane / states[task_id] / task_id} to {lane / 'active' / task_id}")
-        if linked and data["todo"] in ("TODO", "WAITING") and states[task_id] != "next":
-            raise ValueError(f"TODO/WAITING card is not in next: {task_id}; move {lane / states[task_id] / task_id} to {lane / 'next' / task_id}")
+        if linked and data["todo"] in ("TODO", "NEXT", "WAITING") and states[task_id] != "next":
+            raise ValueError(f"TODO/NEXT/WAITING card is not in next: {task_id}; move {lane / states[task_id] / task_id} to {lane / 'next' / task_id}")
     for task_id in states:
         if task_id not in all_cards or all_cards[task_id]["lane"] != lane_name:
             raise ValueError(f"status link has no lane card: {task_id}; inspect {lane / states[task_id] / task_id} and the card metadata LANE; remove or relocate the stray link")
@@ -267,7 +268,7 @@ def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str,
         if owner and project(root).mode != 'shared' and task_id == owner['card']:
             continue
         if states.get(task_id) != "next":
-            raise ValueError(f"sequenced card is not in next/: {task_id}; remove its entry from {lane / 'sequence.org'} or restore its next/ link if the card is TODO/WAITING")
+            raise ValueError(f"sequenced card is not in next/: {task_id}; remove its entry from {lane / 'sequence.org'} or restore its next/ link if the card is TODO/NEXT/WAITING")
     count = sum(data["lane"] == lane_name for data in all_cards.values())
     todo_count = sum(data['lane'] == lane_name and data['todo'] == 'TODO' for data in all_cards.values())
     waiting_count = sum(data['lane'] == lane_name and data['todo'] == 'WAITING' for data in all_cards.values())
@@ -373,7 +374,7 @@ def create_card(root: Path, lane_name: str, task_id: str, title: str,
 :END:
 #+title: {task_id} — {title}
 #+date: {datetime.now().strftime('%Y-%m-%d')}
-#+TODO: TODO STARTED WAITING | DONE
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
 * Context
 
@@ -477,8 +478,8 @@ def clock_many(root: Path, all_cards: dict, args: SimpleNamespace, context) -> N
             raise ValueError(f"unknown card: {task_id}")
         if args.lane and all_cards[task_id]["lane"] != args.lane:
             raise ValueError(f"{task_id} belongs to {all_cards[task_id]['lane']}")
-        if all_cards[task_id]["todo"] == "DONE":
-            raise ValueError("cannot clock a completed card")
+        if all_cards[task_id]["todo"] in TERMINAL_STATES:
+            raise ValueError("cannot clock a closed card")
         owner = meta_properties(Path(all_cards[task_id]["path"]).read_text()).get("CLOCK_SESSION_ID")
         if owner and owner != args.session_id:
             raise ValueError(f"{task_id} clock belongs to another session")
@@ -490,8 +491,8 @@ def clock_many(root: Path, all_cards: dict, args: SimpleNamespace, context) -> N
                 if all_cards[task_id]["lane"] != name:
                     continue
                 data = card(Path(all_cards[task_id]["path"]))
-                if data["todo"] == "DONE":
-                    raise ValueError("cannot clock a completed card")
+                if data["todo"] in TERMINAL_STATES:
+                    raise ValueError("cannot clock a closed card")
                 owner = meta_properties(Path(data["path"]).read_text()).get("CLOCK_SESSION_ID")
                 if owner and owner != args.session_id:
                     raise ValueError(f"{task_id} clock belongs to another session")
@@ -600,14 +601,15 @@ def card_groups(all_cards: dict, name: str, lane: Path, now: datetime) -> dict:
     sequenced = [cid for cid in sequence(lane) if states.get(cid) == 'next']
     pending = sequenced + sorted((cid for cid, state in states.items()
                                if state == 'next' and cid not in sequenced), key=by_id)
-    pending = [cid for cid in pending if data.get(cid, {}).get('todo') != 'WAITING']
     return {
         'active': sorted((cid for cid in data if recent[cid]), key=by_id),
+        'next': [cid for cid in pending if data[cid]['todo'] == 'NEXT'],
         'started': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED'), key=by_id),
         'stale': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED' and not recent[cid]), key=by_id),
         'waiting': sorted((cid for cid in data if data[cid]['todo'] == 'WAITING'), key=by_id),
-        'todo': pending,
+        'todo': [cid for cid in pending if data[cid]['todo'] == 'TODO'],
         'done': sorted((cid for cid in data if data[cid]['todo'] == 'DONE'), key=by_id),
+        'cancelled': sorted((cid for cid in data if data[cid]['todo'] == 'CANCELLED'), key=by_id),
     }
 
 
@@ -662,12 +664,13 @@ def worktree_status(root: Path, all_cards: dict, owner: dict, selected_lane, pre
     if selected_lane and selected_lane != name:
         raise ValueError(f'{cid} belongs to {name}; return to {primary} for another lane')
     data = all_cards.get(cid)
-    if owner['phase'] != 'assigned' or (data and data['todo'] == 'DONE'):
-        return (f"* {name} :: {cid} complete/{owner['phase']}\n"
+    if owner['phase'] != 'assigned' or (data and data['todo'] in TERMINAL_STATES):
+        label = 'cancelled' if data and data['todo'] == 'CANCELLED' else 'complete'
+        return (f"* {name} :: {cid} {label}/{owner['phase']}\n"
                 f'- Return to primary :: {primary}; no next dispatch here')
     if data is None:
         raise ValueError(f'assigned card {cid} is missing; return to {primary}')
-    label = {'STARTED': 'started', 'TODO': 'todo', 'WAITING': 'waiting'}[data['todo']]
+    label = {'NEXT': 'next', 'STARTED': 'started', 'TODO': 'todo', 'WAITING': 'waiting'}[data['todo']]
     groups = {label: [cid]}
     if label == 'started':
         groups['active' if is_active(data, datetime.now()) else 'stale'] = [cid]
@@ -698,7 +701,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
         _, lane = lane_from(root, name)
         groups = card_groups(all_cards, name, lane, now)
         sequenced = len(sequence(lane))
-        visible_groups = {label: cards for label, cards in groups.items() if label != 'done' or not shortlist}
+        visible_groups = {label: cards for label, cards in groups.items() if label not in ('done', 'cancelled') or not shortlist}
         ids = section_ids(root, name, 'status', visible_groups) if pretty and shortlist else {}
         sequence_path = lane / 'sequence.org'
         if pretty and shortlist and sequence_path.is_file():
@@ -718,7 +721,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
                     rows.extend(section_properties(ids['sequenced']))
                 view = sequence_view(root, lane, all_cards, pretty, limit=limit)
                 rows.extend(view.splitlines()[1:])
-            rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in ('active', 'done')},
+            rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in ('active', 'done', 'cancelled')},
                                    all_cards, name, pretty, limit, routing, ids))
         output.append('\n'.join(rows))
     visible = [(cid, item) for cid, item in routing.items()
@@ -737,10 +740,10 @@ def lifecycle(data: dict, states: dict) -> str:
     from card_coordination import repository
     repo = repository(Path(data['path']).parent)
     if repo and repo[0] != repo[1]:
-        return {'STARTED': 'started', 'DONE': 'done', 'WAITING': 'waiting', 'TODO': 'todo'}[data['todo']]
-    state = states.get(data['id'], 'done' if data['todo'] == 'DONE' else 'unlinked')
+        return {'NEXT': 'next', 'STARTED': 'started', 'DONE': 'done', 'CANCELLED': 'cancelled', 'WAITING': 'waiting', 'TODO': 'todo'}[data['todo']]
+    state = states.get(data['id'], data['todo'].lower() if data['todo'] in TERMINAL_STATES else 'unlinked')
     if state == 'next':
-        return 'waiting' if data['todo'] == 'WAITING' else 'todo'
+        return data['todo'].lower()
     return 'started' if state == 'active' else state
 
 
@@ -1141,38 +1144,38 @@ def dispatch(args: SimpleNamespace) -> None:
                     if reopen:
                         from card_coordination import primary_only
                         primary_only(root)
-                        if data["todo"] != "DONE" or args.state not in ("started", "active"):
-                            raise ValueError("--reopen requires a DONE card and started state")
+                        if data["todo"] not in TERMINAL_STATES or args.state not in ("started", "active"):
+                            raise ValueError("--reopen requires a DONE or CANCELLED card and started state")
                         if not args.note or not args.note.strip():
                             raise ValueError("--reopen requires --note with the reviewed reason")
-                    if data["todo"] == "DONE" and args.state != "done" and not reopen:
+                    if data["todo"] in TERMINAL_STATES and args.state.upper() != data["todo"] and not reopen:
                         raise ValueError("reopening a completed card requires --reopen and --note in the primary checkout")
-                    if args.state == "done" and not args.note:
-                        raise SystemExit("closing a card requires --note with its result or report")
-                    if args.state == "done" and re.search(r"^CLOCK: \[[^\n]+\]$", Path(data["path"]).read_text(), re.M):
+                    if args.state in ("done", "cancelled") and not args.note:
+                        raise SystemExit("closing a card requires --note with its result or cancellation reason")
+                    if args.state in ("done", "cancelled") and re.search(r"^CLOCK: \[[^\n]+\]$", Path(data["path"]).read_text(), re.M):
                         raise SystemExit("close the open clock before completing the card")
-                    todo = {"started": "STARTED", "active": "STARTED", "todo": "TODO", "waiting": "WAITING", "done": "DONE"}[args.state]
+                    todo = {"started": "STARTED", "active": "STARTED", "todo": "TODO", "next": "NEXT", "waiting": "WAITING", "done": "DONE", "cancelled": "CANCELLED"}[args.state]
                     edit_card(data, "set", args, todo)
                     if getattr(args, 'worktree_owner', None) and project(root).mode != 'shared':
                         print(f'- {task_id} → {args.state}; card-only edit; commit branch work and return to primary for completion/integration receipt')
                         return
-                    storage_state = {'started': 'active', 'todo': 'next', 'waiting': 'next'}.get(args.state, args.state)
+                    storage_state = {'started': 'active', 'todo': 'next', 'next': 'next', 'waiting': 'next'}.get(args.state, args.state)
                     update_links(lane, task_id, storage_state)
-                    if args.state in ("started", "active", "done"):
+                    if args.state in ("started", "active", "done", "cancelled"):
                         remove_from_sequence(lane, task_id)
-                    if args.state == "done":
-                        append_archive(lane, task_id, args.note)
+                    if args.state in ("done", "cancelled"):
+                        append_archive(lane, task_id, ("CANCELLED: " if args.state == "cancelled" else "") + args.note)
                     print(f"- {task_id} → {args.state}")
                 else:
-                    if data["todo"] == "DONE":
-                        raise SystemExit("cannot clock a completed card")
+                    if data["todo"] in TERMINAL_STATES:
+                        raise SystemExit("cannot clock a closed card")
                     edit_card(data, args.command, args)
                     print(f"- {task_id} {args.command}")
                 receipt = check(root, lane_name, lane, cards(root), links(lane), pending=False)
                 if args.verbose:
                     print("* Check :: " + receipt)
             return
-        state = states.get(task_id, "done" if data["todo"] == "DONE" else "unlinked")
+        state = states.get(task_id, data["todo"].lower() if data["todo"] in TERMINAL_STATES else "unlinked")
         print(json.dumps({**data, "state": state}, ensure_ascii=False, indent=2))
         return
     from card_coordination import routes, route_lines

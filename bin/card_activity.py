@@ -48,14 +48,14 @@ def card_start_time(text: str) -> float | None:
         if drawer is None:
             continue
         for line in document.lines[drawer[0] + 1:drawer[1]]:
-            match = re.match(r'^\s*- Card state \S+ → (STARTED|DONE)\s+(' + STAMP + ')', line)
+            match = re.match(r'^\s*- Card state \S+ → (STARTED|DONE|CANCELLED)\s+(' + STAMP + ')', line)
             if match:
                 recorded = timestamp(match[2])
                 if recorded is not None:
                     events.append((recorded, match[1]))
     start, closed = None, False
     for recorded, state in sorted(events):
-        if state == 'DONE':
+        if state in ('DONE', 'CANCELLED'):
             closed = True
         elif start is None or closed:
             start, closed = recorded.timestamp(), False

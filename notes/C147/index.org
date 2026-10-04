@@ -1,0 +1,72 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C147
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: add Org TODO keyword CANCELLED to c set and related commands
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a1078c-eb7f-7370-8b5e-920f9c84d553
+:ADDED: [2026-10-04 Sun 08:33]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-04 Sun 08:39]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C147 — Support NEXT and CANCELLED Org card states
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1078c-eb7e-7d4f-b10f-1b11bff4f1ca
+:ADDED: [2026-10-04 Sun 08:33]
+:END:
+
+Support CANCELLED as a terminal Org card state
+
+The user also requested NEXT before STARTED. Add explicit NEXT lifecycle
+and heading support alongside cancellation. C130's unfinished scheduling
+and graph work remains separate; no priority, prerequisite or group migration
+is required for these keyword additions.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1078c-eb7d-7efa-9fe6-5a3c5bcb2245
+:ADDED: [2026-10-04 Sun 08:33]
+:END:
+
+Allowed paths: card lifecycle, CLI, coordination, activity and native Org
+modules; their tests; ORG-CARDS.org and cards/CLI context docs; this card.
+
+Add CANCELLED as a distinct terminal card state. Cancellation requires a
+reason and no open clock, removes primary lane/sequence links, records a
+clearly labelled closeout, and is excluded from next/status and activity
+groups. List supports a separate cancelled filter. New cards declare
+CANCELLED as an Org terminal keyword; c todo continues to respect each
+file's declared keywords. Reopening uses the existing explicit reasoned
+STARTED transition. Cancelled worktrees stop and retain completion/integration
+receipts, including shared notes-only cancellation.
+
+Add NEXT as an explicit open state before STARTED, stored in next/ without
+automatically promoting TODO cards. Keep c next as the status alias. Query
+NEXT independently, preserve sequence membership, and keep active limited
+to STARTED cards. New Org declarations include NEXT before STARTED.
+
+Gate: native lifecycle and heading transitions, closure guards, list/status,
+ownership and shared receipts pass fixture checks and the full suite;
+document the contract, deploy and verify the installed commands.
+
+* TODO Support NEXT and CANCELLED Org card states
+:PROPERTIES:
+:ID: org:01a1078c-eb7c-7783-8194-85bf8920bf58
+:ADDED: [2026-10-04 Sun 08:33]
+:END:
+
+Support card cancellation consistently across mutations, querying,
+worktree closeout, validation and new-card Org declarations. Preserve
+existing file content and record observed provenance through native edits.

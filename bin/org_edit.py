@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import uuid
 
+TERMINAL_STATES = frozenset(('DONE', 'CANCELLED'))
+
 
 @dataclass
 class Heading:
@@ -303,7 +305,7 @@ def transition(document, org_id, todo, args, card=False):
     if card and 'TODO_STATE' in props:
         if entry.title != 'COMMENT meta' or entry.level != 1:
             raise ValueError('card state belongs on * COMMENT meta')
-        if todo not in ('TODO', 'STARTED', 'WAITING', 'DONE'):
+        if todo not in ('TODO', 'NEXT', 'STARTED', 'WAITING', 'DONE', 'CANCELLED'):
             raise ValueError(f'invalid card state: {todo}')
         old = props['TODO_STATE']
         if old != todo:

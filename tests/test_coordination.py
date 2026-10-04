@@ -1,5 +1,6 @@
 """Real Git worktree fixtures for shared allocation, ownership and handoff."""
 import concurrent.futures
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -178,6 +179,101 @@ class CoordinationTests(unittest.TestCase):
         self.assertEqual(merged['commits'], 0)
         self.assertEqual(merged['since_start'], 1)
         self.assertEqual(merged['age_hours'], 12.0)
+
+    def test_next_is_distinct_open_state_before_started(self):
+        from org_edit import Document
+        context = ('--session-id', 'observed', '--agent', 'test')
+        path = self.root / 'notes/C1/index.org'
+        sequence = self.root / 'notes/main/sequence.org'
+        sequence.write_text(sequence.read_text().replace('* COMMENT meta', '- C1 — Selected work.\n* COMMENT meta'))
+        result = self.run_cli(self.root, 'set', '1', 'NEXT', *context)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(cards.card(path)['todo'], 'NEXT')
+        self.assertIn('C1', cards.sequence(self.root / 'notes/main'))
+        self.assertTrue((self.root / 'notes/main/next/C1').is_symlink())
+        self.assertNotIn('CLOCK:', path.read_text())
+        self.assertFalse(cards.is_active(cards.card(path), datetime.now()))
+        document = Document(path.read_text())
+        task = next(entry for entry in document.entries() if entry.title.startswith('TODO '))
+        result = self.run_cli(self.root, 'todo', str(path), document.properties(task)['ID'], 'NEXT', *context)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('* NEXT Task', path.read_text())
+        self.assertEqual(self.run_cli(self.root, 'set', '2', 'started', *context).returncode, 0)
+        result = self.run_cli(self.root, 'status')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(result.stdout.index('** next 1'), result.stdout.index('** started 1'))
+        self.assertIn('| next | inactive |', self.run_cli(self.root, '1').stdout)
+        result = self.run_cli(self.root, 'list', '--state', 'next')
+        self.assertIn('** next 1\n- C1 Task', result.stdout)
+        self.assertNotIn('C2', result.stdout)
+        self.assertEqual(self.run_cli(self.root, 'check').returncode, 0)
+        self.assertEqual(self.run_cli(self.root, 'set', '1', 'started', *context).returncode, 0)
+        self.assertNotIn('C1', cards.sequence(self.root / 'notes/main'))
+
+    def test_cancelled_card_closure_queries_heading_state_and_reopen(self):
+        from org_edit import Document
+        context = ('--session-id', 'observed', '--agent', 'test')
+        path = self.root / 'notes/C1/index.org'
+        document = Document(path.read_text())
+        task = next(entry for entry in document.entries() if entry.title.startswith('TODO '))
+        task_id = document.properties(task)['ID']
+        result = self.run_cli(self.root, 'todo', str(path), task_id, 'CANCELLED', *context)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('* CANCELLED Task', path.read_text())
+        before = path.read_bytes()
+        self.assertNotEqual(self.run_cli(self.root, 'set', '1', 'cancelled', *context).returncode, 0)
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(self.run_cli(self.root, 'clock-in', '1', *context).returncode, 0)
+        before = path.read_bytes()
+        self.assertNotEqual(self.run_cli(self.root, 'set', '1', 'cancelled', '--note', 'Abandoned', *context).returncode, 0)
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(self.run_cli(self.root, 'clock-out', '1', *context).returncode, 0)
+        sequence = self.root / 'notes/main/sequence.org'
+        sequence.write_text(sequence.read_text().replace('* COMMENT meta', '- C1 — Cancel this.\n* COMMENT meta'))
+        result = self.run_cli(self.root, 'set', '1', 'CANCELLED', '--note', 'Abandoned', *context)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(cards.card(path)['todo'], 'CANCELLED')
+        self.assertNotIn('C1', cards.sequence(self.root / 'notes/main'))
+        self.assertFalse((self.root / 'notes/main/next/C1').exists())
+        archive = (self.root / 'notes/main/archive-log.org').read_text()
+        self.assertIn('CANCELLED: Abandoned', archive)
+        self.assertEqual(self.run_cli(self.root, 'check').returncode, 0)
+        result = self.run_cli(self.root, 'list', '--state', 'cancelled')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('** cancelled 1\n- C1 Task', result.stdout)
+        for command in ('next', 'status'):
+            self.assertNotIn('C1', self.run_cli(self.root, command).stdout)
+        self.assertIn('| cancelled |', self.run_cli(self.root, 'C1').stdout)
+        self.assertNotEqual(self.run_cli(self.root, 'clock-in', '1', *context).returncode, 0)
+        self.assertNotEqual(self.run_cli(self.root, 'set', '1', 'started', *context).returncode, 0)
+        result = self.run_cli(self.root, 'set', '1', 'started', '--reopen', '--note', 'New direction', *context)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(cards.card(path)['todo'], 'STARTED')
+        self.assertIn('CANCELLED → STARTED', path.read_text())
+        self.assertEqual((self.root / 'notes/main/archive-log.org').read_text(), archive)
+
+    def test_cancelled_task_worktree_stops_and_can_record_integration(self):
+        self.assign()
+        context = ('--session-id', 'observed', '--agent', 'test')
+        result = self.run_cli(self.wt, 'set', '1', 'cancelled', '--note', 'Superseded', *context)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.run_cli(self.wt, 'check').returncode, 0)
+        result = self.run_cli(self.wt, 'next')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('cancelled/assigned', result.stdout)
+        self.assertIn('no next dispatch', result.stdout)
+        self.assertNotEqual(self.run_cli(self.wt, 'clock-in', '1', *context).returncode, 0)
+        coord.git(self.wt, 'add', 'notes/C1/index.org')
+        coord.git(self.wt, 'commit', '-qm', 'C1 cancellation')
+        self.assertTrue(coord.routes(self.root, {})['C1']['awaiting_integration'])
+        coord.receipt(self.root, 'C1', 'complete')
+        (self.wt / 'notes/C1/index.org').unlink()
+        target, message = coord.dispatch_target(self.wt, 'C1')
+        self.assertIsNone(target)
+        self.assertIn('no next dispatch here', message)
+        self.git('merge', '--ff-only', 'task-C1')
+        coord.receipt(self.root, 'C1', 'integrate', self.git('rev-parse', 'HEAD'))
+        self.assertNotIn('C1', coord.routes(self.root, {}))
 
     def test_reviewed_reopen_requires_explicit_flag_and_reason(self):
         context = ('--session-id', 'observed', '--agent', 'test')

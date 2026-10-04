@@ -5,6 +5,7 @@ import fcntl
 import json
 import uuid
 import time
+from org_edit import TERMINAL_STATES
 
 from card_locations import project, notes_root, git_repository
 import subprocess
@@ -296,8 +297,8 @@ def receipt(root, cid, action, commit=None, notes_only=False):
         if notes_only:
             raise ValueError('--notes-only applies only to shared-notes completion')
         if action == 'complete':
-            if item['phase'] != 'assigned' or branch_card(root, cid, item) != 'DONE':
-                raise ValueError('completion requires assigned branch with committed DONE card')
+            if item['phase'] != 'assigned' or branch_card(root, cid, item) not in TERMINAL_STATES:
+                raise ValueError('completion requires assigned branch with committed DONE or CANCELLED card')
             item.update(phase='completed', commit=git(root, 'rev-parse', item['branch']).stdout.strip())
         else:
             if item['phase'] != 'completed' or not commit:
@@ -307,7 +308,7 @@ def receipt(root, cid, action, commit=None, notes_only=False):
                 raise ValueError('integration commit must be reachable from primary HEAD')
             source = git(root, 'show', sha + ':' + (notes_root(root) / cid / 'index.org').relative_to(Path(root)).as_posix()).stdout
             from cards import meta_properties
-            if meta_properties(source).get('TODO_STATE') != 'DONE':
+            if meta_properties(source).get('TODO_STATE') not in TERMINAL_STATES:
                 raise ValueError('integration commit must contain the completed card')
             item.update(phase='integrated', integrated_commit=sha)
         return item
@@ -323,7 +324,7 @@ def routes(root, cards):
         if item['phase'] == 'integrated':
             continue
         local = cards.get(cid)
-        pending = item['phase'] == 'completed' or branch_card(root, cid, item) == 'DONE'
+        pending = item['phase'] == 'completed' or branch_card(root, cid, item) in TERMINAL_STATES
         if pending or (local and (local['todo'] == 'STARTED' or local.get('active'))):
             result[cid] = dict(item, awaiting_integration=pending,
                                branch_metrics=route_metrics(root, cid, item))
@@ -340,8 +341,10 @@ def dispatch_target(root, requested, lane=None):
             raise ValueError(f'worktree owns {owner["card"]}; return to {repository(root)[1]} to dispatch another card')
         source = notes_root(root) / owner['card'] / 'index.org'
         from cards import card
-        if owner['phase'] != 'assigned' or card(source)['todo'] == 'DONE':
-            return None, f'{owner["card"]} complete/awaiting integration; return to {repository(root)[1]}; no next dispatch here'
+        worktree_card = card(source) if owner['phase'] == 'assigned' else None
+        if owner['phase'] != 'assigned' or worktree_card['todo'] in TERMINAL_STATES:
+            label = 'cancelled' if worktree_card and worktree_card['todo'] == 'CANCELLED' else 'complete'
+            return None, f'{owner["card"]} {label}/awaiting integration; return to {repository(root)[1]}; no next dispatch here'
         return owner['card'], f'Continue {owner["card"]} on {owner["branch"]} at {owner["worktree"]}'
     data = cards(Path(root))
     assignments = (snapshot(root) or {}).get('owners', {})
@@ -350,7 +353,7 @@ def dispatch_target(root, requested, lane=None):
         if item and item['phase'] != 'integrated':
             if project(root).mode == 'shared' and item.get('project') != project(root).project_id:
                 return None, f'{cid} belongs to application {item.get("project")}; select that application explicitly'
-            if item['phase'] == 'completed' or branch_card(root, cid, item) == 'DONE':
+            if item['phase'] == 'completed' or branch_card(root, cid, item) in TERMINAL_STATES:
                 return None, f'{cid} awaiting integration from {item["branch"]} at {item["worktree"]}'
             return cid, f'Continue {cid} on {item["branch"]} at {item["worktree"]}'
         return cid, message
@@ -360,8 +363,8 @@ def dispatch_target(root, requested, lane=None):
             if cid in assignments:
                 return resolved(cid, f'Selected {cid}')
             raise ValueError(f'unknown card: {cid}')
-        if data[cid]['todo'] == 'DONE':
-            return None, f'{cid} is done; inspect its result rather than starting it'
+        if data[cid]['todo'] in TERMINAL_STATES:
+            return None, f'{cid} is {data[cid]["todo"].lower()}; inspect its result rather than starting it'
         return resolved(cid, f'Selected {cid}; read its scope and gate before starting')
 
 
@@ -455,8 +458,8 @@ def shared_receipt(root, cid, item, action, commit, notes_only):
         if item['phase'] != 'assigned':
             raise ValueError('completion requires assigned work')
         source = git(notes_git, 'show', 'HEAD:' + relative, check=False)
-        if source.returncode or meta_properties(source.stdout).get('TODO_STATE') != 'DONE':
-            raise ValueError('completion requires a committed DONE card in notes Git')
+        if source.returncode or meta_properties(source.stdout).get('TODO_STATE') not in TERMINAL_STATES:
+            raise ValueError('completion requires a committed DONE or CANCELLED card in notes Git')
         if git(notes_git, 'status', '--porcelain', '--', str(location.notes / cid)).stdout.strip():
             raise ValueError('commit all completion evidence in the notes card directory')
         sha = git(root, 'rev-parse', item['branch'] + '^{commit}').stdout.strip()
@@ -470,7 +473,7 @@ def shared_receipt(root, cid, item, action, commit, notes_only):
         if item['phase'] != 'completed':
             raise ValueError('integration requires completion receipt')
         evidence = git(notes_git, 'show', item['notes_commit'] + ':' + item['notes_path'], check=False)
-        if evidence.returncode or meta_properties(evidence.stdout).get('TODO_STATE') != 'DONE':
+        if evidence.returncode or meta_properties(evidence.stdout).get('TODO_STATE') not in TERMINAL_STATES:
             raise ValueError('pinned notes completion evidence is unavailable')
         if item.get('notes_only'):
             if commit:

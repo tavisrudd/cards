@@ -97,6 +97,22 @@ class SharedNotesTests(unittest.TestCase):
         result = self.run_cli('next', root=self.wt)
         self.assertIn('task-C1 (1 commit ahead main, ', result.stdout)
 
+    def test_shared_cancelled_notes_only_completion(self):
+        self.assign()
+        self.run_cli('set', '1', 'next', *self.context(), root=self.wt)
+        self.assertEqual(cards.card(self.store / 'C1/index.org')['todo'], 'NEXT')
+        self.assertIn('** next 1', self.run_cli('next', root=self.wt).stdout)
+        self.run_cli('set', '1', 'cancelled', '--note', 'No longer needed', *self.context(), root=self.wt)
+        path = self.store / 'C1/index.org'
+        self.assertEqual(cards.card(path)['todo'], 'CANCELLED')
+        self.assertFalse((self.store / 'main/next/C1').exists())
+        self.git(self.store, 'add', 'C1/index.org', 'main')
+        self.git(self.store, 'commit', '-qm', 'Cancelled notes evidence')
+        self.run_cli('worktree', 'complete', '1', '--notes-only')
+        self.run_cli('worktree', 'integrate', '1')
+        self.assertEqual(coord.snapshot(self.root)['owners']['C1']['phase'], 'integrated')
+        self.run_cli('check')
+
     def test_allocation_is_notes_owned_and_preserves_both_indexes(self):
         for root in (self.root, self.store):
             (root / 'unrelated').write_text('staged user work')

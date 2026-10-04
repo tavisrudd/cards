@@ -44,9 +44,9 @@ Use heading IDs only for content headings.
 
 Lane =active/= and =next/= contain Git-tracked symlinks to card directories.
 The card's metadata =TODO_STATE= agrees with the symlink: =STARTED= in the legacy =active/= storage directory,
-=TODO= or =WAITING= in =next/=, and =DONE= with no status link. The lane
-=sequence.org= names only explicitly sequenced TODO/WAITING cards in forward order.
-Unsequenced TODO/WAITING cards remain open. =sequence.org= never records prior orders or
+=TODO= or =WAITING= in =next/=, and =DONE= or =CANCELLED= with no status link. The lane
+=sequence.org= names only explicitly sequenced TODO/NEXT/WAITING cards in forward order.
+Unsequenced TODO/NEXT/WAITING cards remain open. =sequence.org= never records prior orders or
 completed work; task reports and the lane =archive-log.org= do that.
 
 * CLI and allocation
@@ -242,16 +242,16 @@ can name former project paths; the CLI resolves them through =asg +projects=.
 
 A completed card can be reopened explicitly with
 =c set CID started --reopen --note "Reviewed reason"= from the primary
-checkout. The flag permits only DONE to STARTED (including the active alias),
+checkout. The flag permits only DONE/CANCELLED to STARTED (including the active alias),
 requires a nonempty reason, logs provenance and preserves the old closeout
 archive as history. Task worktrees cannot reopen cards or use this flag to
 bypass ownership. Ordinary set commands continue to reject reopening.
 
-=c set 123 started|TODO|waiting|done= changes the card metadata state and
+=c set 123 TODO|next|started|waiting|done|cancelled= changes the card metadata state and
 records context in =LOGBOOK=.
 The backlog UI is labelled =todo=; =todo= and =TODO= are both accepted by
-=set= and =list --state=. The previous =next= state argument is replaced
-by =todo=; =c next= remains the status alias. TODO and WAITING cards still
+=set= and =list --state=. =next= sets or selects the distinct NEXT keyword;
+=c next= remains the status alias. TODO, NEXT and WAITING cards still
 use the =next/= symlink directory.
 The CLI then moves the symlink, removes an activated or completed card from
 the forward sequence, and appends a one-line archive entry on completion. It
@@ -382,7 +382,7 @@ for Last work, Created and Inactive (=term :: value=). Dates use Org active
 
 =c status= and =c list= share activity/lifecycle sections: active, started,
 stale, waiting and todo, with counts and CID/title list entries. =c list= additionally
-includes done; =c status= omits done entirely and links to =sequence.org=
+includes done and cancelled; =c status= omits both terminal groups and links to =sequence.org=
 whenever that file exists, including an empty sequence. Todo cards retain
 sequenced-first order. Activity and lifecycle views overlap: active STARTED
 cards also appear in started, and inactive STARTED cards also appear in stale.
@@ -633,3 +633,30 @@ activity/lifecycle sections and filters Branch work to sequenced cards.
 The lane headline counts sequenced cards; context-only sequences stay visible.
 =--limit= does not truncate this complete sequence view. Sequenced is a query
 filter, not a lifecycle state accepted by =c set=.
+
+=CANCELLED= is a terminal card state distinct from =DONE=. Use
+=c set CID cancelled --note "Reason"= (uppercase =CANCELLED= is also accepted).
+It requires a reason and no open clock, removes primary lane and sequence
+links, and archives the reason with a =CANCELLED:= label. Task checkouts retain
+the existing card-only mutation rule; shared notes update their lane transaction.
+=c list --state cancelled= selects cancelled cards. Status/next and activity
+views omit cancelled lifecycle sections; pending branch integration stays
+visible. Closed cards reject clocks and ordinary reopening. Use
+=c set CID started --reopen --note "Reason"= from primary to reopen either
+DONE or CANCELLED. Cancellation permits worktree completion/integration receipts,
+including shared notes-only results, without claiming a completed acceptance gate.
+
+New cards declare =#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED=. Content
+headings use =c todo FILE ID CANCELLED= when CANCELLED is declared by that
+file's Org TODO configuration. Existing declarations are preserved; add
+CANCELLED after the =|= in an older file's declaration to cancel its headings.
+Card metadata cancellation does not depend on the content keyword declaration.
+
+=NEXT= is an explicit open state between TODO and STARTED. Use =c set CID next=
+or uppercase =NEXT=, and =c list --state next= to select NEXT cards. Views show
+NEXT separately before STARTED; TODO cards are not included in that group.
+NEXT uses the existing =next/= symlink directory and may be sequenced. Setting
+NEXT does not start a clock or make a card active; activity still requires
+STARTED. =c next= remains the alias for the status overview. New cards declare
+=TODO NEXT STARTED WAITING | DONE CANCELLED=; content headings use their
+file's declared keywords. No existing cards are automatically promoted.

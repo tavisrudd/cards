@@ -73,7 +73,7 @@ class OutputTests(unittest.TestCase):
                          patch.object(output, 'isatty', return_value=tty), \
                          patch.object(cards, 'viewer_binary', side_effect=AssertionError('viewer invoked')):
                         cards.output_for(self.args, lambda: cards.dispatch(self.args))
-                    self.assertEqual(output.getvalue(), '* lane :: active:0 started:0 stale:0 waiting:0 todo:0 done:0 sequenced:0\n')
+                    self.assertEqual(output.getvalue(), '* lane :: active:0 next:0 started:0 stale:0 waiting:0 todo:0 done:0 cancelled:0 sequenced:0\n')
                     self.assertFalse(self.args.pretty_output)
 
     def test_pretty_listings_link_card_files_and_plain_listings_do_not(self):
