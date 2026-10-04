@@ -1,0 +1,414 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C130
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User instruction: C129 then C128; implement the recorded rolling Kanban decisions and generate group listings in c until the ov dynamic-block spike is ready
+:CREATED_BY: gpt-6.1-sol-low
+:SESSION_ID: 01a0f988-706f-7c21-967e-756c4ee463f8
+:ID: org:01a0fd92-8f4a-7c62-aa9a-461d455ebc16
+:ADDED: [2026-10-02 Fri 10:03]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-02 Fri 10:05]
+  Agent: gpt-6.1-sol-low
+  Session-ID: 01a0f988-706f-7c21-967e-756c4ee463f8
+  Model: gpt-6.1-sol
+  Effort: low
+:END:
+#+title: C130 — Implement C128 rolling backlogs, prerequisites and card groups
+#+date: 2026-10-02
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a0fd92-8f49-7647-bf65-6d3c2c1f2a32
+:ADDED: [2026-10-02 Fri 10:03]
+:END:
+
+Replace the separately maintained dispatch sequence with card-owned selection,
+priority, prerequisites and grouping, following
+[[file:../C128/index.org][the rolling backlog design]]. People and agents pull
+ready work as it becomes available; no fixed sprint, plan ID or lane ordering
+list is required. Preserve authored goals, grouping and context rather than
+reducing the workflow to a flat list of C IDs.
+
+Several foundations have shipped since this card was first drafted:
+
+| Foundation | Delivered behavior |
+|------------+--------------------|
+| [[file:../C129/index.org][C129]] | Worktree ownership and shared allocation/integration receipts |
+| [[file:../C136/index.org][C136]] | Configured and shared notes repositories; application worktrees remain separate |
+| [[file:../C147/index.org][C147]] | Distinct NEXT and CANCELLED lifecycle states, list filters and terminal guards |
+| [[file:../../../org-view/notes/C278/index.org][org-view C278]] | Generic live property queries with tables, lists and bounded includes |
+| [[file:../C148/index.org][C148]] | Original-document context for eligible c-generated viewer packets |
+| [[file:../C150/index.org][C150]] | Lean native LOGBOOK provenance without repeated model/effort fields |
+
+The remaining work is scheduling semantics and integration. Reuse those
+foundations instead of implementing lifecycle keywords or a viewer query
+engine again. The original temporary c-rendered membership workaround is no
+longer needed as a substitute for unavailable ov queries. c still needs native
+read-only scheduling/member results for plain output and agents; ov provides
+generic authored live views, without owning dependency or mutation policy.
+
+An untracked =bin/card_scheduling.py= draft exists. It sketches graph checks,
+selection, member views and migration, but no production CLI imports it. Treat
+it as implementation material to review, not evidence that this gate is met.
+It still assumes =root/notes= and has a partial multi-file migration; reconcile
+configured notes roots, shared stores and recovery before integrating it.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a0fd92-8f48-708d-9790-0cf534d987f8
+:ADDED: [2026-10-02 Fri 10:03]
+:END:
+
+Allowed paths: scheduling, card parsing, native mutations, CLI, packets and
+affected resource adapters in =bin/=; relevant tests; =AGENTS.md=,
+=ORG-CARDS.org=, =README.md= and routed context docs; this card; a follow-up
+note in C128; and =notes/main/= for a separately reviewed migration.
+
+Live migration may update the selected lane's cards only through an explicit
+preview/apply operation. Preserve unrelated work, existing history and literal
+examples. This refinement does not authorize running that migration or editing
+production scheduling code. No org-view source changes belong in C130.
+
+Gate: one card-owned scheduling model drives mutations and derived queries
+consistently. Validate references and cycles; preserve ownership boundaries;
+show why selected work is ready or blocked; support direct starts and explicit
+holds; provide dynamic member views without persisting their output. Prove
+behavior in checkout-local, relocated and separate shared-notes fixtures.
+Legacy projects retain their authored sequence until explicitly migrated.
+Migration preserves context and does not silently select all pending work.
+Document and test the installed user/agent contract, deploy, then close out.
+
+Out of scope: nested containers, cross-project prerequisite/group references,
+fixed sprint machinery, arbitrary manual rank within a priority class, tags as
+selection state, cascading lifecycle changes, a whole-CLI verb reorganization,
+or storing a scheduling queue on =_meta_c_state=.
+
+* Scheduling contract
+:PROPERTIES:
+:ID: org:01a10959-4305-775a-80bc-bfc0e38ab9f1
+:ADDED: [2026-10-04 Sun 16:56]
+:END:
+
+These are the working rules carried forward from C128. Recommended defaults
+for previously unresolved cases are labelled below; settle them in the first
+task before depending on them in production behavior.
+
+| Field | Owner and meaning | Absent value |
+|-------+-------------------+--------------|
+| TODO_STATE | The card's COMMENT meta drawer; existing lifecycle keyword | Existing lifecycle rules |
+| CARD_PRIORITY | The card's own preference: A, B or C | B |
+| DEPENDS_ON | Whitespace-separated, unique canonical C IDs of prerequisites | No prerequisites |
+| GROUPS | Whitespace-separated, unique canonical C IDs of direct containers | No memberships |
+
+Read only the designated card metadata drawer. Do not inherit scheduling
+values from parent headings, tags, reports or literal examples. Use the
+configured notes store; same-project prerequisites may cross lanes. Priority
+is separate from Org heading priority cookies. Sort by the member's own
+A/B/C priority, then numeric CID; a container's priority does not overwrite it.
+
+** Selection, readiness and holds
+:PROPERTIES:
+:ID: org:01a10959-4304-7e98-bc69-94d1caa2e2d9
+:ADDED: [2026-10-04 Sun 16:56]
+:END:
+
+NEXT selects an individual. A NEXT or STARTED container selects its direct
+unfinished members without changing their TODO_STATE. Multiple memberships
+are allowed; removing one selection source does not remove another. Show
+every selection source, including individual NEXT. STARTED work remains
+discoverable and is resumed separately from the ready queue.
+
+A card is ready when it is selected, its own state is TODO or NEXT, and every
+DEPENDS_ON card is DONE. WAITING is a manual hold, even when prerequisites are
+complete. Do not auto-release it; returning to TODO or NEXT is an explicit
+transition. Read scope and the prose gate before starting a ready card.
+
+An unselected, unblocked TODO remains backlog rather than becoming the next
+task automatically. An urgent individual may go directly to STARTED when its
+prerequisites are DONE; NEXT is not a mandatory intermediate transition.
+Starting one member neither selects nor starts its siblings.
+
+Dependencies belong to the card declaring them. Membership does not silently
+inherit a container's prerequisites or priority. Clarify this in examples:
+a prerequisite on a container guards that container's start; it does not
+create a hidden edge on each member. Any desired member prerequisites must
+be explicit. A container waiting on a manual decision does not select members
+through its WAITING state, though independently selected members stay selected.
+
+For selected unfinished work, blocked means unmet prerequisites or its own
+WAITING hold. Report the actual prerequisite states and the hold reason.
+Already STARTED work can acquire a blocker when a prerequisite is reopened;
+retain its lifecycle and surface the blocker instead of rewriting it. Define
+the start/clock-in guard for that case; clock-out and fixing the graph must
+remain possible. Recent activity still applies only to STARTED cards.
+
+** Containers and terminal outcomes
+:PROPERTIES:
+:ID: org:01a10959-4304-70b2-90cc-011bf6aa2e73
+:ADDED: [2026-10-04 Sun 16:56]
+:END:
+
+GROUPS lives on members; derive reverse membership from the cards. A card can
+have its own tasks and be a container. Use direct membership only: no nested
+selection, no KIND property and no automatically maintained member list.
+=members= may be queried for any card and returns an explicit empty result
+when none reference it. An empty former container needs no special type.
+
+DONE satisfies a prerequisite; CANCELLED never does. A cancelled prerequisite
+requires an explicit replacement/removal or a deliberate change to the work.
+Keep the delivered reasoned closure, open-clock guard and explicit reopening
+rules. Closing or selecting a container must never cascade member transitions.
+
+Recommended closure default: completing a container requires its own gate
+and no unfinished members. DONE and CANCELLED members are both closed for
+that review, but only DONE satisfies DEPENDS_ON. Cancelling a container may
+leave members open, records why the grouped effort ended, and removes only
+that selection source; it does not cancel the underlying work. Reopening a
+member or adding open work to a closed container must require an explicit
+container reopen/removal decision rather than silently invalidating closeout.
+Confirm these closure/reopen guards in the first task.
+
+Reject malformed or duplicate C IDs, missing references, self-links and
+dependency cycles. Reject nested/cyclic membership. Decide and test mixed
+dependency/membership deadlocks: a member depending on its own container's
+DONE conflicts with that container's unfinished-member completion guard.
+Validate the combined completion implications, not just the two graphs in
+isolation. Recommend same-project cross-lane membership; application identity
+in a shared notes store must be resolved before allowing cross-application
+references. Cross-project relationships remain outside this card.
+
+** User and agent command surface
+:PROPERTIES:
+:ID: org:01a10959-4303-707b-a06d-30d0ae985ab4
+:ADDED: [2026-10-04 Sun 16:56]
+:END:
+
+Prefer the user's subject-first form for new card-local operations. The
+following spelling is proposed for the first task to finalize; these commands
+are not installed yet. Keep existing =c set CID STATE= and =c next= behavior
+while integrating scheduling, without turning this into a whole-CLI migration.
+
+| Proposed command | Result |
+|------------------+--------|
+| c CID priority [A/B/C] | Read priority, or set it with native provenance |
+| c CID deps | Show declared prerequisites and their current outcomes |
+| c CID deps add/remove PREREQUISITE... | Edit only this card's prerequisite list |
+| c CID groups | Show direct membership and each selection source |
+| c CID groups add/remove CONTAINER... | Edit only the member card |
+| c CID members [--table] | Derive direct members, state, priority and blockers |
+| c new TITLE --origin TEXT --priority A | Capture urgent work with explicit preference |
+| c list --state selected/ready/blocked | Query derived selection/readiness projections |
+| c next / c status | Inspect resumed work, ready selected work and blockers |
+| c migrate-scheduling --lane NAME [--apply] | Preview or explicitly apply lane migration |
+
+Specify missing arguments, CID normalization, multi-target all-or-nothing
+preflight, no-op behavior, error exits and JSON forms before adding commands.
+Read-only queries never claim, select or mutate a card. Reads remain available
+when ownership prevents mutation. Mutation failures name the affected card,
+blocker or primary-checkout route and leave content/state unchanged.
+
+** Views and viewer boundary
+:PROPERTIES:
+:ID: org:01a10959-4302-7862-802a-287c66684d70
+:ADDED: [2026-10-04 Sun 16:56]
+:END:
+
+Expose selected, ready and blocked as derived views, independent of durable
+lifecycle groups. =list --state next= continues to mean actual NEXT cards,
+not TODO members selected through containers. Include priority, dependencies,
+groups and selection sources in packets while keeping metadata drawers hidden.
+Keep ownership/worktree routing beside cards and retain pending integration.
+
+Preserve zero-count heading suppression, bounded listings with accurate total
+counts, rich heading IDs/count links, card-entry-only plain link stripping
+and home path abbreviation. Do not replace useful authored context with raw
+branch dumps or a second persisted queue. Closed members remain inspectable
+in the full member view, with filters/limits defined explicitly.
+
+Use c's own scheduling results for agent/plain member listings and readiness.
+Generic ov queries may display stored properties and direct GROUPS membership;
+they must not implement c's dependency completion policy. C278 matches GROUPS
+as whole tokens, so C14 does not match C140. Its property sort has different
+missing-value and CID tie-break behavior; do not claim a raw query is the
+canonical ready-queue order without explicit support.
+
+C148 supplies hidden original metadata only for packets built from one live
+document. Mixed/historical packets must retain the explicit query-context
+refusal; do not invent a single original to make a container view render.
+Use an individual original or an eligible --no-links packet where appropriate.
+Broader per-node context remains [[file:../C127/index.org][C127]]. Persist only
+authored query blocks/context, never their generated member rows.
+
+** Serialization, ownership and consistent reads
+:PROPERTIES:
+:ID: org:01a10959-4301-7c19-a1cb-179f71b84ded
+:ADDED: [2026-10-04 Sun 16:56]
+:END:
+
+Use native atomic Org edits and observed provenance, preserving user content
+and literal blocks. Log actual old/new property values; idempotent edits add no
+event. Graph edits and lifecycle guards must read and validate under the same
+stable scheduling lock, with one documented ordering relative to coordination,
+notes-store, lane and per-file locks. Two opposing concurrent edge additions
+must not both succeed and create a cycle. Queries need a coherent graph snapshot
+or bounded change detection/retry, not a mixture of generations.
+
+Resolve configured notes paths and store identity before locking. In shared
+notes mode, serialize against notes Git rather than each application's Git.
+Continue to guard every mutation against assigned-card ownership, alternate
+roots, absolute paths and symlinks. A member-owned GROUPS edit changes only
+that member; it must not edit a container to maintain a reverse index.
+
+Checkout-local task worktrees retain inherited graph/lane snapshots, just as
+they retain local card content. Define how prerequisite evidence is read in
+such a checkout; do not silently consult a divergent primary queue or write
+other cards. Primary handles migration and integration bookkeeping. Shared
+notes mutations keep their existing lane transaction/recovery behavior.
+
+** Explicit migration and legacy compatibility
+:PROPERTIES:
+:ID: org:01a10959-4301-7756-8be1-369b498d0dde
+:ADDED: [2026-10-04 Sun 16:56]
+:END:
+
+Enable scheduling through a versioned marker on the selected lane's metadata;
+the draft proposes SCHEDULING_SCHEMA=1. An absent marker preserves the current
+authored sequence workflow. Enabling scheduling must be explicit, never a
+side effect of c next, c new, or installing an upgrade. Settle validation and
+mixed-lane semantics before implementation. Define whether new graph mutations
+require activation first; never accept DEPENDS_ON while silently ignoring it
+for starts. Keep =list --state sequenced= meaningful for unmigrated lanes and
+give explicit guidance for migrated lanes rather than relabelling readiness
+as authored sequencing.
+
+Preview all affected cards, current authored sequence entries and context,
+proposed NEXT choices and unresolved references. Existing explicit sequence
+entries may be selected as NEXT only through reviewed conversion. Do not infer
+hard dependencies from prose such as “after C9”, or claim A/B/C preserves an
+arbitrary authored order. WAITING remains held; STARTED and terminal outcomes
+retain their meaning. Do not promote every card linked under next/.
+
+Preserve all useful sequence content, including lane preambles, grouping
+headings, explanatory paragraphs and subtrees. Card-specific notes can move
+to card Context; shared/group context needs an explicit destination. Copying
+only dash rows and then deleting sequence.org fails this gate. Keep the old
+document available as a recoverable artifact until the preserved content and
+new source of truth validate. Do not change the user's current uncommitted
+sequence edit as part of this card refinement.
+
+Preflight provenance, references, lane metadata, target documents and recovery
+before the first migration write. Design interruption recovery and publish
+the schema marker only after successful conversion. Do not claim per-file
+atomic replacement makes a multi-file migration atomic. Retry must not repeat
+notes or state events. Native Org TODO declarations and existing task keywords
+must be preserved rather than wholesale replaced by a fixed declaration.
+
+For this repository's main lane, verify the live sequence still has no card
+entries before apply; it nevertheless contains authored context worth keeping.
+Leave unselected TODO cards in backlog, existing STARTED work discoverable,
+and absent graph fields at their defaults. Update entry/workflow prose only
+when the migrated behavior is verified. Other existing repos retain their
+current behavior until explicitly migrated; shared-note repo attachment is
+not itself a scheduling migration.
+
+* TODO Define graph properties and native mutation commands
+:PROPERTIES:
+:ID: org:01a0fd92-8f47-7afa-950d-0f507d9c935f
+:ADDED: [2026-10-02 Fri 10:03]
+:END:
+
+Settle the labelled closure/reopen, mixed-graph, shared application identity,
+worktree snapshot and CLI decisions above. Review the existing draft against
+configured notes roots and delivered lifecycle behavior, then parse and expose
+CARD_PRIORITY, DEPENDS_ON and GROUPS through the common card model.
+
+Implement property mutation commands with reference/cycle preflight, native
+provenance, stable store-scoped locking and ownership guards. Defaults must not
+rewrite every existing card. Reject invalid changes before writes and keep
+idempotent edits quiet. Verify concurrent opposite edges, malformed metadata,
+multiple memberships, cross-lane references and relocated/shared notes.
+
+Gate: the documented property/command contract is implemented and fixture
+evidence shows serialized, card-local edits without cross-card side effects.
+
+* TODO Derive selection, readiness and guarded lifecycle behavior
+:PROPERTIES:
+:ID: org:01a10959-4300-714d-b754-c115941101f6
+:ADDED: [2026-10-04 Sun 16:56]
+:END:
+
+Implement individual/container selection and priority ordering. Keep TODO,
+NEXT, WAITING and activity distinct. Gate direct starts and new clocks against
+prerequisites/holds while allowing clock-out and corrective edits. Enforce the
+settled container completion, cancellation, membership and reopen rules without
+cascading states. Reuse existing terminal and integration receipts.
+
+Gate: a selected container admits TODO/NEXT members unchanged; WAITING and
+unmet prerequisites block them; DONE unlocks dependents and CANCELLED does not.
+Urgent direct starts work when eligible. Multiple selection sources and member
+removal behave predictably. Container closeout and prerequisite reopen cases
+have explicit tests and useful diagnostics.
+
+* TODO Expose scheduling and member views in CLI packets
+:PROPERTIES:
+:ID: org:01a10959-42ff-7b9d-be13-25d9e7b100c3
+:ADDED: [2026-10-04 Sun 16:56]
+:END:
+
+Add selected/ready/blocked filters and selection reasons to next/status/list,
+packets and native member output. Define stable ordering, totals and limits.
+Keep reads successful and useful when mutation is forbidden by ownership.
+Retain rich navigation IDs, plain link fidelity, home abbreviation and worktree
+metrics. Demonstrate authored C278 member queries using C148's source-context
+contract without persisting rendered rows or duplicating readiness in ov.
+
+Gate: plain agent output and actual TTY views agree on card identity, membership
+and blockers. C14/C140 matching, empty groups, cancelled/finished members,
+truncation, query errors and mixed-document refusal are observable and tested.
+Read-only card resources expose the same stored metadata without new writes.
+
+* TODO Implement recoverable migration and legacy fixtures
+:PROPERTIES:
+:ID: org:01a10959-42fe-71aa-b53a-516a086f6e6d
+:ADDED: [2026-10-04 Sun 16:56]
+:END:
+
+Add preview/apply with versioned activation, complete context preservation,
+preflight and a documented retry/recovery strategy. Cover nonempty nested
+sequences, context-only sequences, WAITING entries, unsupported legacy task
+keywords and invalid metadata. Migrate temporary projects before proposing the
+live main conversion. Keep schema-free lanes compatible with current queries,
+set transitions, sequenced filtering, packet generation and c check.
+
+Gate: failure before apply writes nothing; interruption cannot publish a
+partly converted lane as complete. Retrying preserves notes exactly once.
+No dependencies or selection are fabricated. Configured/shared notes and
+unmigrated existing projects retain sane behavior.
+
+* TODO Validate, review live migration and deploy scheduling
+:PROPERTIES:
+:ID: org:01a10959-42fd-7193-a35d-ee265b0ed65e
+:ADDED: [2026-10-04 Sun 16:56]
+:END:
+
+Run the full Python suite, allocator check and applicable allocator self-test,
+plus native c check. Demonstrate the complete workflow in checkout-local and
+separate shared-notes fixtures, including worktree ownership and integration.
+Update AGENTS.md, the public CLI contract, README and all routed contexts to
+the tested behavior. Record and review a concrete live-main migration preview
+before any authorized apply; then validate the resulting lane and preserve its
+context. If the implementation instruction authorizes fixture work only, leave
+the live preview ready for a separate migration instruction.
+
+Commit explicit paths with C130, upgrade the installed c and smoke-test
+mutations, ready/blocked/member output, legacy behavior and viewer handoff.
+Record implementation/migration commits and remaining limitations here, and
+add a concise follow-up to C128 explaining which proposed rules shipped.
+
+Gate: source and installed fixtures pass; the authorized live migration is
+reviewed and validated; this card's acceptance criteria are evidenced before DONE.
