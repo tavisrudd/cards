@@ -7,17 +7,18 @@
 :END:
 
 The follow-up discussion supersedes the original lane CARD_ORDER proposal.
-Use a rolling Kanban/pull workflow whose lifecycle, selection, priority,
-prerequisites and group membership live on the card documents. c manages
-those properties; backlog, board and member listings are generated views.
-There is no fixed sprint/plan membership or lane-owned dispatch list.
+Use a rolling pull-based workflow: users select available cards as needed,
+without fixed sprint cycles. Card documents own lifecycle, selection, priority,
+prerequisites and group membership. The c command manages those properties;
+backlog, board and member listings are generated views. No lane owns a separate
+dispatch list.
 
 Accepted direction:
 - Use Org TODO vocabulary for lifecycle, adding NEXT for pulled-in work.
 - Keep lifecycle state, dependencies and priority in card metadata drawers.
 - Combine individual NEXT selection with container cards for grouped work
   and future planning. Containers can hold their own tasks and larger goals.
-- Use tags for functional areas/themes, rather than backlog membership.
+- Use tags for functional areas and themes rather than to track backlog membership.
 - Support urgent discoveries by pulling in or starting an individual card
   without admitting a fixed batch or waiting for sprint planning.
 - Group membership belongs on members; derive container contents dynamically.
@@ -84,13 +85,13 @@ The user considered four grouping approaches:
 | Approach | Strength | Limitation or decision |
 |----------+----------+------------------------|
 | NEXT after TODO | Small selected/rolling backlog | Alone cannot organize future batches |
-| Container card for a sprint, epic or effort | Goals, grouping and forward planning | Needs derived membership and selection rules |
+| Container card for a time-boxed sprint, epic or effort | Goals, grouping and forward planning | Needs derived membership and selection rules |
 | Org tags | Useful cross-cutting areas and themes | Keep separate from selection and membership |
 | NEXT plus containers | Pull individuals or a grouped effort | Chosen direction |
 
 Scrum's distinction between a general backlog and selected work is useful.
-Fixed plan IDs, dates, capacity estimates and automatic rollover are not
-required for this user's opportunistic pull workflow. Linear's separation
+Fixed plan identifiers, dates, capacity estimates and automatic rollover are not
+required for this workflow of selecting work as it becomes available. Linear's separation
 of issue lifecycle, blocking relations and grouping informed the discussion;
 we do not need to reproduce its complete model.
 

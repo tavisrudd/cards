@@ -76,8 +76,9 @@ Design and investigation: [[file:report--sequencing-and-dependencies.org][Sequen
 The original lane CARD_ORDER recommendation was superseded by the follow-up
 user discussion. Current direction: card-owned lifecycle and priority,
 DEPENDS_ON prerequisites, NEXT selection, and member-owned GROUPS for
-containers. Use a rolling pull/Kanban workflow, with tags for areas/themes
-and generated group/backlog views. Fixed plans and lane-owned order are out.
+containers. Use a rolling workflow where cards are selected as work becomes available,
+with tags for functional areas and themes and generated group/backlog views.
+There are no fixed plans or lane-owned ordering.
 
 Proposed state vocabulary: TODO NEXT STARTED WAITING | DONE CANCELLED.
 CANCELLED semantics, final property/command names and container completion

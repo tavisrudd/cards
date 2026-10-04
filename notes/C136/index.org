@@ -47,15 +47,18 @@ docs/context/, this card and its lifecycle records in notes/main/.
 Dentalle repositories and existing notes are read-only examples, not migration
 targets. Preserve C130 and unrelated changes.
 
-Gate: one project/notes resolver; .c.toml and --notes-dir with existing
-checkout-local defaults; explicitly adopted Git-backed shared stores;
-notes-owned allocator/coordination, project/store binding and worktree guards;
-shared lane/card updates under stable locks with crash repair; pinned
-notes/code completion receipts; source-owned links, external ID search and
-repository-qualified related history. Real temporary Git/worktree fixtures
-cover existing behavior, shared aliases, custom/external stores, wrong-store
-preflight, concurrency and completion/integration. Pass suite, allocator
-check/self-test and c check, commit, upgrade installed c and smoke-test.
+Gate: One resolver locates the project and its notes. Existing projects keep their
+checkout-local defaults; users may explicitly configure a shared Git-backed notes
+store. That store owns ID allocation and worktree coordination, binds each project
+to its store, and checks worktree ownership. Shared changes to cards and lane files
+use stable locks and recover interrupted updates. Completion records pin committed
+notes and application changes separately, including notes-only outcomes; merge or
+fast-forward records require the implementation commit in integrated history.
+Links resolve through the repository that owns their target, and related history
+identifies its repository. Temporary Git and worktree fixtures cover existing
+behavior, shared and external stores, wrong-store rejection before mutation,
+concurrent updates, and completion/integration. Pass the test suite, allocator
+checks and card validation; commit, install the CLI and check it against fixtures.
 
 * DONE Resolve project and notes locations with compatible defaults
 :PROPERTIES:
@@ -75,21 +78,23 @@ notes Git identity separate throughout the command path.
 
 Implementation evidence:
 - Added a central Project resolver with .c.toml/.c.local.toml and --notes-dir.
-  Default checkout-local roots retain their existing lifecycle and receipts.
+  Default checkout-local roots keep lifecycle and completion history in their application checkout.
 - Packaged the allocator; independent shared stores own reservations and
   coordination, with project/store bindings and guarded worktree attachment.
 - Shared card/lane mutations use stable common-Git locks and durable rollback
   journals; primary repair restores interrupted transactions.
 - Shared completion pins committed notes evidence and application work
-  separately, including explicit notes-only outcomes. Merge/fast-forward
-  receipts require the completed implementation in the integration history.
-- Packets resolve source-owned Git revisions, external IDs and canonical
-  aliases; related records qualify repositories. Documented adoption and the
-  one-store-per-notes-Git and merge/fast-forward receipt boundaries.
+  separately, including outcomes that complete in the notes repository alone.
+  The merge or fast-forward record requires the implementation commit to be
+  present in integrated history.
+- Packets resolve Git revisions from the repository that owns each target, external IDs and
+  canonical target paths; related records identify their repository. Documented adoption and the
+  one notes store per Git repository and merge/fast-forward integration records.
 - Validation: 144 unittest cases passed, including 13 real separate-repo
   fixtures. They cover prefixed stores, alternate notes paths, worktree
   ownership and aliases, both staged indexes, concurrent reservations and
-  lane transitions across cache directories, crash repair and dual receipts.
+  lane transitions across cache directories, crash recovery and paired
+  completion and integration records.
 - Allocator check and concurrent self-test passed; source c check passed.
   Read-only list against Dentalle's existing notes attachment passed. No
   Dentalle migration or configuration changes were made.
