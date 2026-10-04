@@ -112,12 +112,12 @@ class OutputTests(unittest.TestCase):
             with patch.object(cards.sys, 'stdout', output):
                 cards.output_for(args, lambda: cards.dispatch(args))
             self.assertIn('C1', output.getvalue())
-            self.assertNotIn('[[id:', output.getvalue())
+            self.assertIn('[[id:metadata][C1]]', output.getvalue())
             self.assertNotIn(':PROPERTIES:', output.getvalue())
-            self.assertNotIn('[[id:', output.getvalue())
+            self.assertIn('[[id:metadata][C1]]', output.getvalue())
             self.assertNotIn(f'[[file:{self.root}/notes/C1/index.org]', output.getvalue())
             if command in ('list', 'next'):
-                self.assertIn('1. C1 — Task (after C9).', output.getvalue())
+                self.assertIn('1. [[id:metadata][C1]] — Task (after C9).', output.getvalue())
 
     def test_sequence_list_preserves_notes_outside_card_limits_and_state_filter(self):
         cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
@@ -130,13 +130,37 @@ class OutputTests(unittest.TestCase):
             output = io.StringIO()
             with patch.object(cards.sys, 'stdout', output):
                 cards.dispatch(args)
-        self.assertIn('** sequenced 2 :: sequence.org\n*** Sequence\n1. C2 — First sequenced.\n2. C1 — Authored title (after C9).', output.getvalue())
+        self.assertIn(f'** sequenced 2 :: [[file:{path}][sequence.org]]\n*** Sequence\n1. C2 — First sequenced.\n2. C1 — Authored title (after C9).', output.getvalue())
         with patch.object(card_packet, 'file_revision', return_value=None):
             view = cards.sequence_view(self.root, path.parent, cards.cards(self.root), True)
             self.assertIn(f'** sequenced 2 :: [[file:{path}][sequence.org]]', view)
             self.assertIn(f'[[file:{self.root}/notes/C1/index.org][C1]]', view)
         path.unlink()
         self.assertEqual(cards.sequence_view(self.root, path.parent, {}, True), '')
+
+    def test_print_lane_views_preserve_non_card_sequence_links(self):
+        cards.create_card(self.root, 'lane', 'C1', 'Task', 'origin', 'test', 'session')
+        path = self.root / 'notes/lane/sequence.org'
+        links = ('[[file:../C1/report.org::#anchor][Report evidence]]',
+                 '[[file-rev:abc1234:../../docs/context.org][Pinned context]]',
+                 '[[id:finding][Finding]]', '[[https://example.com][Reference]]')
+        literal = '#+begin_example\n[[file:../C1/index.org][C1]]\n#+end_example'
+        text = '* Sequence\n' + '\n'.join(links) + '\n- [[file:../C1/index.org][C1]] — Task.\n' + literal + '\n'
+        path.write_text(text)
+        for command in ('status', 'next', 'list'):
+            args = SimpleNamespace(command=command, root=self.root, lane=None,
+                                   state='all', limit=5, print=True, pretty=False, json=False)
+            output = io.StringIO()
+            with patch.object(cards.sys, 'stdout', output), \
+                 patch.object(cards, 'viewer_binary', side_effect=AssertionError('viewer invoked')):
+                cards.output_for(args, lambda: cards.dispatch(args))
+            rendered = output.getvalue()
+            for link in links:
+                self.assertIn(link, rendered)
+            self.assertIn(f'[[file:{path}][sequence.org]]', rendered)
+            self.assertIn('1. [[../C1/index.org]] — Task.', rendered)
+            self.assertIn(literal, rendered)
+        self.assertEqual(path.read_text(), text)
 
     def test_non_tty_bypasses_viewer(self):
         output=io.StringIO()

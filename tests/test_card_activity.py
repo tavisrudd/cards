@@ -228,8 +228,8 @@ CLOCK: [2026-10-01 Thu 12:00]
             block = listing.split(f'** {group} ', 1)[1].split('** ', 1)[0]
             self.assertIn(f'** {group} ' + block, status)
         sequence = self.root / 'notes/main/sequence.org'
-        self.assertIn('** sequenced 0 :: sequence.org', status)
-        self.assertNotIn('[[file:', status)
+        self.assertIn(f'** sequenced 0 :: [[file:{sequence}][sequence.org]]', status)
+        self.assertNotIn('/C1/index.org', status)
         sequence.unlink()
         self.assertNotIn('** sequenced ', run('status'))
 

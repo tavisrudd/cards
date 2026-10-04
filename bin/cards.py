@@ -513,7 +513,7 @@ def card_label(data: dict, pretty: bool = False) -> str:
 
 def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False, limit: int | None = None, section_id: str | None = None) -> str:
     """Render the authored outline and context around the selected card rows."""
-    from card_packet import LINK
+    from card_packet import LINK, plain_links
     from org_edit import headings
     path = lane / 'sequence.org'
     if not path.is_file():
@@ -534,7 +534,7 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False,
                 cutoff = next((entry.start for entry in outline
                                if last_row < entry.start < cutoff and entry.level <= parent.level), cutoff)
     row_ids = {index: (position, cid) for position, (index, cid, _) in enumerate(shown, 1)}
-    label = f'[[file:{path}][sequence.org]]' if pretty else 'sequence.org'
+    label = f'[[file:{path}][sequence.org]]'
     rows = [f'** sequenced {len(entries)} :: {label}']
     if section_id:
         rows.extend(section_properties(section_id))
@@ -555,7 +555,7 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False,
         def link(match):
             destination, title = match.groups()
             if not pretty:
-                return title or destination
+                return plain_links(match.group())
             if task_id and (title == task_id or (ID_RE.search(destination)
                                                 and ID_RE.search(destination).group() == task_id)):
                 return f"[[file:{all_cards[task_id]['path']}][{title or task_id}]]"
@@ -709,7 +709,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
             rows.extend(group_rows({'active': groups['active']}, all_cards, name, pretty, limit, routing, ids))
             path = lane / 'sequence.org'
             if path.is_file():
-                label = f'[[file:{path}][sequence.org]]' if pretty else 'sequence.org'
+                label = f'[[file:{path}][sequence.org]]'
                 rows.append(f'** sequenced {sequenced} :: {label}')
                 if 'sequenced' in ids:
                     rows.extend(section_properties(ids['sequenced']))

@@ -187,8 +187,10 @@ The sequence heading in list/status/next is =** sequenced N :: sequence.org=
 (with the live file link when linked). N is the full number of authored
 sequence entries, including entries hidden by status's shortlist.
 
-Plain status shows =sequence.org= as text in its sequenced heading, matching
-plain list/next. Rich status retains the plain =file:= link to the live file.
+Plain and rich status/list/next preserve the =file:= link to the live
+=sequence.org= in the sequenced heading. Plain authored sequence context
+uses the same card-entry-only link simplification as packets; other links
+retain their labels, prefixes and revision pins.
 
 =c next= is an exact alias for =c status=. Both show the same open-work
 sections, sequence shortlist, lane selection and limits, and use the

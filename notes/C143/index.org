@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C143
 :LANE:     main
-:TODO_STATE: DONE
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   User decision: restrict print link simplification to C card index.org links; stripping other Org link information is a risk
 :CREATED_BY: gpt-6.1-sol-medium
@@ -18,6 +18,12 @@
   Effort: medium
 - Card state STARTED → DONE [2026-10-03 Sat 20:05]
   Note: 561108e preserves non-card link labels, prefixes and revision pins. 153 tests pass; source and installed brief/full/peek print fixtures pass; deployed with nix profile upgrade c.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state DONE → STARTED [2026-10-03 Sat 20:08]
+  Note: User found status/next/list sequence rendering still strips links; extend the same preservation rule to lane views.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -41,8 +47,9 @@ Preserve non-card Org links in print output
 :ADDED: [2026-10-03 Sat 20:02]
 :END:
 
-Allowed paths: bin/card_packet.py, packet/output tests, ORG-CARDS.org,
-docs/context/cli.org, and this card. Restrict existing plain link simplification
+Allowed paths: bin/card_packet.py, bin/cards.py, packet/output/activity tests,
+ORG-CARDS.org, docs/context/cli.org, docs/context/cards.org, and this card.
+Restrict existing plain link simplification
 to file links whose path ends in C<ID>/index.org. Preserve selectors for these
 links and all link information for other paths, including report files and
 revision-pinned context. Keep literal blocks unchanged.
@@ -50,7 +57,7 @@ revision-pinned context. Keep literal blocks unchanged.
 Gate: packet regression checks and the full suite pass; demonstrate source
 and installed print output preserves non-card links, then deploy the change.
 
-* DONE Preserve non-card Org links in print output
+* STARTED Preserve non-card Org links in print output
 :PROPERTIES:
 :ID: org:01a104dc-babb-705d-bd59-5aaa4360b433
 :ADDED: [2026-10-03 Sat 20:02]
@@ -61,7 +68,17 @@ and installed print output preserves non-card links, then deploy the change.
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
   Effort: medium
+- State "STARTED"       from "DONE" [2026-10-03 Sat 20:12] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 Restrict the shared plain link formatter, cover positive and negative path
 matches and short/long packets, and update the documented output contract.
+
+Follow-up: status/next/list had a separate sequence renderer that replaced
+every link with its label or destination. Apply the same formatter there,
+preserve the live sequence.org header link in print output, and check context,
+reports, revision pins, ID/URL links and literal blocks across all three views.

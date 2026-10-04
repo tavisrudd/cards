@@ -272,7 +272,7 @@ class RelatedTests(unittest.TestCase):
         self.assertEqual(rows[0], "* lane :: active:0 started:0 stale:0 waiting:0 todo:7 sequenced:2")
         self.assertEqual(len(rows), 12)
         self.assertNotIn("** active 0", rows)
-        self.assertEqual(rows[1], "** sequenced 2 :: sequence.org")
+        self.assertEqual(rows[1], f"** sequenced 2 :: [[file:{lane / 'sequence.org'}][sequence.org]]")
         self.assertEqual(rows[2:5], ["*** Sequence", "1. C19", "2. C17"])
         self.assertEqual(rows[5], "** todo 7")
         self.assertFalse(any(row.endswith(" 0") for row in rows if row.startswith("** ")))
@@ -317,7 +317,7 @@ class RelatedTests(unittest.TestCase):
             self.assertTrue(section.endswith('...\n'), section)
             self.assertIn('sequence.org]]' if pretty else 'sequence.org', section)
             if not pretty:
-                self.assertNotIn('[[file:', section)
+                self.assertIn(f'[[file:{lane / "sequence.org"}][sequence.org]]', section)
         full = cards.sequence_view(self.root, lane, data)
         self.assertIn('7. C36', full)
         self.assertNotIn('\n...', full)
@@ -382,8 +382,8 @@ Secret.
                 self.assertIn(f'1. [[file:{self.root / "notes/C30/index.org"}][C30]]', full)
                 self.assertIn(f'2. [[file:{self.root / "notes/C31/index.org"}][C31]]', full)
             else:
-                self.assertIn('Group context with Guide.', full)
-                self.assertIn('1. C30 — authored acceptance gate.', full)
+                self.assertIn('Group context with [[file:guide.org][Guide]].', full)
+                self.assertIn('1. [[../C30/index.org]] — authored acceptance gate.', full)
                 self.assertIn('2. C31 — checked structure gate.', full)
             limited = cards.sequence_view(self.root, lane, data, pretty=pretty, limit=1)
             self.assertIn('sequenced 2 ::', limited)
@@ -397,7 +397,7 @@ Secret.
         lane = self.root / 'notes/lane'
         (lane / 'sequence.org').write_text('* Planned work\nContext without card entries.\n** Decision\nAwaiting direction.\n')
         view = cards.sequence_view(self.root, lane, cards.cards(self.root))
-        self.assertIn('** sequenced 0 :: sequence.org\n*** Planned work', view)
+        self.assertIn(f'** sequenced 0 :: [[file:{lane / "sequence.org"}][sequence.org]]\n*** Planned work', view)
         self.assertIn('**** Decision\nAwaiting direction.', view)
 
     def test_missing_asg_is_empty(self):
