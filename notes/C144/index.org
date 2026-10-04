@@ -1,0 +1,59 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C144
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: active card worktree/branch listings should show branch commits, age in hours and commits behind main
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10500-0b90-7dfe-9862-37e2f97781ef
+:ADDED: [2026-10-03 Sat 20:40]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-03 Sat 20:42]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C144 — Show branch progress and age in card worktree listings
+#+date: 2026-10-03
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a10500-0b8f-7c9b-8d4f-209ff7ac25f1
+:ADDED: [2026-10-03 Sat 20:40]
+:END:
+
+Show branch progress and age in card worktree listings
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10500-0b8e-7713-ac41-c846932b6d5f
+:ADDED: [2026-10-03 Sat 20:40]
+:END:
+
+Allowed paths: bin/card_coordination.py, bin/cards.py, coordination and output
+tests, ORG-CARDS.org, cards/CLI context docs and this card.
+
+Display branch commits not reachable from local main, age in hours since the
+oldest such commit's committer timestamp, and main commits missing from the
+branch. Show the same metrics beneath card rows and in Branch work listings,
+including assigned task checkout views and pending integration. Use application
+Git for shared notes stores. Missing refs or unavailable age show unknown;
+reads do not change coordination or fetch remote refs.
+
+Gate: real Git fixtures verify divergence, age, no unmerged commits and missing
+refs; plain/rich lane views agree. Required checks and installed smoke checks
+pass, and the committed tool is deployed.
+
+* TODO Show branch progress and age in card worktree listings
+:PROPERTIES:
+:ID: org:01a10500-0b8d-79cc-ab31-c2a199628c34
+:ADDED: [2026-10-03 Sat 20:40]
+:END:
+
+Add read-only branch metrics to routing, document their precise meaning,
+and verify the displayed results against real branch histories.

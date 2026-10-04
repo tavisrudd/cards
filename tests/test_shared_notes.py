@@ -80,6 +80,23 @@ class SharedNotesTests(unittest.TestCase):
     def context(self):
         return ('--agent', 'test', '--session-id', 'fixture')
 
+    def test_branch_listing_metrics_use_application_git(self):
+        self.git(self.root, 'update-ref', 'refs/heads/main', 'HEAD')
+        self.assign()
+        self.run_cli('set', '1', 'started', *self.context(), root=self.wt)
+        self.git(self.wt, 'commit', '--allow-empty', '-qm', 'Implementation progress')
+        self.git(self.root, 'commit', '--allow-empty', '-qm', 'Application main progress')
+        self.git(self.root, 'update-ref', 'refs/heads/main', 'HEAD')
+        self.git(self.store, 'update-ref', 'refs/heads/main', 'HEAD')
+        self.git(self.store, 'branch', 'task-C1')
+        self.assertEqual(coord.branch_metrics(self.store, 'task-C1')['commits'], 0)
+        for command in ('list', 'next', 'status'):
+            result = self.run_cli(command)
+            self.assertIn('task-C1 (1 commit ahead main, ', result.stdout)
+            self.assertIn('1 behind main)', result.stdout)
+        result = self.run_cli('next', root=self.wt)
+        self.assertIn('task-C1 (1 commit ahead main, ', result.stdout)
+
     def test_allocation_is_notes_owned_and_preserves_both_indexes(self):
         for root in (self.root, self.store):
             (root / 'unrelated').write_text('staged user work')

@@ -100,6 +100,39 @@ class CoordinationTests(unittest.TestCase):
     def assign(self):
         coord.assign(self.root, 'C1', self.wt)
 
+    def test_branch_metrics_and_lane_output_use_real_divergence(self):
+        self.git('update-ref', 'refs/heads/main', 'HEAD')
+        context = ('--session-id', 'observed', '--agent', 'test')
+        self.assertEqual(self.run_cli(self.root, 'set', 'C1', 'started', *context).returncode, 0)
+        self.assign()
+        oldest = 1700000000
+        for timestamp in (oldest, oldest + 3600):
+            env = {**os.environ, 'GIT_AUTHOR_DATE': f'{timestamp} +0000',
+                   'GIT_COMMITTER_DATE': f'{timestamp} +0000'}
+            subprocess.run(['git', '-C', str(self.wt), 'commit', '--allow-empty', '-qm', 'Branch work'],
+                           env=env, check=True, capture_output=True)
+        self.git('commit', '--allow-empty', '-qm', 'Main work')
+        self.git('update-ref', 'refs/heads/main', 'HEAD')
+        metrics = coord.branch_metrics(self.root, 'task-C1', now=oldest + 12 * 3600)
+        self.assertEqual(metrics, dict(commits=2, behind=1, age_hours=12.0))
+        self.assertEqual(coord.branch_metrics(self.wt, 'task-C1', now=oldest + 12 * 3600), metrics)
+        before = self.git('rev-parse', coord.REF), self.git('status', '--porcelain')
+        for command in ('list', 'status', 'next'):
+            result = self.run_cli(self.root, command)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('task-C1 (2 commits ahead main, ', result.stdout)
+            self.assertIn('1 behind main)', result.stdout)
+            self.assertRegex(result.stdout, r'\d+\.\d+h old')
+            self.assertIn('Branch :: task-C1 (2 commits ahead main, ', result.stdout)
+        result = self.run_cli(self.wt, 'next')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('task-C1 (2 commits ahead main, ', result.stdout)
+        self.assertEqual((self.git('rev-parse', coord.REF), self.git('status', '--porcelain')), before)
+        self.assertEqual(coord.branch_metrics(self.root, 'main'), dict(commits=0, behind=0, age_hours=None))
+        self.assertEqual(coord.branch_metrics(self.root, 'missing'), dict(commits=None, behind=None, age_hours=None))
+        self.git('update-ref', '-d', 'refs/heads/main')
+        self.assertEqual(coord.branch_metrics(self.wt, 'task-C1'), dict(commits=None, behind=None, age_hours=None))
+
     def test_reviewed_reopen_requires_explicit_flag_and_reason(self):
         context = ('--session-id', 'observed', '--agent', 'test')
         closed = self.run_cli(self.root, 'set', 'C1', 'done', '--note', 'earlier closeout', *context)
@@ -289,11 +322,12 @@ class CoordinationTests(unittest.TestCase):
         result = self.run_cli(self.root, 'list')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(result.stdout.startswith('* main ::'))
-        self.assertIn(f'- C1 Task\n  - Worktree :: task-C1 at {self.wt}', result.stdout)
+        metrics = coord.branch_summary(coord.branch_metrics(self.root, 'task-C1'))
+        self.assertIn(f'- C1 Task\n  - Worktree :: task-C1 ({metrics}) at {self.wt}', result.stdout)
         section = result.stdout.split('** Branch work\n', 1)[1]
         next_view = self.run_cli(self.root, 'next')
         self.assertEqual(section, next_view.stdout.split('** Branch work\n', 1)[1])
-        self.assertIn(f'- C1 Task\n  - Worktree :: task-C1 at {self.wt}', next_view.stdout)
+        self.assertIn(f'- C1 Task\n  - Worktree :: task-C1 ({metrics}) at {self.wt}', next_view.stdout)
         self.assertGreater(result.stdout.index('** Branch work'), result.stdout.index('** todo'))
         filtered = self.run_cli(self.root, 'list', '--state', 'todo')
         self.assertNotIn('task-C1', filtered.stdout)
@@ -306,7 +340,7 @@ class CoordinationTests(unittest.TestCase):
             cards.dispatch(args)
         rich = CliRunner().invoke(build_cli(render), ['--root', str(self.root), 'list'])
         self.assertEqual(rich.exit_code, 0, str(rich.exception))
-        self.assertIn(f'  - Worktree :: task-C1 at [[file:{self.wt}][{self.wt}]]', rich.output)
+        self.assertIn(f'  - Worktree :: task-C1 ({metrics}) at [[file:{self.wt}][{self.wt}]]', rich.output)
 
     def test_list_keeps_branch_only_completion_under_branch_work(self):
         self.assign()

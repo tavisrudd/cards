@@ -243,3 +243,12 @@ sections remain plain text. Rich list also includes state counts in its lane
 headline. Sequence counts link when a sequence section exists. These IDs
 are scoped by canonical notes store, lane and view; no source files change.
 Plain output retains plain summaries and omits generated ID drawers.
+
+Branch/worktree routing includes commits ahead of local =main=, age in hours,
+and commits behind =main=, both beneath cards and in =Branch work=. Counts
+measure commits reachable from only one side of the branch/main comparison,
+not the repository's total history. Age uses the oldest unmerged commit's
+committer timestamp; Git does not reliably preserve branch creation time.
+A branch with no unmerged commits has unknown age. Missing branch/main refs
+show unknown metrics. These read-only comparisons use application Git, including
+with shared notes stores, and never fetch remote refs or change coordination.

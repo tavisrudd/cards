@@ -4,6 +4,7 @@ from pathlib import Path
 import fcntl
 import json
 import uuid
+import time
 
 from card_locations import project, notes_root, git_repository
 import subprocess
@@ -314,7 +315,8 @@ def routes(root, cards):
         local = cards.get(cid)
         pending = item['phase'] == 'completed' or branch_card(root, cid, item) == 'DONE'
         if pending or (local and (local['todo'] == 'STARTED' or local.get('active'))):
-            result[cid] = dict(item, awaiting_integration=pending)
+            result[cid] = dict(item, awaiting_integration=pending,
+                               branch_metrics=branch_metrics(root, item['branch']))
     return result
 
 
@@ -353,8 +355,36 @@ def dispatch_target(root, requested, lane=None):
         return resolved(cid, f'Selected {cid}; read its scope and gate before starting')
 
 
+def branch_metrics(root, branch, now=None):
+    """Read divergence from local main; age is the oldest unmerged commit."""
+    result = dict(commits=None, behind=None, age_hours=None)
+    main = git(root, 'rev-parse', '--verify', 'refs/heads/main^{commit}', check=False)
+    tip = git(root, 'rev-parse', '--verify', f'refs/heads/{branch}^{{commit}}', check=False)
+    if main.returncode or tip.returncode:
+        return result
+    base, head = main.stdout.strip(), tip.stdout.strip()
+    counts = git(root, 'rev-list', '--left-right', '--count', f'{base}...{head}', check=False)
+    if not counts.returncode:
+        behind, commits = map(int, counts.stdout.split())
+        result.update(commits=commits, behind=behind)
+    dates = git(root, 'log', '--format=%ct', f'{base}..{head}', check=False)
+    if not dates.returncode and dates.stdout.strip():
+        oldest = min(map(int, dates.stdout.split()))
+        result['age_hours'] = max(0, ((time.time() if now is None else now) - oldest) / 3600)
+    return result
+
+
+def branch_summary(metrics):
+    commits = metrics['commits'] if metrics['commits'] is not None else 'unknown'
+    behind = metrics['behind'] if metrics['behind'] is not None else 'unknown'
+    age = f"{metrics['age_hours']:.1f}h old" if metrics['age_hours'] is not None else 'age unknown'
+    unit = 'commit' if commits == 1 else 'commits'
+    return f'{commits} {unit} ahead main, {age}, {behind} behind main'
+
+
 def route_lines(root, data):
-    return [f"  - Branch :: {data['branch']}", f"  - Worktree :: {data['worktree']}",
+    metrics = data.get('branch_metrics') or branch_metrics(root, data['branch'])
+    return [f"  - Branch :: {data['branch']} ({branch_summary(metrics)})", f"  - Worktree :: {data['worktree']}",
             f"  - Integration :: {'awaiting integration' if data.get('awaiting_integration') else data['phase']}"]
 
 

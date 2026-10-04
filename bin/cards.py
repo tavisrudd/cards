@@ -630,6 +630,7 @@ def group_counts(groups: dict, ids=None) -> str:
 
 
 def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: int, routing=None, ids=None) -> list[str]:
+    from card_coordination import branch_summary
     rows = []
     for label, task_ids in groups.items():
         if not task_ids:
@@ -647,14 +648,15 @@ def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: in
                 path = item['worktree']
                 destination = f'[[file:{path}][{path}]]' if pretty else path
                 pending = ' (awaiting integration)' if item.get('awaiting_integration') else ''
-                rows.append(f"  - Worktree :: {item['branch']} at {destination}{pending}")
+                metrics = ' (' + branch_summary(item['branch_metrics']) + ')' if 'branch_metrics' in item else ''
+                rows.append(f"  - Worktree :: {item['branch']}{metrics} at {destination}{pending}")
         if len(task_ids) > limit:
             rows.append(f'- ... ({len(task_ids) - limit} more; increase --limit)')
     return rows
 
 
 def worktree_status(root: Path, all_cards: dict, owner: dict, selected_lane, pretty: bool, limit: int) -> str:
-    from card_coordination import repository, route_lines
+    from card_coordination import repository, route_lines, branch_metrics
     cid, name = owner['card'], owner['lane']
     primary = repository(root)[1]
     if selected_lane and selected_lane != name:
@@ -669,7 +671,8 @@ def worktree_status(root: Path, all_cards: dict, owner: dict, selected_lane, pre
     groups = {label: [cid]}
     if label == 'started':
         groups['active' if is_active(data, datetime.now()) else 'stale'] = [cid]
-    routing = {cid: dict(owner, awaiting_integration=False)}
+    routing = {cid: dict(owner, awaiting_integration=False,
+                         branch_metrics=branch_metrics(root, owner['branch']))}
     ids = section_ids(root, name, 'status', groups) if pretty else None
     counts = ' ' + group_counts(groups, ids) if pretty else ''
     rows = [f'* {name} :: assigned:{cid}{counts}']
