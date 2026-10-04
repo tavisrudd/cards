@@ -1,0 +1,62 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C148
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   C278 integration follow-up: the viewer now accepts explicit original-document context, but c does not supply it for generated packets.
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
+:ID: org:01a1079d-e46f-7bf1-ba16-09df8d809cc7
+:ADDED: [2026-10-04 Sun 08:52]
+:END:
+#+title: C148 — Pass original document context from c packets to ov
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1079d-e46e-7401-a283-6bd305269399
+:ADDED: [2026-10-04 Sun 08:52]
+:END:
+
+
+[[file:../../../org-view/notes/C278/index.org][The viewer query card]] adds explicit original-document context to stdin
+views. A generated packet may omit hidden metadata or move paragraphs, so its
+bytes alone cannot answer native queries against the containing document.
+The viewer accepts =--source-context PATH= with a version 1 JSON sidecar:
+={"version":1,"document":"/absolute/path"}=. It retains the original snapshot
+separately from the displayed packet; relative packet links keep their own base.
+
+This card supplies that context from c for eligible single-document packets.
+[[file:../C127/index.org][Per-node packet origins]] address the broader multi-document problem.
+Do not describe a packet assembled from several original documents as having
+one original merely because it was requested through one card.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1079d-e46e-768e-ad90-2ef69b746833
+:ADDED: [2026-10-04 Sun 08:52]
+:END:
+
+Allowed paths: the packet builder and viewer handoff in bin/, their tests,
+relevant CLI and card context, and this card. No viewer source changes.
+
+Gate: a generated single-document card packet evaluates queries using its
+original metadata, while its displayed bytes and link bases remain correct.
+Prove eligibility from packet construction: mixed-document query blocks need
+per-node origins or a clear bounded refusal, never a fabricated single origin.
+The temporary sidecar remains available until the viewer exits and is cleaned
+up afterward. Both ordinary output and TTY handoff retain their expected behavior.
+
+* TODO Single-document viewer context
+:PROPERTIES:
+:ID: org:01a1079d-e46d-79c1-a558-62ad9e6e3cf6
+:ADDED: [2026-10-04 Sun 08:52]
+:END:
+
+Inspect packet construction and viewer arguments, then implement the smallest
+valid single-document handoff. Cover omitted metadata, rewritten packet lines,
+query blocks expanded from other files, missing originals, and sidecar cleanup
+on viewer failure. Exercise the actual viewer with plain output and a terminal.
+Coordinate mixed-document support with the existing per-node origin card.
