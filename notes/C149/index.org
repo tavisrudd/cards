@@ -1,0 +1,81 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C149
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: one card backend exposed through optional read-only FUSE and a mount-free ov adapter, with lane-free cards: URIs and refresh notifications.
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
+:ID: org:01a1081d-b206-7d49-a4e5-32896ec8f1f2
+:ADDED: [2026-10-04 Sun 11:12]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-04 Sun 11:13]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C149 — Read-only card filesystem service with FUSE and viewer adapters
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1081e-d9a7-749b-8d75-4e892c637b1a
+:ADDED: [2026-10-04 Sun 11:13]
+:END:
+The user wants agents and ordinary tools to read cards through a read-only
+FUSE mount. Systems without FUSE must retain the same resources through an
+adapter inside ov, connected to the c provider. One card backend owns paths,
+contents, versions and change notifications; FUSE and the viewer connection are
+adapters over it. Git remains authoritative, and mutations continue through c.
+
+Controller registration supplies extensible URI schemes. The card provider
+uses lane-free URIs: =cards:C149=, =cards:C149/index.org= and =cards:active/=.
+Lane discovery stays inside c. Relative links resolve from their source URI.
+The viewer requests fresh contents on C-l and can receive pushed refreshes.
+[[file:~/src/org-view/notes/C252/index.org][The viewer integration card]] owns the
+client, shared resource loading and guarded publication.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1081e-d9a6-75e0-a1ea-3cefe894a8ab
+:ADDED: [2026-10-04 Sun 11:13]
+:END:
+Allowed paths: new card filesystem/backend and transport/FUSE adapters in bin/,
+CLI registration, packaging, tests, relevant README/ORG-CARDS/context docs and
+this card. Preserve unrelated user edits, including the current sequence and
+card scheduling work. Never implement viewer rendering or state transfer here.
+
+Gate: the same read-only backend serves canonical card files, reports and
+active/waiting directory views through both adapters. Unknown paths, traversal,
+mutations and unsupported operations fail clearly. Reads capture immutable
+versioned snapshots; notifications identify changed resources. The ov client
+opens two cards, follows links and refreshes without a mount. FUSE mounts and
+unmounts as the normal user when host support exists; lack of FUSE does not
+prevent backend or viewer use. Validate Python tests, actual controller/viewer
+integration and an actual read-only mount when host support permits.
+
+* TODO Card filesystem and controller
+:PROPERTIES:
+:ID: org:01a1081e-d9a5-7dda-9537-1bdcd6d7584d
+:ADDED: [2026-10-04 Sun 11:13]
+:END:
+Implement one backend for canonical source files and directory views, using
+existing project discovery and card identity. Expose lane-free cards: URIs and
+bounded JSONL provider operations consumed by the approved C252 transport.
+Keep changes and errors separate from readable retained snapshots. Coordinate
+wire fields with C252 before implementation; do not invent a second protocol.
+
+* TODO Read-only FUSE adapter
+:PROPERTIES:
+:ID: org:01a1081e-d9a4-70d9-bb12-99b294d90422
+:ADDED: [2026-10-04 Sun 11:13]
+:END:
+Delegate lookup, attributes, directory listing and snapshot reads to the same
+backend. Reject writes and retain one open snapshot per handle. Provide an
+explicit mount/unmount command and optional dependency setup. Keep FUSE imports
+out of the mount-free path. Document normal-user prerequisites and exercise
+mounting on this host if available.
