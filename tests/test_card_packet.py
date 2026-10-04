@@ -88,7 +88,7 @@ Next task body.
         self.assertEqual(cp.file_header(self.path.parent / 'report.org', self.root), '** [[file-rev:abc1234:notes/C1/report.org][C1/report.org]]')
         self.assertEqual(cp.file_header(self.root / 'docs/design.org', self.root), '** [[file-rev:abc1234:docs/design.org][docs/design.org]]')
         result = cp.work_packet(self.root, [self.data])
-        self.assertEqual(result.count('** [[notes/C1/index.org]]'), 0)
+        self.assertEqual(result.count('** C1'), 0)
         self.assertEqual(result.count('** [[file-rev:abc1234:report.org][report.org]]'), 1)
         self.assertNotIn('notes/C1/index.org:', result)
 
@@ -150,7 +150,7 @@ Next task body.
         text = link + '\n[[file:notes/C1/index.org][Card]]\n[[https://example.com][Web]]\n[[id:finding][Finding]]\n' + literal
         compact = cp.plain_links(text)
         self.assertIn(link, compact)
-        self.assertIn('[[notes/C1/index.org]]', compact)
+        self.assertIn('\nC1\n', compact)
         self.assertIn('[[https://example.com][Web]]', compact)
         self.assertIn('[[id:finding][Finding]]', compact)
         self.assertIn(literal, compact)
@@ -168,13 +168,15 @@ Next task body.
         for path in ('notes/C123/index.org', '../C123/index.org',
                      '~/src/project/notes/C123/index.org', '/tmp/cards/C123/index.org'):
             for selector in ('', '::#anchor', '::* Scope and gate'):
-                for prefix in ('file:', 'file-rev:abc1234:'):
+                for prefix in ('', 'file:', 'file-rev:abc1234:'):
                     target = path + selector
-                    self.assertEqual(cp.plain_links(f'[[{prefix}{target}][Card]]'), f'[[{target}]]')
+                    self.assertEqual(cp.plain_links(f'[[{prefix}{target}][Card]]'), 'C123')
+        self.assertEqual(cp.plain_links('[[../C1041/index.org]]'), 'C1041')
+        self.assertEqual(cp.plain_links('[[https://example.com/C123/index.org][Web]]'), '[[https://example.com/C123/index.org][Web]]')
         for path in ('notes/C123/report.org', 'notes/C123/index.org.bak',
                      'notes/XC123/index.org', 'notes/Cabc/index.org',
                      'docs/index.org', 'notes/C123/subdir/index.org'):
-            for prefix in ('file:', 'file-rev:abc1234:'):
+            for prefix in ('', 'file:', 'file-rev:abc1234:'):
                 link = f'[[{prefix}{path}::#anchor][Useful label]]'
                 self.assertEqual(cp.plain_links(link), link)
 
@@ -248,8 +250,8 @@ Next task body.
         self.path.write_text(self.path.read_text().replace('and [[https://example.com][Spec]]',
                                                             'and [[id:current][Return]]'))
         result = cp.work_packet(self.root, [self.data])
-        self.assertEqual(result.count('** [[notes/C1/index.org]]'), 1)
-        self.assertLess(result.index('** [[file-rev:abc1234:report.org][report.org]]'), result.index('** [[notes/C1/index.org]]'))
+        self.assertEqual(result.count('** C1'), 1)
+        self.assertLess(result.index('** [[file-rev:abc1234:report.org][report.org]]'), result.index('** C1'))
         self.assertNotIn('F:', result.split('** [[file-rev:abc1234:report.org][report.org]]')[0])
 
     def test_pinned_link_reads_revision_instead_of_working_copy(self):

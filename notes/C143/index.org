@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C143
 :LANE:     main
-:TODO_STATE: DONE
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   User decision: restrict print link simplification to C card index.org links; stripping other Org link information is a risk
 :CREATED_BY: gpt-6.1-sol-medium
@@ -34,6 +34,12 @@
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
   Effort: medium
+- Card state DONE → STARTED [2026-10-03 Sat 20:13]
+  Note: User requests stripping Org brackets from bare card-entry links such as [[../C1041/index.org]] too.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 #+title: C143 — Preserve non-card Org links in print output
 #+date: 2026-10-03
@@ -55,15 +61,15 @@ Preserve non-card Org links in print output
 
 Allowed paths: bin/card_packet.py, bin/cards.py, packet/output/activity tests,
 ORG-CARDS.org, docs/context/cli.org, docs/context/cards.org, and this card.
-Restrict existing plain link simplification
-to file links whose path ends in C<ID>/index.org. Preserve selectors for these
-links and all link information for other paths, including report files and
-revision-pinned context. Keep literal blocks unchanged.
+Restrict plain link simplification to paths ending in C<ID>/index.org,
+including bare relative links. Print only the CID for these links; readers
+use c CID to open the card. Preserve all link information for other paths,
+including report files and revision-pinned context. Keep literal blocks unchanged.
 
 Gate: packet regression checks and the full suite pass; demonstrate source
 and installed print output preserves non-card links, then deploy the change.
 
-* DONE Preserve non-card Org links in print output
+* STARTED Preserve non-card Org links in print output
 :PROPERTIES:
 :ID: org:01a104dc-babb-705d-bd59-5aaa4360b433
 :ADDED: [2026-10-03 Sat 20:02]
@@ -80,6 +86,11 @@ and installed print output preserves non-card links, then deploy the change.
   Model: gpt-6.1-sol
   Effort: medium
 - State "DONE"       from "STARTED" [2026-10-03 Sat 20:12] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- State "STARTED"       from "DONE" [2026-10-03 Sat 20:15] \\
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol

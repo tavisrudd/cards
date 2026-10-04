@@ -383,7 +383,7 @@ Secret.
                 self.assertIn(f'2. [[file:{self.root / "notes/C31/index.org"}][C31]]', full)
             else:
                 self.assertIn('Group context with [[file:guide.org][Guide]].', full)
-                self.assertIn('1. [[../C30/index.org]] — authored acceptance gate.', full)
+                self.assertIn('1. C30 — authored acceptance gate.', full)
                 self.assertIn('2. C31 — checked structure gate.', full)
             limited = cards.sequence_view(self.root, lane, data, pretty=pretty, limit=1)
             self.assertIn('sequenced 2 ::', limited)

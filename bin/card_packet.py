@@ -129,8 +129,11 @@ def plain_links(text: str) -> str:
                 path = parts[2]
         elif target.startswith('file:') and target[5:]:
             path = target[5:]
-        if path is not None and re.search(r'(?:^|/)C[0-9]+/index\.org$', path.split('::', 1)[0]):
-            return '[[' + path + ']]'
+        elif not re.match(r'^[A-Za-z][A-Za-z0-9+.-]*:', target):
+            path = target
+        entry = re.search(r'(?:^|/)(C[0-9]+)/index\.org$', path.split('::', 1)[0]) if path is not None else None
+        if entry:
+            return entry[1]
         return match[0]
     rows = []
     block = None

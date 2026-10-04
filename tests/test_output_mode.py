@@ -158,7 +158,7 @@ class OutputTests(unittest.TestCase):
             for link in links:
                 self.assertIn(link, rendered)
             self.assertIn(f'[[file:{path}][sequence.org]]', rendered)
-            self.assertIn('1. [[../C1/index.org]] — Task.', rendered)
+            self.assertIn('1. C1 — Task.', rendered)
             self.assertIn(literal, rendered)
         self.assertEqual(path.read_text(), text)
 
