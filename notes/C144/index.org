@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C144
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: active card worktree/branch listings should show branch commits, age in hours and commits behind main
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-03 Sat 20:42]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-03 Sat 20:48]
+  Note: cff25a7 adds commits ahead main, oldest unmerged commit age in hours, and commits behind main beside cards and in branch routing. 156 source tests and 32 installed coordination/shared-notes fixtures pass; deployed and c check passes.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -49,10 +55,17 @@ Gate: real Git fixtures verify divergence, age, no unmerged commits and missing
 refs; plain/rich lane views agree. Required checks and installed smoke checks
 pass, and the committed tool is deployed.
 
-* TODO Show branch progress and age in card worktree listings
+* DONE Show branch progress and age in card worktree listings
 :PROPERTIES:
 :ID: org:01a10500-0b8d-79cc-ab31-c2a199628c34
 :ADDED: [2026-10-03 Sat 20:40]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-03 Sat 20:48] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 Add read-only branch metrics to routing, document their precise meaning,
