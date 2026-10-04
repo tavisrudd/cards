@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C145
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: add sequenced to c list --state
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-03 Sat 23:11]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-03 Sat 23:13]
+  Note: 7e55dda adds list --state sequenced, preserving the complete authored outline while excluding lifecycle sections and unrelated branch routes. Source suite and new routing fixture pass; installed plain/rich and pending-route checks verified; deployed.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -47,10 +53,17 @@ a card lifecycle state.
 Gate: plain/rich, empty/context-only and installed CLI fixtures pass;
 required checks pass and the committed tool is deployed.
 
-* TODO Add sequenced state filter to card list
+* DONE Add sequenced state filter to card list
 :PROPERTIES:
 :ID: org:01a10588-6146-7800-956d-001f9612ccb3
 :ADDED: [2026-10-03 Sat 23:09]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-03 Sat 23:13] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 Add the CLI choice, filter the lane view and routing, document the query,

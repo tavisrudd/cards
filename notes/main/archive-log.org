@@ -24,6 +24,7 @@
 - [2026-10-03 Sat 13:51] [[file:../C141/index.org][C141]] — Deployed ffaf22f; empty state headings hidden, rich lane counts link to generated section IDs; 152 source tests, 17 installed fixtures and real ov navigation passed
 - [2026-10-03 Sat 20:05] [[file:../C143/index.org][C143]] — 561108e preserves non-card link labels, prefixes and revision pins. 153 tests pass; source and installed brief/full/peek print fixtures pass; deployed with nix profile upgrade c.
 - [2026-10-03 Sat 20:48] [[file:../C144/index.org][C144]] — cff25a7 adds commits ahead main, oldest unmerged commit age in hours, and commits behind main beside cards and in branch routing. 156 source tests and 32 installed coordination/shared-notes fixtures pass; deployed and c check passes.
+- [2026-10-03 Sat 23:13] [[file:../C145/index.org][C145]] — 7e55dda adds list --state sequenced, preserving the complete authored outline while excluding lifecycle sections and unrelated branch routes. Source suite and new routing fixture pass; installed plain/rich and pending-route checks verified; deployed.
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
