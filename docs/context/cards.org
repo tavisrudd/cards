@@ -244,11 +244,20 @@ headline. Sequence counts link when a sequence section exists. These IDs
 are scoped by canonical notes store, lane and view; no source files change.
 Plain output retains plain summaries and omits generated ID drawers.
 
-Branch/worktree routing includes commits ahead of local =main=, age in hours,
-and commits behind =main=, both beneath cards and in =Branch work=. Counts
-measure commits reachable from only one side of the branch/main comparison,
-not the repository's total history. Age uses the oldest unmerged commit's
-committer timestamp; Git does not reliably preserve branch creation time.
-A branch with no unmerged commits has unknown age. Missing branch/main refs
-show unknown metrics. These read-only comparisons use application Git, including
-with shared notes stores, and never fetch remote refs or change coordination.
+Branch/worktree routing includes commits ahead of local =main=, commits
+since assignment, elapsed hours since the card first entered STARTED in its
+current lifecycle, and commits behind =main=. Both card rows and =Branch work=
+show these metrics. Ahead/behind counts compare reachable Git history; they
+are independent of the since-start count. Assignments pin their original
+branch tip and card start time when known. A later STARTED event is read from
+the assigned card's metadata LOGBOOK; WAITING/resume does not reset the clock.
+Reopening begins a new lifecycle. Elapsed time survives rebases because it
+uses card events, not commit timestamps.
+
+Commits since start exclude the pinned assignment tip. A retained rebase
+receipt remaps the starting boundary to the rebase target, excluding commits
+already on the branch before assignment. Older allocations use a retained
+branch-creation reflog receipt when available. Missing baselines, refs, rebase
+receipts or start events show unknown values rather than fabricated counts
+or times. Comparisons use application Git, including with shared notes stores,
+and never fetch remote refs or change coordination during queries.

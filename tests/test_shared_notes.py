@@ -93,7 +93,7 @@ class SharedNotesTests(unittest.TestCase):
         for command in ('list', 'next', 'status'):
             result = self.run_cli(command)
             self.assertIn('task-C1 (1 commit ahead main, ', result.stdout)
-            self.assertIn('1 behind main)', result.stdout)
+            self.assertIn('1 behind main, 1 commit since start)', result.stdout)
         result = self.run_cli('next', root=self.wt)
         self.assertIn('task-C1 (1 commit ahead main, ', result.stdout)
 

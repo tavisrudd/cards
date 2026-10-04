@@ -656,7 +656,7 @@ def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: in
 
 
 def worktree_status(root: Path, all_cards: dict, owner: dict, selected_lane, pretty: bool, limit: int) -> str:
-    from card_coordination import repository, route_lines, branch_metrics
+    from card_coordination import repository, route_lines, route_metrics
     cid, name = owner['card'], owner['lane']
     primary = repository(root)[1]
     if selected_lane and selected_lane != name:
@@ -672,7 +672,7 @@ def worktree_status(root: Path, all_cards: dict, owner: dict, selected_lane, pre
     if label == 'started':
         groups['active' if is_active(data, datetime.now()) else 'stale'] = [cid]
     routing = {cid: dict(owner, awaiting_integration=False,
-                         branch_metrics=branch_metrics(root, owner['branch']))}
+                         branch_metrics=route_metrics(root, cid, owner))}
     ids = section_ids(root, name, 'status', groups) if pretty else None
     counts = ' ' + group_counts(groups, ids) if pretty else ''
     rows = [f'* {name} :: assigned:{cid}{counts}']

@@ -13,10 +13,25 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'bin'))
 import cards
-from card_activity import activity, card_activity, creation_date
+from card_activity import activity, card_activity, creation_date, card_start_time
 
 
 class ActivityTests(unittest.TestCase):
+    def test_card_start_time_ignores_task_events_and_preserves_resume_origin(self):
+        text = ('* COMMENT meta\n:LOGBOOK:\n'
+                '- Card state TODO → STARTED [2026-10-01 Thu 09:00]\n'
+                '- Card state STARTED → WAITING [2026-10-01 Thu 10:00]\n'
+                '- Card state WAITING → STARTED [2026-10-01 Thu 11:00]\n:END:\n'
+                '* TODO Task\n:LOGBOOK:\n- State "STARTED" from "TODO" [2026-09-01 Tue 01:00]\n:END:\n'
+                '#+begin_example\n- Card state TODO → STARTED [2026-09-01 Tue 01:00]\n#+end_example\n')
+        first = datetime(2026, 10, 1, 9, 0).timestamp()
+        self.assertEqual(card_start_time(text), first)
+        closed = text.replace(':END:\n* TODO Task', '- Card state STARTED → DONE [2026-10-01 Thu 12:00]\n:END:\n* TODO Task')
+        self.assertEqual(card_start_time(closed), first)
+        reopened = closed.replace(':END:\n* TODO Task', '- Card state DONE → STARTED [2026-10-02 Fri 09:00]\n:END:\n* TODO Task')
+        self.assertEqual(card_start_time(reopened), datetime(2026, 10, 2, 9, 0).timestamp())
+        self.assertIsNone(card_start_time('* COMMENT meta\n:LOGBOOK:\n- Card state TODO → STARTED [bad]\n:END:\n'))
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

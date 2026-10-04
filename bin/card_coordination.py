@@ -249,12 +249,22 @@ def assign(root, cid, worktree):
                                        for item in data['owners'].values()):
             raise ValueError('card, branch or worktree already allocated; use a fresh task branch/worktree')
         from cards import card
+        from card_activity import card_start_time
+        start_card = notes_root(target) / cid / 'index.org'
+        started_at = card_start_time(start_card.read_text())
+        primary_card = notes_root(root) / cid / 'index.org'
+        if started_at is None and primary_card.is_file():
+            started_at = card_start_time(primary_card.read_text())
         data['owners'][cid] = dict(branch=branch, worktree=str(target), phase='assigned',
-                                   lane=card(notes_root(target) / cid / 'index.org')['lane'])
+                                   lane=card(notes_root(target) / cid / 'index.org')['lane'],
+                                   base=git(root, 'rev-parse', f'refs/heads/{branch}').stdout.strip(),
+                                   assigned_at=time.time(), started_at=started_at)
+        ahead = git(root, 'rev-list', '--count', f'refs/heads/main..refs/heads/{branch}', check=False)
+        data['owners'][cid]['base_commits'] = int(ahead.stdout.strip()) if not ahead.returncode else None
         if location.mode == 'shared':
             if (location.notes / cid).is_symlink():
                 raise ValueError('assigned card directory must not alias another path')
-            data['owners'][cid].update(project=location.project_id, code_common=str(repo[2]), base=git(root, 'rev-parse', branch).stdout.strip())
+            data['owners'][cid].update(project=location.project_id, code_common=str(repo[2]))
         return data['owners'][cid]
     return update(root, f'Assign {cid} to {branch}', change)
 
@@ -316,7 +326,7 @@ def routes(root, cards):
         pending = item['phase'] == 'completed' or branch_card(root, cid, item) == 'DONE'
         if pending or (local and (local['todo'] == 'STARTED' or local.get('active'))):
             result[cid] = dict(item, awaiting_integration=pending,
-                               branch_metrics=branch_metrics(root, item['branch']))
+                               branch_metrics=route_metrics(root, cid, item))
     return result
 
 
@@ -355,35 +365,83 @@ def dispatch_target(root, requested, lane=None):
         return resolved(cid, f'Selected {cid}; read its scope and gate before starting')
 
 
-def branch_metrics(root, branch, now=None):
-    """Read divergence from local main; age is the oldest unmerged commit."""
-    result = dict(commits=None, behind=None, age_hours=None)
+def branch_metrics(root, branch, now=None, start=None, started_at=None, assigned_at=None, base_commits=None):
+    """Read branch history; elapsed time comes from the card's STARTED event."""
+    result = dict(commits=None, behind=None, age_hours=None, since_start=None)
     main = git(root, 'rev-parse', '--verify', 'refs/heads/main^{commit}', check=False)
     tip = git(root, 'rev-parse', '--verify', f'refs/heads/{branch}^{{commit}}', check=False)
-    if main.returncode or tip.returncode:
+    if tip.returncode:
         return result
-    base, head = main.stdout.strip(), tip.stdout.strip()
+    head = tip.stdout.strip()
+    import re
+    reflog = git(root, 'reflog', 'show', '--date=unix', '--format=%H%x09%gD%x09%gs', f'refs/heads/{branch}', check=False)
+    records = [row.split('\t', 2) for row in reflog.stdout.splitlines()]
+    if start is None:
+        # Older allocations lack a baseline; use a retained branch creation receipt.
+        for sha, selector, message in (row for row in records if len(row) == 3):
+            when = re.search(r'@\{(\d+)\}$', selector)
+            if when and message.startswith('branch: Created from '):
+                start, assigned_at, base_commits = sha, int(when[1]), 0
+    offset = 0
+    if assigned_at is not None:
+        for sha, selector, message in (row for row in records if len(row) == 3):
+            when = re.search(r'@\{(\d+)\}$', selector)
+            onto = re.search(r'^rebase \(finish\): .* onto ([0-9a-f]+)$', message)
+            if when and onto and int(when[1]) >= int(assigned_at):
+                if start and not git(root, 'merge-base', '--is-ancestor', sha, start, check=False).returncode:
+                    continue
+                start, offset = (onto[1], base_commits) if base_commits is not None else (None, 0)
+                break
+    if start and not git(root, 'merge-base', '--is-ancestor', start, head, check=False).returncode:
+        count = git(root, 'rev-list', '--count', f'{start}..{head}', check=False)
+        if not count.returncode:
+            result['since_start'] = max(0, int(count.stdout.strip()) - offset)
+    if started_at is not None:
+        result['age_hours'] = max(0, ((time.time() if now is None else now) - started_at) / 3600)
+    if main.returncode:
+        return result
+    base = main.stdout.strip()
     counts = git(root, 'rev-list', '--left-right', '--count', f'{base}...{head}', check=False)
     if not counts.returncode:
         behind, commits = map(int, counts.stdout.split())
         result.update(commits=commits, behind=behind)
-    dates = git(root, 'log', '--format=%ct', f'{base}..{head}', check=False)
-    if not dates.returncode and dates.stdout.strip():
-        oldest = min(map(int, dates.stdout.split()))
-        result['age_hours'] = max(0, ((time.time() if now is None else now) - oldest) / 3600)
     return result
+
+
+def route_metrics(root, cid, owner, now=None):
+    from card_activity import card_start_time
+    location = project(root)
+    started_at = owner.get('started_at')
+    if started_at is None:
+        relative = (location.notes / cid / 'index.org').relative_to(location.root) if location.mode != 'shared' else None
+        sources = ([Path(owner['worktree']) / relative] if relative is not None else []) + [location.notes / cid / 'index.org']
+        for path in sources:
+            if path.is_file():
+                started_at = card_start_time(path.read_text())
+                if started_at is not None:
+                    break
+        if started_at is None and relative is not None:
+            source = git(root, 'show', f"refs/heads/{owner['branch']}:{relative.as_posix()}", check=False)
+            if not source.returncode:
+                started_at = card_start_time(source.stdout)
+    return branch_metrics(root, owner['branch'], now=now, start=owner.get('base'),
+                          started_at=started_at, assigned_at=owner.get('assigned_at'),
+                          base_commits=owner.get('base_commits'))
 
 
 def branch_summary(metrics):
     commits = metrics['commits'] if metrics['commits'] is not None else 'unknown'
     behind = metrics['behind'] if metrics['behind'] is not None else 'unknown'
-    age = f"{metrics['age_hours']:.1f}h old" if metrics['age_hours'] is not None else 'age unknown'
+    age = f"{metrics['age_hours']:.1f}h since started" if metrics['age_hours'] is not None else 'start time unknown'
     unit = 'commit' if commits == 1 else 'commits'
-    return f'{commits} {unit} ahead main, {age}, {behind} behind main'
+    since = metrics['since_start'] if metrics['since_start'] is not None else 'unknown'
+    since_unit = 'commit' if since == 1 else 'commits'
+    return f'{commits} {unit} ahead main, {age}, {behind} behind main, {since} {since_unit} since start'
 
 
 def route_lines(root, data):
-    metrics = data.get('branch_metrics') or branch_metrics(root, data['branch'])
+    metrics = data.get('branch_metrics') or branch_metrics(root, data['branch'], start=data.get('base'),
+                    started_at=data.get('started_at'), assigned_at=data.get('assigned_at'), base_commits=data.get('base_commits'))
     return [f"  - Branch :: {data['branch']} ({branch_summary(metrics)})", f"  - Worktree :: {data['worktree']}",
             f"  - Integration :: {'awaiting integration' if data.get('awaiting_integration') else data['phase']}"]
 

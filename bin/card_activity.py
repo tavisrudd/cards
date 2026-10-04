@@ -37,6 +37,31 @@ def creation_date(value: str | None) -> str:
     return 'unknown'
 
 
+def card_start_time(text: str) -> float | None:
+    """First STARTED event in the latest card lifecycle, including closeout."""
+    document = Document(text)
+    events = []
+    for entry in document.entries():
+        if entry.title not in ('meta', 'COMMENT meta'):
+            continue
+        drawer = document.drawer(entry, 'LOGBOOK')
+        if drawer is None:
+            continue
+        for line in document.lines[drawer[0] + 1:drawer[1]]:
+            match = re.match(r'^\s*- Card state \S+ → (STARTED|DONE)\s+(' + STAMP + ')', line)
+            if match:
+                recorded = timestamp(match[2])
+                if recorded is not None:
+                    events.append((recorded, match[1]))
+    start, closed = None, False
+    for recorded, state in sorted(events):
+        if state == 'DONE':
+            closed = True
+        elif start is None or closed:
+            start, closed = recorded.timestamp(), False
+    return start
+
+
 @dataclass(frozen=True)
 class Activity:
     clocked_in: bool
