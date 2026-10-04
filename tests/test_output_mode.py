@@ -162,6 +162,41 @@ class OutputTests(unittest.TestCase):
             self.assertIn(literal, rendered)
         self.assertEqual(path.read_text(), text)
 
+    def test_list_sequenced_filter_keeps_complete_outline_and_excludes_other_cards(self):
+        from click.testing import CliRunner
+        from cards_cli import build_cli
+        for cid in ('C1', 'C2', 'C3'):
+            cards.create_card(self.root, 'lane', cid, cid + ' task', 'origin', 'test', 'session')
+        path = self.root / 'notes/lane/sequence.org'
+        text = '* Priority\nUseful context [[file:guide.org][Guide]].\n** Group\n- C2 — First.\n- C1 — Second.\n*** Detail\nAcceptance notes.\n'
+        path.write_text(text)
+        for pretty in (False, True):
+            def render(args):
+                args.pretty_output = pretty
+                cards.dispatch(args)
+            result = CliRunner().invoke(build_cli(render), ['--root', str(self.root), 'list', '--state', 'SEQUENCED', '--limit', '0'])
+            self.assertEqual(result.exit_code, 0, str(result.exception))
+            self.assertIn('cards:2', result.output)
+            self.assertIn('** sequenced 2 ::', result.output)
+            self.assertIn('*** Priority', result.output)
+            self.assertIn('**** Group', result.output)
+            self.assertIn('***** Detail\nAcceptance notes.', result.output)
+            self.assertLess(result.output.index('C2'), result.output.index('C1'))
+            self.assertNotIn('C3', result.output)
+            for label in ('active', 'started', 'stale', 'waiting', 'todo', 'done'):
+                self.assertNotIn('** ' + label + ' ', result.output)
+            if pretty:
+                self.assertIn('[sequenced:2]]', result.output)
+                self.assertIn(':ID: ', result.output)
+            else:
+                self.assertIn('[[file:guide.org][Guide]]', result.output)
+        self.assertEqual(path.read_text(), text)
+        path.write_text('* Priority\nContext without cards.\n')
+        result = CliRunner().invoke(build_cli(cards.run_command), ['--root', str(self.root), 'list', '--state', 'sequenced', '--print'])
+        self.assertEqual(result.exit_code, 0, str(result.exception))
+        self.assertIn('cards:0', result.output)
+        self.assertIn('Context without cards.', result.output)
+
     def test_non_tty_bypasses_viewer(self):
         output=io.StringIO()
         with patch.object(cards.sys,'stdout',output),patch.object(cards.subprocess,'run') as run:

@@ -1178,9 +1178,11 @@ def dispatch(args: SimpleNamespace) -> None:
     from card_coordination import routes, route_lines
     routing = routes(root, {cid: dict(data, active=is_active(data, datetime.now())) for cid, data in all_cards.items()})
     groups = card_groups(all_cards, lane_name, lane, datetime.now())
-    if args.state != 'all':
+    if args.state == 'sequenced':
+        groups = {}
+    elif args.state != 'all':
         groups = {args.state: groups[args.state]}
-    selected = {cid for ids in groups.values() for cid in ids}
+    selected = set(sequence(lane)) if args.state == 'sequenced' else {cid for ids in groups.values() for cid in ids}
     pretty = getattr(args, 'pretty_output', False)
     ids = section_ids(root, lane_name, 'list', groups) if pretty else {}
     ids.update(section_ids(root, lane_name, 'list', {'sequenced': [lane]}) if pretty else {})

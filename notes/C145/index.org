@@ -1,0 +1,57 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C145
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: add sequenced to c list --state
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10588-6149-7857-a1ec-5e99a52771f6
+:ADDED: [2026-10-03 Sat 23:09]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-03 Sat 23:11]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+#+title: C145 — Add sequenced state filter to card list
+#+date: 2026-10-03
+#+TODO: TODO STARTED WAITING | DONE
+
+* Context
+:PROPERTIES:
+:ID: org:01a10588-6148-7d90-9712-c19838dc3cbd
+:ADDED: [2026-10-03 Sat 23:09]
+:END:
+
+Add sequenced state filter to card list
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10588-6147-743d-90c9-44a875b6a10e
+:ADDED: [2026-10-03 Sat 23:09]
+:END:
+
+Allowed paths: bin/cards.py, bin/cards_cli.py, output/coordination tests,
+ORG-CARDS.org, cards/CLI context docs and this card.
+
+Add sequenced as a list-only query filter. Show the complete authored
+sequence and context, omit activity/lifecycle sections, count sequenced cards
+in the lane headline, and restrict branch routing to those cards. Preserve
+existing sequence ordering, links and rich section navigation. This is not
+a card lifecycle state.
+
+Gate: plain/rich, empty/context-only and installed CLI fixtures pass;
+required checks pass and the committed tool is deployed.
+
+* TODO Add sequenced state filter to card list
+:PROPERTIES:
+:ID: org:01a10588-6146-7800-956d-001f9612ccb3
+:ADDED: [2026-10-03 Sat 23:09]
+:END:
+
+Add the CLI choice, filter the lane view and routing, document the query,
+and verify authored grouping remains intact without unrelated cards.

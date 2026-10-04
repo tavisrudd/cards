@@ -388,6 +388,28 @@ class CoordinationTests(unittest.TestCase):
         self.assertEqual(rich.exit_code, 0, str(rich.exception))
         self.assertIn(f'  - Worktree :: task-C1 ({metrics}) at [[file:{self.wt}][{self.wt}]]', rich.output)
 
+    def test_sequenced_filter_restricts_pending_branch_routes(self):
+        self.assign()
+        result = self.run_cli(self.wt, 'set', '1', 'done', '--note', 'Branch result',
+                              '--session-id', 'observed', '--agent', 'test')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        coord.git(self.wt, 'add', 'notes/C1/index.org')
+        coord.git(self.wt, 'commit', '-qm', 'Completed branch card')
+        path = self.root / 'notes/main/sequence.org'
+        text = path.read_text()
+        path.write_text(text.replace('* COMMENT meta', '- C1 — Pending integration.\n* COMMENT meta'))
+        result = self.run_cli(self.root, 'list', '--state', 'sequenced')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('cards:1', result.stdout)
+        self.assertIn('task-C1', result.stdout)
+        self.assertNotIn('C2', result.stdout)
+        path.write_text(text.replace('* COMMENT meta', '- C2 — Other sequence entry.\n* COMMENT meta'))
+        result = self.run_cli(self.root, 'list', '--state', 'sequenced')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('C2', result.stdout)
+        self.assertNotIn('task-C1', result.stdout)
+        self.assertNotIn('Branch work', result.stdout)
+
     def test_list_keeps_branch_only_completion_under_branch_work(self):
         self.assign()
         result = self.run_cli(self.wt, 'set', '1', 'done', '--note', 'result',

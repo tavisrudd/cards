@@ -261,3 +261,10 @@ branch-creation reflog receipt when available. Missing baselines, refs, rebase
 receipts or start events show unknown values rather than fabricated counts
 or times. Comparisons use application Git, including with shared notes stores,
 and never fetch remote refs or change coordination during queries.
+
+=c list --state sequenced= shows only cards explicitly listed in the authored
+sequence, retaining its full context, grouping and subtrees. It omits the
+activity/lifecycle sections and filters Branch work to sequenced cards.
+The lane headline counts sequenced cards; context-only sequences stay visible.
+=--limit= does not truncate this complete sequence view. Sequenced is a query
+filter, not a lifecycle state accepted by =c set=.
