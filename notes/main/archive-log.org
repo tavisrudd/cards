@@ -26,6 +26,7 @@
 - [2026-10-03 Sat 20:48] [[file:../C144/index.org][C144]] — cff25a7 adds commits ahead main, oldest unmerged commit age in hours, and commits behind main beside cards and in branch routing. 156 source tests and 32 installed coordination/shared-notes fixtures pass; deployed and c check passes.
 - [2026-10-03 Sat 23:13] [[file:../C145/index.org][C145]] — 7e55dda adds list --state sequenced, preserving the complete authored outline while excluding lifecycle sections and unrelated branch routes. Source suite and new routing fixture pass; installed plain/rich and pending-route checks verified; deployed.
 - [2026-10-04 Sun 08:53] [[file:../C147/index.org][C147]] — 94eec2b adds NEXT and CANCELLED; deployed with nix profile upgrade c; 164 source and 38 installed tests passed
+- [2026-10-04 Sun 13:08] [[file:../C149/index.org][C149]] — Read-only backend, controller and optional normal-user FUSE delivered in 13049ee.
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
