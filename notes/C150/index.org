@@ -1,0 +1,63 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C150
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User noticed LOGBOOK entries duplicate model and effort already encoded in Agent; requested a card to clean up newly written provenance
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10924-c05b-7c6d-b06f-2b95b8573be4
+:ADDED: [2026-10-04 Sun 15:59]
+:END:
+#+title: C150 — Remove redundant Model and Effort fields from LOGBOOK provenance
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10924-c05a-7099-b05c-f7b24065823e
+:ADDED: [2026-10-04 Sun 15:59]
+:END:
+
+Native LOGBOOK entries currently repeat model and reasoning effort already
+encoded in the Agent signature, for example:
+
+#+begin_example
+Agent: gpt-6.1-sol-medium
+Session-ID: 01a0f8af-52e7-7e51-8939-1989226bca7c
+Model: gpt-6.1-sol
+Effort: medium
+#+end_example
+
+The user requested removal of the redundant Model and Effort lines from newly
+written LOGBOOK provenance. Keep Agent as the observed signature and Session-ID
+as the session reference. Other independently useful provenance fields remain.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10924-c059-7f4b-82e6-44bc6553efe4
+:ADDED: [2026-10-04 Sun 15:59]
+:END:
+
+Allowed paths: native provenance formatting and LOGBOOK mutation writers in
+bin/, their tests, relevant CLI/card contract documentation and this card.
+
+Gate: new card-state, heading-state and clock LOGBOOK entries retain observed
+Agent and Session-ID without separate Model or Effort lines. Preserve existing
+history and literal examples. Inspect callers and readers so the change does
+not discard useful provenance internally or break history parsing. Verify
+affected mutations in temporary fixtures, run relevant checks, deploy and
+verify the installed command.
+
+* TODO Remove redundant Model and Effort fields from LOGBOOK provenance
+:PROPERTIES:
+:ID: org:01a10924-c058-7b8b-af27-f83fd62922ca
+:ADDED: [2026-10-04 Sun 15:59]
+:END:
+
+Inspect shared provenance formatting and all native LOGBOOK writers. Remove
+Model and Effort from newly serialized entries while preserving Agent,
+Session-ID and other independent observed fields. Update contract prose and
+regressions for state and clock events. Existing LOGBOOK records need no
+migration under this task.
