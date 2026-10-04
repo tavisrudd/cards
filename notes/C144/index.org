@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C144
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: active card worktree/branch listings should show branch commits, age in hours and commits behind main
 :CREATED_BY: gpt-6.1-sol-medium
@@ -24,6 +24,12 @@
   Effort: medium
 - Card state DONE → STARTED [2026-10-03 Sat 21:59]
   Note: User requests a separate commits-since-start count anchored to branch assignment.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-03 Sat 22:11]
+  Note: 9eea8f4 adds commits since the recorded assignment baseline and elapsed hours from the card STARTED event. Rebase fixtures preserve elapsed time and distinguish since-start counts after integration. 158 source tests and 33 installed coordination/shared-notes fixtures pass; deployed.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -65,7 +71,7 @@ commits since assignment, rebase behavior, no unmerged commits and missing
 refs; plain/rich lane views agree. Required checks and installed smoke checks
 pass, and the committed tool is deployed.
 
-* STARTED Show branch progress and age in card worktree listings
+* DONE Show branch progress and age in card worktree listings
 :PROPERTIES:
 :ID: org:01a10500-0b8d-79cc-ab31-c2a199628c34
 :ADDED: [2026-10-03 Sat 20:40]
@@ -77,6 +83,11 @@ pass, and the committed tool is deployed.
   Model: gpt-6.1-sol
   Effort: medium
 - State "STARTED"       from "DONE" [2026-10-03 Sat 22:07] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- State "DONE"       from "STARTED" [2026-10-03 Sat 22:11] \\
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
