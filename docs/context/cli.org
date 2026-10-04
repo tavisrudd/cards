@@ -41,6 +41,13 @@ Missing provenance fails before mutation. Do not guess caller identity or run
 Emacs hooks. Lane-level transitions additionally lock a stable common-Git lane lock and
 maintain symlink/metadata consistency.
 
+=org_edit.context_text= is the shared provenance serializer for card-state,
+heading-state and clock LOGBOOK events. It writes Agent, Session-ID and observed
+Turn-ID/Msg-Idx. Separate Model/Effort lines are omitted because the Agent
+signature carries them. AgentContext resolution and =c agent --json= retain
+their model and effort fields. Existing entries and literal examples are
+preserved; readers do not depend on separate Model/Effort lines.
+
 A completed card can be reopened explicitly with
 =c set CID started --reopen --note "Reviewed reason"= from the primary
 checkout. The flag permits only DONE/CANCELLED to STARTED (including the active alias),

@@ -51,6 +51,11 @@ symlink. Use =c set= for card state and =c todo= for content headings; both
 log observed caller provenance. Do not hand-edit existing states. =c stamp=
 adds missing heading properties with time-v7 IDs without replacing old values.
 
+New state and clock LOGBOOK entries retain the observed Agent signature and
+Session-ID, with Turn-ID and Msg-Idx when available. Model and effort already
+encoded in Agent are not repeated as separate lines. Older history remains
+unchanged.
+
 Use =c set CID todo= to return a card to Org TODO and =c list --state todo=
 to query that backlog; uppercase TODO is also accepted. Display labels and
 route/packet states use lowercase todo. Its storage remains =next/= and

@@ -270,7 +270,7 @@ def stamp(path, clock_id=None):
 
 def context_text(args):
     fields = [('agent', 'Agent'), ('session_id', 'Session-ID'), ('turn_id', 'Turn-ID'),
-              ('msg_idx', 'Msg-Idx'), ('model', 'Model'), ('effort', 'Effort')]
+              ('msg_idx', 'Msg-Idx')]
     if not getattr(args, 'session_id', None):
         raise ValueError('agent context requires a nonempty session ID')
     rows = []

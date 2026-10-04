@@ -69,8 +69,10 @@ class EditTests(unittest.TestCase):
         self.assertIn('* DONE [#B] Work :tag:\n', text)
         self.assertIn(':LOGBOOK:\n- Existing evidence\n- State "DONE"', text)
         for value in ('Fixed the issue', 'Agent: test-agent', 'Session-ID: observed-session',
-                      'Turn-ID: turn-2', 'Msg-Idx: 3', 'Model: test-model', 'Effort: medium'):
+                      'Turn-ID: turn-2', 'Msg-Idx: 3'):
             self.assertIn('  ' + value, text)
+        self.assertNotIn('Model:', text)
+        self.assertNotIn('Effort:', text)
         self.assertTrue(text.endswith('Text.\n** Child\nChild body.\n'))
         before = self.path.stat().st_mtime_ns
         oe.edit_heading(self.path, 'org:task', 'set', self.args, 'DONE')
@@ -121,9 +123,34 @@ class EditTests(unittest.TestCase):
         self.assertNotIn(':CLOCK_SESSION_ID:', text)
         self.assertIn('- Clock-in', text)
         self.assertIn('- Clock-out', text)
+        self.assertEqual(text.count('Agent: test-agent'), 2)
+        self.assertEqual(text.count('Session-ID: observed-session'), 2)
+        self.assertNotIn('Model:', text)
+        self.assertNotIn('Effort:', text)
         doc = oe.Document(text)
         self.assertIsNotNone(doc.drawer(doc.find('org:task'), 'CLOCK'))
         self.assertIsNotNone(doc.drawer(doc.find('org:task'), 'LOGBOOK'))
+
+    def test_card_state_omits_duplicate_fields_and_preserves_old_history_and_examples(self):
+        old = ('- Card state TODO → WAITING [2020-01-01 Wed 00:00]\n'
+               '  Agent: old-model-low\n  Session-ID: old-session\n'
+               '  Model: old-model\n  Effort: low\n')
+        literal = '#+begin_example\nModel: example-model\nEffort: high\n#+end_example\n'
+        self.write('* COMMENT meta\n:PROPERTIES:\n:ID: org:meta\n'
+                   ':TODO_STATE: WAITING\n:END:\n:LOGBOOK:\n' + old + ':END:\n'
+                   '* Context\n' + literal)
+        oe.modify(self.path, lambda document: oe.transition(document, 'org:meta', 'STARTED', self.args, card=True))
+        text = self.path.read_text()
+        self.assertIn(old, text)
+        self.assertIn(literal, text)
+        event = text.split('- Card state WAITING → STARTED', 1)[1].split(':END:', 1)[0]
+        for value in ('Agent: test-agent', 'Session-ID: observed-session',
+                      'Turn-ID: turn-2', 'Msg-Idx: 3'):
+            self.assertIn(value, event)
+        self.assertNotIn('Model:', event)
+        self.assertNotIn('Effort:', event)
+        self.assertEqual(self.args.model, 'test-model')
+        self.assertEqual(self.args.effort, 'medium')
 
     def test_write_error_and_concurrent_edit_preserve_file(self):
         self.task()

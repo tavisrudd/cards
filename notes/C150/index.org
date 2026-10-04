@@ -2,13 +2,20 @@
 :PROPERTIES:
 :CARD_ID:  C150
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   User noticed LOGBOOK entries duplicate model and effort already encoded in Agent; requested a card to clean up newly written provenance
 :CREATED_BY: gpt-6.1-sol-medium
 :SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :ID: org:01a10924-c05b-7c6d-b06f-2b95b8573be4
 :ADDED: [2026-10-04 Sun 15:59]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-04 Sun 16:00]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 #+title: C150 — Remove redundant Model and Effort fields from LOGBOOK provenance
 #+date: 2026-10-04
@@ -50,10 +57,15 @@ not discard useful provenance internally or break history parsing. Verify
 affected mutations in temporary fixtures, run relevant checks, deploy and
 verify the installed command.
 
-* TODO Remove redundant Model and Effort fields from LOGBOOK provenance
+* STARTED Remove redundant Model and Effort fields from LOGBOOK provenance
 :PROPERTIES:
 :ID: org:01a10924-c058-7b8b-af27-f83fd62922ca
 :ADDED: [2026-10-04 Sun 15:59]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 16:01] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
 
 Inspect shared provenance formatting and all native LOGBOOK writers. Remove
@@ -61,3 +73,13 @@ Model and Effort from newly serialized entries while preserving Agent,
 Session-ID and other independent observed fields. Update contract prose and
 regressions for state and clock events. Existing LOGBOOK records need no
 migration under this task.
+
+The shared native LOGBOOK serializer now writes Agent, Session-ID and observed
+Turn-ID/Msg-Idx without separate Model or Effort lines. Model and effort remain
+in resolved caller context and agent JSON. Existing LOGBOOK entries and literal
+examples are preserved; history readers require no changes.
+
+Focused native-edit and caller-context tests passed. A temporary CLI fixture
+verified six events across card state, heading state and clock-in/out, retaining
+the session and Agent signature without duplicate model fields. Agent JSON
+still returned model and effort, and fixture validation passed.

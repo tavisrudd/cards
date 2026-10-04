@@ -290,6 +290,12 @@ hook) and the latest assistant model, with live =CLAUDE_EFFORT= taking
 precedence over transcript effort. No settings-file defaults are guessed.
 Transcript metadata describes the latest recorded turn and can lag a switch.
 
+New LOGBOOK entries record =Agent:= and =Session-ID:=, plus observed =Turn-ID:=
+and =Msg-Idx:= when available. Model and effort are carried by the Agent
+signature, so separate =Model:= and =Effort:= lines are omitted. Existing
+LOGBOOK history stays intact; model and effort remain available internally
+and through =c agent --json=.
+
 Install a Claude =PreToolUse= hook with matcher =Bash= and command
 =c claude-hook=. It returns updated Bash input containing per-call context,
 including the subagent ID and current effort. It preserves the other Bash
