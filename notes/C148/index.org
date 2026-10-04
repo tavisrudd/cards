@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C148
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   C278 integration follow-up: the viewer now accepts explicit original-document context, but c does not supply it for generated packets.
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-04 Sun 15:51]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-04 Sun 15:58]
+  Note: d5cd91f supplies original context for eligible packets; deployed; 191 source tests and 5 installed ov acceptance checks passed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -56,13 +62,19 @@ per-node origins or a clear bounded refusal, never a fabricated single origin.
 The temporary sidecar remains available until the viewer exits and is cleaned
 up afterward. Both ordinary output and TTY handoff retain their expected behavior.
 
-* STARTED Single-document viewer context
+* DONE Single-document viewer context
 :PROPERTIES:
 :ID: org:01a1079d-e46d-79c1-a558-62ad9e6e3cf6
 :ADDED: [2026-10-04 Sun 08:52]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-04 Sun 15:51] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- State "DONE"       from "STARTED" [2026-10-04 Sun 15:58] \\
+  d5cd91f supplies source context; 191 source tests and 5 installed real-viewer checks passed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -94,3 +106,13 @@ foreign excerpt later truncated by the budget conservatively excludes a packet.
 Native queries then fail through ov's explicit missing-context diagnostic;
 literal examples and ordinary mixed content still render. A single-card brief
 with --no-links remains eligible. Broader per-node packet context stays in C127.
+
+Delivered in d5cd91f and deployed with nix profile upgrade c. All 191 source
+tests passed with real viewer acceptance enabled. Five acceptance tests also
+passed against installed c and ov: brief/full queries read hidden original
+metadata, mixed queries fail explicitly, literal examples remain inert,
+missing originals fail with cleanup, and a real terminal displays query rows.
+Unit checks cover same-document and historical origins, unresolved links,
+unchanged packet link bases and cleanup on both viewer exit and launch failure.
+Allocator validation and installed c check/status passed. No org-view changes
+were needed.
