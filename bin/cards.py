@@ -68,9 +68,9 @@ def normalize_card_id(value: str) -> str:
     return task_id
 
 
-def heading_ids(path: Path) -> list[str]:
+def heading_ids(path: Path, text: str | None = None) -> list[str]:
     from org_edit import Document
-    document = Document(path.read_text())
+    document = Document(path.read_text() if text is None else text)
     entries = document.entries()
     if not entries:
         raise ValueError(f"no Org headings: {path}")
@@ -106,9 +106,9 @@ def lane_names(root: Path) -> list[str]:
                   (p / "index.org").is_file() and (p / "active").is_dir() and (p / "next").is_dir())
 
 
-def card(path: Path) -> dict[str, str]:
-    heading_ids(path)
-    text = path.read_text()
+def card(path: Path, text: str | None = None) -> dict[str, str]:
+    text = path.read_text() if text is None else text
+    heading_ids(path, text)
     try:
         props = meta_properties(text)
     except ValueError as exc:
@@ -869,6 +869,25 @@ def run_command(args: SimpleNamespace) -> None:
 
 
 def run_resolved_command(args: SimpleNamespace) -> None:
+    if args.command == 'fs':
+        from card_fs import CardFilesystem
+        backend = CardFilesystem(args.root)
+        resources = args.resources
+        if args.action == 'view':
+            from card_fs_socket import launch_viewer
+            raise SystemExit(launch_viewer(backend, resources, args.ov))
+        if args.action == 'mount':
+            if len(resources) != 1:
+                raise ValueError('mount requires one existing mountpoint')
+            from card_fs_fuse import mount
+            return mount(backend, resources[0])
+        if len(resources) != (2 if args.action == 'resolve' else 1):
+            raise ValueError('read/list need one URI; resolve needs URI and target')
+        result = (backend.read(resources[0], args.revision) if args.action == 'read' else
+                  {'entries': backend.entries(resources[0])} if args.action == 'list' else
+                  backend.resolve(*resources))
+        print(json.dumps(result, ensure_ascii=False))
+        return
     from card_coordination import guard
     if args.command in ('new', 'allocate', 'repair', 'worktree', 'set', 'clock-in', 'clock-out', 'todo', 'stamp'):
         if args.command != 'worktree' or args.action not in ('list', 'init'):

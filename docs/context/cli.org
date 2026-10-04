@@ -344,3 +344,39 @@ NEXT does not start a clock or make a card active; activity still requires
 STARTED. =c next= remains the alias for the status overview. New cards declare
 =TODO NEXT STARTED WAITING | DONE CANCELLED=; content headings use their
 file's declared keywords. No existing cards are automatically promoted.
+
+* Card resource adapters
+=bin/card_fs.py= owns the read-only project-scoped namespace, captured source
+bytes, canonical aliases, retained revisions, source origins and bounded watches.
+It delegates card metadata/activity parsing to the existing parsers with captured
+text, rather than reopening validated paths. =bin/card_fs_socket.py= owns bounded
+JSONL JSON-RPC framing, provider operations and the =ov --frontend-fd= controller
+launcher. =bin/card_fs_fuse.py= optionally imports pyfuse3/Trio and maps namespace
+entries to versioned file inodes, immutable open handles and origin xattrs.
+=cards_cli.py= registers =c fs=; =cards.py= dispatches it before output formatting.
+The optional =c-fuse= package contains mount dependencies; ordinary =c= does not.
+The public resource contract and mount prerequisites are in =ORG-CARDS.org=.
+Source-ID discovery and recursive card listings share a streaming traversal
+that counts every visited entry before filtering Org files. It excludes Git
+metadata, target, node_modules and __pycache__ directories, and never traverses
+symlinks. Source capture compares size/mtime/ctime before and after the bounded
+read on the same descriptor; concurrent in-place changes reject that capture.
+The controller startup barrier polls bounded session snapshots until the
+selected buffer names the initial requested/canonical resource and =busy=false=.
+Initialization alone registers transport and may still report an inert buffer.
+Known Org and generated card resources identify themselves as =text/org=. Other
+raw resources omit MIME and preserve their canonical filename for ov's single
+mode loader; c does not infer language modes from Python's MIME database.
+Relative resource links use the logical mounted ancestry (=notes/C<ID>/=) even
+when canonical notes live externally. Actual source/editor origin remains
+physical. Revision links search configured project, related and context working
+copies before Git fallback in explicitly discovered repositories. Historical
+lookup probes object existence without reading an unbounded Git object.
+An optional =origin.link_repository= names configured project Git for link
+fallback when the source-owning notes worktree root differs, including shared
+common Git with distinct worktree roots. The physical origin path, cwd
+and repository remain unchanged for source queries and editor handoff. Mounted
+relative links use presented backing paths; socket links use resource ancestry.
+Revision fallback reuses captured project/notes repository roots. Additional
+declared-root discovery and object-existence probes share one five-second
+operation deadline; each subprocess receives only the remaining time.

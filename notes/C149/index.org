@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C149
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: one card backend exposed through optional read-only FUSE and a mount-free ov adapter, with lane-free cards: URIs and refresh notifications.
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-04 Sun 11:13]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-04 Sun 13:08]
+  Note: Read-only backend, controller and normal-user FUSE adapters accepted with the current viewer.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
   Model: gpt-6.1-sol
@@ -58,24 +64,76 @@ unmounts as the normal user when host support exists; lack of FUSE does not
 prevent backend or viewer use. Validate Python tests, actual controller/viewer
 integration and an actual read-only mount when host support permits.
 
-* TODO Card filesystem and controller
+* DONE Card filesystem and controller
 :PROPERTIES:
 :ID: org:01a1081e-d9a5-7dda-9537-1bdcd6d7584d
 :ADDED: [2026-10-04 Sun 11:13]
 :END:
-Implement one backend for canonical source files and directory views, using
-existing project discovery and card identity. Expose lane-free cards: URIs and
-bounded JSONL provider operations consumed by the approved C252 transport.
-Keep changes and errors separate from readable retained snapshots. Coordinate
-wire fields with C252 before implementation; do not invent a second protocol.
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-04 Sun 13:08] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+Delivered: one read-only backend with a mount-free viewer controller. Independent
+review accepts the backend/controller boundary and guarded viewer publication. Real desktop and phone checks
+confirm two-resource startup, Rust mode, pushed/forced refresh and provider URI
+retention across local-document links and return history; subsequent historical
+project links still resolve with external notes.
 
-* TODO Read-only FUSE adapter
+One backend serves lane-free cards, reports and generated status views through
+=c fs= and the agreed JSONL provider protocol. Canonical aliases share snapshots;
+raw source origins identify the actual path, parent and owning repository, while
+generated views have no physical origin. Raw non-Org resources omit MIME so
+ov owns mode selection from the canonical filename. Relative links preserve
+logical mounted notes ancestry even with external notes; revision links prefer configured working copies before scoped Git fallback.
+Optional =origin.link_repository= names project Git separately from source-owning
+notes Git, preserving actual source/editor coordinates. Initialization registers the transport; the
+launcher waits on bounded snapshots until the initial resource is selected and
+the viewer reports =busy=false= before opening additional resources.
+
+Source access rejects symlinks and validates descriptor metadata around each
+bounded read. Existing metadata/activity parsers consume captured text. Byte,
+source-count, traversal, cache and watch budgets fail explicitly, including
+zero-byte reports; ID discovery does not consume watches. A single operating-
+system read on a stalled filesystem remains synchronous. Revision repository
+discovery and object probes share one bounded operation deadline.
+
+The full Python suite, allocator validation and =c check= pass. Meaningful
+regressions cover canonical versions, retained reads, membership changes, source
+and link safety, captured metadata, bounded scans and watches, rejected writes,
+and the inherited-socket startup barrier without fabricated buffer handles.
+
+* DONE Read-only FUSE adapter
 :PROPERTIES:
 :ID: org:01a1081e-d9a4-70d9-bb12-99b294d90422
 :ADDED: [2026-10-04 Sun 11:13]
 :END:
-Delegate lookup, attributes, directory listing and snapshot reads to the same
-backend. Reject writes and retain one open snapshot per handle. Provide an
-explicit mount/unmount command and optional dependency setup. Keep FUSE imports
-out of the mount-free path. Document normal-user prerequisites and exercise
-mounting on this host if available.
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-04 Sun 13:08] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
+Delivered: an optional read-only mount requiring no root access on this host.
+Independent review accepts the normal-user mount and backend/FUSE boundary. Cold mounted
+loads retain physical editor origins, resolve root-card alias ancestry and open
+project historical links with external notes; desktop and phone screenshots
+confirm readable layouts.
+
+The optional =c-fuse= package supplies pyfuse3 and Trio; ordinary =c= needs
+neither. Snapshot-specific file inodes preserve bytes, size and timestamp while
+fresh lookups see the current version. Parent edges preserve presented ancestry
+independently of URI identity, and lookup/file/directory references retain live
+inodes. The internal =notes/= mirror keeps aliases inside the read-only mount
+even with external canonical notes. Origin xattrs match socket source metadata.
+Deletion races return ENOENT or skip vanished directory entries; rejected
+directory replies release unreferenced snapshots.
+
+Real kernel mounts using checkout-local and external notes passed immutable old
+descriptor/fresh-open checks, origin xattrs, notes-to-docs ancestry, EROFS and
+clean unmount. This host supplies accessible =/dev/fuse= and an unprivileged
+=fusermount3= helper. Regressions also cover directory lifetime and deletion
+races that do not rely on fabricated pyfuse3 arguments.

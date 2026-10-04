@@ -26,6 +26,10 @@
           };
         in {
           inherit c;
+          c-fuse = pkgs.writeShellScriptBin "c-fuse" ''
+            export PATH="${pkgs.lib.getBin pkgs.util-linux}/bin:$PATH"
+            exec "${pkgs.python3.withPackages (ps: [ ps.click ps.tiktoken ps.pyfuse3 ps.trio ])}/bin/python3" "${./bin}/cards.py" "$@"
+          '';
           default = c;
         });
     };

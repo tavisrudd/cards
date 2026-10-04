@@ -660,3 +660,52 @@ NEXT does not start a clock or make a card active; activity still requires
 STARTED. =c next= remains the alias for the status overview. New cards declare
 =TODO NEXT STARTED WAITING | DONE CANCELLED=; content headings use their
 file's declared keywords. No existing cards are automatically promoted.
+
+* Read-only card resources
+The =c fs= command exposes one project-scoped read-only backend. Card URIs
+are lane-free: =cards:C149= aliases =cards:C149/index.org=, reports are
+=cards:C149/report--name.org=, and =cards:active/= and =cards:waiting/=
+are generated directory views. Source bytes are not rewritten.
+
+#+begin_src sh
+# Launch ov through its inherited Unix socket controller.
+c fs view cards:C149 cards:waiting/
+# Inspect current content, directory entries or relative link resolution.
+c fs read cards:C149
+c fs list cards:C149/
+c fs resolve cards:C149 ../C146/index.org
+# Optional Nix package supplies pyfuse3 and Trio without changing ordinary c.
+nix build path:.#c-fuse
+# The foreground mount requires /dev/fuse and an unprivileged fusermount3 helper.
+./result/bin/c-fuse fs mount /path/to/empty/mountpoint
+# Run this separately to terminate and unmount normally.
+fusermount3 -u /path/to/empty/mountpoint
+#+end_src
+
+The provider registers its =cards= scheme using frontend version 1 JSON-RPC
+over a bounded JSONL socket. =fs.read= returns immutable content with an opaque
+SHA-256 revision and canonical URI; retained revisions remain available until
+the bounded cache evicts them. Raw sources include =origin= path, cwd and owning
+repository; generated views omit origin. Optional =origin.link_repository=
+identifies configured project Git for link fallback independently of physical
+source ownership. =fs.resolve= follows Org IDs and relative card/project links
+through the logical mounted namespace, independently of physical source origin. Revision-pinned
+links prefer configured project/related/context working copies before scoped
+Git fallback.
+=fs.list= returns resource URIs. Polling pushes =fs.changed= for watched canonical
+resources, including generated membership changes. One connection captures its
+project identity; changing cwd does not retarget it.
+
+The FUSE adapter mirrors project files and canonical notes beneath =notes/=;
+root C names and status members are internal symlinks. File inodes and open
+handles retain one version's bytes, size and timestamp. New lookup sees the
+current version. The =user.ov.origin= xattr contains the same raw-source
+descriptor used by the socket adapter. All writes fail on the read-only mount;
+changes remain native =c= mutations in the authoritative store.
+
+Resources are limited to 1 MiB, retained content to 16 MiB/128 snapshots, watches
+to 128 and catalog/directory entries to 4096. ID/catalog scans share a 16 MiB
+byte limit. Unsupported operations and escaped, symlink or oversized sources
+fail explicitly. The synchronous provider is intended for local regular files;
+resource work has byte/count bounds but does not promise interruption inside an
+individual operating-system read on a stalled filesystem.

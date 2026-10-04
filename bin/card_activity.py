@@ -72,8 +72,8 @@ class Activity:
                                   and timedelta(0) <= now - self.last_work <= timedelta(days=1))
 
 
-def activity(path: Path) -> Activity:
-    document = Document(path.read_text())
+def activity(path: Path, text: str | None = None) -> Activity:
+    document = Document(path.read_text() if text is None else text)
     times = []
     opened = False
     for entry in document.entries():
@@ -106,8 +106,9 @@ def inactivity_age(last_work: datetime | None, now: datetime) -> str:
     return f'{days}d {hours}h {minutes}m'
 
 
-def card_activity(path: Path) -> Activity:
+def card_activity(path: Path, snapshots=None) -> Activity:
     """Include task-owned reports where finding transitions record work."""
-    records = [activity(source) for source in [path, *sorted(path.parent.glob('report--*.org'))]]
+    records = ([activity(source, text) for source, text in snapshots] if snapshots is not None else
+               [activity(source) for source in [path, *sorted(path.parent.glob('report--*.org'))]])
     times = [record.last_work for record in records if record.last_work is not None]
     return Activity(any(record.clocked_in for record in records), max(times) if times else None)

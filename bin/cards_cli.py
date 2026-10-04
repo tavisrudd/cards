@@ -8,7 +8,7 @@ import click
 GROUPS = {
     "Inspect work": ("status", "list", "stale", "show-brief", "show-full", "peek"),
     "Record work": ("new", "set", "todo", "stamp", "clock-in", "clock-out"),
-    "Resolve and validate": ("go", "worktree", "help", "check", "path", "route", "lanes", "related", "agent", "allocate", "allocator", "repair", "claude-hook"),
+    "Resolve and validate": ("fs", "go", "worktree", "help", "check", "path", "route", "lanes", "related", "agent", "allocate", "allocator", "repair", "claude-hook"),
 }
 
 
@@ -86,6 +86,12 @@ def build_cli(run):
     limit = lambda text: option("--limit", type=int, help=text)
     cid = lambda many=False: argument("card_id", many=many)
     json_flag = lambda: option("--json", is_flag=True, help="Write machine-readable JSON instead of Org text.")
+    add('fs', 'Read cards through a provider or optional mount.',
+        'view launches ov with a mount-free socket provider; mount exposes the same read-only snapshots using optional pyfuse3. read/list/resolve inspect the backend as JSON. All changes remain c mutations.',
+        'c fs view cards:C149 cards:waiting/',
+        [argument('action', choices=['view', 'mount', 'read', 'list', 'resolve']),
+         argument('resources', many=True), option('--ov', default='ov', help='Viewer executable.'),
+         option('--revision', help='Retained snapshot revision for read.')])
     add("go", "Select an explicit card within task ownership.", "Requires a card ID. Use c next to inspect work before choosing a card. In a linked checkout, explicit selection stays bound to the assigned card and stops after completion.", "c go 129", [argument('card_id')])
     add("worktree", "Register task checkouts and integration receipts.", "Primary-only coordination mutations on orphan _meta_c_state, without switching checkout or index. Upgrade all allocation tools before init. Assign requires a fresh linked checkout containing the card; complete requires committed DONE or CANCELLED; integrate requires a primary commit containing the result.", "c worktree assign 129 --path ../task-C129", [argument('action', choices=['init', 'assign', 'complete', 'integrate', 'list']), click.Argument(['card_id'], required=False), option('--path', type=click.Path(path_type=Path)), option('--commit'), option('--notes-only', is_flag=True, help='Complete shared-notes work with no application implementation commit.')])
     add("status", "Find open work (alias: next).", "Inspect open work and the first five sequence entries per lane. Resume started work before selecting a ready NEXT or TODO card.", "c status --limit 10", [limit("Maximum cards and sequence entries per section; default 5.")])

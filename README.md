@@ -59,6 +59,20 @@ heading levels. Its default cap is 5000 estimated tokens per card; `--tokens`
 overrides it. `show-full --pretty` combines cards with file-linked card headings.
 
 Install `org-view` separately; `c` uses the `ov` found on `PATH` for every viewer command.
+`c fs view cards:C149 cards:waiting/` launches the viewer with a read-only socket
+provider, without a mount. `cards:C149` aliases `cards:C149/index.org`; report
+files use `cards:C149/report--name.org`. `c fs read URI`, `c fs list URI` and
+`c fs resolve URI TARGET` expose JSON for inspection. Mutations remain ordinary
+`c` commands. The viewer needs the frontend protocol support from org-view.
+
+For an optional filesystem mount, install the `c-fuse` Nix package and run
+`c-fuse fs mount MOUNTPOINT` in the foreground. The normal user needs an accessible
+`/dev/fuse` and a working unprivileged `fusermount3` helper. Unmount with
+`fusermount3 -u MOUNTPOINT`. The mount mirrors project files and notes; root card
+names and active/waiting entries are internal symlinks. Each open file retains
+its captured bytes. Mounted and socket source reads carry the same source origin,
+and generated status views carry no physical source position.
+
 TTY output goes through `ov -` for rich viewing; `--pretty` selects it
 explicitly. Generated views pass `--name` with names such as `*c list*` and
 `*c peek*`; full card views retain their filenames. `--plain` or `--print`
