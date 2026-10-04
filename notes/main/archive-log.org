@@ -22,6 +22,7 @@
 - [2026-10-03 Sat 11:04] [[file:../C139/index.org][C139]] — Deployed 697a44b; agents inspect c next, bare go removed; 150 source tests and 30 installed coordination/shared fixtures passed
 - [2026-10-03 Sat 12:09] [[file:../C140/index.org][C140]] — Deployed bc39114; lanes always prints directly, including --pretty on a real TTY; 151 tests and installed smoke checks passed
 - [2026-10-03 Sat 13:51] [[file:../C141/index.org][C141]] — Deployed ffaf22f; empty state headings hidden, rich lane counts link to generated section IDs; 152 source tests, 17 installed fixtures and real ov navigation passed
+- [2026-10-03 Sat 20:05] [[file:../C143/index.org][C143]] — 561108e preserves non-card link labels, prefixes and revision pins. 153 tests pass; source and installed brief/full/peek print fixtures pass; deployed with nix profile upgrade c.
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
