@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C147
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: add Org TODO keyword CANCELLED to c set and related commands
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,12 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-04 Sun 08:39]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+- Card state STARTED → DONE [2026-10-04 Sun 08:53]
+  Note: 94eec2b adds NEXT and CANCELLED; deployed with nix profile upgrade c; 164 source and 38 installed tests passed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
   Model: gpt-6.1-sol
@@ -61,12 +67,31 @@ Gate: native lifecycle and heading transitions, closure guards, list/status,
 ownership and shared receipts pass fixture checks and the full suite;
 document the contract, deploy and verify the installed commands.
 
-* TODO Support NEXT and CANCELLED Org card states
+* DONE Support NEXT and CANCELLED Org card states
 :PROPERTIES:
 :ID: org:01a1078c-eb7c-7783-8194-85bf8920bf58
 :ADDED: [2026-10-04 Sun 08:33]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-04 Sun 08:53] \\
+  Implemented in 94eec2b; 164 source tests and 38 installed tests passed
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 
 Support card cancellation consistently across mutations, querying,
 worktree closeout, validation and new-card Org declarations. Preserve
 existing file content and record observed provenance through native edits.
+
+Implementation: 94eec2b. NEXT is a distinct open state before STARTED;
+CANCELLED is a distinct terminal state with reasoned closure and explicit
+reopening. Primary and assigned/shared worktree lifecycle handling, list
+filters, validation, clocks, and native Org declarations agree.
+
+Validation: full suite 164 tests passed; final coordination check 23 tests
+passed after preserving the completed-worktree dispatch guard. Allocator
+and c check passed. Deployed with nix profile upgrade c; 38 lifecycle and
+shared-notes tests passed against installed c, and installed help, status
+and check smoke checks passed.
