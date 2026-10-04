@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C146
 :LANE:     main
-:TODO_STATE: WAITING
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: mark duplicate C145 cancelled; c set currently supports only completed closeout.
 :CREATED_BY: gpt-6.1-sol-medium
@@ -22,6 +22,12 @@
   Session-ID: 01a0fd05-aa08-75f1-b9b8-8d9bd13af467
   Model: gpt-6.1-sol
   Effort: medium
+- Card state WAITING → DONE [2026-10-04 Sun 15:47]
+  Note: Delivered and deployed under C147, commit 94eec2b; 164 source and 38 installed tests passed; user confirmed done
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
 :END:
 #+title: C146 — Support cancelled card lifecycle state
 #+date: 2026-10-04
@@ -33,9 +39,12 @@
 :ADDED: [2026-10-04 Sun 08:31]
 :END:
 
-The user requested cancellation of duplicate card C145 in org-view, then
-explicitly deferred the tool change. No implementation has begun. The current
-=c set= command cannot represent a cancelled card independently of DONE.
+Cancellation support was delivered and deployed under [[file:../C147/index.org][C147]]
+in commit 94eec2b. CANCELLED is a distinct terminal lifecycle state supported
+by =c set=, lifecycle queries, clock guards and worktree closeout.
+
+The original request followed cancellation of duplicate card C145 in org-view.
+The tool change was initially deferred, then completed under C147.
 
 * Scope and gate
 :PROPERTIES:
@@ -52,10 +61,23 @@ Gate: a cancelled card leaves the live queue with a provenance-logged reason,
 appears correctly in lifecycle queries, and cannot be reopened accidentally.
 Validate transitions against temporary projects before deploying the tool.
 
-* TODO Support cancelled card lifecycle state
+* DONE Support cancelled card lifecycle state
 :PROPERTIES:
 :ID: org:01a1078b-12e3-7d4f-ac18-5795b3640b8b
 :ADDED: [2026-10-04 Sun 08:31]
 :END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-04 Sun 15:47] \\
+  Delivered and deployed under C147 in 94eec2b; user confirmed completion
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+  Model: gpt-6.1-sol
+  Effort: medium
+:END:
 
-Await the user's decision to resume. No production source changes were made.
+Delivered under C147 in commit 94eec2b. Cancellation requires a reason and
+no open clock, removes the card from the live queue, and records a labelled
+closeout with provenance. Cancelled cards have a separate list filter and
+require explicit reasoned reopening. The full 164-test source suite and
+38 installed lifecycle/shared-notes tests passed before C147 closeout.
+The user confirmed C146 is done.
