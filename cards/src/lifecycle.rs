@@ -881,6 +881,7 @@ fn list_item_end(document: &OrgDocument, first: usize) -> usize {
 pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> Result<String> {
     scheduling::assert_clean(project)?;
     coordination::snapshot(project)?;
+    crate::allocator::check(project)?;
     let owner = coordination::ownership(project)?;
     let lanes = requested_lane.map_or_else(|| lane_names(project), |name| Ok(vec![name.into()]))?;
     let mut reports = Vec::new();

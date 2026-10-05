@@ -42,11 +42,13 @@ fn allocation_does_not_change_checkout_or_index() {
     let t = tempfile::tempdir().unwrap();
     init(t.path());
     let p = Project::new(t.path(), None).unwrap();
+    // Init commits only the ledger's migration marker; later reservations
+    // must leave HEAD and the index untouched.
+    coordination::initialize(&p).unwrap();
     let head = git::run(t.path(), &["rev-parse", "HEAD"]).unwrap();
     fs::write(t.path().join("staged"), "leave me").unwrap();
     git::run(t.path(), &["add", "staged"]).unwrap();
     let index = fs::read(t.path().join(".git/index")).unwrap();
-    coordination::initialize(&p).unwrap();
     let a = allocator::reserve(&p, 2, "main", "native test", true).unwrap();
     assert_eq!(a["first"], 2);
     assert_eq!(a["last"], 3);

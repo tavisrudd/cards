@@ -312,7 +312,9 @@ mixed packets without native queries continue to render. Plain brief/peek
 output keeps its existing serialization and does not invoke query evaluation.
 
 =c allocate --purpose TEXT= calls the packaged atomic allocator and
-commits only its ledger before migration, or only =_meta_c_state= afterward. =c new TITLE --origin TEXT= reserves an ID, commits the ledger, creates a stamped Org card,
+commits only its ledger before migration, or only =_meta_c_state= afterward.
+Both refuse a stale or retired ledger before reserving (see Shared allocation
+and task worktrees). =c new TITLE --origin TEXT= reserves an ID, commits the ledger, creates a stamped Org card,
 and adds a =next/= symlink. The new contract remains uncommitted so the
 operator can fill its gate and commit the card before dispatch. For human
 callers, omitted =--origin= defaults to =User request=; explicit values are
@@ -593,6 +595,27 @@ and change only that ref, under the common lock and compare-and-swap; they
 never switch checkout or rewrite its index. Old branch-local ledgers become
 bootstrap history. Old tools must not reserve after migration.
 
+Init then retires the ledger: it adds =migrated_to: "_meta_c_state"= and
+commits only that file (no hooks or signing), the one commit init makes on the
+checkout branch. Init is idempotent; rerunning it in primary marks the ledger
+of a repository migrated before the marker existed. A checkout without
+=_meta_c_state= (a clone of =main=) whose ledger is marked refuses =new=,
+=allocate= and =c allocator= with "coordination migrated to _meta_c_state,
+which is missing here; fetch _meta_c_state or allocate from the primary
+checkout"; init there refuses to seed a second orphan branch. A retired ledger
+is not authoritative, so =c check= ignores its frozen =next_id=.
+
+Allocation refuses state whose next ID is not above every =C<number>=
+directory in the notes store (the protected synthetic C123/C124 included),
+and refuses before publishing when a target card directory already exists.
+=c allocator check=, =c allocator peek= and =c check= fail on such a stale
+authoritative ledger or =_meta_c_state= allocator, and init will not import
+one. The legacy reserve re-checks for =_meta_c_state= after taking the
+allocator lock and refuses if migration completed while it waited. Its ledger
+commit disables hooks and signing like the orphan write; if the commit still
+fails, the ledger's before-image is restored under the lock, so nothing is
+burned and later allocation is not blocked by a dirty ledger.
+
 #+begin_src sh
 c worktree init
 # Create a fresh linked worktree containing the card using Git, then register it
@@ -662,7 +685,8 @@ notes Git and registers the project/store binding. An existing C1-only store
 can use a validated =legacy-bootstrap= record for C1 and =next_id= 2;
 do not copy this repository's protected C1–C124 bootstrap into another store.
 Use =c allocator check= to validate the prepared ledger, then commit it in
-notes Git before init. Initialization preserves both repositories' indexes.
+notes Git before init. Initialization preserves the application index; in
+notes Git it commits only the ledger's migration marker.
 One notes store per notes Git repository is currently supported, including a
 store beneath a larger repository. Several explicitly registered application
 projects may share that store and one allocator; their ownership records are

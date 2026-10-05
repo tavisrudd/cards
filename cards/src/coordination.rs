@@ -209,6 +209,7 @@ pub fn initialize(project: &Project) -> Result<()> {
     let _cli = store::lock_file(&repo.common.join("c-allocate-commit.lock"), true)?;
     let _allocator = store::lock_file(&repo.common.join("codex-task-id-allocations.lock"), true)?;
     let _coord = store::lock_file(&repo.common.join("c-coordination.lock"), true)?;
+    let ledger = project.notes.join(allocator::LEDGER);
     let mut data = if let Some(mut data) = snapshot(project)? {
         if project.mode == NotesMode::Shared && data["projects"].get(&project.project_id).is_none()
         {
@@ -217,7 +218,6 @@ pub fn initialize(project: &Project) -> Result<()> {
         }
         data
     } else {
-        let ledger = project.notes.join("codex-task-id-allocations.json");
         let relative = ledger.strip_prefix(&repo.root)?.to_string_lossy();
         if !repo
             .run(&["status", "--porcelain", "--", &relative])?
@@ -233,6 +233,11 @@ pub fn initialize(project: &Project) -> Result<()> {
         let allocator: Value =
             serde_json::from_str(committed.as_deref().context("legacy ledger missing")?)?;
         allocator::validate(&allocator)?;
+        if allocator::migrated(&allocator) {
+            // Never seed a second orphan branch from a retired ledger.
+            bail!("{}", allocator::MIGRATED_MISSING)
+        }
+        allocator::ensure_ahead(&project.notes, &allocator, "allocation ledger")?;
         let mut data = json!({"schema":"c-coordination-v1","allocator":allocator,"owners":{}});
         if project.mode == NotesMode::Shared {
             data["schema"] = json!("c-coordination-v2");
@@ -247,6 +252,8 @@ pub fn initialize(project: &Project) -> Result<()> {
         )?;
         data
     };
+    // Idempotent: also retires the stale ledger of an already-migrated repo.
+    allocator::mark_migrated(repo, &ledger)?;
     if project.mode == NotesMode::Shared {
         store::atomic_text(
             &code.common.join("c-notes-binding.json"),
@@ -261,6 +268,12 @@ pub fn initialize(project: &Project) -> Result<()> {
 }
 pub fn reserve(project: &Project, count: u64, lane: &str, purpose: &str) -> Result<Value> {
     update(project, &format!("Reserve {count} C IDs for {lane}"), |d| {
+        allocator::ensure_allocatable(
+            &project.notes,
+            &d["allocator"],
+            count,
+            "_meta_c_state allocator",
+        )?;
         allocator::record(&mut d["allocator"], count, lane, purpose)
     })
 }

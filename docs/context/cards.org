@@ -134,7 +134,9 @@ c check
 
 Fill allowed paths and an acceptance gate before implementation. =c new=
 reserves an ID and commits only its ledger, then creates the card and next
-symlink. Use =c set= for card state and =c todo= for content headings; both
+symlink. Allocation refuses a ledger whose next ID is not above every existing
+card directory, and a checkout lacking =_meta_c_state= whose ledger init marked
+migrated; fetch =_meta_c_state= or allocate from the primary checkout. Use =c set= for card state and =c todo= for content headings; both
 log observed caller provenance. Do not hand-edit existing states. =c stamp=
 adds missing heading properties with time-v7 IDs without replacing old values.
 

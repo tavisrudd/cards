@@ -109,6 +109,24 @@ both legacy allocator locks as well as the new coordination lock. Upgrade
 all allocation entry points before migrating; old binaries/scripts cannot
 interpret the new source of truth and must not be used for reservations.
 
+=allocator::mark_migrated= (called by idempotent init, also when
+=_meta_c_state= already exists) adds the optional ledger field
+=migrated_to: "_meta_c_state"= and commits only the ledger with
+=-c commit.gpgsign=false commit --no-verify --only=; Python =validate_state=
+accepts the field and rejects any other value. Without the orphan ref, a
+marked ledger makes reserve/peek/allocator check fail with
+=allocator::MIGRATED_MISSING=, and init refuses it; =allocator::check= (called
+once from =c check=) skips a retired ledger. =ensure_allocatable= runs under
+the allocator or coordination lock: retired ledger, existing target card
+directory, then =ensure_ahead= (next ID must exceed every =C<number>=
+directory in the notes store). The legacy reserve re-checks the orphan ref
+inside =reserve_legacy_with= and publishes its commit while still holding the
+lock, restoring the ledger before-image if the commit fails. The Python
+=reserve_block= applies the same guards using the ledger's sibling card
+directories; its =coordinated=False= mode is for the temporary self-test only.
+Python =cards.py= legacy commits and =card_coordination.initialize= are
+reference tooling and do not mark or roll back.
+
 =card_coordination.guard= checks caller checkout and effective root before
 mutation/provenance/viewer dispatch. Linked worktrees need explicit matching
 branch/path ownership. Only the assigned card directory may be edited;

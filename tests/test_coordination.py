@@ -568,3 +568,70 @@ class CoordinationTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertIn('no next dispatch here', completed.stdout)
         self.assertNotIn('C2', completed.stdout)
+
+
+class LegacyLedgerGuardTests(unittest.TestCase):
+    """C174: a stale, retired or superseded legacy ledger never issues IDs."""
+
+    def setUp(self):
+        import card_allocator
+        self.allocator = card_allocator
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / 'primary'
+        self.notes = self.root / 'notes'
+        self.notes.mkdir(parents=True)
+        (self.root / 'AGENTS.md').write_text('Guide\n')
+        self.ledger = self.notes / 'codex-task-id-allocations.json'
+        self.lock = Path(self.temp.name) / 'ledger.lock'
+        for args in (('init', '-q'), ('config', 'commit.gpgsign', 'false'), ('config', 'tag.gpgsign', 'false'),
+                     ('config', 'user.name', 'Test'), ('config', 'user.email', 'test@example.invalid')):
+            coord.git(self.root, *args)
+        self.write(3)
+
+    def write(self, next_id, **extra):
+        state = {'schema': self.allocator.SCHEMA, 'next_id': next_id, 'allocations': [dict(
+            sequence=1, kind='legacy-bootstrap', first=1, last=next_id - 1, count=next_id - 1,
+            lane='legacy', purpose='test')], **extra}
+        self.ledger.write_text(json.dumps(state))
+
+    def reserve(self):
+        return self.allocator.reserve_block(self.ledger, self.lock, 1, 'main', 'test')
+
+    def script(self, *args):
+        return subprocess.run([sys.executable, str(Path(cards.__file__).parents[1] / 'bin/card_allocator.py'),
+                               '--root', str(self.root), *args], cwd=self.root, text=True, capture_output=True)
+
+    def test_existing_and_stale_card_directories_refuse_reservation(self):
+        (self.notes / 'C3').mkdir()
+        with self.assertRaisesRegex(ValueError, 'C3 already exists'):
+            self.reserve()
+        (self.notes / 'C3').rmdir()
+        (self.notes / 'C9').mkdir()
+        with self.assertRaisesRegex(ValueError, 'is stale: next ID C3 is not above existing card C9'):
+            self.reserve()
+        self.assertEqual(json.loads(self.ledger.read_text())['next_id'], 3)
+        for command in ('check', 'peek'):
+            result = self.script(command)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('is stale', result.stderr)
+
+    def test_migrated_ledger_is_valid_but_refuses_allocation_and_check(self):
+        self.write(3, migrated_to='_meta_c_state')
+        self.allocator.read_state(self.ledger)
+        with self.assertRaisesRegex(ValueError, 'fetch _meta_c_state or allocate from the primary checkout'):
+            self.reserve()
+        result = self.script('check')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(self.allocator.MIGRATED_MISSING, result.stderr)
+        self.write(3, migrated_to='elsewhere')
+        with self.assertRaisesRegex(ValueError, 'migrated_to must be _meta_c_state'):
+            self.allocator.read_state(self.ledger)
+
+    def test_reservation_rechecks_coordination_under_the_lock(self):
+        coord.git(self.root, 'add', '.')
+        coord.git(self.root, 'commit', '-qm', 'Base')
+        coord.git(self.root, 'update-ref', coord.REF, 'HEAD')
+        with self.assertRaisesRegex(ValueError, 'migrated to _meta_c_state while this reservation waited'):
+            self.reserve()
+        self.assertEqual(json.loads(self.ledger.read_text())['next_id'], 3)

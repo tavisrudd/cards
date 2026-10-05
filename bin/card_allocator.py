@@ -18,6 +18,15 @@ from typing import Any
 
 SCHEMA = "codex-task-id-allocations-v1"
 LANE = re.compile(r"[a-z0-9][a-z0-9-]*\Z")
+CARD = re.compile(r"C([0-9]+)\Z")
+# Optional ledger field written by `c worktree init`; older readers ignore it.
+MIGRATED_FIELD = "migrated_to"
+MIGRATED_TARGET = "_meta_c_state"
+MIGRATED_MISSING = (
+    "coordination migrated to _meta_c_state, which is missing here; "
+    "fetch _meta_c_state or allocate from the primary checkout"
+)
+COORDINATION_REF = "refs/heads/_meta_c_state"
 SCRIPT = Path(__file__).resolve()
 REPOSITORY = Path.cwd()
 DEFAULT_STATE = REPOSITORY / "notes" / "codex-task-id-allocations.json"
@@ -74,7 +83,53 @@ def validate_state(state: Any) -> dict[str, Any]:
         expected_first = last + 1
     if state.get("next_id") != expected_first:
         raise ValueError(f"next_id must be {expected_first}")
+    if MIGRATED_FIELD in state and state[MIGRATED_FIELD] != MIGRATED_TARGET:
+        raise ValueError(f"{MIGRATED_FIELD} must be {MIGRATED_TARGET}")
     return state
+
+
+def migrated(state: dict[str, Any]) -> bool:
+    return state.get(MIGRATED_FIELD) is not None
+
+
+def max_card(notes: Path) -> int | None:
+    """Highest C<number> directory directly under the notes store."""
+    if not notes.is_dir():
+        return None
+    ids = [int(match.group(1)) for entry in notes.iterdir()
+           if (match := CARD.match(entry.name)) and entry.is_dir()]
+    return max(ids, default=None)
+
+
+def ensure_ahead(notes: Path, state: dict[str, Any], source: str) -> None:
+    """Refuse state whose next ID does not exceed every existing card directory."""
+    highest = max_card(notes)
+    if highest is not None and highest >= state["next_id"]:
+        raise ValueError(
+            f"{source} is stale: next ID C{state['next_id']} is not above existing card C{highest}; "
+            "if this checkout lacks _meta_c_state, fetch _meta_c_state or allocate from the primary checkout"
+        )
+
+
+def ensure_allocatable(notes: Path, state: dict[str, Any], count: int, source: str) -> None:
+    if migrated(state):
+        raise ValueError(MIGRATED_MISSING)
+    for task_id in range(state["next_id"], state["next_id"] + count):
+        if (notes / f"C{task_id}").exists():
+            raise ValueError(
+                f"card directory C{task_id} already exists; refusing to reserve it from the {source}; "
+                "if this checkout lacks _meta_c_state, fetch _meta_c_state or allocate from the primary checkout"
+            )
+    ensure_ahead(notes, state, source)
+
+
+def coordination_present(directory: Path) -> bool:
+    result = subprocess.run(
+        ["git", "-C", str(directory), "rev-parse", "--verify", "--quiet", COORDINATION_REF],
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0
 
 
 def read_state(path: Path) -> dict[str, Any]:
@@ -107,7 +162,14 @@ def reserve_block(
     count: int,
     lane: str,
     purpose: str,
+    coordinated: bool = True,
 ) -> dict[str, Any]:
+    """Reserve from a ledger whose card directories are its siblings.
+
+    Under the lock, refuse a retired or stale ledger, an existing target card,
+    and (when coordinated) a repository that migrated to _meta_c_state while
+    this reservation waited.
+    """
     if count <= 0:
         raise ValueError("count must be positive")
     if not LANE.fullmatch(lane):
@@ -120,6 +182,9 @@ def reserve_block(
     try:
         fcntl.flock(descriptor, fcntl.LOCK_EX)
         state = read_state(state_path)
+        if coordinated and coordination_present(state_path.parent):
+            raise ValueError("coordination migrated to _meta_c_state while this reservation waited; retry the command")
+        ensure_allocatable(state_path.parent, state, count, "allocation ledger")
         first = state["next_id"]
         last = first + count - 1
         allocation = {
@@ -157,7 +222,7 @@ def display_range(first: int, last: int) -> str:
 
 def self_test_worker(arguments: tuple[str, str, int, int]) -> tuple[int, int]:
     state, lock, count, worker = arguments
-    allocation = reserve_block(Path(state), Path(lock), count, "test", f"worker {worker}")
+    allocation = reserve_block(Path(state), Path(lock), count, "test", f"worker {worker}", coordinated=False)
     return allocation["first"], allocation["last"]
 
 
@@ -195,6 +260,25 @@ def self_test() -> None:
         final = read_state(state_path)
         assert final["next_id"] == expected
         assert len(final["allocations"]) == 1 + len(counts)
+        # A card directory at or beyond next_id means the ledger is stale.
+        for task_id, message in ((expected, "already exists"), (expected + 5, "is stale")):
+            (directory / f"C{task_id}").mkdir()
+            try:
+                reserve_block(state_path, lock_path, 1, "test", "stale", coordinated=False)
+            except ValueError as error:
+                assert message in str(error), error
+            else:
+                raise AssertionError("stale ledger reserved an existing card ID")
+            (directory / f"C{task_id}").rmdir()
+        assert read_state(state_path)["next_id"] == expected
+        final[MIGRATED_FIELD] = MIGRATED_TARGET
+        atomic_write(state_path, final)
+        try:
+            reserve_block(state_path, lock_path, 1, "test", "retired", coordinated=False)
+        except ValueError as error:
+            assert str(error) == MIGRATED_MISSING
+        else:
+            raise AssertionError("migrated ledger accepted a reservation")
 
 
 def main(argv=None, root=None, notes_dir=None) -> None:
@@ -233,10 +317,12 @@ def project_command(args, location):
         location.mutation_ready()
     if shared is not None:
         if args.command == 'reserve':
+            ensure_allocatable(location.notes, validate_state(shared['allocator']), args.count, '_meta_c_state allocator')
             allocation = coordination.reserve(location.root, args.count, args.lane, args.purpose)
             print(json.dumps(allocation, indent=2) if args.json else f"RESERVED {display_range(allocation['first'], allocation['last'])}")
             return
         state = validate_state(shared['allocator'])
+        ensure_ahead(location.notes, state, '_meta_c_state allocator')
         print(f"C{state['next_id']}" if args.command == 'peek' else f"PASS _meta_c_state next=C{state['next_id']} allocations={len(state['allocations'])}")
         return
     if location.mode == 'shared' and args.command == 'reserve':
@@ -256,6 +342,9 @@ def project_command(args, location):
         return
 
     state = read_locked(state_path, lock_path)
+    if migrated(state):
+        raise ValueError(MIGRATED_MISSING)
+    ensure_ahead(location.notes, state, 'allocation ledger')
     if args.command == "peek":
         print(f"C{state['next_id']}")
     else:
