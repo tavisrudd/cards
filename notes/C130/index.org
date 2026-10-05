@@ -17,7 +17,7 @@
   Model: gpt-6.1-sol
   Effort: low
 :END:
-#+title: C130 — Implement C128 rolling backlogs, prerequisites and card groups
+#+title: C130 — Add card selection, priorities, prerequisites and groups
 #+date: 2026-10-02
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -27,36 +27,90 @@
 :ADDED: [2026-10-02 Fri 10:03]
 :END:
 
-Replace the separately maintained dispatch sequence with card-owned selection,
-priority, prerequisites and grouping, following
-[[file:../C128/index.org][the rolling backlog design]]. People and agents pull
-ready work as it becomes available; no fixed sprint, plan ID or lane ordering
-list is required. Preserve authored goals, grouping and context rather than
-reducing the workflow to a flat list of C IDs.
+The change is to choose work from card properties instead of maintaining a
+separate ordered sequence.org. The user or agent still reads =c next=, chooses
+a card, reviews its scope, and starts it explicitly. Reading a list never starts
+or selects anything.
 
-Several foundations have shipped since this card was first drafted:
+The six lifecycle keywords already exist. This task adds selection through
+groups, priority and prerequisite checks around them:
 
-| Foundation | Delivered behavior |
-|------------+--------------------|
-| [[file:../C129/index.org][C129]] | Worktree ownership and shared allocation/integration receipts |
-| [[file:../C136/index.org][C136]] | Configured and shared notes repositories; application worktrees remain separate |
-| [[file:../C147/index.org][C147]] | Distinct NEXT and CANCELLED lifecycle states, list filters and terminal guards |
-| [[file:../../../org-view/notes/C278/index.org][org-view C278]] | Generic live property queries with tables, lists and bounded includes |
-| [[file:../C148/index.org][C148]] | Original-document context for eligible c-generated viewer packets |
-| [[file:../C150/index.org][C150]] | Lean native LOGBOOK provenance without repeated model/effort fields |
+| Card state | Meaning after this change |
+|------------+---------------------------|
+| TODO | Backlog; can also be selected through a group without changing state |
+| NEXT | Individually selected; may still be blocked |
+| STARTED | Work has begun; shown separately from work ready to start |
+| WAITING | Explicit manual hold; completing prerequisites does not release it |
+| DONE | Finished; satisfies cards that depend on it |
+| CANCELLED | Closed without completion; does not satisfy a prerequisite |
 
-The remaining work is scheduling semantics and integration. Reuse those
-foundations instead of implementing lifecycle keywords or a viewer query
-engine again. The original temporary c-rendered membership workaround is no
-longer needed as a substitute for unavailable ov queries. c still needs native
-read-only scheduling/member results for plain output and agents; ov provides
-generic authored live views, without owning dependency or mutation policy.
+Selected, ready and blocked are calculated labels, not additional TODO keywords.
+A card is selected by its own NEXT/STARTED state or an open selected group.
+It is ready to start only when selected, TODO/NEXT, and all prerequisites are
+DONE. Selected unfinished work is blocked when a prerequisite is not DONE or
+its own state is WAITING. STARTED cards retain their state if a new blocker
+appears. Active still means STARTED with recent recorded work or an open clock.
 
-An untracked =bin/card_scheduling.py= draft exists. It sketches graph checks,
-selection, member views and migration, but no production CLI imports it. Treat
-it as implementation material to review, not evidence that this gate is met.
-It still assumes =root/notes= and has a partial multi-file migration; reconcile
-configured notes roots, shared stores and recovery before integrating it.
+Each card gains three optional properties in its existing COMMENT meta drawer:
+
+| Property | Meaning |
+|----------+---------|
+| CARD_PRIORITY | A before B before C; default B; equal priorities sort by numeric CID |
+| DEPENDS_ON | Cards that must be DONE before this card can start |
+| GROUPS | Groups this card belongs to; more than one is allowed |
+
+A group is an ordinary card referenced by its members. Selecting a group as
+NEXT, or starting it, selects its direct unfinished members. Their states stay
+unchanged. Members use their own priorities and prerequisites; they do not
+inherit the group's. Nested groups are outside this change.
+
+Completing a group requires its own gate and all members closed as DONE or
+CANCELLED. Cancelling a group leaves its members' states alone and ends only
+selection through that group. A member individually selected, already started,
+or selected through another group remains selected. No operation automatically
+starts, completes or cancels the members.
+
+The visible changes are:
+
+- =c next= and =c status= show ready selected work and blocked work with reasons,
+  alongside started work and the existing lifecycle sections.
+- =c list --state selected=, =ready= and =blocked= filter those calculated views.
+  =--state next= still means actual NEXT cards, not group-selected TODO cards.
+- Card packets show priority, prerequisites, groups and why the card is selected
+  or blocked. They keep useful context and adjacent worktree information.
+- Group member listings are generated from GROUPS, rather than copied into a
+  second list. People get viewer output; agents get plain output.
+- Starting or clocking into blocked work fails with the prerequisite/hold reason.
+  Reading it, clocking out and correcting its properties remain possible.
+
+Planned new commands use the card-first form. They are not installed yet:
+
+#+begin_example
+c 123 priority A
+c 123 deps add 120
+c 123 deps remove 120
+c 123 groups add 200
+c 123 groups remove 200
+c 200 members
+c new "Urgent fix" --origin "Reported problem" --priority A
+#+end_example
+
+Omitting the value/action reads the card's priority, dependencies or groups.
+Existing =c set ID next|started|waiting|todo|done|cancelled= stays available.
+An unblocked urgent TODO may start directly; NEXT is not a required extra step.
+
+For example, C200 is NEXT and C123 belongs to it. C123 remains TODO but is
+selected through C200. If C123 depends on C120, it is blocked until C120 is
+DONE; CANCELLED is insufficient. Once C120 is DONE, C123 appears ready, sorted
+by C123's own priority. Someone still explicitly starts C123. Other members
+stay in their own states.
+
+Migration is explicit: preview the old sequence and proposed selections, then
+apply the reviewed conversion. Preserve its useful prose, grouping and
+subtrees. Do not select every TODO just because it has a next/ symlink, and do
+not turn dependency prose into hard edges. Projects without migration retain
+their current sequence behavior. The same user/agent commands work with local,
+relocated or separate shared notes repositories.
 
 * Scope and gate
 :PROPERTIES:
@@ -94,9 +148,10 @@ or storing a scheduling queue on =_meta_c_state=.
 :ADDED: [2026-10-04 Sun 16:56]
 :END:
 
-These are the working rules carried forward from C128. Recommended defaults
-for previously unresolved cases are labelled below; settle them in the first
-task before depending on them in production behavior.
+The Context above is the complete user-facing model. The sections below
+specify implementation boundaries and edge cases. Recommended defaults for
+previously unresolved cases are labelled; validate them in the first task
+before depending on them in production behavior.
 
 | Field | Owner and meaning | Absent value |
 |-------+-------------------+--------------|
@@ -144,8 +199,9 @@ For selected unfinished work, blocked means unmet prerequisites or its own
 WAITING hold. Report the actual prerequisite states and the hold reason.
 Already STARTED work can acquire a blocker when a prerequisite is reopened;
 retain its lifecycle and surface the blocker instead of rewriting it. Define
-the start/clock-in guard for that case; clock-out and fixing the graph must
-remain possible. Recent activity still applies only to STARTED cards.
+the diagnostic from that snapshot: new start/clock-in requests refuse blocked
+work; clock-out and fixing the graph remain possible. Recent activity still
+applies only to STARTED cards.
 
 ** Containers and terminal outcomes
 :PROPERTIES:
