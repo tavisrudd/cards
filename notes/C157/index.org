@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C157
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: show active group members as indented Org list children
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-04 Sun 19:37]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state STARTED → DONE [2026-10-04 Sun 19:42]
+  Note: Deployed 9ffee78: nested group/member Org lists, single placement, activity partition and worktree indentation preserved; 220 tests and installed fixture pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -40,13 +44,17 @@ Gate: group members in the same rendered subsection appear as indented Org
 list children, once each. Preserve active/stale partition, bounds, meaningful
 row details and worktree indentation. Validate, commit and deploy.
 
-* STARTED Nest selected group members in lane overviews
+* DONE Nest selected group members in lane overviews
 :PROPERTIES:
 :ID: org:01a109eb-c2e9-7e39-917c-abacd22fabac
 :ADDED: [2026-10-04 Sun 19:36]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-04 Sun 19:37] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 19:42] \\
+  Deployed 9ffee78; 220 tests and installed grouping fixture pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:

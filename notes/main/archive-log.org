@@ -35,6 +35,7 @@
 - [2026-10-04 Sun 18:35] [[file:../C152/index.org][C152]] — Deployed b5f26ba: human shells use USER, native logs record User without an agent session, and same-user clocks work across shells. 212 source tests and 14 installed caller tests pass.
 - [2026-10-04 Sun 19:08] [[file:../C153/index.org][C153]] — Deployed 175be50: direct short receipts, one next view, started partitioned into active/stale, no empty headings or zero counts; 215 suite tests and 17 activity tests pass
 - [2026-10-04 Sun 19:36] [[file:../C155/index.org][C155]] — Deployed 82047b4: human origin default, direct group/small-member reads, pretty multi-member views, compact valid Org scheduling and no pretty banners; 219 tests pass
+- [2026-10-04 Sun 19:42] [[file:../C157/index.org][C157]] — Deployed 9ffee78: nested group/member Org lists, single placement, activity partition and worktree indentation preserved; 220 tests and installed fixture pass
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
