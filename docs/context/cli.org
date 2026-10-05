@@ -322,6 +322,16 @@ peek caps cover its combined destinations. The CLI accepts only token budgets.
 Brief packets consolidate generated truncation, completed-task and linked
 reference omissions in one trailing =** omitted= section per card.
 
+=packet::brief= builds each card from tiered pieces rather than truncating
+one string: fixed pieces (header, headings, current-task and open-task
+outline) always stay; reserved bodies (Scope and gate, closeout note, last
+completed task of a closed card) are funded before flexible bodies (Context,
+task notes, References), which share the remainder by water-filling.
+=clip_text= keeps whole leading lines and clips the next one at a word
+boundary with =[...]=. The worst-case =** omitted= footer is reserved
+first. Linked excerpts cap the card at two thirds only when an Org target
+actually expands; non-Org links never use the eight slots.
+
 In plain packets, peek and show-full output, c simplifies only file and
 revision-pinned or bare path links to C card entries (=C<ID>/index.org=)
 to the CID alone. Labels, paths, revision pins and heading selectors are

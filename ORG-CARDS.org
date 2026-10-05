@@ -215,6 +215,21 @@ context. Bookkeeping stays hidden. Metadata headings are also excluded from peek
 Plain agent packets and linked excerpts omit file settings such as =#+TODO:=,
 =#+DATE:= and =#+OPTIONS:=. Literal blocks keep their text, including keyword
 examples; content directives such as =#+NAME:= and =#+CAPTION:= remain.
+Packets are budgeted per section, not truncated as one string. The header,
+section headings, the current task heading with its nested headings and the
+open-task outline are kept first; the Scope and gate body (and, for closed
+cards, the result) is funded next, capped at half the remaining room while
+other bodies still need space, and Context, task notes and References share
+the rest evenly, with leftover room returning to the gate. A body that does
+not fit keeps its leading lines and clips the first overflowing line at a
+word boundary, ending with =[...]=; open literal blocks are closed. If the
+outline alone would crowd out the bodies, its trailing entries are dropped
+and named, briefly, under =** omitted=. DONE and CANCELLED cards show a
+=** Closeout note= section holding the note recorded on the card's latest
+terminal transition and, for cards with at least 50 lines, the last completed
+task with its body; =** omitted= then points to =c show-full CID= for the
+earlier completed tasks. Open long cards name their completed-task count with
+the same pointer.
 =c 123 124 --tokens 3000= batches cards with a separate estimated tokens cap for each card.
 =peek= also accepts =--tokens=. Counting uses bundled local cl100k_base data
 with no network access; other model tokenizers may differ. The default cap
@@ -227,6 +242,11 @@ open the original files and retain their filenames.
 Linked excerpts show the destination body and child outline, deduplicated
 across cards; truncation and failed or ambiguous references share one trailing
 =** omitted= section per card, along with completed-task omissions.
+Only expandable Org targets (=id:= links and =file:=/=file-rev:= links to
+=.org= files) use the eight expansion slots; URLs, directories and other
+files are listed under =** References:= only and add no omission line.
+Linked excerpts take at most a third of the cap, and only when at least one
+reference expands; room they do not use returns to the card body.
 Heading depth is retained. Plain =show-brief= packets omit generated heading
 locators; pretty packets use =** Title [[id:org:...][L:50]]= combines the heading
 and its clickable locator on one line, avoiding repeated file paths.

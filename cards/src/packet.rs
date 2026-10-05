@@ -430,6 +430,8 @@ fn absolutize_links(text: &str, source: &Path) -> String {
 }
 
 type SectionDestinations = HashMap<(bool, String), Vec<(PathBuf, Section)>>;
+/// A linked excerpt's identity: file, pinned revision and heading line.
+type ExcerptKey = (PathBuf, Option<String>, usize);
 
 struct Builder<'a> {
     project: &'a Project,
@@ -797,42 +799,329 @@ fn select_card_sections(rows: &[Section], short: bool) -> (Vec<Section>, Vec<Sec
     (selected, tasks)
 }
 
-fn append_card_sections(
-    parts: &mut Vec<String>,
-    selected: &[Section],
-    tasks: &[Section],
-    pretty: bool,
-) {
-    for row in selected {
-        let body = row.body.join("\n");
-        let body = body.trim_matches('\n');
-        let mut content = if row.level > 0 {
-            heading(row, row.level + 1, pretty)
-        } else {
-            String::new()
-        };
-        if !body.is_empty() {
-            if !content.is_empty() {
-                content.push_str("\n\n");
+/// Budget tiers for packet pieces. Fixed pieces (headers, headings, the
+/// open-task outline) are never clipped by the allocator; reserved bodies
+/// (Scope and gate, closeout result) are funded before flexible bodies
+/// (Context, task notes, references).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Tier {
+    Fixed,
+    Reserved,
+    Flexible,
+}
+#[derive(Clone, Debug)]
+struct Piece {
+    text: String,
+    tier: Tier,
+}
+type Part = Vec<Piece>;
+
+/// Marker appended where a body is clipped inside a line or after its last kept line.
+const CLIP_MARKER: &str = "[...]";
+
+fn render(text: &str, pretty: bool) -> String {
+    if pretty {
+        text.to_owned()
+    } else {
+        plain_links(text)
+    }
+}
+
+fn section_part(row: &Section, level: usize, pretty: bool, tier: Tier) -> Part {
+    let mut part = Vec::new();
+    if row.level > 0 {
+        part.push(Piece {
+            text: render(&heading(row, level, pretty), pretty),
+            tier: Tier::Fixed,
+        });
+    }
+    let body = row.body.join("\n");
+    let body = body.trim_matches('\n');
+    if !body.is_empty() {
+        part.push(Piece {
+            text: render(body, pretty),
+            tier,
+        });
+    }
+    part
+}
+
+fn join_parts(parts: &[Part], mut piece: impl FnMut(usize, usize, &Piece) -> String) -> String {
+    parts
+        .iter()
+        .enumerate()
+        .map(|(p, part)| {
+            part.iter()
+                .enumerate()
+                .map(|(i, x)| piece(p, i, x))
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join("\n\n")
+        })
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+/// Close any literal block left open by a clipped prefix.
+fn closing_block(prefix: &str) -> String {
+    let mut block: Option<String> = None;
+    for line in prefix.lines() {
+        if let Some(kind) = &block {
+            if block_end(line, kind) {
+                block = None;
             }
-            content.push_str(body);
-        }
-        if !content.is_empty() {
-            parts.push(content);
+        } else {
+            block = block_begin(line);
         }
     }
-    let selected_lines = selected
+    block.map(|b| format!("\n#+end_{b}")).unwrap_or_default()
+}
+
+/// Clip text to a token limit at a line boundary, clipping the first line
+/// that does not fit at a word boundary. A clipped result ends with
+/// [`CLIP_MARKER`]; open literal blocks are closed. Never drops a fitting
+/// prefix of a long line.
+fn clip_text(text: &str, limit: usize) -> Result<String> {
+    if token_count(text)? <= limit {
+        return Ok(text.to_owned());
+    }
+    let lines = text.lines().collect::<Vec<_>>();
+    let candidate = |full: usize, words: Option<&[&str]>| -> String {
+        let mut prefix = lines[..full].join("\n");
+        match words {
+            Some(words) if !words.is_empty() => {
+                if !prefix.is_empty() {
+                    prefix.push('\n');
+                }
+                prefix.push_str(words.join(" ").trim_end());
+                prefix.push(' ');
+                prefix.push_str(CLIP_MARKER);
+            }
+            _ => {
+                if !prefix.is_empty() {
+                    prefix.push('\n');
+                }
+                prefix.push_str(CLIP_MARKER);
+            }
+        }
+        let closing = closing_block(&prefix);
+        prefix + &closing
+    };
+    // Largest number of whole lines that fit with a marker.
+    let (mut low, mut high) = (0, lines.len().saturating_sub(1));
+    while low < high {
+        let middle = low + (high - low).div_ceil(2);
+        if token_count(&candidate(middle, None))? <= limit {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+    let full = low;
+    let mut best = if token_count(&candidate(full, None))? <= limit {
+        Some(candidate(full, None))
+    } else {
+        None
+    };
+    if let Some(next) = lines.get(full) {
+        let words = next.split(' ').collect::<Vec<_>>();
+        let (mut low, mut high) = (0, words.len().saturating_sub(1));
+        while low < high {
+            let middle = low + (high - low).div_ceil(2);
+            if token_count(&candidate(full, Some(&words[..middle])))? <= limit {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+        if low > 0 && !words[..low].iter().all(|w| w.is_empty()) {
+            let text = candidate(full, Some(&words[..low]));
+            if token_count(&text)? <= limit {
+                best = Some(text);
+            }
+        }
+    }
+    Ok(best.unwrap_or_default())
+}
+
+/// Give each size its full amount when it is below the equal share of what
+/// remains; the rest split the remainder evenly. Deterministic for equal sizes.
+fn waterfill(sizes: &[usize], budget: usize) -> Vec<usize> {
+    let mut order = (0..sizes.len()).collect::<Vec<_>>();
+    order.sort_by_key(|&i| (sizes[i], i));
+    let mut result = vec![0; sizes.len()];
+    let mut remaining = budget;
+    for (done, &i) in order.iter().enumerate() {
+        let share = remaining / (order.len() - done);
+        result[i] = sizes[i].min(share);
+        remaining -= result[i];
+    }
+    result
+}
+
+/// Fit parts into a token budget. Fixed pieces always stay; reserved bodies
+/// are funded first, then flexible bodies share what remains. Returns the
+/// text and whether anything was clipped.
+fn fit_parts(parts: &[Part], budget: usize) -> Result<(String, bool)> {
+    let full = join_parts(parts, |_, _, x| x.text.clone());
+    if token_count(&full)? <= budget {
+        return Ok((full, false));
+    }
+    let fixed = join_parts(parts, |_, _, x| {
+        if x.tier == Tier::Fixed {
+            x.text.clone()
+        } else {
+            String::new()
+        }
+    });
+    let mut keys = Vec::new();
+    let mut sizes = HashMap::new();
+    for (p, part) in parts.iter().enumerate() {
+        for (i, x) in part.iter().enumerate() {
+            if x.tier != Tier::Fixed {
+                keys.push((p, i, x.tier));
+                sizes.insert((p, i), token_count(&x.text)?);
+            }
+        }
+    }
+    let mut available = budget.saturating_sub(token_count(&fixed)?);
+    loop {
+        // Reserved bodies are funded first but capped at half the room while
+        // flexible bodies still need some; what flexible bodies leave over
+        // returns to reserved bodies.
+        let members = |tier: Tier| {
+            keys.iter()
+                .filter(|k| k.2 == tier)
+                .map(|k| (k.0, k.1))
+                .collect::<Vec<_>>()
+        };
+        let (reserved, flexible) = (members(Tier::Reserved), members(Tier::Flexible));
+        let reserved_need = reserved.iter().map(|k| sizes[k]).collect::<Vec<_>>();
+        let first_cap = if flexible.is_empty() {
+            available
+        } else {
+            available / 2
+        };
+        let mut given = waterfill(&reserved_need, first_cap);
+        let mut left = available - given.iter().sum::<usize>();
+        let flexible_given =
+            waterfill(&flexible.iter().map(|k| sizes[k]).collect::<Vec<_>>(), left);
+        left -= flexible_given.iter().sum::<usize>();
+        let extra = waterfill(
+            &reserved_need
+                .iter()
+                .zip(&given)
+                .map(|(need, got)| need - got)
+                .collect::<Vec<_>>(),
+            left,
+        );
+        for (amount, more) in given.iter_mut().zip(extra) {
+            *amount += more;
+        }
+        let allowances = reserved
+            .into_iter()
+            .zip(given)
+            .chain(flexible.into_iter().zip(flexible_given))
+            .collect::<HashMap<_, _>>();
+        let mut pieces = HashMap::new();
+        for (key, amount) in &allowances {
+            let (p, i) = *key;
+            pieces.insert(*key, clip_text(&parts[p][i].text, *amount)?);
+        }
+        let text = join_parts(parts, |p, i, x| {
+            pieces
+                .get(&(p, i))
+                .cloned()
+                .unwrap_or_else(|| x.text.clone())
+        });
+        let count = token_count(&text)?;
+        if count <= budget || available == 0 {
+            return Ok((text, true));
+        }
+        available = available.saturating_sub(count - budget);
+    }
+}
+
+fn outline_part(tasks: &[Section], pretty: bool) -> Option<Part> {
+    if tasks.is_empty() {
+        return None;
+    }
+    let headings = tasks
         .iter()
-        .map(|section| section.line)
-        .collect::<HashSet<_>>();
-    let others = tasks
-        .iter()
-        .filter(|section| !selected_lines.contains(&section.line));
-    let headings = others
         .map(|section| heading(section, 3, pretty))
         .collect::<Vec<_>>();
-    if !headings.is_empty() {
-        parts.push(format!("** Open tasks:\n{}", headings.join("\n")));
+    Some(vec![Piece {
+        text: render(&format!("** Open tasks:\n{}", headings.join("\n")), pretty),
+        tier: Tier::Fixed,
+    }])
+}
+
+/// Note recorded on the card's latest terminal transition, if still terminal.
+fn closeout_note(text: &str) -> Option<String> {
+    let mut note = None;
+    let mut terminal = false;
+    let mut in_meta = false;
+    for line in text.lines() {
+        if line.starts_with("* ") {
+            in_meta = line.trim() == "* COMMENT meta" || line.trim() == "* meta";
+            continue;
+        }
+        if !in_meta {
+            continue;
+        }
+        let trimmed = line.trim();
+        if let Some(entry) = trimmed.strip_prefix("- Card state ") {
+            terminal = [" → DONE ", " → CANCELLED "]
+                .iter()
+                .any(|s| entry.contains(s));
+            note = None;
+        } else if terminal && let Some(text) = trimmed.strip_prefix("Note: ") {
+            note = Some(text.to_owned());
+        }
+    }
+    note.filter(|_| terminal)
+}
+
+/// Last completed task outside metadata subtrees.
+fn last_completed(rows: &[Section]) -> Option<Section> {
+    let mut hidden = None;
+    let mut last = None;
+    for row in rows {
+        if hidden.is_some_and(|l| row.level > l) {
+            continue;
+        }
+        hidden = (row.title.starts_with("COMMENT ") || row.title == "meta").then_some(row.level);
+        if hidden.is_none() && matches!(row.state(), Some("DONE" | "CANCELLED")) {
+            last = Some(row.clone());
+        }
+    }
+    last
+}
+
+/// Whether a reference can expand into an Org excerpt (ID or .org file link).
+fn org_target(target: &str) -> bool {
+    if target.starts_with("id:") {
+        return true;
+    }
+    let file = if let Some(s) = target.strip_prefix("file-rev:") {
+        s.split_once(':').map(|(_, f)| f)
+    } else {
+        target.strip_prefix("file:")
+    };
+    file.map(|f| f.split("::").next().unwrap_or(f))
+        .is_some_and(|f| {
+            Path::new(f)
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("org"))
+        })
+}
+
+fn footer(omissions: &[String]) -> String {
+    if omissions.is_empty() {
+        String::new()
+    } else {
+        format!("\n\n** omitted\n{}", omissions.join("\n"))
     }
 }
 
@@ -978,26 +1267,76 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
             .entry((path.clone(), None))
             .or_insert_with(|| sections(&text, options.pretty));
         let rows = builder.read(&path)?;
-        let mut parts = card_header(project, card, options)?;
+        let pretty = options.pretty;
+        let number = card.id.to_string().trim_start_matches('C').to_owned();
+        let mut parts: Vec<Part> = card_header(project, card, options)?
+            .into_iter()
+            .map(|text| {
+                vec![Piece {
+                    text: render(&text, pretty),
+                    tier: Tier::Fixed,
+                }]
+            })
+            .collect();
         let short = card.document.lines.len() < 50;
         let (selected, tasks) = select_card_sections(&rows, short);
-        append_card_sections(&mut parts, &selected, &tasks, options.pretty);
+        for row in &selected {
+            let tier = if row.title.eq_ignore_ascii_case("scope and gate") {
+                Tier::Reserved
+            } else {
+                Tier::Flexible
+            };
+            let part = section_part(row, row.level + 1, pretty, tier);
+            if !part.is_empty() {
+                parts.push(part);
+            }
+        }
+        let closed = card.todo.terminal();
+        if closed && let Some(note) = closeout_note(&card.document.text) {
+            parts.push(vec![
+                Piece {
+                    text: "** Closeout note".to_owned(),
+                    tier: Tier::Fixed,
+                },
+                Piece {
+                    text: render(&note, pretty),
+                    tier: Tier::Reserved,
+                },
+            ]);
+        }
+        let outcome = (closed && !short).then(|| last_completed(&rows)).flatten();
+        if let Some(row) = &outcome {
+            parts.push(section_part(row, row.level + 1, pretty, Tier::Reserved));
+        }
+        let selected_lines = selected
+            .iter()
+            .map(|section| section.line)
+            .collect::<HashSet<_>>();
+        let mut outline = tasks
+            .iter()
+            .filter(|section| !selected_lines.contains(&section.line))
+            .cloned()
+            .collect::<Vec<_>>();
         let mut omissions = Vec::new();
         if !short {
             let completed = rows
                 .iter()
                 .filter(|r| matches!(r.state(), Some("DONE" | "CANCELLED")))
-                .count();
+                .count()
+                - usize::from(outcome.is_some());
             if completed > 0 {
                 omissions.push(format!(
-                    "- {completed} completed task{}.",
+                    "- {completed} {}completed task{}; c show-full {number}",
+                    if outcome.is_some() { "earlier " } else { "" },
                     if completed == 1 { "" } else { "s" }
                 ));
+            } else if outcome.is_some() {
+                omissions.push(format!("- Full card; c show-full {number}"));
             }
         }
         let mut refs = Vec::new();
         if !short {
-            for s in &selected {
+            for s in selected.iter().chain(outcome.iter()) {
                 for cap in link_regex().captures_iter(&s.body.join("\n")) {
                     if !refs
                         .iter()
@@ -1011,44 +1350,34 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
                 }
             }
         }
-        if !refs.is_empty() {
-            let items = reference_rows(project, &path, &refs, options.pretty);
-            parts.push(format!("** References:\n{}", items.join("\n")));
-        }
-        let hint = format!(
-            "c {} --tokens {}",
-            card.id.to_string().trim_start_matches('C'),
-            options.tokens * 2
-        );
+        let references = (!refs.is_empty()).then(|| {
+            let items = reference_rows(project, &path, &refs, pretty);
+            vec![Piece {
+                text: render(&format!("** References:\n{}", items.join("\n")), pretty),
+                tier: Tier::Flexible,
+            }]
+        });
+        let hint = format!("c {number} --tokens {}", options.tokens * 2);
         let limit = options.tokens.saturating_sub(2);
-        let raw = parts.join("\n\n");
-        let raw = if options.pretty {
-            raw
-        } else {
-            plain_links(&raw)
-        };
-        let base_limit = if options.expand && !refs.is_empty() {
-            limit * 2 / 3
-        } else {
-            limit
-        };
-        let main = token_bounded(&raw, base_limit, &hint, Some(""))?;
-        let mut truncated = main != raw;
-        let mut additions = Vec::new();
-        let mut included = Vec::new();
+        let mut truncated = false;
+        let mut additions: Vec<(ExcerptKey, String)> = Vec::new();
         let mut shown_file = (path.clone(), None);
         if options.expand && !short {
-            for (target, label) in refs.iter().take(8) {
-                if !target.starts_with("id:")
-                    && !target.starts_with("file:")
-                    && !target.starts_with("file-rev:")
-                {
+            // Only expandable Org targets (IDs and .org files) use the 8 slots;
+            // other links are listed under References and skipped here.
+            let mut over = 0;
+            for (target, label) in &refs {
+                if !org_target(target) {
+                    continue;
+                }
+                if additions.len() == 8 {
+                    over += 1;
                     continue;
                 }
                 match builder.resolve(target, &path) {
                     Ok((linked, s)) => {
                         let key = (linked.clone(), s.revision.clone(), s.line);
-                        if builder.seen.contains(&key) {
+                        if builder.seen.contains(&key) || additions.iter().any(|(k, _)| k == &key) {
                             omissions.push(format!("- {label}: already included above."));
                             continue;
                         }
@@ -1062,12 +1391,7 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
                             String::new()
                         };
                         shown_file = next;
-                        let raw = builder.excerpt(&linked, &s, 3)?;
-                        let raw = if options.pretty {
-                            raw
-                        } else {
-                            plain_links(&raw)
-                        };
+                        let raw = render(&builder.excerpt(&linked, &s, 3)?, pretty);
                         let excerpt = token_bounded(
                             &raw,
                             2000,
@@ -1075,39 +1399,124 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
                             Some(""),
                         )?;
                         truncated |= raw != excerpt;
-                        let expansion = header + &excerpt;
+                        let expansion = render(&header, pretty) + &excerpt;
                         builder.sources.insert(SourceOrigin {
                             path: linked,
                             revision: s.revision,
                         });
-                        included.push((key, expansion.clone()));
-                        additions.push(expansion);
+                        additions.push((key, expansion));
                     }
                     Err(error) => omissions.push(format!("- {label}: {error}")),
                 }
             }
-            if refs.len() > 8 {
-                omissions.push(format!("- {} links; limit 8.", refs.len() - 8));
+            if over > 0 {
+                omissions.push(format!(
+                    "- {over} more Org link{}; limit 8.",
+                    if over == 1 { "" } else { "s" }
+                ));
             }
         }
-        let mut text = main;
-        if !additions.is_empty() {
-            text.push_str("\n\n");
-            text.push_str(&additions.join("\n\n"));
-        }
-        if !options.pretty {
-            text = plain_links(&text);
-        }
-        let mut footer = if omissions.is_empty() {
-            String::new()
+        let expansion_need = if additions.is_empty() {
+            0
         } else {
-            format!("\n\n** omitted\n{}", omissions.join("\n"))
+            token_count(
+                &additions
+                    .iter()
+                    .map(|(_, text)| text.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n\n"),
+            )? + 2
         };
-        if truncated || token_count(&(text.clone() + &footer))? > limit {
-            omissions.push(format!("- More context; {hint}"));
-            footer = format!("\n\n** omitted\n{}", omissions.join("\n"));
+        let more = format!("- More context; {hint}");
+        // Dropped open tasks are named, but the naming line itself stays small.
+        let dropped_line = |dropped: &[String]| -> Result<String> {
+            let line = render(
+                &format!(
+                    "- {} open task{} not shown: {}",
+                    dropped.len(),
+                    if dropped.len() == 1 { "" } else { "s" },
+                    dropped.join("; ")
+                ),
+                pretty,
+            );
+            clip_text(&line, (limit / 8).max(40))
+        };
+        // Reserve the worst-case footer, then the fixed card pieces; drop
+        // outline entries (named under omitted) only if those cannot fit.
+        let mut dropped = Vec::new();
+        let (card_text, available, clipped) = loop {
+            let mut reserve = omissions.clone();
+            if !dropped.is_empty() {
+                reserve.push(dropped_line(&dropped)?);
+            }
+            reserve.push(more.clone());
+            let available = limit.saturating_sub(token_count(&footer(&reserve))?);
+            let mut all = parts.clone();
+            all.extend(outline_part(&outline, pretty));
+            all.extend(references.clone());
+            let fixed = join_parts(&all, |_, _, x| {
+                if x.tier == Tier::Fixed {
+                    x.text.clone()
+                } else {
+                    String::new()
+                }
+            });
+            let fixed_cost = token_count(&fixed)?;
+            // Keep a quarter of the room for bodies (the gate first) when the
+            // outline alone would otherwise crowd them out.
+            if fixed_cost > available * 3 / 4
+                && let Some(task) = outline.pop()
+            {
+                dropped.insert(0, task.title);
+                continue;
+            }
+            let need = token_count(&join_parts(&all, |_, _, x| x.text.clone()))?;
+            // Linked context gets at most a third, and only when something expands.
+            let floor = if additions.is_empty() {
+                available
+            } else {
+                available * 2 / 3
+            };
+            let budget = need
+                .min(floor.max(available.saturating_sub(expansion_need)))
+                .max(fixed_cost)
+                .min(available);
+            let (text, clipped) = fit_parts(&all, budget)?;
+            break (text, available, clipped);
+        };
+        truncated |= clipped || !dropped.is_empty();
+        let mut text = card_text;
+        let mut included = Vec::new();
+        for (key, expansion) in additions {
+            let candidate = format!("{text}\n\n{expansion}");
+            if token_count(&candidate)? <= available {
+                text = candidate;
+                included.push((key, expansion));
+                continue;
+            }
+            truncated = true;
+            let remaining = available.saturating_sub(token_count(&text)? + 2);
+            if remaining >= 40 {
+                let clipped = clip_text(&expansion, remaining)?;
+                let candidate = format!("{text}\n\n{clipped}");
+                if !clipped.is_empty() && token_count(&candidate)? <= available {
+                    text = candidate;
+                }
+            }
+            break;
         }
-        let mut result = token_bounded(&text, limit, &hint, Some(&footer))?;
+        if !dropped.is_empty() {
+            omissions.push(dropped_line(&dropped)?);
+        }
+        if truncated {
+            omissions.push(more);
+        }
+        let tail = footer(&omissions);
+        let mut result = if token_count(&(text.clone() + &tail))? <= limit {
+            text + &tail
+        } else {
+            token_bounded(&text, limit, &hint, Some(&tail))?
+        };
         result = token_bounded(&(result + "\n"), options.tokens, &hint, None)?
             .trim_end_matches('\n')
             .to_owned();
