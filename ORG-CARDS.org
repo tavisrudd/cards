@@ -95,6 +95,27 @@ before reopening its closed member. Missing/self/duplicate references, nested
 groups and dependency cycles including group completion edges are rejected.
 Native mutations retain provenance and assigned-card ownership restrictions.
 
+One damaged card never stops the project's reads. Native reads (=next=,
+=list=, =status=, =stale=, =lanes=, card packets, members and property
+inspection) build a tolerant snapshot: an unparseable card, a card directory
+without index.org, a heading lacking ID or ADDED, an invalid reference, an
+open member of a DONE group or a completion cycle becomes a problem. Overviews
+end with a =* Problems= section naming each card, its file and a repair
+command, and mark affected rows. An unreadable card is left out of scheduling;
+a missing or unreadable prerequisite counts as unmet, so a selected card
+waiting on it is blocked; a missing group selects nothing. Reading an
+unreadable card, or a stray card directory, fails naming its file.
+
+=c check= and migration stay strict and list every problem with its card file.
+Edits are validated against the post-edit graph: an edit is refused when it
+introduces any graph problem or leaves one on the edited card, and allowed
+otherwise. Repairs therefore always work: =c 2 deps remove 99=, =c 2 groups
+remove 1= and =c set 1 started --reopen --note REASON= are accepted, and
+removing a reference needs neither a migrated lane nor an open card. Adding a
+reference still requires a readable target. Editing a card that fails to
+parse, or that has unstamped headings, fails naming its file; run =c stamp=
+on that file first. Every card parse error names the file.
+
 Migration preflights the complete graph and native lane checks before writes,
 journals before-images in notes Git, and publishes lane activation last.
 Ordinary failures restore before-images. After interruption, reads and edits

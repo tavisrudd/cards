@@ -9,7 +9,7 @@ use crate::{
     packet::{self, BriefOptions, PacketOutput},
     scheduling,
 };
-use anyhow::bail;
+use anyhow::{Context, bail};
 use serde_json::Value;
 use std::path::Path;
 
@@ -19,9 +19,12 @@ pub fn selected_cards(context: &CommandContext, subjects: &[String]) -> Result<V
         .map(|id| {
             let path = context.project.notes.join(id.to_string()).join("index.org");
             if !path.is_file() {
+                // The snapshot names a stray card directory's path.
+                context.graph()?.get(id)?;
                 bail!("unknown card: {id}");
             }
-            let card = model::load_card(&path)?;
+            // Reading tolerates unstamped headings; the views report them.
+            let (card, _) = model::read_card(&path).with_context(|| path.display().to_string())?;
             validate_lane(context, &card)?;
             Ok(card)
         })

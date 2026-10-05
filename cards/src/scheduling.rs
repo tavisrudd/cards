@@ -1,6 +1,6 @@
 //! Dense command-scoped prerequisite and group graph.
 use crate::{
-    model::{Card, CardId, Lifecycle, Priority, load_card, meta_properties},
+    model::{Card, CardId, Lifecycle, Priority, meta_properties, read_card},
     org::OrgDocument,
     project::Project,
     store,
@@ -9,16 +9,86 @@ use anyhow::{Context, Result, bail};
 use std::{
     collections::{HashMap, HashSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
-#[derive(Clone, Debug)]
+/// What kind of defect a snapshot problem records.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProblemKind {
+    /// The card file could not be read or parsed; the card is absent from
+    /// the graph.
+    Unreadable,
+    /// The card parsed, but some heading lacks ID or ADDED.
+    Unstamped,
+    /// A DEPENDS_ON or GROUPS reference violates the graph contract.
+    Reference,
+    /// Prerequisites and group membership form a completion cycle.
+    Cycle,
+}
+
+impl ProblemKind {
+    /// Graph problems are recomputed whenever the graph changes; load
+    /// problems belong to the files read for the snapshot.
+    pub fn is_graph(self) -> bool {
+        matches!(self, Self::Reference | Self::Cycle)
+    }
+}
+
+/// One defect found while building a tolerant snapshot. Read commands show
+/// these; `c check` and edits touching the involved cards reject them.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Problem {
+    pub card: CardId,
+    pub path: PathBuf,
+    pub lane: Option<String>,
+    pub kind: ProblemKind,
+    pub message: String,
+    pub fix: String,
+    pub involves: Vec<CardId>,
+}
+
+impl Problem {
+    /// Stable identity used to tell a pre-existing problem from one an edit
+    /// introduced. Cycle text depends on traversal order, so cycles compare
+    /// by their member set.
+    fn key(&self) -> String {
+        if self.kind == ProblemKind::Cycle {
+            let mut ids = self.involves.clone();
+            ids.sort();
+            format!("cycle {}", join(&ids))
+        } else {
+            self.message.clone()
+        }
+    }
+    /// One line naming the card file, the defect and its repair.
+    pub fn line(&self) -> String {
+        format!(
+            "{}: {}; fix: {}",
+            self.path.display(),
+            self.message,
+            self.fix
+        )
+    }
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct Graph {
     pub cards: Vec<Card>,
     pub index: HashMap<CardId, usize>,
     pub reverse_members: Vec<Vec<usize>>,
+    /// Load and graph problems, ordered by card then discovery.
+    pub problems: Vec<Problem>,
 }
 impl Graph {
-    pub fn new(mut cards: Vec<Card>) -> Result<Self> {
+    /// Strict graph: any reference or cycle problem is an error.
+    pub fn new(cards: Vec<Card>) -> Result<Self> {
+        let graph = Self::tolerant(cards, Vec::new())?;
+        graph.ensure_valid()?;
+        Ok(graph)
+    }
+    /// Tolerant graph: problems are recorded rather than raised. Missing or
+    /// unreadable prerequisites count as unmet; missing groups select nothing.
+    pub fn tolerant(mut cards: Vec<Card>, load_problems: Vec<Problem>) -> Result<Self> {
         cards.sort_by_key(|c| c.id);
         let index: HashMap<_, _> = cards.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
         if index.len() != cards.len() {
@@ -28,16 +98,37 @@ impl Graph {
             reverse_members: vec![Vec::new(); cards.len()],
             cards,
             index,
+            problems: load_problems,
         };
-        graph.validate()?;
+        graph.analyse();
         graph.annotate();
         Ok(graph)
     }
     pub fn get(&self, id: CardId) -> Result<&Card> {
-        self.index
-            .get(&id)
-            .map(|i| &self.cards[*i])
-            .ok_or_else(|| anyhow::anyhow!("unknown card: {id}"))
+        if let Some(i) = self.index.get(&id) {
+            return Ok(&self.cards[*i]);
+        }
+        if let Some(problem) = self.unreadable(id) {
+            bail!("{}: {}", problem.path.display(), problem.message);
+        }
+        bail!("unknown card: {id}")
+    }
+    /// A card that a mutation may edit: present and fully stamped.
+    pub fn editable(&self, id: CardId) -> Result<&Card> {
+        let card = self.get(id)?;
+        if let Some(problem) = self
+            .problems
+            .iter()
+            .find(|p| p.card == id && p.kind == ProblemKind::Unstamped)
+        {
+            bail!(
+                "{}: {}; run c stamp {} before editing",
+                problem.path.display(),
+                problem.message,
+                problem.path.display()
+            );
+        }
+        Ok(card)
     }
     pub fn get_mut(&mut self, id: CardId) -> Result<&mut Card> {
         let i = *self
@@ -50,52 +141,184 @@ impl Graph {
         let i = *self.index.get(&id).context("unknown group")?;
         Ok(&self.reverse_members[i])
     }
+    fn unreadable(&self, id: CardId) -> Option<&Problem> {
+        self.problems
+            .iter()
+            .find(|p| p.card == id && p.kind == ProblemKind::Unreadable)
+    }
+    /// Problems recorded against one card (as subject or participant).
+    pub fn card_problems(&self, id: CardId) -> impl Iterator<Item = &Problem> {
+        self.problems
+            .iter()
+            .filter(move |p| p.card == id || p.involves.contains(&id))
+    }
+    /// Recompute graph problems and require none.
     pub fn validate(&mut self) -> Result<()> {
-        self.validate_references()?;
-        self.rebuild_membership();
-        self.validate_completion_cycles()
+        self.analyse();
+        self.ensure_valid()
+    }
+    /// Strict gate for `c check` and migration: fail naming every problem.
+    pub fn ensure_valid(&self) -> Result<()> {
+        match self.problems.as_slice() {
+            [] => Ok(()),
+            [one] => bail!("{}", one.line()),
+            many => bail!(
+                "{} card problems:\n- {}",
+                many.len(),
+                many.iter()
+                    .map(Problem::line)
+                    .collect::<Vec<_>>()
+                    .join("\n- ")
+            ),
+        }
+    }
+    /// Validate a proposed post-edit graph. An edit is rejected when it
+    /// introduces any graph problem, or leaves one involving an edited card.
+    /// Problems elsewhere that the edit neither causes nor touches are not
+    /// the edit's concern, so repairs stay possible in a damaged project.
+    pub fn check_edit(&self, after: &mut Graph, edited: &[CardId]) -> Result<()> {
+        after.analyse();
+        let before: HashSet<String> = self
+            .problems
+            .iter()
+            .filter(|p| p.kind.is_graph())
+            .map(Problem::key)
+            .collect();
+        let rejected = after
+            .problems
+            .iter()
+            .filter(|p| {
+                p.kind.is_graph()
+                    && (!before.contains(&p.key())
+                        || edited.contains(&p.card)
+                        || p.involves.iter().any(|c| edited.contains(c)))
+            })
+            .map(|p| format!("{}; fix: {}", p.message, p.fix))
+            .collect::<Vec<_>>();
+        if !rejected.is_empty() {
+            bail!("{}", rejected.join("\n- "));
+        }
+        Ok(())
     }
 
-    fn validate_references(&self) -> Result<()> {
+    fn analyse(&mut self) {
+        self.problems.retain(|p| !p.kind.is_graph());
+        self.rebuild_membership();
+        let mut found = self.reference_problems();
+        found.extend(self.cycle_problems());
+        self.problems.extend(found);
+        self.problems.sort_by_key(|p| p.card);
+    }
+
+    fn graph_problem(
+        &self,
+        card: &Card,
+        kind: ProblemKind,
+        message: String,
+        fix: String,
+        involves: Vec<CardId>,
+    ) -> Problem {
+        Problem {
+            card: card.id,
+            path: card.path.clone(),
+            lane: Some(card.lane.clone()),
+            kind,
+            message,
+            fix,
+            involves,
+        }
+    }
+
+    fn reference_problems(&self) -> Vec<Problem> {
+        let mut problems = Vec::new();
         for c in &self.cards {
-            for (key, targets) in [("deps", &c.deps), ("groups", &c.groups)] {
+            for (key, verb, targets) in [("deps", "deps", &c.deps), ("groups", "groups", &c.groups)]
+            {
                 let mut seen = HashSet::new();
                 for target in targets {
+                    let remove = format!("c {} {verb} remove {}", c.id.0, target.0);
+                    let mut report = |message: String, fix: String, involves: Vec<CardId>| {
+                        problems.push(self.graph_problem(
+                            c,
+                            ProblemKind::Reference,
+                            message,
+                            fix,
+                            involves,
+                        ))
+                    };
                     if !seen.insert(*target) {
-                        bail!("{}: duplicate {key} references", c.id);
+                        report(
+                            format!("{}: duplicate {key} references", c.id),
+                            remove.clone(),
+                            vec![c.id],
+                        );
+                        continue;
                     }
-                    let target_i = *self.index.get(target).ok_or_else(|| {
-                        anyhow::anyhow!(
-                            "{}: missing {key} card {target}; correct or remove the reference",
-                            c.id
-                        )
-                    })?;
                     if c.id == *target {
-                        bail!("{}: cannot reference itself in {key}", c.id);
+                        report(
+                            format!("{}: cannot reference itself in {key}", c.id),
+                            remove,
+                            vec![c.id],
+                        );
+                        continue;
                     }
+                    let Some(target_i) = self.index.get(target).copied() else {
+                        if self.unreadable(*target).is_none() {
+                            report(
+                                format!(
+                                    "{}: missing {key} card {target}; correct or remove the reference",
+                                    c.id
+                                ),
+                                remove,
+                                vec![c.id],
+                            );
+                        }
+                        // An unreadable target is reported against its own
+                        // file; repairing that file resolves this reference.
+                        continue;
+                    };
                     if key == "groups" {
                         let group = &self.cards[target_i];
                         if !group.groups.is_empty() {
-                            bail!("{}: nested containers are not supported ({target})", c.id);
+                            report(
+                                format!("{}: nested containers are not supported ({target})", c.id),
+                                format!("{remove}, or remove {target} from its own groups"),
+                                vec![c.id, *target],
+                            );
                         }
                         if !c.todo.terminal() && group.todo == Lifecycle::Done {
-                            bail!(
-                                "{}: open member of closed container {target}; reopen container or remove membership",
-                                c.id
+                            report(
+                                format!(
+                                    "{}: open member of closed container {target}; reopen container or remove membership",
+                                    c.id
+                                ),
+                                format!(
+                                    "{remove}, or c set {} started --reopen --note REASON",
+                                    target.0
+                                ),
+                                vec![c.id, *target],
                             );
                         }
                     }
                 }
             }
         }
-        Ok(())
+        problems
     }
 
+    /// Membership edges to existing, distinct groups only; reference
+    /// problems cover the rest.
     fn rebuild_membership(&mut self) {
         self.reverse_members.iter_mut().for_each(Vec::clear);
         for (member, card) in self.cards.iter().enumerate() {
+            let mut seen = HashSet::new();
             for group in &card.groups {
-                self.reverse_members[self.index[group]].push(member);
+                if let Some(g) = self.index.get(group)
+                    && *g != member
+                    && seen.insert(*g)
+                {
+                    self.reverse_members[*g].push(member);
+                }
             }
         }
         for members in &mut self.reverse_members {
@@ -103,68 +326,101 @@ impl Graph {
         }
     }
 
+    fn edges(&self, node: usize) -> Vec<usize> {
+        let c = &self.cards[node];
+        c.deps
+            .iter()
+            .filter_map(|d| self.index.get(d).copied())
+            .filter(|t| *t != node)
+            .chain(self.reverse_members[node].iter().copied())
+            .collect()
+    }
+
     /// Group completion depends on all members, so membership edges must join
     /// explicit prerequisites in the same cycle check. The explicit stack
-    /// avoids process-stack exhaustion on a deeply chained project.
-    fn validate_completion_cycles(&self) -> Result<()> {
+    /// avoids process-stack exhaustion on a deeply chained project. Every
+    /// back edge is reported, so a tolerant snapshot lists each cycle once.
+    fn cycle_problems(&self) -> Vec<Problem> {
+        let mut problems = Vec::new();
+        let mut keys = HashSet::new();
         let mut colors = vec![0u8; self.cards.len()];
         for root in 0..self.cards.len() {
             if colors[root] != 0 {
                 continue;
             }
-            let mut stack = vec![(root, 0usize)];
+            let mut stack = vec![(root, self.edges(root), 0usize)];
             colors[root] = 1;
-            while let Some((node, pos)) = stack.last_mut() {
-                let c = &self.cards[*node];
-                let edges = c.deps.len() + self.reverse_members[*node].len();
-                if *pos == edges {
+            while let Some((node, edges, pos)) = stack.last_mut() {
+                if *pos == edges.len() {
                     colors[*node] = 2;
                     stack.pop();
                     continue;
                 }
-                let target = if *pos < c.deps.len() {
-                    self.index[&c.deps[*pos]]
-                } else {
-                    self.reverse_members[*node][*pos - c.deps.len()]
-                };
+                let target = edges[*pos];
                 *pos += 1;
                 match colors[target] {
                     1 => {
-                        let first = stack.iter().position(|(n, _)| *n == target).unwrap();
+                        let first = stack.iter().position(|(n, _, _)| *n == target).unwrap();
                         let mut ids: Vec<_> = stack[first..]
                             .iter()
-                            .map(|(n, _)| self.cards[*n].id.to_string())
+                            .map(|(n, _, _)| self.cards[*n].id)
                             .collect();
-                        ids.push(self.cards[target].id.to_string());
-                        bail!("completion dependency cycle: {}", ids.join(" -> "));
+                        let mut sorted = ids.clone();
+                        sorted.sort();
+                        if keys.insert(sorted) {
+                            let owner = &self.cards[stack[first].0];
+                            ids.push(self.cards[target].id);
+                            let text = ids
+                                .iter()
+                                .map(ToString::to_string)
+                                .collect::<Vec<_>>()
+                                .join(" -> ");
+                            ids.pop();
+                            problems.push(self.graph_problem(
+                                owner,
+                                ProblemKind::Cycle,
+                                format!("completion dependency cycle: {text}"),
+                                "remove one prerequisite or group membership in the cycle".into(),
+                                ids,
+                            ));
+                        }
                     }
                     0 => {
                         colors[target] = 1;
-                        stack.push((target, 0));
+                        let next = self.edges(target);
+                        stack.push((target, next, 0));
                     }
                     _ => {}
                 }
             }
         }
-        Ok(())
+        problems
     }
+
+    fn state(&self, id: CardId) -> Option<Lifecycle> {
+        self.index.get(&id).map(|i| self.cards[*i].todo)
+    }
+    /// State shown for a referenced card: its lifecycle, or why it has none.
+    fn reference_label(&self, id: CardId) -> String {
+        match self.state(id) {
+            Some(state) => state.to_string(),
+            None if self.unreadable(id).is_some() => "unreadable".into(),
+            None => "missing".into(),
+        }
+    }
+
     pub fn annotate(&mut self) {
         for i in 0..self.cards.len() {
             let sources = self.cards[i]
                 .groups
                 .iter()
-                .filter(|g| {
-                    matches!(
-                        self.cards[self.index[g]].todo,
-                        Lifecycle::Next | Lifecycle::Started
-                    )
-                })
+                .filter(|g| matches!(self.state(**g), Some(Lifecycle::Next | Lifecycle::Started)))
                 .copied()
                 .collect::<Vec<_>>();
             let unmet = self.cards[i]
                 .deps
                 .iter()
-                .filter(|g| self.cards[self.index[g]].todo != Lifecycle::Done)
+                .filter(|g| self.state(**g) != Some(Lifecycle::Done))
                 .copied()
                 .collect::<Vec<_>>();
             let members = self.reverse_members[i]
@@ -173,7 +429,7 @@ impl Graph {
                 .collect();
             let unmet_states = unmet
                 .iter()
-                .map(|id| (*id, self.cards[self.index[id]].todo))
+                .filter_map(|id| self.state(*id).map(|state| (*id, state)))
                 .collect();
             let c = &mut self.cards[i];
             c.selected = !c.todo.terminal()
@@ -196,8 +452,8 @@ impl Graph {
         let unmet = c
             .deps
             .iter()
-            .filter(|g| self.cards[self.index[g]].todo != Lifecycle::Done)
-            .map(|g| format!("{g} ({})", self.cards[self.index[g]].todo))
+            .filter(|g| self.state(**g) != Some(Lifecycle::Done))
+            .map(|g| format!("{g} ({})", self.reference_label(*g)))
             .collect::<Vec<_>>();
         if !unmet.is_empty() {
             bail!(
@@ -211,7 +467,7 @@ impl Graph {
         let c = self.get(id)?;
         if c.todo.terminal() && !state.terminal() {
             for g in &c.groups {
-                if self.get(*g)?.todo.terminal() {
+                if self.state(*g).is_some_and(Lifecycle::terminal) {
                     bail!(
                         "{id}: reopen container {g} or remove membership before reopening this member"
                     );
@@ -234,7 +490,7 @@ impl Graph {
         }
         let mut updated = self.clone();
         updated.get_mut(id)?.todo = state;
-        updated.validate()
+        self.check_edit(&mut updated, &[id])
     }
     pub fn detail(&self, id: CardId) -> Result<String> {
         let c = self.get(id)?;
@@ -251,7 +507,7 @@ impl Graph {
         let mut blockers = c
             .unmet
             .iter()
-            .map(|d| format!("{d} ({})", self.cards[self.index[d]].todo))
+            .map(|d| format!("{d} ({})", self.reference_label(*d)))
             .collect::<Vec<_>>();
         if c.todo == Lifecycle::Waiting {
             blockers.push(format!(
@@ -261,6 +517,12 @@ impl Graph {
         }
         if !blockers.is_empty() {
             lines.push(format!("- Blocked by :: {}", blockers.join(", ")));
+        }
+        for problem in self.card_problems(id) {
+            lines.push(format!(
+                "- Problem :: {}; fix: {}",
+                problem.message, problem.fix
+            ));
         }
         Ok(lines.join("\n"))
     }
@@ -290,7 +552,7 @@ impl Graph {
                 "blocked: {}",
                 c.unmet
                     .iter()
-                    .map(|d| format!("{d} ({})", self.cards[self.index[d]].todo))
+                    .map(|d| format!("{d} ({})", self.reference_label(*d)))
                     .collect::<Vec<_>>()
                     .join(", ")
             ));
@@ -332,7 +594,10 @@ pub fn enabled_lane(lane: &Path) -> Result<bool> {
     if !path.is_file() {
         return Ok(false);
     }
-    let doc = OrgDocument::parse(fs::read_to_string(path)?)?;
+    let doc = fs::read_to_string(&path)
+        .map_err(anyhow::Error::from)
+        .and_then(OrgDocument::parse)
+        .with_context(|| path.display().to_string())?;
     // Older lane entries can be plain authored Org without a metadata drawer.
     // Missing opt-in remains legacy; only an actual declaration activates or
     // rejects a scheduling schema. Card metadata itself stays strict.
@@ -389,6 +654,9 @@ pub fn assert_clean(project: &Project) -> Result<()> {
     }
     Ok(())
 }
+/// Tolerant command snapshot. Unreadable cards, stray card directories,
+/// unstamped headings and invalid references become `Graph::problems`
+/// instead of failing every read; `c check` and edits apply strictness.
 pub fn snapshot(project: &Project) -> Result<Graph> {
     assert_clean(project)?;
     for _ in 0..3 {
@@ -403,24 +671,71 @@ pub fn snapshot(project: &Project) -> Result<Graph> {
 }
 
 type FileGeneration = (u64, i64, i64, i64, i64);
-type SourceGenerations = BTreeMap<std::path::PathBuf, FileGeneration>;
+/// Card sources keyed by `index.org` path; `None` marks a card directory
+/// without one.
+type SourceGenerations = BTreeMap<PathBuf, Option<FileGeneration>>;
+
+fn card_directory_id(name: &str) -> Option<CardId> {
+    if name.len() < 2 || !name.starts_with('C') || !name[1..].bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    name.parse().ok()
+}
 
 fn capture_graph(project: &Project, sources: &SourceGenerations) -> Result<Graph> {
     let mut lanes = HashMap::new();
     let mut cards = Vec::with_capacity(sources.len());
-    for path in sources.keys() {
+    let mut problems = Vec::new();
+    for (path, generation) in sources {
         let name = path
             .parent()
             .and_then(Path::file_name)
             .context("missing source directory")?
             .to_string_lossy();
-        if name.len() < 2
-            || !name.starts_with('C')
-            || !name[1..].bytes().all(|b| b.is_ascii_digit())
-        {
+        let Some(id) = card_directory_id(&name) else {
+            continue;
+        };
+        let load_problem = |kind, message: String, fix: String| Problem {
+            card: id,
+            path: path.clone(),
+            lane: None,
+            kind,
+            message,
+            fix,
+            involves: vec![id],
+        };
+        if generation.is_none() {
+            problems.push(load_problem(
+                ProblemKind::Unreadable,
+                "card directory has no index.org".into(),
+                format!("restore {} or remove the stray directory", path.display()),
+            ));
             continue;
         }
-        let mut card = load_card(path)?;
+        let (mut card, unstamped) = match read_card(path) {
+            Ok(loaded) => loaded,
+            Err(error) => {
+                problems.push(load_problem(
+                    ProblemKind::Unreadable,
+                    format!("{error:#}"),
+                    "repair the file by hand, then run c check".into(),
+                ));
+                continue;
+            }
+        };
+        if let Some(first) = unstamped.first() {
+            let more = match unstamped.len() {
+                1 => String::new(),
+                n => format!(" (and {} more)", n - 1),
+            };
+            let mut problem = load_problem(
+                ProblemKind::Unstamped,
+                format!("heading lacks ID or ADDED: {first}{more}"),
+                format!("c stamp {}", path.display()),
+            );
+            problem.lane = Some(card.lane.clone());
+            problems.push(problem);
+        }
         let scheduled = match lanes.get(&card.lane) {
             Some(scheduled) => *scheduled,
             None => {
@@ -432,7 +747,7 @@ fn capture_graph(project: &Project, sources: &SourceGenerations) -> Result<Graph
         card.scheduling = scheduled;
         cards.push(card);
     }
-    Graph::new(cards)
+    Graph::tolerant(cards, problems)
 }
 
 fn stamps(notes: &Path) -> Result<SourceGenerations> {
@@ -448,28 +763,23 @@ fn stamps(notes: &Path) -> Result<SourceGenerations> {
             let m = fs::metadata(&path)?;
             out.insert(
                 path,
-                (
+                Some((
                     m.len(),
                     m.mtime(),
                     m.mtime_nsec(),
                     m.ctime(),
                     m.ctime_nsec(),
-                ),
+                )),
             );
-        } else {
-            let name = e.file_name();
-            let s = name.to_string_lossy();
-            if s.len() > 1
-                && s.starts_with('C')
-                && s[1..].bytes().all(|b| b.is_ascii_digit())
-                && !fs::read_dir(e.path())?.filter_map(|e| e.ok()).any(|e| {
-                    let n = e.file_name();
-                    let n = n.to_string_lossy();
-                    n.starts_with("index--") && n.ends_with(".md")
-                })
-            {
-                bail!("missing card: {}", path.display());
-            }
+        } else if card_directory_id(&e.file_name().to_string_lossy()).is_some()
+            && !fs::read_dir(e.path())?.filter_map(|e| e.ok()).any(|e| {
+                let n = e.file_name();
+                let n = n.to_string_lossy();
+                n.starts_with("index--") && n.ends_with(".md")
+            })
+        {
+            // A stray card directory is a per-card problem, not a fatal one.
+            out.insert(path, None);
         }
     }
     Ok(out)
@@ -486,15 +796,9 @@ pub fn property_edit(
     note: Option<&str>,
 ) -> Result<()> {
     crate::coordination::guard(project, &[id.to_string()], &[], false)?;
-    let card = graph.get(id)?;
+    let card = graph.editable(id)?;
     if card.path.is_symlink() || card.path.canonicalize()? != card.path {
         bail!("scheduling mutations cannot write aliased card paths");
-    }
-    if !card.scheduling {
-        bail!(
-            "{}: migrate scheduling before editing graph properties",
-            card.lane
-        );
     }
     let mut changed = graph.clone();
     let targets = if key == "CARD_PRIORITY" {
@@ -513,15 +817,29 @@ pub fn property_edit(
     {
         bail!("{id}: {key} requires unique canonical C IDs");
     }
+    // Removing references repairs a card, so it needs neither a migrated
+    // lane nor an open card; anything else does.
+    let current = match key {
+        "DEPENDS_ON" => &card.deps,
+        "GROUPS" => &card.groups,
+        _ => &Vec::new(),
+    };
+    let removal_only = key != "CARD_PRIORITY" && targets.iter().all(|t| current.contains(t));
+    if !card.scheduling && !removal_only {
+        bail!(
+            "{}: migrate scheduling before editing graph properties",
+            card.lane
+        );
+    }
     match key {
         "CARD_PRIORITY" => changed.get_mut(id)?.priority = value.parse()?,
         "DEPENDS_ON" => changed.get_mut(id)?.deps = targets,
         "GROUPS" => changed.get_mut(id)?.groups = targets,
         _ => bail!("unsupported scheduling property: {key}"),
     }
-    changed.validate()?;
+    graph.check_edit(&mut changed, &[id])?;
     validate_project_references(project, &changed)?;
-    validate_property_change(graph, &changed, id, key)?;
+    validate_property_change(graph, &changed, id, key, removal_only)?;
     let lock_directory = crate::lifecycle::lock_directory(project, &card.path)?;
     crate::org::modify(&card.path, &lock_directory, |document| {
         if document.text != card.document.text {
@@ -555,11 +873,17 @@ pub fn property_edit(
     })
 }
 
-fn validate_property_change(before: &Graph, after: &Graph, id: CardId, key: &str) -> Result<()> {
+fn validate_property_change(
+    before: &Graph,
+    after: &Graph,
+    id: CardId,
+    key: &str,
+    removal_only: bool,
+) -> Result<()> {
     let old = before.get(id)?;
     let new = after.get(id)?;
     if key == "DEPENDS_ON" {
-        if old.todo.terminal() {
+        if old.todo.terminal() && !removal_only {
             bail!("cannot change prerequisites on a closed card");
         }
         if old.todo == Lifecycle::Started {
@@ -807,6 +1131,7 @@ fn publish_migration(
         )?;
     }
     let graph = capture_graph(project, &stamps(&project.notes)?)?;
+    graph.ensure_valid()?;
     validate_project_references(project, &graph)?;
     Ok(())
 }

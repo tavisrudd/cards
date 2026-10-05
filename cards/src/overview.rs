@@ -95,7 +95,52 @@ pub fn lane_names(project: &Project) -> Result<Vec<String>> {
 }
 
 /// Filesystem, Git and graph discovery finish before any row formatting.
+/// Snapshot problems follow the views so one bad card never hides the rest.
 pub fn render(project: &Project, graph: &Graph, options: &OverviewOptions) -> Result<String> {
+    let views = render_views(project, graph, options)?;
+    let problems = render_problems(graph, options);
+    Ok(match (views.is_empty(), problems.is_empty()) {
+        (_, true) => views,
+        (true, false) => problems,
+        (false, false) => format!("{views}\n\n{problems}"),
+    })
+}
+
+/// Problems visible in this view: those of the selected lane, plus cards
+/// whose lane is unknown because they could not be read.
+fn render_problems(graph: &Graph, options: &OverviewOptions) -> String {
+    let problems: Vec<_> = graph
+        .problems
+        .iter()
+        .filter(|p| {
+            options
+                .lane
+                .as_ref()
+                .is_none_or(|lane| p.lane.as_ref().is_none_or(|l| l == lane))
+        })
+        .collect();
+    if problems.is_empty() {
+        return String::new();
+    }
+    let mut rows = vec![format!("* Problems :: {}", problems.len())];
+    for problem in problems {
+        let path = if options.pretty {
+            format!(
+                "[[file:{}][{}]]",
+                problem.path.display(),
+                problem.path.display()
+            )
+        } else {
+            problem.path.display().to_string()
+        };
+        rows.push(format!("- {} :: {}", problem.card, problem.message));
+        rows.push(format!("  - Path :: {path}"));
+        rows.push(format!("  - Fix :: {}", problem.fix));
+    }
+    rows.join("\n")
+}
+
+fn render_views(project: &Project, graph: &Graph, options: &OverviewOptions) -> Result<String> {
     let now = options.now();
     if options.kind == OverviewKind::Status
         && let Some(owner) = coordination::ownership(project)?
@@ -169,11 +214,7 @@ pub fn render_focused_legacy(
         return Ok(None);
     };
     if owner["phase"] != "assigned" {
-        let empty = Graph {
-            cards: Vec::new(),
-            index: HashMap::new(),
-            reverse_members: Vec::new(),
-        };
+        let empty = Graph::default();
         return Ok(Some(render_owned(
             project,
             &empty,
@@ -192,6 +233,7 @@ pub fn render_focused_legacy(
         cards: vec![card],
         index: HashMap::from([(cid, 0)]),
         reverse_members: vec![Vec::new()],
+        problems: Vec::new(),
     };
     Ok(Some(render_owned(
         project,
@@ -543,11 +585,14 @@ fn render_card_row(
 ) -> Result<()> {
     let card = graph.get(id)?;
     let indent = if parent.is_some() { "  " } else { "" };
-    let summary = if card.scheduling {
+    let mut summary = if card.scheduling {
         graph.row_summary(id, parent)?
     } else {
         String::new()
     };
+    if graph.card_problems(id).next().is_some() {
+        summary.push_str(" [problem: see Problems]");
+    }
     rows.push(format!(
         "{indent}- {} {}{summary}",
         card_label(card, options.pretty),

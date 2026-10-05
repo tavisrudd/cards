@@ -270,7 +270,14 @@ impl CardFilesystem {
             if bytes > MAX_RETAINED_BYTES || sources > MAX_ENTRIES {
                 bail!("catalog exceeds source or scan byte limit");
             }
-            let mut card = parse_card(&index, String::from_utf8(data)?)?;
+            // One broken card must not empty the namespace: skip it here and
+            // leave the diagnosis to `c check` and the read views.
+            let Ok(mut card) = String::from_utf8(data)
+                .map_err(anyhow::Error::from)
+                .and_then(|text| parse_card(&index, text))
+            else {
+                continue;
+            };
             for report in bounded_dir(&entry)? {
                 let n = report.file_name().unwrap_or_default().to_string_lossy();
                 if report.is_symlink() || !n.starts_with("report--") || !n.ends_with(".org") {
@@ -282,10 +289,14 @@ impl CardFilesystem {
                 if bytes > MAX_RETAINED_BYTES || sources > MAX_ENTRIES {
                     bail!("catalog exceeds source or scan byte limit");
                 }
-                card.activity
-                    .merge(crate::activity::activity(&OrgDocument::parse(
-                        String::from_utf8(data)?,
-                    )?)?);
+                // A malformed report only loses its activity evidence.
+                if let Ok(evidence) = String::from_utf8(data)
+                    .map_err(anyhow::Error::from)
+                    .and_then(OrgDocument::parse)
+                    .and_then(|document| crate::activity::activity(&document))
+                {
+                    card.activity.merge(evidence);
+                }
             }
             cards.insert(card.id, card);
         }

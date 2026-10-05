@@ -93,4 +93,11 @@ impl CommandContext {
         }
         Ok(card)
     }
+
+    /// A card a mutation may edit: it must parse fully, headings included,
+    /// even though the tolerant snapshot lets reads proceed without that.
+    pub fn editable_card(&self, id: CardId) -> Result<&Card> {
+        self.card(id)?;
+        self.graph()?.editable(id)
+    }
 }

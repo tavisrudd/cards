@@ -515,6 +515,18 @@ migrated views read graph prerequisites from their checkout snapshot. Shared
 notes instead resolve the canonical shared store. Neither returns sibling
 work as dispatch candidates in an assigned checkout.
 
+Native =scheduling::snapshot= is tolerant: =model::read_card= loads cards
+without rejecting unstamped headings, and load failures, stray card
+directories, unstamped headings and graph violations become =Graph::problems=
+(=Problem= names card, file, lane, message, fix and involved cards).
+=Graph::new= and =Graph::ensure_valid= remain strict for =c check=, migration
+and fixtures. Edits call =Graph::check_edit= on a cloned post-edit graph,
+rejecting problems that are new or involve the edited card; =Graph::editable=
+refuses cards with load problems. =overview::render= appends the problems
+section. The provider catalog skips cards that fail to parse, and FUSE
+=opendir= reports listing failures as EIO. The Python reference still fails
+reads strictly. =cards/tests/snapshot_fixes_contract.rs= covers these paths.
+
 =tests/test_card_scheduling.py= covers selection, holds, multiple containers,
 completion/reopening, graph validation/concurrency, start and clock guards,
 legacy compatibility, relocation, worktree ownership and migration recovery.

@@ -368,23 +368,22 @@ mod enabled {
                 reply.error(Errno::EIO);
                 return;
             };
-            let result = (|| {
-                let uri = state
-                    .nodes
-                    .get(&inode)
-                    .context("missing inode")?
-                    .uri
-                    .clone();
-                if !directory(&uri) {
-                    bail!("not directory");
+            let Some(uri) = state.nodes.get(&inode).map(|node| node.uri.clone()) else {
+                reply.error(Errno::ENOENT);
+                return;
+            };
+            if !directory(&uri) {
+                reply.error(Errno::ENOTDIR);
+                return;
+            }
+            // Listing failures are I/O failures, not a file-type mismatch.
+            match state.entries(&uri) {
+                Ok(entries) => {
+                    state.nodes.get_mut(&inode).unwrap().opens += 1;
+                    let handle = state.handle(Handle::Directory { inode, entries });
+                    reply.opened(handle, FopenFlags::empty());
                 }
-                let entries = state.entries(&uri)?;
-                state.nodes.get_mut(&inode).unwrap().opens += 1;
-                Ok(state.handle(Handle::Directory { inode, entries }))
-            })();
-            match result {
-                Ok(handle) => reply.opened(handle, FopenFlags::empty()),
-                Err(_) => reply.error(Errno::ENOTDIR),
+                Err(_) => reply.error(Errno::EIO),
             }
         }
         fn readdir(

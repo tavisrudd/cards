@@ -1,5 +1,5 @@
 //! Lossless Org profile parsing and serialized native edits.
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use chrono::{Local, NaiveDateTime};
 use fs2::FileExt;
 use sha2::{Digest, Sha256};
@@ -408,7 +408,10 @@ pub fn modify<T>(
         .open(lock_directory.join(key))?;
     lock.lock_exclusive()?;
     let original = std::fs::read(&path)?;
-    let mut doc = OrgDocument::parse(String::from_utf8(original.clone())?)?;
+    let mut doc = String::from_utf8(original.clone())
+        .map_err(anyhow::Error::from)
+        .and_then(OrgDocument::parse)
+        .with_context(|| path.display().to_string())?;
     let result = edit(&mut doc)?;
     if doc.text.as_bytes() != original {
         let mut temp = tempfile::NamedTempFile::new_in(path.parent().unwrap())?;

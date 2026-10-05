@@ -67,7 +67,7 @@ pub fn set(
     state: &str,
     reopen: bool,
 ) -> Result<PacketOutput> {
-    context.card(id)?;
+    context.editable_card(id)?;
     lifecycle::set_state(
         &context.project,
         context.graph()?,
@@ -170,8 +170,12 @@ pub fn references(
     if targets.len() != references.len() {
         bail!("duplicate references in edit");
     }
-    for target in &targets {
-        context.graph()?.get(*target)?;
+    // Removing a missing or unreadable reference is the repair, so only
+    // additions must name a readable card.
+    if matches!(action, EditAction::Add) {
+        for target in &targets {
+            context.graph()?.get(*target)?;
+        }
     }
     let card = context.card(id)?;
     let current = match key {

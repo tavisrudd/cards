@@ -173,9 +173,26 @@ pub fn meta_properties(doc: &OrgDocument) -> Result<BTreeMap<String, String>> {
     }
     doc.properties(h)
 }
+/// Parse one card strictly. Every error names the card file.
 pub fn parse_card(path: &Path, text: String) -> Result<Card> {
+    parse_card_lenient(path, text)
+        .and_then(|(card, unstamped)| reject_unstamped(card, &unstamped))
+        .with_context(|| path.display().to_string())
+}
+
+fn reject_unstamped(card: Card, unstamped: &[String]) -> Result<Card> {
+    if let Some(title) = unstamped.first() {
+        bail!("heading lacks ID or ADDED: {title}; run c stamp");
+    }
+    Ok(card)
+}
+
+/// Parse a card without requiring every heading to carry ID and ADDED.
+/// Returns the titles of unstamped headings so a tolerant snapshot can
+/// report them. Errors do not name the path; callers must add it.
+fn parse_card_lenient(path: &Path, text: String) -> Result<(Card, Vec<String>)> {
     let document = OrgDocument::parse(text)?;
-    validate_heading_metadata(&document, path)?;
+    let unstamped = unstamped_headings(&document)?;
     let props = meta_properties(&document)?;
     let id: CardId = path
         .parent()
@@ -186,64 +203,64 @@ pub fn parse_card(path: &Path, text: String) -> Result<Card> {
     if props.get("CARD_ID") != Some(&id.to_string())
         || props.get("LANE").is_none_or(|v| v.is_empty())
     {
-        bail!("bad card properties: {}", path.display());
+        bail!("bad card properties");
     }
-    let identity = card_identity(&document, &props, id, path)?;
+    let identity = card_identity(&document, &props, id)?;
     let waiting_reason = if identity.todo == Lifecycle::Waiting {
         recorded_hold(&document, &identity.org_id)?
     } else {
         None
     };
     let activity = activity::activity(&document)?;
-    Ok(Card {
-        id,
-        org_id: identity.org_id,
-        todo: identity.todo,
-        title: identity.title,
-        summary: context_summary(&document, &identity.context),
-        lane: props["LANE"].clone(),
-        mode: props.get("MODE").cloned().unwrap_or_default(),
-        path: path.to_owned(),
-        created: identity.created,
-        priority: props
-            .get("CARD_PRIORITY")
-            .map_or(Ok(Priority::B), |v| v.parse())?,
-        deps: tokens(
-            props.get("DEPENDS_ON").map_or("", String::as_str),
+    Ok((
+        Card {
             id,
-            "DEPENDS_ON",
-        )?,
-        groups: tokens(props.get("GROUPS").map_or("", String::as_str), id, "GROUPS")?,
-        waiting_reason,
-        document,
-        activity,
-        selected: false,
-        selected_by: Vec::new(),
-        unmet: Vec::new(),
-        unmet_states: Vec::new(),
-        members: Vec::new(),
-        ready: false,
-        blocked: false,
-        scheduling: false,
-        routing: None,
-    })
+            org_id: identity.org_id,
+            todo: identity.todo,
+            title: identity.title,
+            summary: context_summary(&document, &identity.context),
+            lane: props["LANE"].clone(),
+            mode: props.get("MODE").cloned().unwrap_or_default(),
+            path: path.to_owned(),
+            created: identity.created,
+            priority: props
+                .get("CARD_PRIORITY")
+                .map_or(Ok(Priority::B), |v| v.parse())?,
+            deps: tokens(
+                props.get("DEPENDS_ON").map_or("", String::as_str),
+                id,
+                "DEPENDS_ON",
+            )?,
+            groups: tokens(props.get("GROUPS").map_or("", String::as_str), id, "GROUPS")?,
+            waiting_reason,
+            document,
+            activity,
+            selected: false,
+            selected_by: Vec::new(),
+            unmet: Vec::new(),
+            unmet_states: Vec::new(),
+            members: Vec::new(),
+            ready: false,
+            blocked: false,
+            scheduling: false,
+            routing: None,
+        },
+        unstamped,
+    ))
 }
 
-fn validate_heading_metadata(document: &OrgDocument, path: &Path) -> Result<()> {
+fn unstamped_headings(document: &OrgDocument) -> Result<Vec<String>> {
     if document.headings.is_empty() {
-        bail!("no Org headings: {}", path.display());
+        bail!("no Org headings");
     }
+    let mut unstamped = Vec::new();
     for h in &document.headings {
         let p = document.properties(h)?;
         if p.get("ID").is_none_or(|v| v.is_empty()) || p.get("ADDED").is_none_or(|v| v.is_empty()) {
-            bail!(
-                "heading lacks ID or ADDED: {}: {}; run c stamp",
-                path.display(),
-                document.title(h)
-            );
+            unstamped.push(document.title(h).to_owned());
         }
     }
-    Ok(())
+    Ok(unstamped)
 }
 
 struct CardIdentity {
@@ -258,11 +275,10 @@ fn card_identity(
     document: &OrgDocument,
     props: &BTreeMap<String, String>,
     id: CardId,
-    path: &Path,
 ) -> Result<CardIdentity> {
     let (todo, title, org_id, created, context) = if let Some(state) = props.get("TODO_STATE") {
         if !["TODO", "NEXT", "STARTED", "WAITING", "DONE", "CANCELLED"].contains(&state.as_str()) {
-            bail!("bad card TODO_STATE: {}", path.display());
+            bail!("bad card TODO_STATE");
         }
         let title = document
             .lines
@@ -374,8 +390,19 @@ fn recorded_hold(document: &OrgDocument, org_id: &str) -> Result<Option<String>>
     }
     Ok(waiting_reason)
 }
+/// Load one card strictly, including report activity. Every error names the
+/// card file.
 pub fn load_card(path: &Path) -> Result<Card> {
-    let mut card = parse_card(path, std::fs::read_to_string(path)?)?;
+    read_card(path)
+        .and_then(|(card, unstamped)| reject_unstamped(card, &unstamped))
+        .with_context(|| path.display().to_string())
+}
+
+/// Load one card for a tolerant snapshot: unstamped headings are returned
+/// rather than rejected. Errors do not name the card path; the caller records
+/// it beside the message.
+pub fn read_card(path: &Path) -> Result<(Card, Vec<String>)> {
+    let (mut card, unstamped) = parse_card_lenient(path, std::fs::read_to_string(path)?)?;
     let mut reports: Vec<_> = std::fs::read_dir(path.parent().context("missing card directory")?)?
         .filter_map(|e| e.ok())
         .filter(|e| {
@@ -386,11 +413,15 @@ pub fn load_card(path: &Path) -> Result<Card> {
         .collect();
     reports.sort_by_key(|e| e.file_name());
     for e in reports {
-        card.activity.merge(activity::activity(&OrgDocument::parse(
-            std::fs::read_to_string(e.path())?,
-        )?)?);
+        let report = e.path();
+        let document = std::fs::read_to_string(&report)
+            .map_err(anyhow::Error::from)
+            .and_then(OrgDocument::parse)
+            .and_then(|document| activity::activity(&document))
+            .with_context(|| format!("report {}", report.display()))?;
+        card.activity.merge(document);
     }
-    Ok(card)
+    Ok((card, unstamped))
 }
 pub fn expand_card_ids(values: &[String]) -> Result<Vec<CardId>> {
     let mut result = Vec::new();

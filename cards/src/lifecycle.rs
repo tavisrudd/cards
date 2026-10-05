@@ -880,6 +880,7 @@ fn list_item_end(document: &OrgDocument, first: usize) -> usize {
 
 pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> Result<String> {
     scheduling::assert_clean(project)?;
+    graph.ensure_valid()?;
     coordination::snapshot(project)?;
     crate::allocator::check(project)?;
     let owner = coordination::ownership(project)?;
@@ -949,7 +950,8 @@ pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> 
 fn validate_unique_ids(files: &[PathBuf]) -> Result<()> {
     let mut locations = std::collections::HashMap::new();
     for path in files {
-        let doc = OrgDocument::parse(fs::read_to_string(path)?)?;
+        let doc = OrgDocument::parse(fs::read_to_string(path)?)
+            .with_context(|| path.display().to_string())?;
         if doc.headings.is_empty() {
             bail!("no Org headings: {}", path.display());
         }
@@ -958,9 +960,9 @@ fn validate_unique_ids(files: &[PathBuf]) -> Result<()> {
             let id = props
                 .get("ID")
                 .filter(|id| !id.is_empty())
-                .context("heading lacks ID; run c stamp")?;
+                .with_context(|| format!("{}: heading lacks ID; run c stamp", path.display()))?;
             if props.get("ADDED").is_none_or(|value| value.is_empty()) {
-                bail!("heading lacks ADDED; run c stamp");
+                bail!("{}: heading lacks ADDED; run c stamp", path.display());
             }
             if let Some(previous) = locations.insert(id.clone(), path) {
                 bail!(
