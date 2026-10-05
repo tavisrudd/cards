@@ -19,6 +19,7 @@
 | =bin/org_edit.py= | Native Org parsing, stamping, logged state/clock edits, per-file locking and atomic replacement |
 | =bin/card_packet.py= | Bounded Org packets, linked excerpts, ID/CUSTOM_ID lookup, revision-aware context |
 | =bin/agent_context.py= | Observed Claude/Codex caller provenance, hook context, coordinator tmux titles |
+| =bin/card_scheduling.py= | Metadata graph, derived views, start/closeout guards, store locks and recoverable explicit lane migration |
 | =bin/card_activity.py= | Parse recorded clocks/work events and compute rolling activity independently of lifecycle |
 | =bin/card_related.py= | Project-scoped related commits, files and sessions |
 | =notes/scripts/allocate_codex_task_ids.py= | Source wrapper for packaged allocator, or installed c when bin is absent |
@@ -378,6 +379,10 @@ STARTED. =c next= remains the alias for the status overview. New cards declare
 file's declared keywords. No existing cards are automatically promoted.
 
 * Card resource adapters
+:PROPERTIES:
+:ID: org:01a10994-1bed-7781-92e7-2166eabae295
+:ADDED: [2026-10-04 Sun 18:01]
+:END:
 =bin/card_fs.py= owns the read-only project-scoped namespace, captured source
 bytes, canonical aliases, retained revisions, source origins and bounded watches.
 It delegates card metadata/activity parsing to the existing parsers with captured
@@ -412,3 +417,34 @@ relative links use presented backing paths; socket links use resource ancestry.
 Revision fallback reuses captured project/notes repository roots. Additional
 declared-root discovery and object-existence probes share one five-second
 operation deadline; each subprocess receives only the remaining time.
+
+* Scheduling implementation
+:PROPERTIES:
+:ID: org:01a10994-1bec-7338-873d-49326fa61dab
+:ADDED: [2026-10-04 Sun 18:01]
+:END:
+
+=card_scheduling.py= implements the card-owned scheduling contract in
+=ORG-CARDS.org=. Dispatch serializes native graph reads and edits with the
+canonical notes-store scheduling lock; shared mutations acquire the store
+mutation lock first, then scheduling, coordination/lane and native file locks.
+The ownership guard is repeated inside the critical section. Graph capture
+checks file size/mtime/ctime before and after reading and retries up to three
+times when outside editors change a generation. Viewers run after release.
+
+Migration activates only an explicit lane schema. Durable before-images live
+in the owning common-Git c-scheduling directory; activation is written last.
+Recovery validates destination bindings and restores atomically. Migrated
+lane checks require index/archive, not sequence. Existing sequence bytes are
+retained as context, and lifecycle bookkeeping stops rewriting that source.
+Graph validation uses iterative cycle traversal over prerequisite and container
+completion edges; reverse membership is built once per graph snapshot.
+Legacy assigned next/status views retain their focused-card read boundary;
+migrated views read graph prerequisites from their checkout snapshot. Shared
+notes instead resolve the canonical shared store. Neither returns sibling
+work as dispatch candidates in an assigned checkout.
+
+=tests/test_card_scheduling.py= covers selection, holds, multiple containers,
+completion/reopening, graph validation/concurrency, start and clock guards,
+legacy compatibility, relocation, worktree ownership and migration recovery.
+Shared-notes integration is covered in =tests/test_shared_notes.py=.

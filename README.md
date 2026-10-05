@@ -73,6 +73,17 @@ names and active/waiting entries are internal symlinks. Each open file retains
 its captured bytes. Mounted and socket source reads carry the same source origin,
 and generated status views carry no physical source position.
 
+Card-owned scheduling is opt-in per lane: preview `c migrate-scheduling`,
+then apply with `--apply`. Existing projects keep their authored sequence until
+that explicit migration. Migrated `c next` shows selected, ready and blocked
+work; `c list --state ready` filters work ready to start. `c 123 priority A`,
+`c 123 deps add 120`, `c 123 groups add 200` and `c 200 members` manage card
+properties and generated membership. DONE satisfies prerequisites; CANCELLED
+and WAITING do not. Selecting a group selects members without changing their
+states. The complete state model, guards and recovery are in `ORG-CARDS.org`.
+The sequence ordering described below applies to legacy lanes; migrated lanes
+retain that document as context and sort by each card's priority and numeric ID.
+
 TTY output goes through `ov -` for rich viewing; `--pretty` selects it
 explicitly. Generated views pass `--name` with names such as `*c list*` and
 `*c peek*`; full card views retain their filenames. `--plain` or `--print`

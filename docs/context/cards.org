@@ -22,12 +22,93 @@ body. Avoid generic labels such as =First action= and =Next step=. New cards
 seed the first task headline from the supplied title; refine it before dispatch.
 Renaming a headline preserves its Org ID, properties and state keyword.
 
-Card metadata and lane symlinks agree: STARTED in the legacy =active/= directory, TODO or WAITING
+Card metadata and lane symlinks agree: STARTED in the legacy =active/= directory, TODO/NEXT/WAITING
 in =next/=, DONE without a link. The lane entry holds stable routing only;
-=sequence.org= sequences TODO/NEXT/WAITING cards, and =archive-log.org= holds closeouts and requires a =COMMENT meta= heading
+in legacy lanes =sequence.org= sequences TODO/NEXT/WAITING cards, and =archive-log.org= holds closeouts and requires a =COMMENT meta= heading
 for the native archive writer.
 Tracked =.gitignore= files preserve empty =active/= and =next/= directories
 on a fresh checkout; the CLI ignores those files when validating status links.
+
+
+* Card-owned scheduling
+:PROPERTIES:
+:ID: org:01a10994-1be4-711a-a908-460283b3a384
+:ADDED: [2026-10-04 Sun 18:01]
+:END:
+
+Scheduling is enabled per lane by =SCHEDULING_SCHEMA: 1= in the lane's
+COMMENT meta drawer. Upgrading c alone leaves existing lanes on their authored
+sequence model. Preview with =c --lane main migrate-scheduling=, then use
+=--apply= to activate that lane. Migration converts only explicitly sequenced
+TODO cards to NEXT, preserves WAITING holds, and retains sequence.org byte for
+byte as context. It infers no dependencies, priorities or group memberships.
+The retained outline is displayed under =Context :: sequence.org (preserved
+sequence)= and no longer controls ordering or changes during closeout.
+Legacy sequence behavior described elsewhere below applies only to lanes
+without the scheduling schema. Migrated lanes do not require sequence.org.
+
+Each card's own COMMENT meta drawer may declare =CARD_PRIORITY= (A/B/C,
+default B), =DEPENDS_ON= (unique canonical C IDs, default empty), and =GROUPS=
+(unique canonical C IDs, default empty). Dependencies and groups may cross
+lanes within the project. Known cross-application references in a shared
+notes store are rejected. Literal blocks, heading cookies and reports never
+supply these values.
+
+Lifecycle remains TODO, NEXT, STARTED, WAITING, DONE and CANCELLED. NEXT and
+STARTED select an individual; a group in NEXT or STARTED also selects its
+direct unfinished members without changing their states. Members retain their
+own priority and prerequisites. Multiple memberships are supported; nested
+groups are rejected. Ready means selected TODO/NEXT with every prerequisite
+DONE. Blocked means selected unfinished work with an unmet prerequisite or
+its own WAITING hold. CANCELLED does not satisfy a prerequisite.
+
+=c next= and =c status= show selected, ready and blocked sections alongside
+lifecycle/activity sections. =c list --state selected|ready|blocked= filters
+these views; =--state next= still selects actual NEXT cards. Each view sorts
+by the card's own A/B/C priority, then numeric CID. Packets and rows show
+selection sources, prerequisites, groups and blocker states. Reading never
+changes selection or starts work. Review the scope and prose gate before
+starting, even when a card is ready. An unblocked TODO may start directly.
+
+#+begin_src sh
+c 123 priority A
+c 123 deps add 120
+c 123 deps remove 120
+c 123 groups add 200
+c 123 groups remove 200
+c 200 members
+c 200 members --table
+c new "Urgent fix" --origin "Reported problem" --priority A
+#+end_src
+
+Omit the priority value or deps/groups action to inspect it. These commands
+also support =--json=. Members are generated from GROUPS and include closed
+members; they never persist a second membership list. Viewer/plain behavior
+matches other c views. Native member output supplies canonical membership;
+optional authored ov queries remain generic property queries.
+
+Starting or clocking into unmet prerequisites or a manual WAITING hold fails
+without editing the card. A reopened prerequisite may block STARTED work;
+its lifecycle is retained and clock-out and corrective graph edits remain
+possible. New WAITING transitions require a reason in migrated lanes. Existing
+=c set= and heading =c todo= commands remain; graph properties belong to the
+card, not its task headings.
+
+Group DONE requires every member DONE or CANCELLED, plus its own result note
+and gate. Cancelling a group leaves members unchanged and removes only that
+selection source. Reopen a closed group, or remove membership explicitly,
+before reopening its closed member. Missing/self/duplicate references, nested
+groups and dependency cycles including group completion edges are rejected.
+Native mutations retain provenance and assigned-card ownership restrictions.
+
+Migration preflights the complete graph and native lane checks before writes,
+journals before-images in notes Git, and publishes lane activation last.
+Ordinary failures restore before-images. After interruption, reads and edits
+stop with guidance to run =c --lane main migrate-scheduling --recover= from
+primary. Recovery restores the old model; rerun the preview before applying.
+An already applied migration is a no-op. Shared and relocated notes use the
+same commands; scheduling locks and recovery live with their canonical notes
+store. No queue is added to _meta_c_state.
 
 * Native commands
 :PROPERTIES:

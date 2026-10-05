@@ -111,7 +111,7 @@ def transaction(location, lane, card_path):
         return
     assert_clean(lane)
     _, journal = lane_paths(lane)
-    files = [Path(card_path), *(Path(lane) / name for name in ('sequence.org', 'archive-log.org'))]
+    files = [Path(card_path), *(Path(lane) / name for name in ('sequence.org', 'archive-log.org') if (Path(lane) / name).exists())]
     links = [Path(lane) / name / Path(card_path).parent.name for name in ('active', 'next')]
     data = {'lane': str(Path(lane).resolve()),
             'files': {str(path.resolve()): path.read_text() for path in files},

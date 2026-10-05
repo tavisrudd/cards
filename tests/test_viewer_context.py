@@ -122,3 +122,21 @@ class ViewerContextTests(unittest.TestCase):
             if process.poll() is None:
                 process.kill()
                 process.wait()
+
+    def test_group_member_query_uses_original_card_context(self):
+        subprocess.run(['git', '-C', str(self.root), 'init', '-q'], check=True)
+        member = cards.create_card(self.root, 'main', 'C2', 'Member task', 'test', 'test', 'test')
+        member.write_text(member.read_text().replace(':LANE:', ':GROUPS: C1\n:CARD_PRIORITY: A\n:LANE:', 1))
+        query = ('#+BEGIN: ov-query :scope project :entries files '
+                 ':query "(contains GROUPS $CARD_ID)" :format table '
+                 ':columns "@title,CARD_ID,TODO_STATE"\nstale rows\n#+END:\n')
+        self.path.write_text(self.path.read_text().replace(self.query, query))
+        before = {path: path.read_bytes() for path in (self.path, member)}
+        for arguments in (('show-brief', '1', '--pretty', '--no-links'), ('show-full', '1', '--pretty')):
+            result = self.run_cli(*arguments)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('Member task', result.stdout)
+            self.assertIn('C2', result.stdout)
+            self.assertNotIn('stale rows', result.stdout)
+        self.test_real_terminal_brief_query()
+        self.assertEqual({path: path.read_bytes() for path in before}, before)

@@ -18,6 +18,36 @@ from org_edit import stamp
 
 
 class SharedNotesTests(unittest.TestCase):
+    def test_shared_scheduling_uses_notes_store_and_assigned_members(self):
+        from card_scheduling import paths
+        coord.initialize(self.root)
+        context = ('--session-id', 'fixture', '--agent', 'test')
+        result = self.run_cli('migrate-scheduling', '--apply', *context)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(paths(self.root).is_relative_to(self.store / '.git'))
+        cards.create_card(self.root, 'main', 'C2', 'Group', 'fixture', 'test', 'fixture')
+        result = self.run_cli('1', 'groups', 'add', '2', *context)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_cli('set', '2', 'next', *context)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_cli('list', '--state', 'ready')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('Selected :: C2', result.stdout)
+        self.assertEqual(cards.card(self.store / 'C1/index.org')['todo'], 'TODO')
+        self.assign()
+        result = self.run_cli('1', 'priority', 'A', *context, root=self.wt, cwd=self.wt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_cli('2', 'groups', 'add', '1', *context, ok=False, root=self.wt, cwd=self.wt)
+        self.assertNotEqual(result.returncode, 0)
+        result = self.run_cli('1', 'groups', 'remove', '2', *context, root=self.wt, cwd=self.wt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_cli('set', '1', 'started', *context, root=self.wt, cwd=self.wt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_cli('set', '1', 'done', '--note', 'Completed assigned member', *context, root=self.wt, cwd=self.wt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_cli('check')
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

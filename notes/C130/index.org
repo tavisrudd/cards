@@ -83,7 +83,7 @@ The visible changes are:
 - Starting or clocking into blocked work fails with the prerequisite/hold reason.
   Reading it, clocking out and correcting its properties remain possible.
 
-Planned new commands use the card-first form. They are not installed yet:
+New commands use the card-first form:
 
 #+begin_example
 c 123 priority A
@@ -125,8 +125,8 @@ note in C128; and =notes/main/= for a separately reviewed migration.
 
 Live migration may update the selected lane's cards only through an explicit
 preview/apply operation. Preserve unrelated work, existing history and literal
-examples. This refinement does not authorize running that migration or editing
-production scheduling code. No org-view source changes belong in C130.
+examples. The subsequent user instruction “go” authorizes implementing this scope,
+deploying it and applying the reviewed main-lane conversion. No org-view source changes belong in C130.
 
 Gate: one card-owned scheduling model drives mutations and derived queries
 consistently. Validate references and cycles; preserve ownership boundaries;
@@ -149,9 +149,8 @@ or storing a scheduling queue on =_meta_c_state=.
 :END:
 
 The Context above is the complete user-facing model. The sections below
-specify implementation boundaries and edge cases. Recommended defaults for
-previously unresolved cases are labelled; validate them in the first task
-before depending on them in production behavior.
+specify implementation boundaries and edge cases. The closure, shared-project and activation decisions below are implemented
+and verified by the task evidence.
 
 | Field | Owner and meaning | Absent value |
 |-------+-------------------+--------------|
@@ -220,14 +219,14 @@ requires an explicit replacement/removal or a deliberate change to the work.
 Keep the delivered reasoned closure, open-clock guard and explicit reopening
 rules. Closing or selecting a container must never cascade member transitions.
 
-Recommended closure default: completing a container requires its own gate
+Closure rule: completing a container requires its own gate
 and no unfinished members. DONE and CANCELLED members are both closed for
 that review, but only DONE satisfies DEPENDS_ON. Cancelling a container may
 leave members open, records why the grouped effort ended, and removes only
 that selection source; it does not cancel the underlying work. Reopening a
 member or adding open work to a closed container must require an explicit
 container reopen/removal decision rather than silently invalidating closeout.
-Confirm these closure/reopen guards in the first task.
+Native guards enforce these closure/reopen rules.
 
 Reject malformed or duplicate C IDs, missing references, self-links and
 dependency cycles. Reject nested/cyclic membership. Decide and test mixed
@@ -245,11 +244,10 @@ references. Cross-project relationships remain outside this card.
 :END:
 
 Prefer the user's subject-first form for new card-local operations. The
-following spelling is proposed for the first task to finalize; these commands
-are not installed yet. Keep existing =c set CID STATE= and =c next= behavior
+following spelling is implemented for new scheduling operations. Keep existing =c set CID STATE= and =c next= behavior
 while integrating scheduling, without turning this into a whole-CLI migration.
 
-| Proposed command | Result |
+| Command | Result |
 |------------------+--------|
 | c CID priority [A/B/C] | Read priority, or set it with native provenance |
 | c CID deps | Show declared prerequisites and their current outcomes |
@@ -260,7 +258,7 @@ while integrating scheduling, without turning this into a whole-CLI migration.
 | c new TITLE --origin TEXT --priority A | Capture urgent work with explicit preference |
 | c list --state selected/ready/blocked | Query derived selection/readiness projections |
 | c next / c status | Inspect resumed work, ready selected work and blockers |
-| c migrate-scheduling --lane NAME [--apply] | Preview or explicitly apply lane migration |
+| c --lane NAME migrate-scheduling [--apply|--recover] | Preview or explicitly apply lane migration |
 
 Specify missing arguments, CID normalization, multi-target all-or-nothing
 preflight, no-op behavior, error exits and JSON forms before adding commands.
@@ -333,7 +331,7 @@ notes mutations keep their existing lane transaction/recovery behavior.
 :END:
 
 Enable scheduling through a versioned marker on the selected lane's metadata;
-the draft proposes SCHEDULING_SCHEMA=1. An absent marker preserves the current
+the marker is SCHEDULING_SCHEMA=1. An absent marker preserves the current
 authored sequence workflow. Enabling scheduling must be explicit, never a
 side effect of c next, c new, or installing an upgrade. Settle validation and
 mixed-lane semantics before implementation. Define whether new graph mutations
@@ -372,10 +370,18 @@ when the migrated behavior is verified. Other existing repos retain their
 current behavior until explicitly migrated; shared-note repo attachment is
 not itself a scheduling migration.
 
-* TODO Define graph properties and native mutation commands
+* DONE Define graph properties and native mutation commands
 :PROPERTIES:
 :ID: org:01a0fd92-8f47-7afa-950d-0f507d9c935f
 :ADDED: [2026-10-02 Fri 10:03]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 17:41] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 18:05] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
 
 Settle the labelled closure/reopen, mixed-graph, shared application identity,
@@ -389,13 +395,29 @@ rewrite every existing card. Reject invalid changes before writes and keep
 idempotent edits quiet. Verify concurrent opposite edges, malformed metadata,
 multiple memberships, cross-lane references and relocated/shared notes.
 
+Implemented native card-first priority/deps/groups edits with metadata defaults,
+canonical IDs, all-or-nothing graph preflight and provenance. The graph lock is
+owned by the canonical notes store; shared-store mutation locking precedes it.
+Opposite concurrent edges admit only one writer. Combined prerequisite and
+container-completion cycles are rejected iteratively, including long chains.
+Cross-lane references work; known shared application ownership bounds references.
+Unallocated cards remain notes-store candidates without a new PROJECT property.
+
 Gate: the documented property/command contract is implemented and fixture
 evidence shows serialized, card-local edits without cross-card side effects.
 
-* TODO Derive selection, readiness and guarded lifecycle behavior
+* DONE Derive selection, readiness and guarded lifecycle behavior
 :PROPERTIES:
 :ID: org:01a10959-4300-714d-b754-c115941101f6
 :ADDED: [2026-10-04 Sun 16:56]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 18:03] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 18:05] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
 
 Implement individual/container selection and priority ordering. Keep TODO,
@@ -404,16 +426,31 @@ prerequisites/holds while allowing clock-out and corrective edits. Enforce the
 settled container completion, cancellation, membership and reopen rules without
 cascading states. Reuse existing terminal and integration receipts.
 
+Selection is derived from individual NEXT/STARTED and direct selected groups.
+Tests verify multiple sources, WAITING holds, DONE unlocking, CANCELLED blocking,
+direct starts and reopened prerequisite blockers without changing STARTED.
+Containers cannot finish with open members; cancellation leaves them unchanged.
+Closed-member reopening requires reopening/removing its closed container first.
+New clocks fail on blockers while clock-out and corrective edits remain usable.
+
 Gate: a selected container admits TODO/NEXT members unchanged; WAITING and
 unmet prerequisites block them; DONE unlocks dependents and CANCELLED does not.
 Urgent direct starts work when eligible. Multiple selection sources and member
 removal behave predictably. Container closeout and prerequisite reopen cases
 have explicit tests and useful diagnostics.
 
-* TODO Expose scheduling and member views in CLI packets
+* DONE Expose scheduling and member views in CLI packets
 :PROPERTIES:
 :ID: org:01a10959-42ff-7b9d-be13-25d9e7b100c3
 :ADDED: [2026-10-04 Sun 16:56]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 18:03] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 18:05] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
 
 Add selected/ready/blocked filters and selection reasons to next/status/list,
@@ -423,15 +460,30 @@ Retain rich navigation IDs, plain link fidelity, home abbreviation and worktree
 metrics. Demonstrate authored C278 member queries using C148's source-context
 contract without persisting rendered rows or duplicating readiness in ov.
 
+Native views show selection sources, prerequisite states and hold reasons;
+member views retain terminal members and expose table/JSON/limits. Real ov
+acceptance renders an authored project-scope GROUPS query from a brief and
+pretty full packet using its original document context, including a terminal
+session, without rewriting stored rows. Existing mixed-document refusal and
+literal-block behavior also pass. Legacy assigned overviews keep focused reads.
+
 Gate: plain agent output and actual TTY views agree on card identity, membership
 and blockers. C14/C140 matching, empty groups, cancelled/finished members,
 truncation, query errors and mixed-document refusal are observable and tested.
 Read-only card resources expose the same stored metadata without new writes.
 
-* TODO Implement recoverable migration and legacy fixtures
+* DONE Implement recoverable migration and legacy fixtures
 :PROPERTIES:
 :ID: org:01a10959-42fe-71aa-b53a-516a086f6e6d
 :ADDED: [2026-10-04 Sun 16:56]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 18:03] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 18:05] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
 
 Add preview/apply with versioned activation, complete context preservation,
@@ -441,16 +493,37 @@ keywords and invalid metadata. Migrate temporary projects before proposing the
 live main conversion. Keep schema-free lanes compatible with current queries,
 set transitions, sequenced filtering, packet generation and c check.
 
+Migration retains the entire sequence document byte-for-byte, including
+nested grouping, prose and custom Org TODO declarations. Only explicit TODO
+sequence entries become NEXT; WAITING entries remain held. Before-image
+journaling restores failures and requires explicit primary recovery after
+interruption. Reapplying is quiet. Relocated/shared notes and assigned-worktree
+fixtures verify canonical storage, graph guards and card-only ownership.
+Preserved context permits repeated and historical references after activation.
+
 Gate: failure before apply writes nothing; interruption cannot publish a
 partly converted lane as complete. Retrying preserves notes exactly once.
 No dependencies or selection are fabricated. Configured/shared notes and
 unmigrated existing projects retain sane behavior.
 
-* TODO Validate, review live migration and deploy scheduling
+* STARTED Validate, review live migration and deploy scheduling
 :PROPERTIES:
 :ID: org:01a10959-42fd-7193-a35d-ee265b0ed65e
 :ADDED: [2026-10-04 Sun 16:56]
 :END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 18:03] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+The live main preview contains no sequence card entries: no TODO is promoted,
+no WAITING hold is changed, and priority B remains an absent-property default.
+The authored sequence edit will remain byte-for-byte unchanged and unstaged.
+Source validation passed the complete 207-test suite with real ov enabled;
+the additional exact-membership/new-priority/resource acceptance case also
+passes. Allocator validation and native lane checks pass. Deployment and the
+authorized main activation follow the implementation commit.
 
 Run the full Python suite, allocator check and applicable allocator self-test,
 plus native c check. Demonstrate the complete workflow in checkout-local and

@@ -452,6 +452,8 @@ class Packet:
             if data.get('routing'):
                 from card_coordination import route_lines
                 chunks.append('** Branch routing\n' + '\n'.join(route_lines(self.root, data['routing'])))
+            if data.get('scheduling'):
+                chunks.append('** Scheduling\n' + data['scheduling'])
             hidden_level = None
             for section in rows:
                 if hidden_level is not None and section.level > hidden_level:
@@ -496,6 +498,8 @@ class Packet:
         if data.get('routing'):
             from card_coordination import route_lines
             chunks.append('** Branch routing\n' + '\n'.join(route_lines(self.root, data['routing'])))
+        if data.get('scheduling'):
+            chunks.append('** Scheduling\n' + data['scheduling'])
         for section in selected:
             body = '\n'.join(section.body)
             chunks.append(heading(path, section, self.root, section.level + 1, locators=self.heading_locators) + '\n\n' + (render(body) if body.strip() else ''))

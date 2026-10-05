@@ -30,8 +30,9 @@ optional explicit ownership-checked route; bare `c go` is not supported.
    a completed/integration-pending allocation stops here. Never fall back to
    its branch-local queue. An unassigned worktree returns the primary-checkout
    assignment route. In primary, read the lane entry and resume started work;
-   otherwise review the sequence context and choose the first card whose gate
-   is met. Inspect unsequenced TODO work when no sequenced card is available;
+   otherwise choose ready selected work by priority and review its scope/gate.
+   In a legacy lane, review the authored sequence instead. Inspect TODO backlog
+   when no selected work is ready;
    if no work is available, report that the queue is empty.
 2. Read `c <ID>`, its scope and gate, and each applicable context doc.
    Start selected work with `c set <ID> started`.
@@ -83,8 +84,9 @@ instruction. End a work session with its outcome and the next route, usually
   ledger before migration) and leaves the card
   uncommitted so its scope and gate can be filled before dispatch.
 - Live cards are `notes/C<ID>/index.org`. Lane `active/` (legacy storage for STARTED) and `next/` symlinks
-  plus card metadata own lifecycle state; `sequence.org` sequences only next cards and
-  `archive-log.org` records closeouts. Do not maintain another status list.
+  plus card metadata own lifecycle state. Migrated lanes use card-local priority,
+  prerequisites and groups; `sequence.org` remains authored context. Legacy
+  lanes retain sequence ordering. `archive-log.org` records closeouts. Do not maintain another status list.
 - Activity is separate: an open clock or recorded work within the last 24
   hours makes an unfinished card active. `c list --state started` shows durable
   started work; `c list --state active` shows recent activity; `c stale` lists
