@@ -9,12 +9,15 @@
 The sole live lane owns this repository's CLI, workflow documentation, and
 context guides. Read =AGENTS.md= and the context doc for the paths a card touches.
 
-Cards live at =notes/C<ID>/index.org=. =active/C<ID>= is the legacy storage symlink for durable STARTED work; =next/C<ID>= is a symlink to open TODO or WAITING work. DONE cards
+Cards live at =notes/C<ID>/index.org=. =active/C<ID>= is the legacy storage symlink for durable STARTED work; =next/C<ID>= is a symlink to open TODO/NEXT/WAITING work. DONE or CANCELLED cards
 have no status link. Use =c set <ID> started= to start work (=active= remains
 an alias). Activity is derived from clock/work records over the last 24 hours,
 not from these symlinks. =c stale= reports started cards without recent work.
 
-=sequence.org= sequences only explicitly prioritized next cards. Scope and gates
+This lane uses card-owned scheduling (SCHEDULING_SCHEMA=1). NEXT selects an
+individual; a NEXT/STARTED group selects its members without changing their
+states. Priority and prerequisites belong to each card. =sequence.org= is
+preserved authored context and no longer controls dispatch. Scope and gates
 belong in cards. =archive-log.org= receives one completion line through =c set=.
 The Markdown cards and lanes elsewhere in =notes/= are synthetic examples.
 
@@ -24,8 +27,10 @@ The Markdown cards and lanes elsewhere in =notes/= are synthetic examples.
 :ADDED: [2026-10-01 Thu 13:07]
 :END:
 
-=go= resumes started work, then selects the first ready sequenced card. Use =c next=
-for unsequenced open work. If the queue is empty, report that there is no next task.
+Use =c next= to inspect started work, selected ready work and blockers. Review
+the chosen card with =c CID=, then start it explicitly. If no selected work is
+ready, inspect TODO backlog and its scope/gate before selecting new work. No
+query changes selection or starts a card.
 
 - =docs/context/cards.org=: card lifecycle and link conventions.
 - =docs/context/cli.org=: tool implementation and validation.
@@ -37,4 +42,10 @@ for unsequenced open work. If the queue is empty, report that there is no next t
 :KIND: lane-entry
 :ID: org:01a0f914-6d3e-7138-9da2-e79d380b1825
 :ADDED: [2026-10-01 Thu 13:07]
+:SCHEDULING_SCHEMA: 1
+:END:
+:LOGBOOK:
+- Scheduling schema → 1; sequence retained as context [2026-10-04 Sun 18:07]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:

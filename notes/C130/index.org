@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C130
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User instruction: C129 then C128; implement the recorded rolling Kanban decisions and generate group listings in c until the ov dynamic-block spike is ready
 :CREATED_BY: gpt-6.1-sol-low
@@ -16,6 +16,10 @@
   Session-ID: 01a0f988-706f-7c21-967e-756c4ee463f8
   Model: gpt-6.1-sol
   Effort: low
+- Card state STARTED → DONE [2026-10-04 Sun 18:10]
+  Note: Delivered cd7d348: card-owned selection, priority, dependencies, groups, guarded starts and recoverable lane migration; installed c passes 208 tests and real terminal member/query acceptance. Main activated with sequence context unchanged.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
 #+title: C130 — Add card selection, priorities, prerequisites and groups
 #+date: 2026-10-02
@@ -26,6 +30,10 @@
 :ID: org:01a0fd92-8f49-7647-bf65-6d3c2c1f2a32
 :ADDED: [2026-10-02 Fri 10:03]
 :END:
+
+Implemented and deployed in cd7d348. Main now uses card-owned scheduling;
+other repositories keep their existing sequence until explicitly migrated.
+The installed command passes all 208 tests, including real viewer acceptance.
 
 The change is to choose work from card properties instead of maintaining a
 separate ordered sequence.org. The user or agent still reads =c next=, chooses
@@ -506,13 +514,16 @@ partly converted lane as complete. Retrying preserves notes exactly once.
 No dependencies or selection are fabricated. Configured/shared notes and
 unmigrated existing projects retain sane behavior.
 
-* STARTED Validate, review live migration and deploy scheduling
+* DONE Validate, review live migration and deploy scheduling
 :PROPERTIES:
 :ID: org:01a10959-42fd-7193-a35d-ee265b0ed65e
 :ADDED: [2026-10-04 Sun 16:56]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-04 Sun 18:03] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 18:10] \\
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -524,6 +535,16 @@ Source validation passed the complete 207-test suite with real ov enabled;
 the additional exact-membership/new-priority/resource acceptance case also
 passes. Allocator validation and native lane checks pass. Deployment and the
 authorized main activation follow the implementation commit.
+
+Installed c from cd7d348 passed all 208 tests with real ov enabled. A separate
+terminal fixture displayed the native member card, its priority and the actual
+C2 TODO prerequisite blocker. Installed reads/mutations, shared notes,
+worktree ownership and legacy fixtures all pass. Native c check and allocator
+validation pass; allocator code is unchanged, so its self-test is not required.
+
+Main activation selected no new cards. Its sequence checksum is unchanged,
+and the user's existing edit remains unstaged. Lane routing now describes the
+metadata-driven overview. A follow-up in C128 records the delivered model.
 
 Run the full Python suite, allocator check and applicable allocator self-test,
 plus native c check. Demonstrate the complete workflow in checkout-local and

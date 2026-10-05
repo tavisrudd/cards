@@ -91,3 +91,15 @@ records the decisions, remaining questions and implementation/migration gate.
 A disposable design experiment checked ordering, completion, manual waiting,
 cross-lane prerequisites and invalid/cyclic references. No production behavior
 has changed under this card.
+
+* Delivered follow-up
+:PROPERTIES:
+:ID: org:01a1099b-11f6-7f52-869a-a6dca656af3a
+:ADDED: [2026-10-04 Sun 18:08]
+:END:
+
+C130 implements the rolling selection model through card-local CARD_PRIORITY,
+DEPENDS_ON and GROUPS, with derived selected/ready/blocked views and guarded
+starts. Migration is explicit per lane; main is activated while its complete
+sequence context remains intact. Other repositories retain legacy sequencing
+until explicitly migrated. See C130 and ORG-CARDS.org for the delivered contract.
