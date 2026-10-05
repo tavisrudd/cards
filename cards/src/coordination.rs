@@ -474,6 +474,30 @@ fn register(project: &Project, cid: &str, worktree: &Path, reassign: bool) -> Re
             {
                 bail!("card ownership belongs to another application project")
             }
+            let prior_root = PathBuf::from(owner["worktree"].as_str().context("owner worktree")?);
+            let primary_card = project.notes.join(cid).join("index.org");
+            let prior_card = if project.mode == NotesMode::Shared {
+                primary_card.clone()
+            } else {
+                prior_root
+                    .join(project.notes.strip_prefix(&project.root)?)
+                    .join(cid)
+                    .join("index.org")
+            };
+            let live_card = if prior_card.is_file() {
+                prior_card
+            } else if primary_card.is_file() {
+                primary_card
+            } else {
+                card.clone()
+            };
+            let live_props = properties(&fs::read_to_string(live_card)?)?;
+            if matches!(
+                live_props.get("TODO_STATE").map(String::as_str),
+                Some("DONE" | "CANCELLED")
+            ) {
+                bail!("terminal cards cannot be reassigned")
+            }
             if owner["branch"] == branch || owner["worktree"] == target.to_string_lossy().as_ref() {
                 bail!("reassignment requires a fresh branch and linked worktree")
             }

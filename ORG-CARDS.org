@@ -687,8 +687,9 @@ c worktree integrate 129 --commit SHA
 A registration binds card, branch and checkout. Primary can explicitly reassign
 an unfinished card to a fresh branch and linked checkout; the previous
 assignment remains in coordination history and its checkout is not changed.
-Completed or integrated cards cannot be reassigned, and branch/worktree
-conflicts are rejected. Linked worktrees can mutate only their assigned card directory
+DONE or CANCELLED cards and completed or integrated assignments cannot be
+reassigned, and branch/worktree conflicts are rejected. Linked worktrees can
+mutate only their assigned card directory
 through set, clocks, todo and stamp. Allocate/new, other-card writes and shared
 coordination/lane writes fail before mutation, including root/path/symlink
 bypasses. Task-local lifecycle updates leave inherited lane links and archive

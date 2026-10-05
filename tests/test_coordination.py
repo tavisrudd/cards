@@ -140,6 +140,16 @@ class CoordinationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'only an assigned card'):
             coord.reassign(self.root, 'C1', replacement)
 
+    def test_reassign_rejects_terminal_card_without_completion_receipt(self):
+        self.assign()
+        result = self.run_cli(self.wt, 'set', '1', 'done', '--note', 'Verified',
+                              '--session-id', 'observed', '--agent', 'test')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        replacement = Path(self.temp.name) / 'task-C1-replay'
+        self.git('worktree', 'add', '-qb', 'task-C1-replay', str(replacement))
+        with self.assertRaisesRegex(ValueError, 'terminal cards'):
+            coord.reassign(self.root, 'C1', replacement)
+
     def test_branch_metrics_and_lane_output_use_real_divergence(self):
         self.git('update-ref', 'refs/heads/main', 'HEAD')
         context = ('--session-id', 'observed', '--agent', 'test')

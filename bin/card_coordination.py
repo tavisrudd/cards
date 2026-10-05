@@ -246,6 +246,7 @@ def assign(root, cid, worktree, reassign=False):
     if not (notes_root(target) / cid / 'index.org').is_file():
         raise ValueError(f'{cid} contract must exist in the target checkout before assignment')
     def change(data):
+        from cards import card
         previous = data['owners'].get(cid)
         if previous:
             if not reassign:
@@ -254,6 +255,16 @@ def assign(root, cid, worktree, reassign=False):
                 raise ValueError('only an assigned card can be reassigned')
             if location.mode == 'shared' and previous.get('project') != location.project_id:
                 raise ValueError('card ownership belongs to another application project')
+            primary_card = notes_root(root) / cid / 'index.org'
+            if location.mode == 'shared':
+                prior_card = primary_card
+            else:
+                notes_relative = primary_card.parent.parent.relative_to(Path(root).resolve())
+                prior_card = Path(previous['worktree']) / notes_relative / cid / 'index.org'
+            target_card = notes_root(target) / cid / 'index.org'
+            live_card = next((path for path in (prior_card, primary_card, target_card) if path.is_file()), target_card)
+            if live_card.is_file() and card(live_card).get('todo') in ('DONE', 'CANCELLED'):
+                raise ValueError('terminal cards cannot be reassigned')
             if previous['branch'] == branch or Path(previous['worktree']) == target:
                 raise ValueError('reassignment requires a fresh branch and linked worktree')
         elif reassign:
@@ -263,7 +274,6 @@ def assign(root, cid, worktree, reassign=False):
         if any((item['branch'] == branch and item.get('project') == location.project_id)
                or Path(item['worktree']) == target for item in records):
             raise ValueError('card, branch or worktree already allocated; use a fresh task branch/worktree')
-        from cards import card
         from card_activity import card_start_time
         start_card = notes_root(target) / cid / 'index.org'
         started_at = card_start_time(start_card.read_text())

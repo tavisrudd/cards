@@ -68,8 +68,9 @@ instruction. End a work session with its outcome and the next route, usually
   `c worktree assign <ID> --path PATH`. To move an unfinished assignment,
   create another fresh checkout and use `c worktree reassign <ID> --path PATH`;
   this retains the previous assignment as history and leaves its checkout
-  untouched. Completed or integrated assignments cannot be reassigned. Never
-  reuse or infer an allocation from a branch name.
+  untouched. A card in DONE or CANCELLED, or an assignment already completed
+  or integrated, cannot be reassigned. Never reuse or infer an allocation from
+  a branch name.
 - In the task checkout, `set`, clocks, `todo` and `stamp` may edit only the
   assigned card directory. New allocations, other-card and shared-state edits
   are rejected, including through `--root`, absolute paths and symlinks.

@@ -138,6 +138,7 @@ fn reassign_keeps_the_old_checkout_and_routes_to_fresh_worktree() {
         ],
     )
     .unwrap();
+    assert!(coordination::reassign(&project, "C1", &old).is_err());
     let owner = coordination::reassign(&project, "C1", &replacement).unwrap();
     assert_eq!(owner["branch"], "task-C1-replay");
     assert_eq!(owner["worktree"], replacement.to_string_lossy().as_ref());
@@ -155,6 +156,46 @@ fn reassign_keeps_the_old_checkout_and_routes_to_fresh_worktree() {
     assert_eq!(
         fs::read_to_string(old.join("draft.txt")).unwrap(),
         "preserve this draft"
+    );
+}
+
+#[test]
+fn reassign_rejects_terminal_card_without_completion_receipt() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("primary");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    let project = Project::new(&root, None).unwrap();
+    coordination::initialize(&project).unwrap();
+    let old = t.path().join("old-task");
+    git::run(
+        &root,
+        &["worktree", "add", "-qb", "task-C1", old.to_str().unwrap()],
+    )
+    .unwrap();
+    coordination::assign(&project, "C1", &old).unwrap();
+    let file = old.join("notes/C1/index.org");
+    let text = fs::read_to_string(&file)
+        .unwrap()
+        .replace(":TODO_STATE: TODO", ":TODO_STATE: CANCELLED");
+    fs::write(file, text).unwrap();
+    let replacement = t.path().join("replay-task");
+    git::run(
+        &root,
+        &[
+            "worktree",
+            "add",
+            "-qb",
+            "task-C1-replay",
+            replacement.to_str().unwrap(),
+        ],
+    )
+    .unwrap();
+    assert!(
+        coordination::reassign(&project, "C1", &replacement)
+            .unwrap_err()
+            .to_string()
+            .contains("terminal cards")
     );
 }
 

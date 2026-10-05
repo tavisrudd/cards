@@ -165,7 +165,8 @@ started/recent work or completion awaiting integration.
 =c worktree reassign CID --path PATH= moves an unfinished assignment through
 the same coordination transaction and retains the prior owner record as
 history. It requires a fresh linked checkout and rejects completed/integrated
-cards, cross-project ownership, and branch/worktree conflicts.
+assignments, DONE/CANCELLED card state, cross-project ownership, and
+branch/worktree conflicts.
 
 * Validation and packaging
 :PROPERTIES:
