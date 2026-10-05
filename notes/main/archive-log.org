@@ -31,6 +31,7 @@
 - [2026-10-04 Sun 15:58] [[file:../C148/index.org][C148]] — d5cd91f supplies original context for eligible packets; deployed; 191 source tests and 5 installed ov acceptance checks passed
 - [2026-10-04 Sun 16:03] [[file:../C150/index.org][C150]] — f37cff3 omits Model/Effort in new LOGBOOK entries; deployed; 192 tests and six installed state/clock events passed
 - [2026-10-04 Sun 18:10] [[file:../C130/index.org][C130]] — Delivered cd7d348: card-owned selection, priority, dependencies, groups, guarded starts and recoverable lane migration; installed c passes 208 tests and real terminal member/query acceptance. Main activated with sequence context unchanged.
+- [2026-10-04 Sun 18:19] [[file:../C151/index.org][C151]] — Deployed 75ad619: default listing cards use one line; B is hidden, A/C use [#A]/[#C], and meaningful scheduling details are inline. 209 source tests plus installed plain/rich and shared-note acceptance pass.
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

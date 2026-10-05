@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C151
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User screenshot: repeated default scheduling fields waste space and tokens in c list
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-04 Sun 18:15]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state STARTED → DONE [2026-10-04 Sun 18:19]
+  Note: Deployed 75ad619: default listing cards use one line; B is hidden, A/C use [#A]/[#C], and meaningful scheduling details are inline. 209 source tests plus installed plain/rich and shared-note acceptance pass.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -43,13 +47,16 @@ output; nondefault priority, groups and blockers remain visible compactly.
 Preserve worktree routing and detailed card reads. Validate fixtures, commit
 and deploy the installed command.
 
-* STARTED Compact scheduling details in card listings
+* DONE Compact scheduling details in card listings
 :PROPERTIES:
 :ID: org:01a109a0-5be4-76c7-b224-032138d22522
 :ADDED: [2026-10-04 Sun 18:14]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-04 Sun 18:15] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 18:19] \\
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -68,3 +75,8 @@ and explicit packets/property queries retain their detailed fields.
 The full 209-test suite passes with real ov enabled. The focused row fixture
 also verifies terminal members are labelled by membership, not selection.
 Native lane and allocator checks pass. Installed acceptance follows deployment.
+
+Deployed 75ad619. Installed acceptance verifies default one-line rows, A/C
+cookies, inline selection/blockers/holds, full property inspection and shared
+notes ownership. Installed list/status/next also pass in plain and real ov
+output. Native checks pass; the user's sequence edit is unchanged.
