@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C164
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   C161 Rust port: packets, ov handoff, related records, socket and optional mount
 :CREATED_BY: gpt-6.1-sol-medium
@@ -19,6 +19,10 @@
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 - Card state NEXT → STARTED [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state STARTED → DONE [2026-10-04 Sun 21:34]
+  Note: Accepted in 4b4c72c: native contracts, retained parity, readable Rust and scoped evidence complete.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:

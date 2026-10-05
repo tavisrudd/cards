@@ -37,6 +37,12 @@
 - [2026-10-04 Sun 19:36] [[file:../C155/index.org][C155]] — Deployed 82047b4: human origin default, direct group/small-member reads, pretty multi-member views, compact valid Org scheduling and no pretty banners; 219 tests pass
 - [2026-10-04 Sun 19:42] [[file:../C157/index.org][C157]] — Deployed 9ffee78: nested group/member Org lists, single placement, activity partition and worktree indentation preserved; 220 tests and installed fixture pass
 - [2026-10-04 Sun 20:02] [[file:../C159/index.org][C159]] — Deployed cd34654: compact property receipts, no default priority tags in member lists, and no leading pretty padding; 223 tests and installed TTY/fixture checks pass
+- [2026-10-04 Sun 21:34] [[file:../C162/index.org][C162]] — Accepted in 4b4c72c: native contracts, retained parity, readable Rust and scoped evidence complete.
+- [2026-10-04 Sun 21:34] [[file:../C163/index.org][C163]] — Accepted in 4b4c72c: native contracts, retained parity, readable Rust and scoped evidence complete.
+- [2026-10-04 Sun 21:34] [[file:../C164/index.org][C164]] — Accepted in 4b4c72c: native contracts, retained parity, readable Rust and scoped evidence complete.
+- [2026-10-04 Sun 21:34] [[file:../C165/index.org][C165]] — Accepted in 4b4c72c: native contracts, retained parity, readable Rust and scoped evidence complete.
+- [2026-10-04 Sun 21:34] [[file:../C166/index.org][C166]] — Accepted in 4b4c72c: native contracts, retained parity, readable Rust and scoped evidence complete.
+- [2026-10-04 Sun 21:34] [[file:../C161/index.org][C161]] — 4b4c72c implements standalone Rust c; 81 native contracts, Python regression, parity, extraction and Astra review pass. Performance evidence accepts scoped instruction reduction.
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C161
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: self-contained Rust c port using clap, full Python functionality, cleaner and faster; follow org-view performance.org
 :CREATED_BY: gpt-6.1-sol-medium
@@ -15,6 +15,10 @@
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 - Card state NEXT → STARTED [2026-10-04 Sun 20:11]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state STARTED → DONE [2026-10-04 Sun 21:34]
+  Note: 4b4c72c implements standalone Rust c; 81 native contracts, Python regression, parity, extraction and Astra review pass. Performance evidence accepts scoped instruction reduction.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -58,13 +62,17 @@ limited by serialized Git commits and fsync; do not predict equal gains there.
 Measure startup and N/2N query scaling; report instruction and wall measurements
 and limits separately. There is no redraw loop here: ov retains TUI ownership.
 
-* STARTED Port c to a standalone Rust cards project
+* DONE Port c to a standalone Rust cards project
 :PROPERTIES:
 :ID: org:01a10a0a-69b9-72af-8b0e-f970cbc3209c
 :ADDED: [2026-10-04 Sun 20:10]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-04 Sun 20:11] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 21:34] \\
+  4b4c72c: standalone Rust port, Astra corrections, extraction and performance acceptance complete.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
