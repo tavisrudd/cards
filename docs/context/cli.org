@@ -38,7 +38,8 @@ takes precedence if present. Other missing Org card entries remain errors.
 
 =org_edit.py= owns file edits: preserve properties, planning lines, line
 endings and literal blocks; lock writes and atomically replace saved content.
-Missing provenance fails before mutation. Do not guess caller identity or run
+Incomplete agent provenance fails before mutation. Ordinary shell callers
+use observed USER/account identity. Do not guess agent identity or run
 Emacs hooks. Lane-level transitions additionally lock a stable common-Git lane lock and
 maintain symlink/metadata consistency.
 
@@ -454,3 +455,13 @@ only A/C priority cookies and meaningful selection/group/dependency/hold
 information. Default cards stay one line in plain and rich output. Full
 =detail= output remains available in packets and property commands. Worktree
 routing stays beneath its card row.
+
+=agent_context.resolve= falls back to the observed USER (OS account if unset)
+only when agent signals are absent. Human contexts have no agent session,
+model or effort. =apply= supplies a stable human:USER key for existing clock
+ownership and the observed user to native serialization. =context_text= emits
+User alone for human events; card creation records USER instead of SESSION_ID.
+Incomplete agent contexts and explicit integration overrides remain strict.
+=tests/test_human_context.py= exercises real shell mutations without harness
+variables, user/agent clock boundaries, card creation, native headings, graph
+edits, migration and failed incomplete-agent edits without writes.

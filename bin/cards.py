@@ -377,13 +377,15 @@ def allocate(root: Path, lane_name: str, count: int, purpose: str) -> dict:
 
 
 def create_card(root: Path, lane_name: str, task_id: str, title: str,
-                origin: str, agent: str, session_id: str, priority=None) -> Path:
-    if any("\n" in field or "\r" in field for field in (title, origin, agent, session_id)):
+                origin: str, agent: str, session_id: str, priority=None, user=None) -> Path:
+    fields = (title, origin, agent, session_id) + ((user,) if user is not None else ())
+    if any("\n" in field or "\r" in field for field in fields):
         raise ValueError("card fields must be one line")
     folder = notes_root(root) / task_id
     folder.mkdir()
     path = folder / "index.org"
     priority_line = ':CARD_PRIORITY: ' + priority + '\n' if priority else ''
+    caller_line = ':USER: ' + user + '\n' if user is not None else ':SESSION_ID: ' + session_id + '\n'
     path.write_text(f"""* COMMENT meta
 :PROPERTIES:
 :CARD_ID:  {task_id}
@@ -392,8 +394,7 @@ def create_card(root: Path, lane_name: str, task_id: str, title: str,
 {priority_line}:MODE:     CONTRACT
 :ORIGIN:   {origin}
 :CREATED_BY: {agent}
-:SESSION_ID: {session_id}
-:END:
+{caller_line}:END:
 #+title: {task_id} — {title}
 #+date: {datetime.now().strftime('%Y-%m-%d')}
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
@@ -1281,7 +1282,8 @@ def dispatch(args: SimpleNamespace) -> None:
             raise ValueError('migrate scheduling before creating cards with --priority')
         result = allocate(root, lane_name, 1, args.purpose or args.title)
         task_id = f"C{result['first']}"
-        path = create_card(root, lane_name, task_id, args.title, args.origin, args.agent, args.session_id, getattr(args, 'priority', None))
+        path = create_card(root, lane_name, task_id, args.title, args.origin, args.agent, args.session_id,
+                           getattr(args, 'priority', None), getattr(args, 'user', None))
         print(f"- {task_id} created")
         return
     if args.command == 'repair':

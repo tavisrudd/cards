@@ -1,10 +1,11 @@
-"""Resolve card provenance from the calling harness, without model defaults."""
+"""Resolve observed agent provenance or the ordinary shell user's identity."""
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import json
 import os
+import pwd
 from pathlib import Path
 import re
 import shlex
@@ -13,7 +14,7 @@ from typing import Iterator, Mapping
 
 @dataclass
 class AgentContext:
-    session_id: str
+    session_id: str | None
     agent: str
     harness: str | None = None
     model: str | None = None
@@ -22,6 +23,7 @@ class AgentContext:
     source: str | None = None
     agent_id: str | None = None
     coordinator: bool = False
+    user: str | None = None
 
     def json(self) -> dict:
         return asdict(self)
@@ -152,6 +154,15 @@ def resolve(args, environ: Mapping[str, str] | None = None) -> AgentContext:
     model = getattr(args, "model", None) or env.get("C_MODEL")
     effort = (getattr(args, "effort", None) or env.get("C_EFFORT")
               or (env.get("CLAUDE_EFFORT") if harness == "claude-code" else None))
+    agent_signals = (harness, session_id, agent_id, agent, model, effort,
+                     getattr(args, 'turn_id', None), getattr(args, 'msg_idx', None),
+                     env.get('C_TRANSCRIPT_PATH'), env.get('CLAUDECODE'))
+    if not any(value is not None and value != '' for value in agent_signals):
+        user = env.get('USER') or pwd.getpwuid(os.getuid()).pw_name
+        if not isinstance(user, str) or not user or any(ord(char) < 32 or ord(char) == 127 for char in user):
+            raise ValueError('USER must be a nonempty single-line identity')
+        return AgentContext(None, 'human:' + user, harness='human',
+                            source='USER' if env.get('USER') else 'operating-system account', user=user)
     if not session_id:
         raise ValueError("no caller session ID; supply --session-id or C_SESSION_ID")
     if agent:
@@ -206,7 +217,9 @@ def claude_hook(data: dict) -> dict | None:
 
 def apply(args) -> AgentContext:
     context = resolve(args)
-    args.session_id = context.session_id
+    # Reuse the clock ownership property without inventing an agent session.
+    args.session_id = context.session_id if context.user is None else 'human:' + context.user
+    args.user = context.user
     args.agent = context.agent
     args.model = context.model
     args.effort = context.effort

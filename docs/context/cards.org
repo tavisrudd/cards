@@ -136,6 +136,13 @@ symlink. Use =c set= for card state and =c todo= for content headings; both
 log observed caller provenance. Do not hand-edit existing states. =c stamp=
 adds missing heading properties with time-v7 IDs without replacing old values.
 
+Ordinary shell commands need no agent-session flags. With no agent context,
+c uses =$USER= (OS account fallback) and records =User:= in native LOGBOOK
+entries. Human-created cards retain the user without an invented session.
+Human clocks belong to that user across shells. Agent harnesses still require
+complete observed/explicit context; malformed agent context is not relabelled
+as human work.
+
 New state and clock LOGBOOK entries retain the observed Agent signature and
 Session-ID, with Turn-ID and Msg-Idx when available. Model and effort already
 encoded in Agent are not repeated as separate lines. Older history remains

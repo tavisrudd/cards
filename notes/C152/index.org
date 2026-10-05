@@ -1,0 +1,73 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C152
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: c set 127 next fails without caller session; accommodate humans using $USER
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a109ab-0c15-74e5-b4d1-effdab65b605
+:ADDED: [2026-10-04 Sun 18:26]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-04 Sun 18:27]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C152 — Allow human card commands without agent-session flags
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a109ab-0c15-7251-91c3-038df7426a85
+:ADDED: [2026-10-04 Sun 18:26]
+:END:
+
+Ordinary human shells lack agent session variables. The user requests that
+c mutations work directly using $USER as their provenance.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a109ab-0c14-7608-ae01-9d053ea850c0
+:ADDED: [2026-10-04 Sun 18:26]
+:END:
+
+Allowed paths: bin/agent_context.py, bin/org_edit.py, bin/cards.py, bin/cards_cli.py, relevant
+tests, ORG-CARDS.org, docs/context/cli.org, docs/context/cards.org and this card.
+
+Gate: ordinary shell users can create/update cards, edit graph properties and
+headings, and clock work without agent flags. Logs name the observed user,
+without invented agent sessions. Agent provenance and ownership guards remain
+strict. Verify separate-user clock rejection, commit and deploy.
+
+* STARTED Allow human card commands without agent-session flags
+:PROPERTIES:
+:ID: org:01a109ab-0c13-702b-b384-35e0ff6c14c5
+:ADDED: [2026-10-04 Sun 18:26]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 18:27] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Resolve a human caller from $USER (operating-system account fallback) only
+when agent context is absent. Preserve failures for incomplete agent context.
+Human LOGBOOK entries record User; clock ownership uses a stable human user
+key. New human-created cards record that user without an agent Session-ID.
+
+Human calls now resolve $USER without a session flag; an unset USER falls back
+to the OS account. Logs record User alone, while human-created cards record
+USER and CREATED_BY without SESSION_ID. Clock ownership uses human:USER so
+another process for the same user can close it. Different users and explicit
+agent sessions are refused without editing the open clock.
+
+Fixtures exercise the reported set-next command, graph edits, migration,
+creation, heading transitions and clocks without any harness environment.
+Explicit/incomplete agent context still requires its observed session/model
+information and never silently falls back. Existing agent logs are preserved.
+
+The complete 212-test suite passes with real ov enabled. Native lane and
+allocator checks pass. Installed human-shell acceptance follows deployment.

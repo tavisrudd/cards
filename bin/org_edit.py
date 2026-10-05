@@ -269,9 +269,10 @@ def stamp(path, clock_id=None):
 
 
 def context_text(args):
-    fields = [('agent', 'Agent'), ('session_id', 'Session-ID'), ('turn_id', 'Turn-ID'),
-              ('msg_idx', 'Msg-Idx')]
-    if not getattr(args, 'session_id', None):
+    human = getattr(args, 'user', None) is not None
+    fields = [('user', 'User')] if human else [('agent', 'Agent'), ('session_id', 'Session-ID'),
+                                              ('turn_id', 'Turn-ID'), ('msg_idx', 'Msg-Idx')]
+    if not human and not getattr(args, 'session_id', None):
         raise ValueError('agent context requires a nonempty session ID')
     rows = []
     for field, label in fields:

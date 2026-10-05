@@ -366,6 +366,15 @@ cards or ranges: =c clock-in 123-125 130=, then the same =clock-out=.
 Repeated clocks are harmless; the same caller must close its open clock.
 Mutations print one short receipt; =--verbose= adds the lane check receipt.
 
+Ordinary shell users can run =c set 127 next=, =c new=, clocks, heading edits
+and scheduling mutations without agent flags. With no agent context present,
+c uses =$USER= (or the operating-system account when unset). Human LOGBOOK
+entries record =User:=; new cards record that user and =CREATED_BY: human:USER=,
+without inventing an agent Session-ID, model or effort. =c agent= reports
+=human:USER=, and its JSON has a user with no session/model/effort. Human clocks
+use =human:USER= as the existing clock ownership key, allowing the same user
+to clock out from another shell; other users and agent sessions cannot close it.
+
 Caller provenance is automatic in Claude Code and Codex. =c agent= prints
 only the signature (for example =opus-5.5-medium=); =c agent --json= includes
 session, model, effort, transcript and coordinator status. It works outside a
@@ -391,7 +400,8 @@ use their own native session UUID. Neither renames its parent's window.
 Explicit =--session-id=, =--agent=, =--harness=, =--subagent-id=, =--model=,
 =--effort= and =--turn-id= remain available. =C_SESSION_ID=, =C_AGENT=,
 =C_HARNESS=, =C_AGENT_ID=, =C_MODEL=, =C_EFFORT= and =C_TRANSCRIPT_PATH= supply
-context for integrations. Missing observable provenance fails before mutation.
+context for integrations. Incomplete agent context fails before mutation and
+never silently falls back to human provenance.
 
 A top-level coordinator clocking in under tmux renames its pane's window only
 when its current name is =claude=, =codex= or a C-card title. Names are at most

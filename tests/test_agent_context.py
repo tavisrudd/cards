@@ -63,7 +63,7 @@ class ContextTests(unittest.TestCase):
     def test_explicit_legacy_and_unknown(self):
         ctx=ac.resolve(SimpleNamespace(session_id='observed',agent='custom'),{})
         self.assertEqual(ctx.agent,'custom')
-        with self.assertRaises(ValueError): ac.resolve(self.args,{})
+        self.assertEqual(ac.resolve(self.args, {"USER": "tavis"}).agent, "human:tavis")
         with self.assertRaises(ValueError): ac.resolve(SimpleNamespace(session_id='x',agent='a\nb'),{})
 
     def test_reverse_large_record_and_partial_tail(self):
@@ -125,3 +125,22 @@ class ContextTests(unittest.TestCase):
             p.write_text('* COMMENT meta\n:PROPERTIES:\n:END:\n')
             cards.update_clock_window(self.home,ctx)
             self.assertIn(['tmux','rename-window','-t','%1','codex'],calls)
+
+    def test_human_context_is_observed_without_an_agent_session(self):
+        import org_edit
+        context = ac.resolve(self.args, {'USER': 'tavis'})
+        self.assertEqual(context.user, 'tavis')
+        self.assertIsNone(context.session_id)
+        self.assertIsNone(context.model)
+        self.assertIsNone(context.effort)
+        self.assertFalse(context.coordinator)
+        with patch.dict(ac.os.environ, {'USER': 'tavis'}, clear=True):
+            ac.apply(self.args)
+        self.assertEqual(self.args.session_id, 'human:tavis')
+        self.assertEqual(org_edit.context_text(self.args), ['User: tavis'])
+        with patch('agent_context.pwd.getpwuid', return_value=SimpleNamespace(pw_name='local-user')):
+            self.assertEqual(ac.resolve(SimpleNamespace(), {}).user, 'local-user')
+        for env in ({'USER': 'bad\nidentity'}, {'USER': 'tavis', 'C_HARNESS': 'codex'},
+                    {'USER': 'tavis', 'C_AGENT': 'agent'}, {'USER': 'tavis', 'CLAUDECODE': '1'}):
+            with self.subTest(env=env), self.assertRaises(ValueError):
+                ac.resolve(SimpleNamespace(), env)
