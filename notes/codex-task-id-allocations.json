@@ -55,6 +55,7 @@
       "sequence": 6
     }
   ],
+  "migrated_to": "_meta_c_state",
   "next_id": 130,
   "schema": "codex-task-id-allocations-v1"
 }
