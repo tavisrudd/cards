@@ -261,6 +261,21 @@ pub fn await_initial_resource(
     Ok(snapshot)
 }
 
+/// The peer went away: an orderly end of stream, or a write/read refused
+/// because the viewer closed the socket (possibly with requests unread).
+fn viewer_disconnected(error: &anyhow::Error) -> bool {
+    if let Some(error) = error.downcast_ref::<std::io::Error>() {
+        return matches!(
+            error.kind(),
+            std::io::ErrorKind::BrokenPipe
+                | std::io::ErrorKind::ConnectionReset
+                | std::io::ErrorKind::ConnectionAborted
+                | std::io::ErrorKind::UnexpectedEof
+        );
+    }
+    error.to_string() == "viewer disconnected"
+}
+
 #[derive(Clone, Copy)]
 pub enum ViewerStyle {
     Interactive,
@@ -373,12 +388,7 @@ fn launch_resources(
             if let Some(status) = child.try_wait()? {
                 return Ok(status.code().unwrap_or(1));
             }
-            if let Err(error) = connection.pump(Duration::from_millis(100)) {
-                if error.to_string() == "viewer disconnected" {
-                    return Ok(child.wait()?.code().unwrap_or(1));
-                }
-                return Err(error);
-            }
+            connection.pump(Duration::from_millis(100))?;
             if Instant::now() >= next_poll {
                 for change in connection.backend.changes()? {
                     connection.send(json!({"method":"fs.changed","params":change}))?;
@@ -387,11 +397,18 @@ fn launch_resources(
             }
         }
     })();
-    if result.is_err() {
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-    let code = result?;
+    let code = match result {
+        Ok(code) => code,
+        // A viewer that exits (or closes its end) before or during the
+        // exchange reports through its exit status, as with the stdin
+        // handoff; the transport error is only a symptom of that exit.
+        Err(error) if viewer_disconnected(&error) => child.wait()?.code().unwrap_or(1),
+        Err(error) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(error);
+        }
+    };
     let mut stdout = Vec::new();
     if let Some(file) = &mut capture {
         use std::io::{Seek, SeekFrom};

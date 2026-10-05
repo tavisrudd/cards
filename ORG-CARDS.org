@@ -912,10 +912,19 @@ nix build path:.#c-fuse
 fusermount3 -u /path/to/empty/mountpoint
 #+end_src
 
-The experimental =c-socket= package uses the ordinary command interface and
-output choices, but synthetic ov documents use this provider. Raw full reads
-keep ordinary file handoff. Main =c= stays
-independent. Generated packets omit physical origins, retain their original
+The standard =c= build (default =socket-viewer= feature, also in =c-fuse=)
+hands synthetic ov documents to this provider instead of viewer stdin; command
+arguments and output choices are unchanged. Raw full reads keep ordinary file
+handoff. A viewer that exits or closes the socket early returns its own exit
+status. Generated packets are named =cards:<project>/<label>.org=: the
+project segment is the root's basename sanitized to =[A-Za-z0-9._-]=
+(=project= if empty, prefixed =project-= when it equals =files=, =notes=,
+=context=, =generated=, a status view or a card ID); the label is the view
+(=next= for status, =list=, =stale=, =lanes=), the subject cards joined with
+=-= plus a command suffix (=C170=, =C170-C171-full=, =C170-members=; more
+than four as =C125-to-C140-12-cards=) or =peek-<file>=, with =-2=, =-3=
+for repeats. These URIs are exact keys and are not listed. Generated packets
+omit physical origins, retain their original
 relative-link base and may reference one live original through =producer_context=.
 Static rendering uses resource-only initialization, with no window registry;
 raw interactive full batches keep ordinary ov file arguments.
@@ -931,7 +940,13 @@ the bounded cache evicts them. Raw sources include =origin= path, cwd and owning
 repository; generated views omit origin. Optional =origin.link_repository=
 identifies configured project Git for link fallback independently of physical
 source ownership. =fs.resolve= follows Org IDs and relative card/project links
-through the logical mounted namespace, independently of physical source origin. Revision-pinned
+through the logical mounted namespace, independently of physical source origin,
+and answers every existing real file with its real path (=file:/abs/path=), so
+ov opens and edits it from disk as for a stdin packet; only synthetic
+resources (generated packets, the root and directory views) keep =cards:=
+URIs. A generated packet's relative links resolve against the same cwd the
+stdin handoff passes as =--cwd=. Destinations must be regular files inside the
+notes store or a configured context/related root after symlink resolution. Revision-pinned
 links prefer configured project/related/context working copies before scoped
 Git fallback.
 =fs.list= returns resource URIs. Polling pushes =fs.changed= for watched canonical

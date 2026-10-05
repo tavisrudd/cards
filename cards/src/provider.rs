@@ -70,13 +70,43 @@ impl CardFilesystem {
         self.context_sources.insert(uri.clone(), path);
         Ok(uri)
     }
-    /// Publish an immutable invocation packet without assigning source positions.
+    /// The project segment of generated URIs: the project root's basename,
+    /// kept clear of every root segment the real namespace parses.
+    pub fn project_segment(&self) -> String {
+        let name = sanitize_segment(
+            &self
+                .project
+                .root
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        );
+        let name = if name.is_empty() {
+            "project".to_owned()
+        } else {
+            name
+        };
+        let reserved = matches!(name.as_str(), "files" | "notes" | "context" | "generated")
+            || VIEWS.contains(&name.as_str())
+            || name.strip_prefix('C').is_some_and(|digits| {
+                !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
+            });
+        if reserved {
+            format!("project-{name}")
+        } else {
+            name
+        }
+    }
+    /// Publish an immutable invocation packet without assigning source
+    /// positions, as `cards:<project>/<label>.org`. Generated URIs are exact
+    /// keys: they never reach real-path parsing and are not listed.
     pub fn publish_packet(
         &mut self,
         text: String,
         name: String,
         cwd: PathBuf,
         context_uri: Option<String>,
+        label: &str,
     ) -> Result<String> {
         let bytes = self
             .generated
@@ -92,7 +122,19 @@ impl CardFilesystem {
         if let Some(uri) = &context_uri {
             self.canonical(uri)?;
         }
-        let uri = format!("cards:generated/packet-{}.org", self.generated.len());
+        let label = sanitize_segment(label);
+        let label = if label.is_empty() {
+            "packet".to_owned()
+        } else {
+            label
+        };
+        let base = format!("cards:{}/{label}", self.project_segment());
+        let mut uri = format!("{base}.org");
+        let mut suffix = 2;
+        while self.generated.contains_key(&uri) {
+            uri = format!("{base}-{suffix}.org");
+            suffix += 1;
+        }
         self.generated.insert(
             uri.clone(),
             GeneratedResource {
@@ -534,11 +576,7 @@ impl CardFilesystem {
                     .get("ID")
                     .is_some_and(|id| id == needle)
                 {
-                    matches.push(if path.starts_with(&self.project.notes) {
-                        uri.clone()
-                    } else {
-                        format!("file:{}", path.display())
-                    });
+                    matches.push(format!("file:{}", path.display()));
                 }
             }
         }
@@ -597,35 +635,48 @@ impl CardFilesystem {
             let target = target.strip_prefix("file:").unwrap_or(target);
             if target.starts_with("cards:") {
                 let resolved = self.canonical(target)?;
-                self.read(&resolved, None, true)?;
-                json!({"uri":resolved})
-            } else {
-                let physical = self.relative_link_path(&canonical, target)?;
-                if physical.starts_with(&self.project.notes) {
-                    let resolved = self.uri_for_path(&physical, false)?;
+                if self.generated.contains_key(&resolved)
+                    || resolved == "cards:"
+                    || resolved.ends_with('/')
+                {
+                    // Only synthetic resources stay in the provider namespace.
                     self.read(&resolved, None, true)?;
                     json!({"uri":resolved})
                 } else {
-                    if !self
-                        .project
-                        .context_roots
-                        .iter()
-                        .chain(&self.project.related_roots)
-                        .any(|r| physical.starts_with(r))
-                    {
-                        bail!("link destination is outside configured context");
-                    }
-                    if !physical.is_file() {
-                        bail!("link destination missing: {target}");
-                    }
-                    json!({"uri":format!("file:{}",physical.display())})
+                    let (base, parts) = self.source_path(&resolved)?;
+                    let physical = resolve(&parts.iter().fold(base, |p, s| p.join(s)))?;
+                    json!({"uri": self.real_link(&physical, target)?})
                 }
+            } else {
+                let physical = self.relative_link_path(&canonical, target)?;
+                json!({"uri": self.real_link(&physical, target)?})
             }
         };
         if let Some(selector) = selector {
             result["target"] = selector;
         }
         Ok(result)
+    }
+    /// Real files are handed to the viewer by their real path (`file:`), so
+    /// it opens and edits them from disk exactly as for a stdin packet with
+    /// the same `--cwd`. `physical` is already canonical (symlinks resolved),
+    /// and only regular files inside the notes store or a configured
+    /// context/related root are handed out.
+    fn real_link(&self, physical: &Path, target: &str) -> Result<String> {
+        if !physical.starts_with(&self.project.notes)
+            && !self
+                .project
+                .context_roots
+                .iter()
+                .chain(&self.project.related_roots)
+                .any(|r| physical.starts_with(r))
+        {
+            bail!("link destination is outside configured context");
+        }
+        if !physical.is_file() {
+            bail!("link destination missing: {target}");
+        }
+        Ok(format!("file:{}", physical.display()))
     }
     pub fn relative_link_path(&self, canonical: &str, target: &str) -> Result<PathBuf> {
         let target = expand_home(Path::new(target));
@@ -634,6 +685,10 @@ impl CardFilesystem {
         }
         if let Some(resource) = self.generated.get(canonical) {
             return resolve(&resource.cwd.join(target));
+        }
+        if let Some(source) = self.context_sources.get(canonical) {
+            let parent = source.parent().context("source parent missing")?;
+            return resolve(&parent.join(target));
         }
         let logical = if let Some(t) = canonical.strip_prefix("cards:files/") {
             PathBuf::from(t)
@@ -795,6 +850,107 @@ fn collect_source_org(root: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The readable label of a generated packet: view commands by name
+/// (`status` shows as `next`), card packets by their card IDs plus a command
+/// suffix (`C170`, `C170-C171-full`, `C170-members`, more than four as
+/// `C125-to-C140-12-cards`), and peeks as `peek-<file>`. Never empty.
+///
+/// Subject cards come from the packet's top-level headings, which name each
+/// subject (`* C170 | …`, `* C170 members …`, `* [[file:…][C170 - …:]]`);
+/// sources also hold linked excerpts, so they are only the fallback.
+pub fn packet_label(command: &str, text: &str, sources: &[PathBuf]) -> String {
+    let card_of = |path: &Path| {
+        path.parent()
+            .and_then(Path::file_name)
+            .map(|name| name.to_string_lossy().into_owned())
+            .filter(|name| valid_card(name))
+    };
+    let subjects = text
+        .lines()
+        .filter_map(|line| {
+            let heading = line.strip_prefix("* ")?;
+            let heading = heading
+                .strip_prefix("[[")
+                .and_then(|link| link.split_once("][").map(|(_, label)| label))
+                .unwrap_or(heading);
+            let end = heading
+                .char_indices()
+                .skip(1)
+                .find(|(_, c)| !c.is_ascii_digit())
+                .map_or(heading.len(), |(at, _)| at);
+            Some(heading[..end].to_owned()).filter(|id| valid_card(id))
+        })
+        .collect::<Vec<_>>();
+    let command = if command == "status" { "next" } else { command };
+    let label = if command == "peek" {
+        sources.first().and_then(|path| {
+            let stem = path.file_stem()?.to_string_lossy().into_owned();
+            Some(format!(
+                "peek-{}",
+                if stem == "index" {
+                    card_of(path).unwrap_or(stem)
+                } else {
+                    stem
+                }
+            ))
+        })
+    } else if matches!(
+        command,
+        "show-brief" | "show-full" | "members" | "deps" | "groups" | "priority" | "related" | "go"
+    ) {
+        let mut ids = Vec::<String>::new();
+        let fallback = || sources.iter().filter_map(|path| card_of(path)).collect();
+        let candidates: Vec<String> = if subjects.is_empty() {
+            fallback()
+        } else {
+            subjects
+        };
+        for id in candidates {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        let suffix = match command {
+            "show-brief" => String::new(),
+            "show-full" => "-full".to_owned(),
+            other => format!("-{other}"),
+        };
+        match ids.len() {
+            0 => None,
+            1..=4 => Some(ids.join("-") + &suffix),
+            count => Some(format!(
+                "{}-to-{}-{count}-cards{suffix}",
+                ids[0],
+                ids[count - 1]
+            )),
+        }
+    } else {
+        None
+    };
+    let label = sanitize_segment(&label.unwrap_or_else(|| command.to_owned()));
+    if label.is_empty() {
+        "packet".to_owned()
+    } else {
+        label
+    }
+}
+
+/// Keep `[A-Za-z0-9._-]`, map anything else to `-`, and trim separators so
+/// the segment can never be `.`/`..` or empty-looking.
+pub fn sanitize_segment(text: &str) -> String {
+    let mapped = text
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect::<String>();
+    mapped.trim_matches(['-', '.']).to_owned()
 }
 
 fn valid_card(name: &str) -> bool {

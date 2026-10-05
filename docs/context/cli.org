@@ -18,10 +18,15 @@ which remove =git::REPOSITORY_ENVIRONMENT= (=GIT_DIR=, =GIT_WORK_TREE=,
 =GIT_INDEX_FILE=, =GIT_COMMON_DIR=, the object-directory variables,
 =GIT_PREFIX=, =GIT_NAMESPACE=) so a hook or exported variable cannot redirect
 =c= away from the checkout it discovered.
-The separate experimental =c-socket= package enables =socket-viewer= without
-changing the main package. =output_socket= preserves output decisions and
+=socket-viewer= is a default Cargo feature, so the =c= and =c-fuse= packages
+include it; =--no-default-features= keeps the stdin handoff build and its
+=cfg(not(feature = "socket-viewer"))= tests. =output_socket= preserves output decisions and
 publishes generated packets plus eligible single originals through =provider=;
 =provider_socket= captures static rendering or inherits terminal input for TUI.
+A broken pipe, reset or end of stream on the socket waits for the viewer and
+returns its exit status, as the stdin handoff does. Test viewer scripts are
+installed by a child =install= process: a writable descriptor in the threaded
+test process leaks into concurrent forks and makes exec fail with ETXTBSY.
 Synthetic documents are never piped to viewer stdin. Raw full-card reads keep
 ordinary file-path handoff, including multi-file interactive viewing. ov remains an external PATH program
 and must support resource-only print registration and =producer_context=.
@@ -512,6 +517,16 @@ fallback when the source-owning notes worktree root differs, including shared
 common Git with distinct worktree roots. The physical origin path, cwd
 and repository remain unchanged for source queries and editor handoff. Mounted
 relative links use presented backing paths; socket links use resource ancestry.
+The adapters split on real files: FUSE keeps presenting card directories,
+reports and project files, while =fs.resolve= (socket/CLI only) hands ov a
+=file:= real path for any existing file, including =cards:= link targets that
+name one and =id:= matches, and keeps =cards:= only for generated packets and
+directory views. Context-source links resolve against the source's directory.
+Generated packets are named by =provider::packet_label= (subject IDs from the
+packet's top-level headings, since sources include linked excerpts) under
+=provider::project_segment=; =c fs view=, ov's file picker and
+=producer_context= still address real files through =cards:= URIs because ov
+requires a provider URI there.
 Revision fallback reuses captured project/notes repository roots. Additional
 declared-root discovery and object-existence probes share one five-second
 operation deadline; each subprocess receives only the remaining time.

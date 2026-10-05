@@ -103,6 +103,27 @@ fn json(output: Output) -> Result<Value> {
     Ok(serde_json::from_str(&successful(output)?)?)
 }
 
+/// Install an executable script without this process ever holding a writable
+/// descriptor for it. Test threads fork concurrently; a child forked while
+/// such a descriptor is open keeps the file "busy" until it execs, and
+/// executing the script then fails with ETXTBSY. `install` writes the final
+/// file in its own process, which has exited before the script is used.
+fn install_script(path: &Path, body: &str) -> Result<()> {
+    let staged = path.with_file_name(format!(
+        "{}.staged",
+        path.file_name().context("script name")?.to_string_lossy()
+    ));
+    fs::write(&staged, body)?;
+    let status = Command::new("install")
+        .args(["-m", "755"])
+        .arg(&staged)
+        .arg(path)
+        .status()?;
+    anyhow::ensure!(status.success(), "install {} failed", path.display());
+    fs::remove_file(staged)?;
+    Ok(())
+}
+
 #[test]
 fn standalone_stamp_and_todo_do_not_require_a_notes_project() -> Result<()> {
     let directory = tempfile::tempdir()?;
@@ -133,17 +154,15 @@ fn standalone_stamp_and_todo_do_not_require_a_notes_project() -> Result<()> {
 
 #[test]
 fn raw_full_reads_keep_file_handoff_in_every_build() -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
     let fixture = Fixture::new("notes")?;
     let bin = fixture.directory.path().join("bin");
     fs::create_dir(&bin)?;
     let arguments = fixture.directory.path().join("viewer-arguments");
     let viewer = bin.join("ov");
-    fs::write(
+    install_script(
         &viewer,
         "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$VIEWER_ARGUMENTS\"\nprintf 'Full card body\\n'\n",
     )?;
-    fs::set_permissions(viewer, fs::Permissions::from_mode(0o755))?;
     successful(
         fixture
             .command()
@@ -166,14 +185,12 @@ fn raw_full_reads_keep_file_handoff_in_every_build() -> Result<()> {
 
 #[test]
 fn human_mutation_receipts_never_launch_the_viewer() -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
     let fixture = Fixture::new("notes")?;
     let bin = fixture.directory.path().join("bin");
     fs::create_dir(&bin)?;
     let marker = fixture.directory.path().join("viewer-launched");
     let viewer = bin.join("ov");
-    fs::write(&viewer, "#!/bin/sh\ntouch \"$VIEWER_MARKER\"\nexit 98\n")?;
-    fs::set_permissions(viewer, fs::Permissions::from_mode(0o755))?;
+    install_script(&viewer, "#!/bin/sh\ntouch \"$VIEWER_MARKER\"\nexit 98\n")?;
     for arguments in [
         vec!["--pretty", "set", "149", "next"],
         vec!["--pretty", "clock-in", "149"],
@@ -191,6 +208,53 @@ fn human_mutation_receipts_never_launch_the_viewer() -> Result<()> {
                 .output()?,
         )?;
         assert!(!marker.exists(), "mutation launched ov");
+    }
+    Ok(())
+}
+
+#[test]
+#[cfg(feature = "socket-viewer")]
+fn socket_viewer_receives_project_named_generated_uris() -> Result<()> {
+    let fixture = Fixture::new("notes")?;
+    fixture.card(150, "Second", "")?;
+    let bin = fixture.directory.path().join("bin");
+    fs::create_dir(&bin)?;
+    let recorded = fixture.directory.path().join("viewer-uri");
+    // Record the initial resource and exit without reading: the exit status
+    // (0) is what c reports.
+    install_script(
+        &bin.join("ov"),
+        "#!/bin/sh\nprintf '%s\\n' \"$3\" >> \"$VIEWER_URI\"\n",
+    )?;
+    for (arguments, expected) in [
+        (vec!["--pretty", "next"], "cards:application/next.org"),
+        (vec!["--pretty", "149"], "cards:application/C149.org"),
+        (
+            vec!["--pretty", "149", "150"],
+            "cards:application/C149-C150.org",
+        ),
+        (
+            vec!["--pretty", "show-full", "149"],
+            "cards:application/C149-full.org",
+        ),
+    ] {
+        let _ = fs::remove_file(&recorded);
+        successful(
+            fixture
+                .command()
+                .env(
+                    "PATH",
+                    format!("{}:{}", bin.display(), std::env::var("PATH")?),
+                )
+                .env("VIEWER_URI", &recorded)
+                .args(&arguments)
+                .output()?,
+        )?;
+        assert_eq!(
+            fs::read_to_string(&recorded)?.trim(),
+            expected,
+            "{arguments:?}"
+        );
     }
     Ok(())
 }
@@ -317,15 +381,13 @@ fn terminal_command(mut command: Command) -> Result<Output> {
 
 #[test]
 fn failed_check_uses_a_terminal_viewer_but_keeps_failure_status() -> Result<()> {
-    use std::os::unix::fs::PermissionsExt;
     let fixture = Fixture::new("notes")?;
     // Deliberately unstamped lane headings make this a failing check.
     let bin = fixture.directory.path().join("viewer bin");
     fs::create_dir(&bin)?;
     let marker = fixture.directory.path().join("check-viewed");
     let viewer = bin.join("ov");
-    fs::write(&viewer, "#!/bin/sh\ntouch \"$VIEWER_MARKER\"\nexit 42\n")?;
-    fs::set_permissions(viewer, fs::Permissions::from_mode(0o755))?;
+    install_script(&viewer, "#!/bin/sh\ntouch \"$VIEWER_MARKER\"\nexit 42\n")?;
     let mut command = fixture.command();
     command
         .env(

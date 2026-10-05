@@ -65,17 +65,19 @@ and stale.
 support builds with `cargo build --release --features fuse`; mounting requires
 accessible `/dev/fuse` and `fusermount3`. Ordinary CLI and socket use need no FUSE.
 
-The experimental `c-socket` Nix package enables `socket-viewer` and keeps the
-same arguments and output decisions as `c`. Install with
-`nix profile add .#c-socket`; run `c-socket next`, `c-socket 123 --pretty` or
-`c-socket show-full 123 124`. Main `c` is installed independently. Synthetic viewer
-documents travel through the inherited socket, including pretty packets;
-raw full-card viewing and plain full output keep ordinary file handoff; receipts, `--print` packets and JSON stay direct.
+The default `socket-viewer` feature hands synthetic viewer documents to ov
+through an inherited socket, including pretty packets; the `c` and `c-fuse`
+Nix packages both include it. Raw full-card viewing and plain full output keep
+ordinary file handoff; receipts, `--print` packets and JSON stay direct. A
+viewer that exits before reading reports its own exit status. Generated
+documents appear in ov as `cards:<project>/<label>.org` (for example
+`cards:agentic-workflow/next.org` or `cards:agentic-workflow/C170-C171-full.org`);
+links followed out of them open the real file from disk, as with stdin packets.
 This requires ov with socket print initialization and `producer_context` support.
 Synthetic packets and their query originals have a 4 MiB limit; larger ones
 fail explicitly. Raw full-card file handoff keeps its ordinary input limits. Retained content remains bounded to 16 MiB/128 snapshots.
-For a standalone build use `cargo build --release --features socket-viewer`;
-Cargo still names the executable `c`, so copy/rename it to `c-socket` yourself.
+`cargo build --release --no-default-features` builds the older stdin handoff,
+which pipes synthetic documents to `ov -` instead.
 
 ## Structure and verification
 

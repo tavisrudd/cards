@@ -37,11 +37,17 @@ pub fn packet(project: &Project, options: &OutputOptions, packet: PacketOutput) 
     } else {
         None
     };
+    let sources = packet
+        .sources
+        .iter()
+        .map(|source| source.path.clone())
+        .collect::<Vec<_>>();
     let uri = backend.publish_packet(
         display::text(&packet.text),
         name,
         options.cwd.clone(),
         context,
+        &crate::provider::packet_label(&options.command, &packet.text, &sources),
     )?;
     let result = provider_socket::launch(
         backend,

@@ -10,6 +10,27 @@ use cards::{
 use serde_json::json;
 use std::path::Path;
 
+/// Install an executable script without this process ever holding a writable
+/// descriptor for it. Test threads fork concurrently; a child forked while
+/// such a descriptor is open keeps the file "busy" until it execs, and
+/// executing the script then fails with ETXTBSY. `install` writes the final
+/// file in its own process, which has exited before the script is used.
+fn install_script(path: &Path, body: &str) -> anyhow::Result<()> {
+    let staged = path.with_file_name(format!(
+        "{}.staged",
+        path.file_name().unwrap().to_string_lossy()
+    ));
+    std::fs::write(&staged, body)?;
+    let status = std::process::Command::new("install")
+        .args(["-m", "755"])
+        .arg(&staged)
+        .arg(path)
+        .status()?;
+    anyhow::ensure!(status.success(), "install {} failed", path.display());
+    std::fs::remove_file(staged)?;
+    Ok(())
+}
+
 fn fixture() -> anyhow::Result<(tempfile::TempDir, Project, Card)> {
     let directory = tempfile::tempdir()?;
     let root = directory.path();
@@ -35,6 +56,7 @@ fn generated_packets_keep_context_separate_and_resolve_their_original_base() -> 
         "*c list*".into(),
         card.path.parent().unwrap().to_owned(),
         Some(source.clone()),
+        "list",
     )?;
     let first = backend.read(&uri, None, true)?;
     assert_eq!(first["name"], "*c list*");
@@ -52,9 +74,15 @@ fn generated_packets_keep_context_separate_and_resolve_their_original_base() -> 
             .unwrap()
             .contains(":CARD_ID: C149")
     );
+    // Links leave the provider: the real file opens from disk, resolved
+    // against the packet's cwd exactly as `ov - --cwd` would.
     assert_eq!(
         backend.resolve(&uri, "index.org")?["uri"],
-        "cards:C149/index.org"
+        format!("file:{}", card.path.canonicalize()?.display())
+    );
+    assert_eq!(
+        backend.resolve(&source, "index.org")?["uri"],
+        format!("file:{}", card.path.canonicalize()?.display())
     );
     std::fs::write(&card.path, "Changed outside editor\n")?;
     assert_eq!(
@@ -116,6 +144,38 @@ fn socket_driver() -> anyhow::Result<()> {
     let response: serde_json::Value = serde_json::from_str(&line)?;
     assert_eq!(response["result"]["text"], "* Socket packet\n");
     assert!(response["result"].get("origin").is_none());
+    // Generated packets are named by project and label, never by counter.
+    assert!(
+        uri.starts_with("cards:") && uri.ends_with("/C149.org"),
+        "{uri}"
+    );
+    assert!(!uri.contains("generated/"), "{uri}");
+    // Following links out of the synthetic packet must open real files from
+    // disk, as ov does for the same packet on stdin with `--cwd` = root.
+    for (index, target) in [
+        "notes/C149/index.org",
+        "file:notes/C149/index.org",
+        "id:org:context",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        writeln!(
+            socket,
+            "{}",
+            json!({"jsonrpc":"2.0","id":format!("ov:resolve-{index}"),"method":"fs.resolve","params":{"provider":"cards","uri":uri,"target":target}})
+        )?;
+        line.clear();
+        reader.read_line(&mut line)?;
+        let response: serde_json::Value = serde_json::from_str(&line)?;
+        let resolved = response["result"]["uri"].as_str().unwrap_or_default();
+        let path = resolved.strip_prefix("file:").unwrap_or_default();
+        assert!(
+            Path::new(path).is_absolute() && path.ends_with("/notes/C149/index.org"),
+            "{target}: {line}"
+        );
+        assert!(Path::new(path).is_file());
+    }
     let mut stdin = Vec::new();
     std::io::stdin().read_to_end(&mut stdin)?;
     assert!(stdin.is_empty(), "document bytes arrived on stdin");
@@ -125,25 +185,24 @@ fn socket_driver() -> anyhow::Result<()> {
 
 #[test]
 fn socket_launch_delivers_packets_without_stdin_and_collects_print_output() -> anyhow::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
     let (_directory, project, _card) = fixture()?;
     let executable = project.root.join("mock-ov");
-    std::fs::write(
+    install_script(
         &executable,
-        format!(
+        &format!(
             "#!/bin/sh\nexport CARDS_TEST_SOCKET_FD=\"$2\" CARDS_TEST_SOCKET_URI=\"$3\"\nexec '{}' --exact socket_driver --nocapture\n",
             std::env::current_exe()?
                 .to_string_lossy()
                 .replace('\'', "'\\''")
         ),
     )?;
-    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755))?;
     let mut backend = CardFilesystem::new(project.clone());
     let uri = backend.publish_packet(
         "* Socket packet\n".into(),
         String::new(),
         project.root,
         None,
+        "C149",
     )?;
     let output = cards::provider_socket::launch(
         backend,
@@ -153,6 +212,151 @@ fn socket_launch_delivers_packets_without_stdin_and_collects_print_output() -> a
     )?;
     assert_eq!(output.code, 0);
     assert!(String::from_utf8(output.stdout)?.contains("SOCKET_PACKET_RECEIVED"));
+    Ok(())
+}
+
+#[test]
+fn generated_packet_labels_name_views_and_subject_cards() -> anyhow::Result<()> {
+    use cards::provider::packet_label;
+    use std::path::PathBuf;
+    let card = |id: u32| PathBuf::from(format!("/p/notes/C{id}/index.org"));
+    assert_eq!(packet_label("status", "* Next\n", &[]), "next");
+    assert_eq!(packet_label("list", "", &[]), "list");
+    assert_eq!(packet_label("stale", "", &[]), "stale");
+    assert_eq!(packet_label("lanes", "", &[]), "lanes");
+    let brief = "* C170 | todo | inactive | One\n** [[file-rev:abc:notes/C132/index.org][C132]]\n";
+    assert_eq!(
+        packet_label("show-brief", brief, &[card(132), card(170)]),
+        "C170"
+    );
+    assert_eq!(
+        packet_label(
+            "show-brief",
+            "* C170 | a\n* C171 | b\n",
+            &[card(170), card(171)]
+        ),
+        "C170-C171"
+    );
+    assert_eq!(
+        packet_label(
+            "show-full",
+            "* [[file:/p/notes/C170/index.org][C170 - One:]]\n",
+            &[card(170)]
+        ),
+        "C170-full"
+    );
+    assert_eq!(
+        packet_label("members", "* C170 members :: 0\n", &[]),
+        "C170-members"
+    );
+    assert_eq!(
+        packet_label("show-full", "", &[card(170), card(171)]),
+        "C170-C171-full"
+    );
+    let many = (125..=140)
+        .filter(|id| id % 4 != 3)
+        .map(|id| format!("* C{id} | x\n"))
+        .collect::<String>();
+    assert_eq!(
+        packet_label("show-brief", &many, &[]),
+        "C125-to-C140-12-cards"
+    );
+    assert_eq!(
+        packet_label(
+            "peek",
+            "",
+            &[PathBuf::from("/p/notes/C170/report--socket handoff.org")]
+        ),
+        "peek-report--socket-handoff"
+    );
+    assert_eq!(packet_label("peek", "", &[card(170)]), "peek-C170");
+    assert_eq!(packet_label("show-brief", "", &[]), "show-brief");
+    assert_eq!(packet_label("???", "", &[]), "packet");
+
+    let (directory, project, _card) = fixture()?;
+    let mut backend = CardFilesystem::new(project.clone());
+    let segment = backend.project_segment();
+    assert!(!segment.is_empty() && !segment.contains('/'));
+    let first = backend.publish_packet(
+        "* a\n".into(),
+        String::new(),
+        project.root.clone(),
+        None,
+        "next",
+    )?;
+    let second = backend.publish_packet(
+        "* b\n".into(),
+        String::new(),
+        project.root.clone(),
+        None,
+        "next",
+    )?;
+    let odd = backend.publish_packet(
+        "* c\n".into(),
+        String::new(),
+        project.root.clone(),
+        None,
+        "../x y",
+    )?;
+    assert_eq!(first, format!("cards:{segment}/next.org"));
+    assert_eq!(second, format!("cards:{segment}/next-2.org"));
+    assert_eq!(odd, format!("cards:{segment}/x-y.org"));
+    assert_eq!(backend.read(&second, None, false)?["text"], "* b\n");
+    // Generated keys are exact: no phantom project directory in listings.
+    assert!(
+        backend
+            .entries("cards:", false)?
+            .iter()
+            .all(|entry| !entry.contains(&segment))
+    );
+    assert!(backend.canonical(&format!("cards:{segment}/")).is_err());
+    for (name, expected) in [
+        ("notes", "project-notes"),
+        ("active", "project-active"),
+        ("C12", "project-C12"),
+        ("files", "project-files"),
+        ("my repo", "my-repo"),
+    ] {
+        let root = directory.path().join("segments").join(name);
+        std::fs::create_dir_all(root.join("notes"))?;
+        std::fs::write(root.join("AGENTS.md"), "fixture")?;
+        let backend = CardFilesystem::new(Project::new(&root, None)?);
+        assert_eq!(backend.project_segment(), expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn socket_viewer_exiting_without_reading_returns_its_status() -> anyhow::Result<()> {
+    let (_directory, project, _card) = fixture()?;
+    let executable = project.root.join("early-ov");
+    // Exit before reading session.initialize: the controller then sees a
+    // broken pipe, a reset connection or end of stream depending on timing.
+    install_script(
+        &executable,
+        "#!/bin/sh\n[ \"$4\" = --tui ] || printf 'early\\n'\nexit 98\n",
+    )?;
+    for style in [
+        cards::provider_socket::ViewerStyle::Pretty,
+        cards::provider_socket::ViewerStyle::Plain,
+        cards::provider_socket::ViewerStyle::Interactive,
+    ] {
+        for _ in 0..5 {
+            let mut backend = CardFilesystem::new(project.clone());
+            let uri = backend.publish_packet(
+                "* Early exit\n".into(),
+                String::new(),
+                project.root.clone(),
+                None,
+                "next",
+            )?;
+            let output = cards::provider_socket::launch(backend, vec![uri], &executable, style)?;
+            assert_eq!(output.code, 98);
+            if !matches!(style, cards::provider_socket::ViewerStyle::Interactive) {
+                assert_eq!(output.stdout, b"early\n");
+            }
+        }
+    }
     Ok(())
 }
 
@@ -266,7 +470,7 @@ fn provider_rejects_traversal_and_symlink_escape() -> anyhow::Result<()> {
     }
     assert_eq!(
         backend.resolve("cards:C149", "../C149/index.org")?["uri"],
-        "cards:C149/index.org"
+        format!("file:{}", card.path.canonicalize()?.display())
     );
     assert_eq!(
         backend.resolve("cards:C149", "id:org:context")?["target"],
@@ -371,14 +575,12 @@ fn pretty_full_keeps_source_link_bases_and_literal_examples() -> anyhow::Result<
 #[test]
 #[cfg(not(feature = "socket-viewer"))]
 fn pretty_cli_handoff_has_private_live_context_and_no_empty_banner() -> anyhow::Result<()> {
-    use std::os::unix::fs::PermissionsExt;
     let (directory, project, card) = fixture()?;
     let viewer = directory.path().join("ov");
-    std::fs::write(
+    install_script(
         &viewer,
         "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$C_TEST_ARGS\"\nprevious=''\nfor argument do\n  if [ \"$previous\" = '--source-context' ]; then\n    printf '%s' \"$argument\" > \"$C_TEST_CONTEXT_PATH\"\n    cp \"$argument\" \"$C_TEST_CONTEXT\"\n  fi\n  previous=\"$argument\"\ndone\ncat > \"$C_TEST_INPUT\"\nprintf '\\n\\n\\nrendered body\\n\\n  retained spacing\\n'\n",
     )?;
-    std::fs::set_permissions(&viewer, std::fs::Permissions::from_mode(0o755))?;
     let args = directory.path().join("args");
     let input = directory.path().join("input");
     let context = directory.path().join("context");

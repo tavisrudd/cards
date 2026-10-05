@@ -14,7 +14,7 @@ name = "c"
 path = "src/main.rs"
 
 [features]
-default = []
+default = ["socket-viewer"]
 socket-viewer = []
 fuse = ["dep:fuser"]
 

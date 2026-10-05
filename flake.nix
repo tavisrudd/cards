@@ -24,6 +24,8 @@
               !(type == "directory" && builtins.elem (baseNameOf path)
                 [ "target" "bench-results" "__pycache__" ]);
           };
+          # buildFeatures adds to the crate's default features (which include
+          # socket-viewer); buildNoDefaultFeatures stays false.
           mkCards = name: features: pkgs.rustPlatform.buildRustPackage {
             pname = name;
             version = "0.1.0";
@@ -43,7 +45,6 @@
         in {
           inherit c;
           c-fuse = mkCards "c-fuse" [ "fuse" ];
-          c-socket = mkCards "c-socket" [ "socket-viewer" ];
           default = c;
         });
     };

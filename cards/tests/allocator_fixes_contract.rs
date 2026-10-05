@@ -165,6 +165,27 @@ fn failure(output: Output) -> String {
     )
 }
 
+/// Install an executable script without this process ever holding a writable
+/// descriptor for it. Test threads fork concurrently; a child forked while
+/// such a descriptor is open keeps the file "busy" until it execs, and
+/// executing the script then fails with ETXTBSY. `install` writes the final
+/// file in its own process, which has exited before the script is used.
+fn install_script(path: &Path, body: &str) -> Result<()> {
+    let staged = path.with_file_name(format!(
+        "{}.staged",
+        path.file_name().context("script name")?.to_string_lossy()
+    ));
+    fs::write(&staged, body)?;
+    let status = Command::new("install")
+        .args(["-m", "755"])
+        .arg(&staged)
+        .arg(path)
+        .status()?;
+    anyhow::ensure!(status.success(), "install {} failed", path.display());
+    fs::remove_file(staged)?;
+    Ok(())
+}
+
 #[test]
 fn existing_target_card_refuses_reservation_without_burning_an_id() -> Result<()> {
     // The clone-of-origin shape: ledger next C3, cards already run to C5.
@@ -320,8 +341,7 @@ fn failed_ledger_commit_restores_the_ledger_and_allocation_continues() -> Result
     fs::create_dir(&hooks)?;
     for hook in ["pre-commit", "commit-msg"] {
         let path = hooks.join(hook);
-        fs::write(&path, "#!/bin/sh\nexit 1\n")?;
-        fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
+        install_script(&path, "#!/bin/sh\nexit 1\n")?;
     }
     fixture.git(&["config", "core.hooksPath", hooks.to_str().context("path")?])?;
     fixture.git(&["config", "commit.gpgsign", "true"])?;
