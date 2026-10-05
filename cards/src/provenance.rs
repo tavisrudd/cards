@@ -51,6 +51,40 @@ impl AgentContext {
         }
         lines
     }
+    /// Reject values that could break the LOGBOOK lines or properties they
+    /// are serialized into. Every mutation calls this before its first write.
+    pub fn validate(&self) -> Result<()> {
+        let fields = [
+            ("--session-id/C_SESSION_ID", self.session_id.as_deref()),
+            ("--agent/C_AGENT", Some(self.agent.as_str())),
+            ("--harness/C_HARNESS", self.harness.as_deref()),
+            ("--subagent-id/C_AGENT_ID", self.agent_id.as_deref()),
+            ("--model/C_MODEL", self.model.as_deref()),
+            ("--effort/C_EFFORT", self.effort.as_deref()),
+            ("--turn-id", self.turn_id.as_deref()),
+            ("USER", self.user.as_deref()),
+        ];
+        for (flag, value) in fields {
+            if let Some(value) = value {
+                field(flag, value)?;
+            }
+        }
+        if self.msg_idx.is_some_and(|index| index < 0) {
+            bail!("--msg-idx must be a nonnegative integer");
+        }
+        Ok(())
+    }
+}
+/// A serialized provenance value must be nonempty and contain no control
+/// characters, so it cannot end its LOGBOOK line or property early.
+fn field(flag: &str, value: &str) -> Result<()> {
+    if value.is_empty() {
+        bail!("{flag} must not be empty");
+    }
+    if value.chars().any(char::is_control) {
+        bail!("{flag} must be a single-line value without control characters");
+    }
+    Ok(())
 }
 fn value(args: &Option<String>, env: &BTreeMap<String, String>, key: &str) -> Option<String> {
     args.clone()
@@ -58,12 +92,6 @@ fn value(args: &Option<String>, env: &BTreeMap<String, String>, key: &str) -> Op
 }
 fn get(env: &BTreeMap<String, String>, key: &str) -> Option<String> {
     env.get(key).filter(|s| !s.is_empty()).cloned()
-}
-fn single(s: &str) -> Result<()> {
-    if s.contains(['\n', '\r']) {
-        bail!("provenance fields must be single-line strings")
-    }
-    Ok(())
 }
 fn session_name(s: &str) -> bool {
     !s.is_empty()
@@ -253,6 +281,22 @@ fn observed(
         ))
 }
 pub fn resolve(args: &ContextArgs, environment: &BTreeMap<String, String>) -> Result<AgentContext> {
+    for (flag, value) in [
+        ("--session-id", &args.session_id),
+        ("--agent", &args.agent),
+        ("--harness", &args.harness),
+        ("--subagent-id", &args.subagent_id),
+        ("--turn-id", &args.turn_id),
+        ("--model", &args.model),
+        ("--effort", &args.effort),
+    ] {
+        if let Some(value) = value {
+            field(flag, value)?;
+        }
+    }
+    if args.msg_idx.is_some_and(|index| index < 0) {
+        bail!("--msg-idx must be a nonnegative integer");
+    }
     let mut env = environment.clone();
     if get(&env, "C_HARNESS").as_deref() == Some("claude-code")
         && get(&env, "CODEX_SESSION_ID").is_some()
@@ -369,15 +413,7 @@ pub fn resolve(args: &ContextArgs, environment: &BTreeMap<String, String>) -> Re
         session.push_str("/agent:");
         session.push_str(agent);
     }
-    for field in [
-        &session,
-        &signature,
-        model.as_deref().unwrap_or(""),
-        effort.as_deref().unwrap_or(""),
-    ] {
-        single(field)?;
-    }
-    Ok(AgentContext {
+    let context = AgentContext {
         session_id: Some(session),
         agent: signature,
         harness,
@@ -390,7 +426,9 @@ pub fn resolve(args: &ContextArgs, environment: &BTreeMap<String, String>) -> Re
         user: None,
         turn_id: args.turn_id.clone(),
         msg_idx: args.msg_idx,
-    })
+    };
+    context.validate()?;
+    Ok(context)
 }
 fn shell_quote(s: &str) -> String {
     if !s.is_empty()

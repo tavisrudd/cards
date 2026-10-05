@@ -1,6 +1,7 @@
-//! Stable common-Git locks and durable shared-lane transactions.
+//! Stable common-Git locks and durable lane transactions.
 //! Ordinary errors restore the before-image; process crashes retain the journal
-//! for explicit primary-checkout repair.
+//! for explicit primary-checkout repair. Shared and checkout-local lanes both
+//! journal multi-file transitions.
 use crate::{
     git::GitRepo,
     project::{NotesMode, Project, resolve},
@@ -87,7 +88,7 @@ pub fn assert_clean(lane: &Path) -> Result<()> {
     let j = lane_paths(lane)?.1;
     if j.is_file() {
         bail!(
-            "interrupted shared lane update: {}; run c repair --lane {} from the primary application checkout",
+            "interrupted lane update: {}; run c repair --lane {} from the primary application checkout",
             j.display(),
             lane.file_name().unwrap().to_string_lossy()
         )
@@ -111,7 +112,11 @@ fn restore(lane: &Path, data: &Value) -> Result<()> {
         if !allowed || p.is_symlink() {
             bail!("invalid journal file destination")
         }
-        atomic_text(p, value.as_str().context("journal text")?)?
+        let text = value.as_str().context("journal text")?;
+        // Rewrite only files the interrupted transaction actually changed.
+        if fs::read_to_string(p).ok().as_deref() != Some(text) {
+            atomic_text(p, text).with_context(|| format!("restoring {}", p.display()))?
+        }
     }
     for (name, value) in data["links"].as_object().context("journal links")? {
         let p = Path::new(name);
@@ -123,7 +128,11 @@ fn restore(lane: &Path, data: &Value) -> Result<()> {
         if p.is_symlink() {
             fs::remove_file(p)?
         } else if p.exists() {
-            bail!("journal recovery cannot replace user file")
+            if value.is_null() {
+                // The transaction never creates non-symlinks; leave it as found.
+                continue;
+            }
+            bail!("journal recovery cannot replace user file: {}", p.display())
         }
         if let Some(target) = value.as_str() {
             std::os::unix::fs::symlink(target, p)?
@@ -159,15 +168,14 @@ pub fn recover(lane: &Path) -> Result<bool> {
     finish(&journal, &data)?;
     Ok(true)
 }
+/// Journal the card, sequence, archive and status links before `action`, in
+/// every notes mode. The project argument is kept for caller compatibility.
 pub fn transaction<T>(
-    project: &Project,
+    _project: &Project,
     lane: &Path,
     card: &Path,
     action: impl FnOnce() -> Result<T>,
 ) -> Result<T> {
-    if project.mode != NotesMode::Shared {
-        return action();
-    }
     assert_clean(lane)?;
     let journal = lane_paths(lane)?.1;
     let mut files = serde_json::Map::new();
@@ -206,8 +214,12 @@ pub fn transaction<T>(
             Ok(value)
         }
         Err(error) => {
-            restore(lane, &data)?;
-            finish(&journal, &data)?;
+            if let Err(rollback) = restore(lane, &data).and_then(|()| finish(&journal, &data)) {
+                return Err(error.context(format!(
+                    "rollback failed ({rollback:#}); before-image kept at {}; run c repair",
+                    journal.display()
+                )));
+            }
             Err(error)
         }
     }

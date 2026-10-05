@@ -14,11 +14,64 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-fn validate_note(note: Option<&str>) -> Result<()> {
-    if note.is_some_and(|n| n.contains(['\n', '\r'])) {
-        bail!("--note must be one line");
+/// State-change notes are written unprefixed, as Org writes them, so a note
+/// must not be readable as a drawer marker, block delimiter or clock line.
+pub fn validate_note(note: Option<&str>) -> Result<()> {
+    let Some(note) = note else {
+        return Ok(());
+    };
+    if note.chars().any(char::is_control) {
+        bail!("--note must be one line without control characters");
+    }
+    let trimmed = note.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    let drawer = trimmed.len() > 2
+        && trimmed.starts_with(':')
+        && trimmed.ends_with(':')
+        && trimmed[1..trimmed.len() - 1]
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '-');
+    let block = ["#+begin_", "#+end_", "#+begin:", "#+end:"]
+        .iter()
+        .any(|prefix| lower.starts_with(prefix));
+    if drawer || block || lower.starts_with("clock:") {
+        bail!("--note cannot be an Org drawer marker, block delimiter or CLOCK line: {trimmed}");
     }
     Ok(())
+}
+/// Every value serialized by a mutation is checked before its first write.
+pub fn validate_inputs(note: Option<&str>, context: &AgentContext) -> Result<()> {
+    validate_note(note)?;
+    context.validate()
+}
+/// Level-1 card headings that the packet and parser own; they never carry a
+/// TODO keyword.
+const STRUCTURAL_HEADINGS: [&str; 2] = ["Context", "Scope and gate"];
+/// The structural heading title when `id` names one in a card file.
+pub fn structural_heading(doc: &OrgDocument, id: &str) -> Result<Option<String>> {
+    let h = doc.find(id)?;
+    if h.level != 1 {
+        return Ok(None);
+    }
+    let card = doc.headings.iter().any(|m| {
+        m.level == 1
+            && ["meta", "COMMENT meta"].contains(&doc.title(m))
+            && doc
+                .properties(m)
+                .is_ok_and(|props| props.contains_key("CARD_ID"))
+    });
+    if !card {
+        return Ok(None);
+    }
+    let states = doc.keywords().map(|(states, _)| states).unwrap_or_default();
+    let title = doc.title(&h);
+    let bare = match title.split_once(' ') {
+        Some((first, rest)) if states.contains(first) => rest,
+        _ => title,
+    };
+    Ok(STRUCTURAL_HEADINGS
+        .contains(&bare.trim())
+        .then(|| bare.trim().to_owned()))
 }
 pub fn log(
     doc: &mut OrgDocument,
@@ -29,7 +82,7 @@ pub fn log(
     state: bool,
     now: NaiveDateTime,
 ) -> Result<()> {
-    validate_note(note)?;
+    validate_inputs(note, context)?;
     let mut lines = vec![format!(
         "{event} {}{}",
         now.format("[%Y-%m-%d %a %H:%M]"),
@@ -50,7 +103,7 @@ pub fn transition(
     card: bool,
     now: NaiveDateTime,
 ) -> Result<String> {
-    validate_note(note)?;
+    validate_inputs(note, context)?;
     let h = doc.find(id)?;
     let props = doc.properties(&h)?;
     if card && props.contains_key("TODO_STATE") {
@@ -78,6 +131,9 @@ pub fn transition(
     }
     if props.contains_key("TODO_STATE") || ["meta", "COMMENT meta"].contains(&doc.title(&h)) {
         bail!("use c set to change card metadata state");
+    }
+    if let Some(title) = structural_heading(doc, id)? {
+        bail!("{title} is a structural card heading, not a task; c todo refuses it");
     }
     let (states, done) = doc.keywords()?;
     if !states.contains(todo) {
@@ -128,7 +184,7 @@ pub fn clock_document(
     note: Option<&str>,
     now: NaiveDateTime,
 ) -> Result<()> {
-    validate_note(note)?;
+    validate_inputs(note, context)?;
     let h = doc.find(id)?;
     let props = doc.properties(&h)?;
     let session = context.clock_session();
@@ -208,12 +264,20 @@ pub fn todo(
     context: &AgentContext,
     note: Option<&str>,
 ) -> Result<String> {
+    validate_inputs(note, context)?;
     coordination::guard(project, &[], &[path.to_owned()], false)?;
     let locks = lock_directory(project, path)?;
+    let id = org::normalize_id(id);
     org::modify(path, &locks, |doc| {
+        if let Some(title) = structural_heading(doc, &id)? {
+            bail!(
+                "{title} is a structural card heading, not a task; c todo refuses it: {}",
+                path.display()
+            );
+        }
         transition(
             doc,
-            &org::normalize_id(id),
+            &id,
             state,
             context,
             note,
@@ -226,37 +290,69 @@ pub fn stamp(project: &Project, path: &Path, clock_id: Option<&str>) -> Result<u
     coordination::guard(project, &[], &[path.to_owned()], false)?;
     org::stamp_file(path, &lock_directory(project, path)?, clock_id)
 }
-pub fn update_links(lane: &Path, id: CardId, state: Lifecycle) -> Result<()> {
+fn status_links(lane: &Path, id: CardId, state: Lifecycle) -> [(PathBuf, bool); 2] {
     let active = lane.join("active").join(id.to_string());
     let next = lane.join("next").join(id.to_string());
-    let wanted = match state {
-        Lifecycle::Started => Some(&active),
-        Lifecycle::Todo | Lifecycle::Next | Lifecycle::Waiting => Some(&next),
-        _ => None,
-    };
-    for link in [&active, &next] {
-        if Some(link) == wanted {
-            continue;
+    let next_state = matches!(
+        state,
+        Lifecycle::Todo | Lifecycle::Next | Lifecycle::Waiting
+    );
+    [(active, state == Lifecycle::Started), (next, next_state)]
+}
+/// Check every status-link path a transition will touch before any write:
+/// directories exist, no non-symlink occupies a link path, and a kept link
+/// resolves to the card.
+pub fn preflight_links(lane: &Path, id: CardId, state: Lifecycle) -> Result<()> {
+    let card = lane
+        .parent()
+        .context("lane has no notes directory")?
+        .join(id.to_string());
+    for (link, wanted) in status_links(lane, id, state) {
+        let directory = link.parent().context("status link has no directory")?;
+        if !directory.is_dir() {
+            bail!("status directory missing: {}", directory.display());
         }
         if link.is_symlink() {
-            fs::remove_file(link)?;
+            if wanted && link.canonicalize().ok() != card.canonicalize().ok() {
+                bail!("status link does not point to {id}: {}", link.display());
+            }
+        } else if link.exists() {
+            bail!(
+                "status link path is occupied by a non-symlink: {}",
+                link.display()
+            );
         }
-    }
-    if let Some(link) = wanted
-        && !link.is_symlink()
-    {
-        std::os::unix::fs::symlink(PathBuf::from("../..").join(id.to_string()), link)?;
     }
     Ok(())
 }
-fn remove_sequence(lane: &Path, id: CardId) -> Result<()> {
+pub fn update_links(lane: &Path, id: CardId, state: Lifecycle) -> Result<()> {
+    preflight_links(lane, id, state)?;
+    let links = status_links(lane, id, state);
+    for (link, wanted) in &links {
+        if !wanted && link.is_symlink() {
+            fs::remove_file(link)
+                .with_context(|| format!("removing status link {}", link.display()))?;
+        }
+    }
+    for (link, wanted) in &links {
+        if *wanted && !link.is_symlink() {
+            std::os::unix::fs::symlink(PathBuf::from("../..").join(id.to_string()), link)
+                .with_context(|| format!("creating status link {}", link.display()))?;
+        }
+    }
+    Ok(())
+}
+/// The sequence text after removing `id`, or None when nothing changes.
+fn sequence_text(lane: &Path, id: CardId) -> Result<Option<String>> {
     if scheduling::enabled_lane(lane)? {
-        return Ok(());
+        return Ok(None);
     }
     let path = lane.join("sequence.org");
-    let text = fs::read_to_string(&path)?;
-    let document = OrgDocument::parse(text.clone())?;
-    let entries = sequence_entry_ranges(&document)?;
+    let text = fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+    let document =
+        OrgDocument::parse(text.clone()).with_context(|| format!("parsing {}", path.display()))?;
+    let entries = sequence_entry_ranges(&document)
+        .with_context(|| format!("reading sequence entries in {}", path.display()))?;
     let mut updated = String::with_capacity(text.len());
     let mut copied = 0;
     for (entry, lines) in entries {
@@ -269,26 +365,26 @@ fn remove_sequence(lane: &Path, id: CardId) -> Result<()> {
         copied = end;
     }
     updated.push_str(&text[copied..]);
-    if updated != text {
-        store::atomic_text(&path, &updated)?;
-    }
-    Ok(())
+    Ok((updated != text).then_some(updated))
 }
-fn archive(lane: &Path, id: CardId, note: &str) -> Result<()> {
+/// The archive text with a closeout line for `id`, or None when it is
+/// already archived.
+fn archive_text(lane: &Path, id: CardId, note: &str) -> Result<Option<String>> {
     let path = lane.join("archive-log.org");
-    let text = fs::read_to_string(&path)?;
-    let doc = OrgDocument::parse(text.clone())?;
+    let text = fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+    let doc =
+        OrgDocument::parse(text.clone()).with_context(|| format!("parsing {}", path.display()))?;
     let meta = doc
         .headings
         .iter()
         .find(|h| h.level == 1 && ["meta", "COMMENT meta"].contains(&doc.title(h)))
-        .context("archive lacks COMMENT meta")?;
+        .with_context(|| format!("archive lacks * COMMENT meta: {}", path.display()))?;
     let card = id.to_string();
     if text
         .lines()
         .any(|l| l.starts_with("- [") && l.contains(&format!("/{card}/index.org")))
     {
-        return Ok(());
+        return Ok(None);
     }
     let line = format!(
         "- {} [[file:../{id}/index.org][{id}]] — {note}\n",
@@ -296,7 +392,7 @@ fn archive(lane: &Path, id: CardId, note: &str) -> Result<()> {
     );
     let updated = if meta.start == 0 {
         if meta.end == doc.lines.len() {
-            bail!("archive has no body heading");
+            bail!("archive has no body heading: {}", path.display());
         }
         format!("{}\n{line}", text.trim_end_matches('\n'))
     } else {
@@ -307,7 +403,7 @@ fn archive(lane: &Path, id: CardId, note: &str) -> Result<()> {
             &text[offset..]
         )
     };
-    store::atomic_text(&path, &updated)
+    Ok(Some(updated))
 }
 pub fn set_state(
     project: &Project,
@@ -318,7 +414,7 @@ pub fn set_state(
     note: Option<&str>,
     reopen: bool,
 ) -> Result<()> {
-    validate_note(note)?;
+    validate_inputs(note, context)?;
     let card = graph.get(id)?;
     let owner = coordination::guard(project, &[id.to_string()], &[], false)?;
     validate_state_change(project, graph, id, state, note, reopen)?;
@@ -326,37 +422,57 @@ pub fn set_state(
     let _lane = store::lane_lock(&lane)?;
     let locks = lock_directory(project, &card.path)?;
     let local_assigned = owner.is_some() && !project.mode.is_shared();
+    let now = Local::now().naive_local();
+    let edit = |doc: &mut OrgDocument| {
+        if doc.text != card.document.text {
+            bail!(
+                "{}: card changed after transition preflight; retry",
+                card.path.display()
+            );
+        }
+        transition(
+            doc,
+            &card.org_id,
+            &state.to_string(),
+            context,
+            note,
+            true,
+            now,
+        )
+        .with_context(|| card.path.display().to_string())
+    };
+    // Preflight every step under the lane lock before the first write: the
+    // card edit in memory, status-link paths, and the staged sequence and
+    // archive texts. The journal below still rolls back unexpected failures.
+    edit(&mut card.document.clone())?;
+    if local_assigned {
+        // A task checkout edits only its own card: one atomic file write.
+        return org::modify(&card.path, &locks, edit).map(|_| ());
+    }
+    preflight_links(&lane, id, state)?;
+    let mut staged = Vec::new();
+    if (state == Lifecycle::Started || state.terminal())
+        && let Some(text) = sequence_text(&lane, id)?
+    {
+        staged.push((lane.join("sequence.org"), text));
+    }
+    if state.terminal() {
+        let note = note.context("closeout requires a result note")?;
+        let result = if state == Lifecycle::Cancelled {
+            format!("CANCELLED: {note}")
+        } else {
+            note.into()
+        };
+        if let Some(text) = archive_text(&lane, id, &result)? {
+            staged.push((lane.join("archive-log.org"), text));
+        }
+    }
     store::transaction(project, &lane, &card.path, || {
-        org::modify(&card.path, &locks, |doc| {
-            if doc.text != card.document.text {
-                bail!(
-                    "{}: card changed after transition preflight; retry",
-                    card.path.display()
-                );
-            }
-            transition(
-                doc,
-                &card.org_id,
-                &state.to_string(),
-                context,
-                note,
-                true,
-                Local::now().naive_local(),
-            )
-        })?;
-        if !local_assigned {
-            update_links(&lane, id, state)?;
-            if state == Lifecycle::Started || state.terminal() {
-                remove_sequence(&lane, id)?;
-            }
-            if state.terminal() {
-                let result = if state == Lifecycle::Cancelled {
-                    format!("CANCELLED: {}", note.unwrap())
-                } else {
-                    note.unwrap().into()
-                };
-                archive(&lane, id, &result)?;
-            }
+        org::modify(&card.path, &locks, edit)?;
+        update_links(&lane, id, state)?;
+        for (path, text) in &staged {
+            store::atomic_text(path, text)
+                .with_context(|| format!("writing {}", path.display()))?;
         }
         Ok(())
     })
@@ -420,7 +536,7 @@ pub fn clock_many(
     note: Option<&str>,
     requested_lane: Option<&str>,
 ) -> Result<()> {
-    validate_note(note)?;
+    validate_inputs(note, context)?;
     if !["clock-in", "clock-out"].contains(&action) {
         bail!("unknown Org clock action: {action}");
     }
@@ -438,36 +554,56 @@ pub fn clock_many(
         .iter()
         .map(|id| graph.get(*id).map(|c| c.lane.clone()))
         .collect::<Result<_>>()?;
-    for lane in lanes {
-        let _lane_lock = store::lane_lock(&project.notes.join(&lane))?;
-        for id in ids {
-            let snapshot = graph.get(*id)?;
-            if snapshot.lane != lane {
-                continue;
-            }
-            let card = crate::model::load_card(&snapshot.path)?;
-            if card.todo.terminal() {
-                bail!("cannot clock a closed card");
-            }
-            let properties = crate::model::meta_properties(&card.document)?;
-            let owner = properties.get("CLOCK_SESSION_ID");
-            if owner.is_some_and(|owner| owner != &context.clock_session()) {
-                bail!("{id} clock belongs to another session");
-            }
-            if (action == "clock-in") == owner.is_some() {
-                continue;
-            }
-            org::modify(&card.path, &lock_directory(project, &card.path)?, |doc| {
-                clock_document(
-                    doc,
-                    &card.org_id,
-                    action,
-                    context,
-                    note,
-                    Local::now().naive_local(),
-                )
-            })?;
+    // Hold every lane lock (in sorted order) across preflight and writes.
+    let _lane_locks = lanes
+        .iter()
+        .map(|lane| store::lane_lock(&project.notes.join(lane)))
+        .collect::<Result<Vec<_>>>()?;
+    let now = Local::now().naive_local();
+    // Apply each clock edit in memory first, so a failure on any card stops
+    // the command before the first card is written.
+    let mut staged = Vec::new();
+    for id in ids {
+        let snapshot = graph.get(*id)?;
+        let card = crate::model::load_card(&snapshot.path)?;
+        if card.todo.terminal() {
+            bail!("{id}: cannot clock a closed card: {}", card.path.display());
         }
+        let properties = crate::model::meta_properties(&card.document)?;
+        let owner = properties.get("CLOCK_SESSION_ID");
+        if owner.is_some_and(|owner| owner != &context.clock_session()) {
+            bail!("{id} clock belongs to another session");
+        }
+        if (action == "clock-in") == owner.is_some() {
+            continue;
+        }
+        let mut preview = card.document.clone();
+        clock_document(&mut preview, &card.org_id, action, context, note, now)
+            .with_context(|| format!("{id}: {}", card.path.display()))?;
+        staged.push((*id, card));
+    }
+    let mut written: Vec<(PathBuf, String)> = Vec::new();
+    for (id, card) in &staged {
+        let result = org::modify(&card.path, &lock_directory(project, &card.path)?, |doc| {
+            if doc.text != card.document.text {
+                bail!("card changed during clock preflight; retry");
+            }
+            clock_document(doc, &card.org_id, action, context, note, now)
+        })
+        .with_context(|| format!("{id}: {}", card.path.display()));
+        if let Err(error) = result {
+            // Restore cards already written so the command applies all or none.
+            for (path, text) in written.iter().rev() {
+                if let Err(rollback) = store::atomic_text(path, text) {
+                    return Err(error.context(format!(
+                        "rollback of {} failed: {rollback:#}",
+                        path.display()
+                    )));
+                }
+            }
+            return Err(error);
+        }
+        written.push((card.path.clone(), card.document.text.clone()));
     }
     Ok(())
 }
@@ -480,7 +616,7 @@ fn validate_clock_card(
 ) -> Result<()> {
     let card = graph.get(id)?;
     if card.todo.terminal() {
-        bail!("closed card cannot be clocked");
+        bail!("{id}: closed card cannot be clocked");
     }
     if action == "clock-in" && (card.scheduling || !card.deps.is_empty() || !card.groups.is_empty())
     {
@@ -750,9 +886,7 @@ pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> 
     let mut reports = Vec::new();
     for name in lanes {
         let lane = project.notes.join(&name);
-        if project.mode.is_shared() {
-            store::assert_clean(&lane)?;
-        }
+        store::assert_clean(&lane)?;
         let scheduled = scheduling::enabled_lane(&lane)?;
         let required: &[&str] = if scheduled {
             &["index.org", "archive-log.org"]

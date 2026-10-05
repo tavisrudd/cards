@@ -366,9 +366,21 @@ The backlog UI is labelled =todo=; =todo= and =TODO= are both accepted by
 use the =next/= symlink directory.
 The CLI then moves the symlink, removes an activated or completed card from
 the forward sequence, and appends a one-line archive entry on completion. It
-serializes writes within a lane. A
+serializes writes within a lane. Before the first write it checks the card
+edit, every status-link path, the sequence file and the archive meta heading,
+naming the offending path on failure. The card, links, sequence and archive
+are journaled in every notes mode, so a failed step leaves them all
+unchanged; a crash leaves the journal for =c repair --lane NAME=. Multi-card
+clock-in and clock-out check every card before writing any. A
 closeout requires =--note= naming the result or report. Keep task evidence
 and next steps in the card folder, not the lane entry.
+
+Notes and provenance values are serialized into =LOGBOOK= lines and
+properties. Notes and every provenance field reject control characters;
+provenance values must be nonempty and =--msg-idx= nonnegative. State notes
+stay unprefixed, as Org writes them, so a note whose trimmed text is a drawer
+marker (=:NAME:=, =:END:=), a block delimiter (=#+begin_=, =#+end_=) or a
+=CLOCK:= line is rejected. All of this is checked before any file is written.
 
 =c clock-in= and =c clock-out= write standard Org =CLOCK= drawer lines plus
 dated =LOGBOOK= context. They do not start a background timer. Accept several
@@ -432,7 +444,8 @@ tags, body and existing properties. It honors the file's =#+TODO:=,
 without a declaration the states are =TODO= and =DONE=. The command logs the
 observed caller context in =LOGBOOK=, including an optional =--msg-idx=.
 Repeating the current state leaves the file and its log unchanged. Use =c set=
-for card metadata state. IDs may be raw UUIDs, =org:UUID= or =id:org:UUID=.
+for card metadata state. In a card file, =c todo= refuses the structural
+level-1 =Context= and =Scope and gate= headings and names the heading and file. IDs may be raw UUIDs, =org:UUID= or =id:org:UUID=.
 
 Native mutations serialize writes per file and atomically replace changed
 files. They do not execute Emacs Lisp hooks. Completing a task with a repeating

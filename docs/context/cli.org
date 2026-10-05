@@ -74,10 +74,18 @@ use observed USER/account identity. After caller resolution, =c new= supplies
 =User request= for an omitted =--origin= only when context identifies a human;
 agent calls require origin before any allocation. Explicit origin is preserved. Do not guess agent identity or run
 Emacs hooks. Lane-level transitions additionally lock a stable common-Git lane lock and
-maintain symlink/metadata consistency.
+maintain symlink/metadata consistency. Native =c set= preflights the card
+edit, status-link paths, sequence and archive before writing, then runs the
+writes inside the =store::transaction= before-image journal in every notes
+mode; checkout-local crashes also use =c repair=. Multi-card clocks apply
+every edit in memory before writing any card.
 
 =org_edit.context_text= is the shared provenance serializer for card-state,
-heading-state and clock LOGBOOK events. It writes Agent, Session-ID and observed
+heading-state and clock LOGBOOK events; the native equivalents are
+=AgentContext::log_lines= with =AgentContext::validate= and
+=lifecycle::validate_note=, which reject control characters, empty
+provenance values, a negative =--msg-idx= and notes that would read as a
+drawer marker, block delimiter or CLOCK line. It writes Agent, Session-ID and observed
 Turn-ID/Msg-Idx. Separate Model/Effort lines are omitted because the Agent
 signature carries them. AgentContext resolution and =c agent --json= retain
 their model and effort fields. Existing entries and literal examples are

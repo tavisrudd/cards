@@ -93,16 +93,18 @@ fn required_text<'a>(record: &'a Value, key: &str) -> Result<&'a str> {
 
 pub fn repair(context: &CommandContext) -> Result<PacketOutput> {
     coordination::primary_only(&context.project)?;
-    if context.project.mode != NotesMode::Shared {
-        bail!("repair applies to shared notes lane journals");
-    }
     let (_, lane) = lifecycle::lane_from(&context.project, context.arguments.lane.as_deref())?;
     let message = if store::recover(&lane)? {
         "restored"
     } else {
         "has no pending journal"
     };
-    Ok(text_packet(format!("- Shared lane {message}")))
+    let mode = if context.project.mode == NotesMode::Shared {
+        "Shared lane"
+    } else {
+        "Lane"
+    };
+    Ok(text_packet(format!("- {mode} {message}")))
 }
 
 pub enum ProviderOutcome {
