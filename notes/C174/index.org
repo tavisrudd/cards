@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C174
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: DONE
 :CARD_PRIORITY: A
 :MODE:     CONTRACT
 :ORIGIN:   C170 review finding: without _meta_c_state, c new reserves IDs that already exist
@@ -10,6 +10,15 @@
 :SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
 :ID: org:01a10d70-db7d-758e-9cbc-70d9f8aed947
 :ADDED: [2026-10-05 Mon 12:01]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-05 Mon 12:56]
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+- Card state STARTED → DONE [2026-10-05 Mon 13:22]
+  Note: b2d8c0a refuses stale ledgers and closes legacy races; c26d729 marks this repo's ledger migrated
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
 :END:
 #+title: C174 — Stop allocating from a stale legacy ledger after migration
 #+date: 2026-10-05
@@ -53,12 +62,35 @@ commit restores the ledger; the legacy commit disables signing and hooks;
 tests cover each case and a multi-process reservation after
 =c worktree init=; allocator =self-test= passes; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
 
-* TODO Refuse stale ledgers and close the legacy allocation races
+* DONE Refuse stale ledgers and close the legacy allocation races
 :PROPERTIES:
 :ID: org:01a10d70-db7d-758e-9cbc-70d6b582c79c
 :ADDED: [2026-10-05 Mon 12:01]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-05 Mon 13:22] \\
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
 :END:
 
 Work the findings listed in Context in order of risk; add a regression
 test for each before fixing it. Record evidence (commands, test names,
 commits) under this heading. Stop when the gate holds.
+
+Result (b2d8c0a, e86d7c3, 72a90c9, c26d729): allocation in Rust and Python,
+=c allocator check=, =peek=, =c check= and =c worktree init= refuse a ledger
+whose next ID is not above every card directory, and a reservation is
+refused if its card directory exists. =c worktree init= writes
+="migrated_to": "_meta_c_state"= into the legacy ledger (idempotent), so a
+checkout without the orphan branch fails with "coordination migrated to
+_meta_c_state, which is missing here; fetch _meta_c_state or allocate from
+the primary checkout". The legacy reserve re-checks for the orphan branch
+under the allocator lock; the legacy commit disables signing and hooks and
+restores the ledger on failure. Tests: =cards/tests/allocator_fixes_contract.rs=
+(including eight concurrent processes after init) and
+=LegacyLedgerGuardTests= in =tests/test_coordination.py=. The rebase
+baseline test now pins =main= after init so it passes when git's default
+branch is =master= (the Nix sandbox). Ran =c worktree init= on this repo:
+c26d729 marks the ledger; a second run made no commit. Installed =c= in a
+scratch copy without =_meta_c_state= refuses =c new= with no reservation
+commit.

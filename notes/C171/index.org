@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C171
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: DONE
 :CARD_PRIORITY: A
 :MODE:     CONTRACT
 :ORIGIN:   C170 review finding: state-change notes and provenance fields can split LOGBOOK drawers
@@ -10,6 +10,15 @@
 :SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
 :ID: org:01a10d70-8a33-71f4-b7b7-ffff235098c1
 :ADDED: [2026-10-05 Mon 12:00]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-05 Mon 12:56]
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+- Card state STARTED → DONE [2026-10-05 Mon 13:22]
+  Note: ca91ef2 validates notes and provenance before writing; installed c refuses :END: notes
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
 :END:
 #+title: C171 — Reject Org delimiters and control characters in logged notes and provenance
 #+date: 2026-10-05
@@ -44,12 +53,27 @@ and Org drawer or block delimiters (or are always prefixed) before any file
 is written; =msg_idx= must be non-negative; regression tests cover =:END:=,
 =#+begin_= and newline injection; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
 
-* TODO Validate logged notes and provenance before writing
+* DONE Validate logged notes and provenance before writing
 :PROPERTIES:
 :ID: org:01a10d70-8a33-71f4-b7b7-fffc01d100e4
 :ADDED: [2026-10-05 Mon 12:00]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-05 Mon 13:22] \\
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
 :END:
 
 Work the findings listed in Context in order of risk; add a regression
 test for each before fixing it. Record evidence (commands, test names,
 commits) under this heading. Stop when the gate holds.
+
+Result (ca91ef2): =--note= rejects control characters and, after trimming,
+drawer markers, block delimiters and =CLOCK:= lines; state notes stay
+unprefixed to match Org and the Python reference. =AgentContext::validate=
+rejects empty values and control characters in every serialized provenance
+field and a negative =--msg-idx=, naming the flag, before any write. Tests:
+=cards/tests/lifecycle_fixes_contract.rs=. Installed =c= (Nix upgrade at
+72a90c9) refuses =--note ':END:'= in a scratch lane copy with the file
+unchanged. Full Rust suite (default and all features), fmt, clippy and the
+Python suite against both CLIs pass.

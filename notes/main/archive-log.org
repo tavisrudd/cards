@@ -46,6 +46,12 @@
 - [2026-10-04 Sun 22:09] [[file:../C168/index.org][C168]] — Deployed native Rust c via Nix profile upgrade at a36d015; native package tests and installed command acceptance pass.
 - [2026-10-05 Mon 10:06] [[file:../C169/index.org][C169]] — 5bf35d4: separate c-socket installed; synthetic views use VFS; raw file handoff and installed main c retained; ov C351 deployed, installed acceptance passes
 - [2026-10-05 Mon 12:05] [[file:../C170/index.org][C170]] — Review report notes/C170/report--rust-c-review.org ranks all findings (5 P1); fix cards C171-C187 created and linked
+- [2026-10-05 Mon 13:22] [[file:../C171/index.org][C171]] — ca91ef2 validates notes and provenance before writing; installed c refuses :END: notes
+- [2026-10-05 Mon 13:22] [[file:../C172/index.org][C172]] — ca91ef2 refuses c todo on Context and Scope and gate; c948e47 names files in parse errors
+- [2026-10-05 Mon 13:22] [[file:../C173/index.org][C173]] — ca91ef2 preflights transitions and journals checkout-local lanes with rollback; installed c leaves card intact on archive failure
+- [2026-10-05 Mon 13:22] [[file:../C174/index.org][C174]] — b2d8c0a refuses stale ledgers and closes legacy races; c26d729 marks this repo's ledger migrated
+- [2026-10-05 Mon 13:22] [[file:../C175/index.org][C175]] — 883e911 budgets packets per section; gate, current task and closeout note always shown
+- [2026-10-05 Mon 13:22] [[file:../C176/index.org][C176]] — c948e47 tolerant read snapshot with Problems section; repair commands allowed; check stays strict
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
