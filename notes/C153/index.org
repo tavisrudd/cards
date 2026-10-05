@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C153
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: c set 127 next and similar short commands should not open ov on a TTY
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-04 Sun 18:50]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state STARTED → DONE [2026-10-04 Sun 19:08]
+  Note: Deployed 175be50: direct short receipts, one next view, started partitioned into active/stale, no empty headings or zero counts; 215 suite tests and 17 activity tests pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -46,13 +50,17 @@ ready and actual NEXT into one next section, including group-selected pending
 cards with inline blockers. Omit zero state counts and overlapping projections
 from lane headlines. Retain explicit state filters and render STARTED once under started, partitioned into active or stale; omit empty children and parents.
 
-* STARTED Print short receipts and simplify lane overviews
+* DONE Print short receipts and simplify lane overviews
 :PROPERTIES:
 :ID: org:01a109c0-846f-78e8-a64f-e7f8ae55004c
 :ADDED: [2026-10-04 Sun 18:49]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-04 Sun 18:50] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 19:08] \\
+  Implemented and deployed 175be50; source and installed behavior verified
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -80,3 +88,9 @@ inline; STARTED cards partition into active/stale exactly once. Source next
 shows C153 only under started/active and omits stale and all zero counts.
 Allocator check and c check pass. User C127 transition and sequence-file
 changes remain outside this commit.
+
+Deployment: installed c upgraded to 175be50. Installed human suite passed
+3 tests, including real PTY viewer dispatch; installed next-overview fixture
+passed. Installed c next and c list --pretty show the nested started/active
+card once, no empty stale group, no overlapping selection headings and no
+zero state counts. Installed c check passes.

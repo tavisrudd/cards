@@ -33,6 +33,7 @@
 - [2026-10-04 Sun 18:10] [[file:../C130/index.org][C130]] — Delivered cd7d348: card-owned selection, priority, dependencies, groups, guarded starts and recoverable lane migration; installed c passes 208 tests and real terminal member/query acceptance. Main activated with sequence context unchanged.
 - [2026-10-04 Sun 18:19] [[file:../C151/index.org][C151]] — Deployed 75ad619: default listing cards use one line; B is hidden, A/C use [#A]/[#C], and meaningful scheduling details are inline. 209 source tests plus installed plain/rich and shared-note acceptance pass.
 - [2026-10-04 Sun 18:35] [[file:../C152/index.org][C152]] — Deployed b5f26ba: human shells use USER, native logs record User without an agent session, and same-user clocks work across shells. 212 source tests and 14 installed caller tests pass.
+- [2026-10-04 Sun 19:08] [[file:../C153/index.org][C153]] — Deployed 175be50: direct short receipts, one next view, started partitioned into active/stale, no empty headings or zero counts; 215 suite tests and 17 activity tests pass
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
