@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C152
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: c set 127 next fails without caller session; accommodate humans using $USER
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-04 Sun 18:27]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state STARTED → DONE [2026-10-04 Sun 18:35]
+  Note: Deployed b5f26ba: human shells use USER, native logs record User without an agent session, and same-user clocks work across shells. 212 source tests and 14 installed caller tests pass.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -42,13 +46,16 @@ headings, and clock work without agent flags. Logs name the observed user,
 without invented agent sessions. Agent provenance and ownership guards remain
 strict. Verify separate-user clock rejection, commit and deploy.
 
-* STARTED Allow human card commands without agent-session flags
+* DONE Allow human card commands without agent-session flags
 :PROPERTIES:
 :ID: org:01a109ab-0c13-702b-b384-35e0ff6c14c5
 :ADDED: [2026-10-04 Sun 18:26]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-04 Sun 18:27] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 18:35] \\
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -71,3 +78,7 @@ information and never silently falls back. Existing agent logs are preserved.
 
 The complete 212-test suite passes with real ov enabled. Native lane and
 allocator checks pass. Installed human-shell acceptance follows deployment.
+
+Deployed b5f26ba. Installed human/agent acceptance passes all 14 caller tests,
+including ordinary-shell creation/mutations and same-user clocks across
+processes. Native lane and allocator validation pass after deployment.
