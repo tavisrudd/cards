@@ -2,6 +2,7 @@
 import concurrent.futures
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -366,6 +367,35 @@ class SchedulingTests(unittest.TestCase):
         self.assertEqual(cards.card(self.notes / 'C141/index.org')['priority'], 'A')
         self.assertFalse(scheduling.annotate(cards.cards(self.root))['C141']['selected'])
 
+    def test_overviews_nest_group_members_once_within_activity_subsections(self):
+        self.activate()
+        self.cli('1', 'groups', 'add', '3', '4', *self.context)
+        self.state('3', 'started')
+        self.state('4', 'started')
+        self.state('1', 'started')
+        for command in ('list', 'next', 'status'):
+            text = self.cli(command).stdout
+            self.assertIn('- C3 Task 3\n  - C1 Task 1 [via C4]\n- C4 Task 4', text)
+            self.assertEqual(text.count('- C1 Task 1'), 1)
+            self.assertNotIn('[via C3', text)
+            self.assertIn('*** active 3', text)
+        graph = scheduling.annotate(cards.cards(self.root))
+        for item in graph.values():
+            item['scheduling'] = True
+        nested = '\n'.join(cards.group_rows({'active': ['C1', 'C3', 'C4']}, graph,
+            'main', False, 20, {'C1': {'worktree': '/tmp/member', 'branch': 'member'}}))
+        self.assertIn('  - C1 Task 1 [via C4]\n    - Worktree :: member at /tmp/member', nested)
+        limited = self.cli('list', '--limit', '1').stdout
+        self.assertIn('- C1 Task 1 [via C3, C4]', limited)
+        self.assertNotIn('  - C1', limited)
+        path = self.notes / 'C1/index.org'
+        # Keep lifecycle STARTED and age only its recorded activity.
+        path.write_text(re.sub(r'\[\d{4}-\d\d-\d\d [^]\n]+\]',
+                               '[2020-01-01 Wed 12:00]', path.read_text()))
+        text = self.cli('next').stdout
+        self.assertIn('*** stale 1\n- C1 Task 1 [via C3, C4]', text)
+        self.assertIn('*** active 2\n- C3 Task 3\n- C4 Task 4', text)
+
     def test_brief_omits_default_scheduling_fields(self):
         self.activate()
         self.assertNotIn('** Scheduling', self.cli('show-brief', '1').stdout)
@@ -407,8 +437,8 @@ class SchedulingTests(unittest.TestCase):
         self.cli('3', 'priority', 'C', *self.context)
         for command in ('list', 'status', 'next'):
             text = self.cli(command).stdout
-            row = next(line for line in text.splitlines() if line.startswith('- C1 '))
-            self.assertEqual(row, '- C1 Task 1 [#A] [via C4; blocked: C2 (TODO)]')
+            row = next(line for line in text.splitlines() if line.lstrip().startswith('- C1 '))
+            self.assertEqual(row, '  - C1 Task 1 [#A] [blocked: C2 (TODO)]')
             self.assertIn('- C3 Task 3 [#C]', text)
             self.assertNotIn('[#B]', text)
         self.state('1', 'waiting')

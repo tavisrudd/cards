@@ -438,3 +438,10 @@ and non-TTY output remain direct.
 
 Pretty viewer output omits synthetic command banners such as *c show-brief*
 and *c members*; authored headings remain.
+
+Within each overview state/subsection, selected group members nest as Org
+list children when their selecting group is also displayed there. Multiple
+groups choose the first selecting group deterministically; each card appears
+once. Groups in another subsection or outside the limit remain an inline
+selection source. Nested rows omit the redundant inline source for their
+parent; priority, other memberships, dependencies and blockers remain.

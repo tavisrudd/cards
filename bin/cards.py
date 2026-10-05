@@ -703,22 +703,33 @@ def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: in
             nested = group_rows(children, all_cards, name, pretty, limit, routing, child_ids)
             rows.extend('*' + line if line.startswith('** ') else line for line in nested)
             continue
-        for cid in task_ids[:limit]:
+        shown = task_ids[:limit]
+        shown_ids = set(shown)
+        parents = {cid: next((group for group in all_cards[cid].get('selected_by', [])
+                              if label in ('next', 'active', 'stale') and group in shown_ids), None) for cid in shown}
+        ordered = [(cid, None) for cid in shown if parents[cid] is None]
+        ordered = [(cid, parent) for root, _ in ordered
+                   for cid, parent in [(root, None)] + [(child, root) for child in shown if parents[child] == root]]
+        for cid, parent in ordered:
+            indent = '  ' if parent else ''
             if cid not in all_cards or all_cards[cid]['lane'] != name:
                 raise ValueError(f'status link has no lane card: {cid}')
             data = all_cards[cid]
             summary = ''
             if 'scheduling' in data:
                 from card_scheduling import row_summary
-                summary = row_summary(data, all_cards)
-            rows.append(f"- {card_label(data, pretty)} {data['title']}" + summary)
+                summary_data = data if parent is None else dict(data,
+                    selected_by=[group for group in data.get('selected_by', []) if group != parent],
+                    groups=[group for group in data.get('groups', []) if group != parent])
+                summary = row_summary(summary_data, all_cards)
+            rows.append(indent + f"- {card_label(data, pretty)} {data['title']}" + summary)
             if cid in (routing or {}):
                 item = routing[cid]
                 path = item['worktree']
                 destination = f'[[file:{path}][{path}]]' if pretty else path
                 pending = ' (awaiting integration)' if item.get('awaiting_integration') else ''
                 metrics = ' (' + branch_summary(item['branch_metrics']) + ')' if 'branch_metrics' in item else ''
-                rows.append(f"  - Worktree :: {item['branch']}{metrics} at {destination}{pending}")
+                rows.append(indent + f"  - Worktree :: {item['branch']}{metrics} at {destination}{pending}")
         if len(task_ids) > limit:
             rows.append(f'- ... ({len(task_ids) - limit} more; increase --limit)')
     return rows
