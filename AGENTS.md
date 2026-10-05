@@ -117,7 +117,13 @@ For allocator changes, also run its `self-test` command. For CLI changes,
 exercise the affected command against a temporary project or fixture; avoid
 mutating unrelated real cards. Use `python3 bin/cards.py ...` to test the
 working tree: installed `c` runs a Nix snapshot. After committed tool changes,
-run `nix profile upgrade c` and verify the installed command.
+upgrade and verify the installed command. The Nix Rust build does not use
+`guarded-cargo`; serialize it with the host-wide lock and cap it:
+
+```sh
+flock -w 3600 ~/.cache/org-view/build.lock choom -n 1000 -- \
+  nix profile upgrade c --cores 6 --max-jobs 1
+```
 
 Keep native Org edits serialized and atomic, preserve user content and literal
 blocks, and test the observable behavior that changed. Add no dependencies

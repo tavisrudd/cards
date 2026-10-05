@@ -186,8 +186,10 @@ Org edits, provenance, and project-scoped relations. The allocator self-test
 checks concurrent reservations against a temporary ledger.
 
 =python3 bin/cards.py= runs current source; installed =c= runs the packaged
-snapshot. Test source changes before committing, then =nix profile upgrade c=
-and smoke-test =c check=, =c status= and the affected commands. =ov= is installed
+snapshot. Test source changes before committing, then upgrade and smoke-test
+=c check=, =c status= and the affected commands. The Nix Rust build bypasses
+=guarded-cargo=, so profile upgrades use the shared host build lock and bounded
+jobs command documented in =AGENTS.md=. =ov= is installed
 separately and resolved on PATH; viewer implementation lives in org-view.
 
 Single-card =show-brief= stdin viewer launches set =--cwd= to the
