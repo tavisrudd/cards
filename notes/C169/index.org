@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C169
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: transparent socket-backed ov handoff with exactly the same CLI and UI
 :CREATED_BY: gpt-6.1-sol-medium
@@ -15,6 +15,10 @@
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 - Card state NEXT → STARTED [2026-10-05 Mon 09:05]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state STARTED → DONE [2026-10-05 Mon 10:06]
+  Note: 5bf35d4: separate c-socket installed; synthetic views use VFS; raw file handoff and installed main c retained; ov C351 deployed, installed acceptance passes
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -40,13 +44,17 @@ Allowed paths: cards/src/output*, app.rs, provider*, Cargo.toml, native tests, f
 
 Gate: separate c-socket package preserves the ordinary c CLI, terminal/pretty/plain decisions, direct receipts and JSON. Synthetic ov document handoffs use the socket; raw full-card viewing retains ordinary file handoff; generated packets retain relative links and single-source query context. Verify real ov and protocol fixtures, package and install the separate test build; main c stays unchanged.
 
-* STARTED Drive ordinary c viewer handoff through the socket provider
+* DONE Drive ordinary c viewer handoff through the socket provider
 :PROPERTIES:
 :ID: org:01a10ccb-461f-7127-92f6-8f24ad8cfdf7
 :ADDED: [2026-10-05 Mon 09:00]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-05 Mon 09:05] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-05 Mon 10:06] \\
+  Installed separate c-socket and required ov support; only synthetic views use VFS; native, real-viewer and retained-output checks pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -62,3 +70,11 @@ once, leaving redraw unchanged. Compare retained Nix control and candidate
 using the same viewer, fixed colored output, N/2N at three path lengths and
 six interleaved control/candidate/control-null orders. Treat added transport
 work as a cost, not a speedup.
+
+Result: implemented in 5bf35d4 and installed as independent c-socket. Installed
+main c remains the retained 53101af package. Required org-view support is
+integrated through 9d4f3475 and deployed at 7c8a6b04. Installed acceptance:
+80 native package tests passed (2 optional parity oracles ignored), 6 real
+query/context/TTY tests passed. Brief/next pretty, next print and ordinary full
+print output match main c byte for byte; c-socket check passes.
+See [[file:report--socket-handoff.org][acceptance and measured startup cost]].

@@ -44,6 +44,7 @@
 - [2026-10-04 Sun 21:34] [[file:../C166/index.org][C166]] — Accepted in 4b4c72c: native contracts, retained parity, readable Rust and scoped evidence complete.
 - [2026-10-04 Sun 21:34] [[file:../C161/index.org][C161]] — 4b4c72c implements standalone Rust c; 81 native contracts, Python regression, parity, extraction and Astra review pass. Performance evidence accepts scoped instruction reduction.
 - [2026-10-04 Sun 22:09] [[file:../C168/index.org][C168]] — Deployed native Rust c via Nix profile upgrade at a36d015; native package tests and installed command acceptance pass.
+- [2026-10-05 Mon 10:06] [[file:../C169/index.org][C169]] — 5bf35d4: separate c-socket installed; synthetic views use VFS; raw file handoff and installed main c retained; ov C351 deployed, installed acceptance passes
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

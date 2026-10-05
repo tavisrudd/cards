@@ -35,14 +35,25 @@ The committed =cards/bench/socket_ab.py= generates identical Git fixtures at
 cycles all six orders of control/candidate/control-null. Core 0, ASLR disabled,
 forced decorated output, user-mode instructions/cycles/branches/branch-misses
 and page/minor faults all 100% enabled. Every measured output SHA-256 matched.
-All instruction null medians were within 0.0001% of 1.0.
+Private built-in default faces were pinned with OV_FACES and their hash
+recorded. All instruction null medians were within 0.0001% of 1.0.
 
 | Case | Instruction ratio | Wall ratio | Control median ms | Candidate median ms |
 |------+-------------------+------------+-------------------+---------------------|
-| list pretty | 1.01139 | 1.63651 | 26.63 | 43.45 |
-| brief pretty | 1.00418 | 1.63843 | 60.66 | 99.34 |
-| full pretty | 1.02012 | 2.39907 | 26.17 | 62.95 |
-| full plain | 1.00006 | 0.99039 | 60.22 | 59.66 |
+| list pretty | 1.02823 | 1.84516 | 25.06 | 45.88 |
+| brief pretty | 1.00477 | 1.37641 | 59.60 | 80.81 |
+| full pretty | 1.05554 | 1.89558 | 24.06 | 45.68 |
+| full plain | 1.00001 | 0.99775 | 59.80 | 60.42 |
+
+Instruction median bootstrap 95% intervals: list 1.02738–1.02849,
+brief 1.00475–1.00479, full pretty 1.05544–1.05590, full plain
+0.999996–1.000029. Wall intervals: list 1.81039–1.89401, brief
+1.34703–1.40582, full pretty 1.80127–2.01865, full plain 0.97479–1.00955.
+
+An earlier comparison inherited live face settings: instructions +0.4–2%,
+wall ratios 1.64 brief/list and 2.40 full pretty, raw full 0.99. It also
+showed added cost; the final private-face comparison above removes that theme
+input and supersedes its sizing, not its adverse direction.
 
 This is a measured startup cost, not an optimization. The existing socket pump
 polls at 20 ms; multiple startup exchanges can add observable scheduling delay.
@@ -69,3 +80,15 @@ Python reference suite 223 tests (6 optional viewer checks skipped), plus all
 empty stdin, print registration without invented windows, byte output parity,
 separate original query snapshots and bounded recursive-context rejection.
 Astra reviewed the final scope and found no remaining concrete blocker.
+
+Integrated ov verification: 1649 workspace tests passed (8 ignored), strict
+Clippy and rustfmt passed in a clean checkout of 7c8a6b04. Frame checker:
+wide scroll and narrow/wide folds passed. Narrow scroll has one inherited
+held-header mismatch reproduced in retained installed ov; tracked in org-view
+C352 without expanding socket work.
+
+Installed acceptance: c-socket 5bf35d4; ov 7c8a6b04; main c remains 53101af.
+Native Nix package: 80 passed, 2 optional parity oracles ignored. All 6
+real-viewer query/context/TTY tests passed against installed binaries. Brief
+and next pretty, next print and raw full print match installed main c bytes.
+The required viewer support is integrated in org-view C351 (9d4f3475).
