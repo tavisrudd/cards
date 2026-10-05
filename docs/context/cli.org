@@ -20,9 +20,12 @@ which remove =git::REPOSITORY_ENVIRONMENT= (=GIT_DIR=, =GIT_WORK_TREE=,
 =c= away from the checkout it discovered.
 =socket-viewer= is a default Cargo feature, so the =c= and =c-fuse= packages
 include it; =--no-default-features= keeps the stdin handoff build and its
-=cfg(not(feature = "socket-viewer"))= tests. =output_socket= preserves output decisions and
-publishes generated packets plus eligible single originals through =provider=;
-=provider_socket= captures static rendering or inherits terminal input for TUI.
+=cfg(not(feature = "socket-viewer"))= tests. =output::emit= sends only the
+interactive TUI case to =output_socket=, which publishes generated packets plus
+eligible single originals through =provider=; =--pretty= (including
+=show-full --pretty=) pipes to =ov -= and =--print=/plain/JSON stay direct, as
+=static_output_never_uses_the_socket_viewer= checks. =provider_socket= still
+captures static rendering for =c fs= commands.
 A broken pipe, reset or end of stream on the socket waits for the viewer and
 returns its exit status, as the stdin handoff does. Test viewer scripts are
 installed by a child =install= process: a writable descriptor in the threaded

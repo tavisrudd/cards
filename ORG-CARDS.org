@@ -913,9 +913,11 @@ fusermount3 -u /path/to/empty/mountpoint
 #+end_src
 
 The standard =c= build (default =socket-viewer= feature, also in =c-fuse=)
-hands synthetic ov documents to this provider instead of viewer stdin; command
-arguments and output choices are unchanged. Raw full reads keep ordinary file
-handoff. A viewer that exits or closes the socket early returns its own exit
+hands synthetic ov documents to this provider instead of viewer stdin only
+when it opens the interactive TUI; command arguments and output choices are
+unchanged. =--pretty= renders, including =show-full --pretty=, still pipe to
+=ov -=, and =--print=, plain and JSON output never launch the socket. Raw full
+reads keep ordinary file handoff. A viewer that exits or closes the socket early returns its own exit
 status. Generated packets are named =cards:<project>/<label>.org=: the
 project segment is the root's basename sanitized to =[A-Za-z0-9._-]=
 (=project= if empty, prefixed =project-= when it equals =files=, =notes=,

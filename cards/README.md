@@ -66,9 +66,11 @@ support builds with `cargo build --release --features fuse`; mounting requires
 accessible `/dev/fuse` and `fusermount3`. Ordinary CLI and socket use need no FUSE.
 
 The default `socket-viewer` feature hands synthetic viewer documents to ov
-through an inherited socket, including pretty packets; the `c` and `c-fuse`
-Nix packages both include it. Raw full-card viewing and plain full output keep
-ordinary file handoff; receipts, `--print` packets and JSON stay direct. A
+through an inherited socket for the interactive TUI only; the `c` and `c-fuse`
+Nix packages both include it. `--pretty` renders (including
+`show-full --pretty`) pipe to `ov -` on stdin, raw full-card viewing and plain
+full output keep ordinary file handoff, and receipts, `--print` packets and
+JSON stay direct, so agents never touch the socket. A
 viewer that exits before reading reports its own exit status. Generated
 documents appear in ov as `cards:<project>/<label>.org` (for example
 `cards:agentic-workflow/next.org` or `cards:agentic-workflow/C170-C171-full.org`);

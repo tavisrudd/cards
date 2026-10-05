@@ -226,34 +226,87 @@ fn socket_viewer_receives_project_named_generated_uris() -> Result<()> {
         &bin.join("ov"),
         "#!/bin/sh\nprintf '%s\\n' \"$3\" >> \"$VIEWER_URI\"\n",
     )?;
+    // Only the interactive TUI (a terminal, no --pretty/--print) uses the
+    // socket, so generated names are observed through a pseudo-terminal.
     for (arguments, expected) in [
-        (vec!["--pretty", "next"], "cards:application/next.org"),
-        (vec!["--pretty", "149"], "cards:application/C149.org"),
-        (
-            vec!["--pretty", "149", "150"],
-            "cards:application/C149-C150.org",
-        ),
-        (
-            vec!["--pretty", "show-full", "149"],
-            "cards:application/C149-full.org",
-        ),
+        (vec!["next"], "cards:application/next.org"),
+        (vec!["149"], "cards:application/C149.org"),
+        (vec!["149", "150"], "cards:application/C149-C150.org"),
     ] {
         let _ = fs::remove_file(&recorded);
-        successful(
-            fixture
-                .command()
-                .env(
-                    "PATH",
-                    format!("{}:{}", bin.display(), std::env::var("PATH")?),
-                )
-                .env("VIEWER_URI", &recorded)
-                .args(&arguments)
-                .output()?,
-        )?;
+        let mut command = fixture.command();
+        command
+            .env(
+                "PATH",
+                format!("{}:{}", bin.display(), std::env::var("PATH")?),
+            )
+            .env("VIEWER_URI", &recorded)
+            .args(&arguments);
+        let output = terminal_command(command)?;
+        assert!(output.status.success(), "{arguments:?}: {output:?}");
         assert_eq!(
             fs::read_to_string(&recorded)?.trim(),
             expected,
             "{arguments:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn static_output_never_uses_the_socket_viewer() -> Result<()> {
+    let fixture = Fixture::new("notes")?;
+    let bin = fixture.directory.path().join("bin");
+    fs::create_dir(&bin)?;
+    let recorded = fixture.directory.path().join("viewer-args");
+    // Record every viewer invocation's arguments, then exit successfully.
+    install_script(
+        &bin.join("ov"),
+        "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$VIEWER_ARGS\"\ncat > /dev/null\n",
+    )?;
+    let run = |arguments: &[&str], terminal: bool| -> Result<String> {
+        let _ = fs::remove_file(&recorded);
+        let mut command = fixture.command();
+        command
+            .env(
+                "PATH",
+                format!("{}:{}", bin.display(), std::env::var("PATH")?),
+            )
+            .env("VIEWER_ARGS", &recorded)
+            .args(arguments);
+        let output = if terminal {
+            terminal_command(command)?
+        } else {
+            command.output()?
+        };
+        assert!(output.status.success(), "{arguments:?}: {output:?}");
+        Ok(fs::read_to_string(&recorded).unwrap_or_default())
+    };
+    for terminal in [false, true] {
+        for arguments in [
+            &["--print", "next"][..],
+            &["--print", "149"],
+            &["--print", "149", "members"],
+            &["show-brief", "149", "--json"],
+        ] {
+            let calls = run(arguments, terminal)?;
+            assert!(calls.is_empty(), "{arguments:?} launched ov: {calls}");
+        }
+        for arguments in [&["--pretty", "next"][..], &["--pretty", "149"]] {
+            let calls = run(arguments, terminal)?;
+            assert!(
+                calls.starts_with("- --cwd ") && calls.contains("--pretty"),
+                "{arguments:?} did not use the stdin render: {calls}"
+            );
+            assert!(
+                !calls.contains("--frontend-fd") && !calls.contains("cards:"),
+                "{arguments:?} used the socket viewer: {calls}"
+            );
+        }
+        let calls = run(&["--pretty", "show-full", "149"], terminal)?;
+        assert!(
+            calls.starts_with("- --cwd ") && !calls.contains("cards:"),
+            "show-full --pretty used the socket viewer: {calls}"
         );
     }
     Ok(())

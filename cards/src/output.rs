@@ -134,16 +134,17 @@ pub fn emit(project: &Project, options: &OutputOptions, packet: PacketOutput) ->
     if packet.text.is_empty() {
         return Ok(0);
     }
+    let static_pretty =
+        options.pretty || (options.command == "members" && std::io::stdout().is_terminal());
+    // Only the interactive TUI uses the socket viewer; static renders go
+    // through ov's stdin like --print goes direct.
     #[cfg(feature = "socket-viewer")]
-    {
-        super::output_socket::packet(project, options, packet)
+    if !static_pretty {
+        return super::output_socket::packet(project, options, packet);
     }
-    #[cfg(not(feature = "socket-viewer"))]
     {
         let mut command = Command::new(viewer()?);
         command.arg("-").arg("--cwd").arg(&options.cwd);
-        let static_pretty =
-            options.pretty || (options.command == "members" && std::io::stdout().is_terminal());
         if static_pretty {
             command.args(["--name", "", "--pretty"]);
             if std::io::stdout().is_terminal() {
@@ -177,10 +178,7 @@ pub fn full(
     print: bool,
     tokens: usize,
 ) -> Result<i32> {
-    #[cfg(feature = "socket-viewer")]
-    if pretty {
-        return super::output_socket::pretty_full(project, cards);
-    }
+    let _ = project;
     let binary = viewer()?;
     if pretty {
         let packet = PacketOutput {
