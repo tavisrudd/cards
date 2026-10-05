@@ -32,7 +32,7 @@ class SharedNotesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         result = self.run_cli('list', '--state', 'ready')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('Selected :: C2', result.stdout)
+        self.assertIn('via C2', result.stdout)
         self.assertEqual(cards.card(self.store / 'C1/index.org')['todo'], 'TODO')
         self.assign()
         result = self.run_cli('1', 'priority', 'A', *context, root=self.wt, cwd=self.wt)

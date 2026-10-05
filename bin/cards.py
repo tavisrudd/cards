@@ -682,10 +682,11 @@ def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: in
             if cid not in all_cards or all_cards[cid]['lane'] != name:
                 raise ValueError(f'status link has no lane card: {cid}')
             data = all_cards[cid]
-            rows.append(f"- {card_label(data, pretty)} {data['title']}")
+            summary = ''
             if 'scheduling' in data:
-                from card_scheduling import detail
-                rows.extend('  - ' + line for line in detail(data, all_cards).splitlines())
+                from card_scheduling import row_summary
+                summary = row_summary(data, all_cards)
+            rows.append(f"- {card_label(data, pretty)} {data['title']}" + summary)
             if cid in (routing or {}):
                 item = routing[cid]
                 path = item['worktree']

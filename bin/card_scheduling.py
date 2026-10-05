@@ -247,6 +247,27 @@ def property_edit(root, data, cid, key, values, args):
     modify(item['path'], edit)
 
 
+def row_summary(item, data):
+    """Only meaningful scheduling differences belong in a listing row."""
+    fields = []
+    priority = ' [#' + item['priority'] + ']' if item.get('priority', 'B') != 'B' else ''
+    sources = item.get('selected_by', []) if item.get('selected') else []
+    if sources:
+        fields.append('via ' + ', '.join(sources))
+    other_groups = [group for group in item.get('groups', []) if group not in sources]
+    if other_groups:
+        fields.append('groups: ' + ', '.join(other_groups))
+    unmet = item.get('unmet', [])
+    if unmet and item['todo'] not in TERMINAL:
+        fields.append('blocked: ' + ', '.join(dep + ' (' + data[dep]['todo'] + ')' for dep in unmet))
+    elif item.get('deps'):
+        fields.append('deps: ' + ', '.join(item['deps']))
+    if item['todo'] == 'WAITING':
+        reason = item.get('waiting_reason') or 'reason not recorded'
+        fields.append('waiting: ' + ' '.join(reason.splitlines()))
+    return priority + (' [' + '; '.join(fields) + ']' if fields else '')
+
+
 def detail(item, data):
     sources = (['individual ' + item['todo']] if item.get('selected') and item['todo'] in ('NEXT', 'STARTED') else []) + item.get('selected_by', [])
     blockers = [dep + ' (' + data[dep]['todo'] + ')' for dep in item.get('unmet', [])]

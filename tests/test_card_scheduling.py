@@ -321,7 +321,7 @@ class SchedulingTests(unittest.TestCase):
         self.assertEqual(cards.card(path)['priority'], 'B')
         self.assertEqual(cards.card(path)['deps'], [])
         ready = self.cli('--lane', 'main', 'list', '--state', 'ready').stdout
-        self.assertIn('Selected :: C7', ready)
+        self.assertIn('via C7', ready)
         self.cli('--lane', 'main', 'check')
 
     def test_preserved_context_accepts_repeated_and_historical_card_references(self):
@@ -365,3 +365,44 @@ class SchedulingTests(unittest.TestCase):
         self.assertIn('C141 created', created.stdout)
         self.assertEqual(cards.card(self.notes / 'C141/index.org')['priority'], 'A')
         self.assertFalse(scheduling.annotate(cards.cards(self.root))['C141']['selected'])
+
+    def test_listings_keep_defaults_one_line_and_scheduling_differences_inline(self):
+        self.activate()
+        self.state('4', 'next')
+        self.state('5', 'started')
+        self.state('6', 'done')
+        for command in ('list', 'status', 'next'):
+            text = self.cli(command).stdout
+            self.assertNotIn('Priority ::', text)
+            self.assertNotIn('Selected ::', text)
+            self.assertNotIn('Prerequisites ::', text)
+            rows = [line for line in text.splitlines() if line.startswith('- C')]
+            self.assertTrue(rows)
+            self.assertTrue(all(line == '- ' + line.split()[1] + ' Task ' + line.split()[1][1:] for line in rows), rows)
+        graph = scheduling.annotate(cards.cards(self.root))
+        for item in graph.values():
+            item['scheduling'] = True
+        for pretty in (False, True):
+            rows = cards.group_rows({'todo': ['C1']}, graph, 'main', pretty, 20)
+            self.assertEqual(len([line for line in rows if not line.startswith('**')]), 1)
+            self.assertTrue(rows[-1].endswith('Task 1'))
+        self.cli('1', 'priority', 'A', *self.context)
+        self.cli('1', 'groups', 'add', '4', *self.context)
+        self.cli('1', 'deps', 'add', '2', *self.context)
+        self.cli('3', 'priority', 'C', *self.context)
+        for command in ('list', 'status', 'next'):
+            text = self.cli(command).stdout
+            row = next(line for line in text.splitlines() if line.startswith('- C1 '))
+            self.assertEqual(row, '- C1 Task 1 [#A] [via C4; blocked: C2 (TODO)]')
+            self.assertIn('- C3 Task 3 [#C]', text)
+            self.assertNotIn('[#B]', text)
+        self.state('1', 'waiting')
+        self.assertIn('waiting: Fixture gate/reason', self.cli('next').stdout)
+        self.state('1', 'todo')
+        self.state('2', 'done')
+        self.assertIn('deps: C2', self.cli('next').stdout)
+        self.assertIn('Priority :: A', self.cli('1', 'priority').stdout)
+        self.state('1', 'done')
+        row = next(line for line in self.cli('list').stdout.splitlines() if line.startswith('- C1 '))
+        self.assertIn('groups: C4', row)
+        self.assertNotIn('via C4', row)

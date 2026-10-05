@@ -1,0 +1,70 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C151
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User screenshot: repeated default scheduling fields waste space and tokens in c list
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a109a0-5be6-7591-8d5d-ebf920a65426
+:ADDED: [2026-10-04 Sun 18:14]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-04 Sun 18:15]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C151 — Compact scheduling details in card listings
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a109a0-5be5-7ddb-95a9-53ae074d1ac0
+:ADDED: [2026-10-04 Sun 18:14]
+:END:
+
+The user found the five default scheduling lines under every card wasteful.
+An all-default card must occupy one line. Meaningful scheduling differences
+fit in a compact suffix on that same line; full detail stays in card reads.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a109a0-5be5-7431-8001-2b5a36b99fdb
+:ADDED: [2026-10-04 Sun 18:14]
+:END:
+
+Allowed paths: bin/cards.py, bin/card_scheduling.py, relevant tests,
+ORG-CARDS.org, docs/context/cards.org, docs/context/cli.org and this card.
+
+Gate: list/status/next use one line for default cards in plain and rich
+output; nondefault priority, groups and blockers remain visible compactly.
+Preserve worktree routing and detailed card reads. Validate fixtures, commit
+and deploy the installed command.
+
+* STARTED Compact scheduling details in card listings
+:PROPERTIES:
+:ID: org:01a109a0-5be4-76c7-b224-032138d22522
+:ADDED: [2026-10-04 Sun 18:14]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 18:15] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Render scheduling differences as an inline suffix and omit default B, empty
+memberships/dependencies, no selection and no blocker. Verify default backlog,
+selected/started and terminal rows remain one line, and blocked/group-selected
+cards retain their useful reasons.
+
+Default listing rows are CID/title only, including NEXT/STARTED and terminal
+cards. A/C priorities appear as [#A]/[#C]; B remains hidden. Selected groups,
+other memberships, prerequisite blockers or satisfied dependencies and manual
+holds share a compact inline suffix. Worktree routing stays beside the card,
+and explicit packets/property queries retain their detailed fields.
+
+The full 209-test suite passes with real ov enabled. The focused row fixture
+also verifies terminal members are labelled by membership, not selection.
+Native lane and allocator checks pass. Installed acceptance follows deployment.

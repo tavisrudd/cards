@@ -448,3 +448,9 @@ work as dispatch candidates in an assigned checkout.
 completion/reopening, graph validation/concurrency, start and clock guards,
 legacy compatibility, relocation, worktree ownership and migration recovery.
 Shared-notes integration is covered in =tests/test_shared_notes.py=.
+
+Listing =group_rows= uses =card_scheduling.row_summary= for an inline suffix:
+only A/C priority cookies and meaningful selection/group/dependency/hold
+information. Default cards stay one line in plain and rich output. Full
+=detail= output remains available in packets and property commands. Worktree
+routing stays beneath its card row.

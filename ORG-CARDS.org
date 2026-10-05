@@ -49,7 +49,11 @@ its own WAITING hold. CANCELLED does not satisfy a prerequisite.
 lifecycle/activity sections. =c list --state selected|ready|blocked= filters
 these views; =--state next= still selects actual NEXT cards. Each view sorts
 by the card's own A/B/C priority, then numeric CID. Packets and rows show
-selection sources, prerequisites, groups and blocker states. Reading never
+selection sources, prerequisites, groups and blocker states. Listing rows use
+one line per card: defaults add nothing; priorities A/C appear as =[#A]= or
+=[#C]=, and meaningful groups/dependencies/holds appear in a compact suffix.
+Priority B and empty/no values are omitted. Detailed fields remain in card
+packets and property inspection commands. Reading never
 changes selection or starts work. Review the scope and prose gate before
 starting, even when a card is ready. An unblocked TODO may start directly.
 
