@@ -497,6 +497,11 @@ JSONL JSON-RPC framing, provider operations and the =ov --frontend-fd= controlle
 launcher. =bin/card_fs_fuse.py= optionally imports pyfuse3/Trio and maps namespace
 entries to versioned file inodes, immutable open handles and origin xattrs.
 =cards_cli.py= registers =c fs=; =cards.py= dispatches it before output formatting.
+In Rust, =CardFilesystem::render_list= (=cards/src/provider.rs=) backs the live
+=cards:list= document: each read re-renders =overview::render= with
+=OverviewKind::List= into the generated map with the project root as cwd, so
+watches report card changes and links resolve to real files. The Python
+reference has no =cards:list=.
 The optional =c-fuse= package enables native FUSE; ordinary =c= does not.
 The public resource contract and mount prerequisites are in =ORG-CARDS.org=.
 Source-ID discovery and recursive card listings share a streaming traversal

@@ -480,6 +480,53 @@ fn provider_rejects_traversal_and_symlink_escape() -> anyhow::Result<()> {
 }
 
 #[test]
+fn list_view_renders_c_list_live_and_links_open_real_files() -> anyhow::Result<()> {
+    let (_directory, project, card) = fixture()?;
+    let lane = project.notes.join("main");
+    std::fs::create_dir_all(lane.join("active"))?;
+    std::fs::create_dir_all(lane.join("next"))?;
+    std::fs::write(lane.join("index.org"), "* Main\n")?;
+    std::fs::write(lane.join("sequence.org"), "* Sequence\n")?;
+    std::fs::write(lane.join("archive-log.org"), "* Archive\n")?;
+    let mut backend = CardFilesystem::new(project.clone());
+    let expected = |project: &Project| -> anyhow::Result<String> {
+        let graph = cards::scheduling::snapshot(project)?;
+        Ok(display::text(&cards::overview::render(
+            project,
+            &graph,
+            &cards::overview::OverviewOptions {
+                kind: cards::overview::OverviewKind::List,
+                pretty: true,
+                ..Default::default()
+            },
+        )?))
+    };
+    let root = backend.entries("cards:", false)?;
+    assert!(root.contains(&"cards:list".to_owned()), "{root:?}");
+    let first = backend.read("cards:list", None, true)?;
+    assert_eq!(first["text"], expected(&project)?);
+    assert_eq!(first["name"], "*c list*");
+    assert!(first["text"].as_str().unwrap().contains("C149"));
+    // A card change re-renders the view and is reported to watchers.
+    let text = std::fs::read_to_string(&card.path)?
+        .replace("#+title: C149 — Fixture", "#+title: C149 — Renamed");
+    std::fs::write(&card.path, text)?;
+    let changes = backend.changes()?;
+    assert!(
+        changes.iter().any(|row| row["uri"] == "cards:list"),
+        "{changes:?}"
+    );
+    let second = backend.read("cards:list", None, false)?;
+    assert!(second["text"].as_str().unwrap().contains("Renamed"));
+    // Links out of the view open the real card file, as from stdin.
+    assert_eq!(
+        backend.resolve("cards:list", "notes/C149/index.org")?["uri"],
+        format!("file:{}", card.path.canonicalize()?.display())
+    );
+    Ok(())
+}
+
+#[test]
 fn generated_views_have_no_fabricated_origin() -> anyhow::Result<()> {
     let (_directory, project, _card) = fixture()?;
     let mut backend = CardFilesystem::new(project);

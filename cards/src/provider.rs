@@ -20,6 +20,8 @@ pub const MAX_SNAPSHOTS: usize = 128;
 pub const MAX_RETAINED_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_ENTRIES: usize = 4096;
 pub const MAX_WATCHES: usize = 128;
+/// Live rendered `c list` document, `cards:list`.
+pub const LIST_VIEW: &str = "list";
 pub const VIEWS: [&str; 8] = [
     "active",
     "waiting",
@@ -87,6 +89,7 @@ impl CardFilesystem {
             name
         };
         let reserved = matches!(name.as_str(), "files" | "notes" | "context" | "generated")
+            || name == LIST_VIEW
             || VIEWS.contains(&name.as_str())
             || name.strip_prefix('C').is_some_and(|digits| {
                 !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
@@ -165,6 +168,9 @@ impl CardFilesystem {
         }
         if parts.is_empty() {
             return Ok("cards:".into());
+        }
+        if parts == [LIST_VIEW] {
+            return Ok(format!("cards:{LIST_VIEW}"));
         }
         if VIEWS.contains(&parts[0]) && parts.len() == 1 {
             return Ok(format!("cards:{}/", parts[0]));
@@ -360,10 +366,8 @@ impl CardFilesystem {
     pub fn entries(&self, uri: &str, recursive: bool) -> Result<Vec<String>> {
         let canonical = self.canonical(uri)?;
         if canonical == "cards:" {
-            let mut entries = VIEWS
-                .iter()
-                .map(|s| format!("cards:{s}/"))
-                .collect::<Vec<_>>();
+            let mut entries = vec![format!("cards:{LIST_VIEW}")];
+            entries.extend(VIEWS.iter().map(|s| format!("cards:{s}/")));
             entries.extend(self.catalog()?.keys().map(|cid| format!("cards:{cid}/")));
             return Ok(entries);
         }
@@ -431,6 +435,34 @@ impl CardFilesystem {
         }
         Ok(result)
     }
+    /// Render the live `c list` view into the generated map. Each read
+    /// re-renders, so watches see card changes; links resolve against the
+    /// project root like the stdin packet of `c list`.
+    fn render_list(&mut self, canonical: &str) -> Result<()> {
+        let graph = crate::scheduling::snapshot(&self.project)?;
+        let text = crate::overview::render(
+            &self.project,
+            &graph,
+            &crate::overview::OverviewOptions {
+                kind: crate::overview::OverviewKind::List,
+                pretty: true,
+                ..Default::default()
+            },
+        )?;
+        if text.len() > MAX_BYTES {
+            bail!("generated resource exceeds byte limit");
+        }
+        self.generated.insert(
+            canonical.to_owned(),
+            GeneratedResource {
+                text: crate::display::text(&text),
+                name: "*c list*".into(),
+                cwd: self.project.root.clone(),
+                context_uri: None,
+            },
+        );
+        Ok(())
+    }
     pub fn read(&mut self, uri: &str, revision: Option<&str>, watch: bool) -> Result<Value> {
         let canonical = self.canonical(uri)?;
         if watch && !self.watched.contains_key(&canonical) && self.watched.len() >= MAX_WATCHES {
@@ -447,6 +479,9 @@ impl CardFilesystem {
                 return Ok(current);
             }
             bail!("snapshot revision is not retained");
+        }
+        if canonical == format!("cards:{LIST_VIEW}") {
+            self.render_list(&canonical)?;
         }
         let (data, mtime_ns) = if let Some(resource) = self.generated.get(&canonical) {
             (resource.text.as_bytes().to_vec(), 0)

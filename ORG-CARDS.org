@@ -895,11 +895,13 @@ file's declared keywords. No existing cards are automatically promoted.
 The =c fs= command exposes one project-scoped read-only backend. Card URIs
 are lane-free: =cards:C149= aliases =cards:C149/index.org=, reports are
 =cards:C149/report--name.org=, and =cards:active/= and =cards:waiting/=
-are generated directory views. Source bytes are not rewritten.
+are generated directory views. =cards:list= is the live =c list= document:
+each read re-renders it, watchers see card changes, and its links open the
+real card files. Source bytes are not rewritten.
 
 #+begin_src sh
 # Launch ov through its inherited Unix socket controller.
-c fs view cards:C149 cards:waiting/
+c fs view cards:list cards:C149 cards:waiting/
 # Inspect current content, directory entries or relative link resolution.
 c fs read cards:C149
 c fs list cards:C149/
