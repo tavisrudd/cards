@@ -82,4 +82,5 @@ Deployed a36d015 using =nix profile upgrade c=. PATH resolves the native
 =/nix/store/ygnlb6dxj63vyc2hvalgxjf8dpscfavr-c-0.1.0/bin/c= wrapper;
 its .c-wrapped target is ELF. Installed =c --version= reports 0.1.0 and
 =c check --print= passes. All three human CLI acceptance fixtures pass using
-installed c, including temporary-project creation, lifecycle, heading edits,+clocks and provenance boundaries. No unrelated live cards were mutated.
+installed c, including temporary-project creation, lifecycle, heading edits,
+clocks and provenance boundaries. No unrelated live cards were mutated.
