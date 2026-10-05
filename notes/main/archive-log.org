@@ -36,6 +36,7 @@
 - [2026-10-04 Sun 19:08] [[file:../C153/index.org][C153]] — Deployed 175be50: direct short receipts, one next view, started partitioned into active/stale, no empty headings or zero counts; 215 suite tests and 17 activity tests pass
 - [2026-10-04 Sun 19:36] [[file:../C155/index.org][C155]] — Deployed 82047b4: human origin default, direct group/small-member reads, pretty multi-member views, compact valid Org scheduling and no pretty banners; 219 tests pass
 - [2026-10-04 Sun 19:42] [[file:../C157/index.org][C157]] — Deployed 9ffee78: nested group/member Org lists, single placement, activity partition and worktree indentation preserved; 220 tests and installed fixture pass
+- [2026-10-04 Sun 20:02] [[file:../C159/index.org][C159]] — Deployed cd34654: compact property receipts, no default priority tags in member lists, and no leading pretty padding; 223 tests and installed TTY/fixture checks pass
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

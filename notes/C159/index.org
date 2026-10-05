@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C159
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: groups add still dumps Priority B and empty scheduling fields
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-04 Sun 19:53]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state STARTED → DONE [2026-10-04 Sun 20:02]
+  Note: Deployed cd34654: compact property receipts, no default priority tags in member lists, and no leading pretty padding; 223 tests and installed TTY/fixture checks pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -40,13 +44,17 @@ Gate: property inspection and edit receipts omit default B/no/none fields
 and redundant selection sources. Keep nondefault settings, blockers and
 valid Org list syntax. JSON remains complete. Validate, commit and deploy.
 
-* STARTED Omit default scheduling noise from property commands
+* DONE Omit default scheduling noise from property commands
 :PROPERTIES:
 :ID: org:01a109fa-7a43-7ae2-9bdd-aa7fed537273
 :ADDED: [2026-10-04 Sun 19:52]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-04 Sun 19:53] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 20:02] \\
+  Deployed cd34654; 223 tests, installed fixtures and actual TTY checks pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -68,3 +76,8 @@ non-B priorities only. Pretty-output regression strips ANSI-only empty banner
 lines while preserving internal spacing and TTY color behavior. Actual pretty
 member preview starts with its heading, without [B]. c check, allocator check
 and diff whitespace check pass.
+
+Deployment: installed c upgraded to cd34654. Installed property/member
+fixtures pass two tests. Actual installed c 158 groups shows only its groups.
+Real PTY c 154 members starts at its first visible heading with no default
+priority tags; pretty pipe preview and installed c check pass.
