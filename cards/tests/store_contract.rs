@@ -338,9 +338,10 @@ fn rebase_baseline_accepts_receipts_in_the_assignment_second() {
     let root = temp.path().join("primary");
     fs::create_dir(&root).unwrap();
     init(&root);
-    git::run(&root, &["update-ref", "refs/heads/main", "HEAD"]).unwrap();
     let project = Project::new(&root, None).unwrap();
     coordination::initialize(&project).unwrap();
+    // Initialization commits the ledger marker on HEAD, which may not be main.
+    git::run(&root, &["update-ref", "refs/heads/main", "HEAD"]).unwrap();
     let worktree = temp.path().join("task");
     git::run(
         &root,
