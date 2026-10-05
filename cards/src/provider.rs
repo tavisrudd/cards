@@ -12,9 +12,12 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
 };
+#[cfg(not(feature = "socket-viewer"))]
 pub const MAX_BYTES: usize = 1024 * 1024;
+#[cfg(feature = "socket-viewer")]
+pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 pub const MAX_SNAPSHOTS: usize = 128;
-pub const MAX_RETAINED_BYTES: usize = 16 * MAX_BYTES;
+pub const MAX_RETAINED_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_ENTRIES: usize = 4096;
 pub const MAX_WATCHES: usize = 128;
 pub const VIEWS: [&str; 8] = [
@@ -28,12 +31,22 @@ pub const VIEWS: [&str; 8] = [
     "stale",
 ];
 #[derive(Clone)]
+struct GeneratedResource {
+    text: String,
+    name: String,
+    cwd: PathBuf,
+    context_uri: Option<String>,
+}
+
+#[derive(Clone)]
 pub struct CardFilesystem {
     pub project: Project,
     retained: HashMap<(String, String), Value>,
     lru: VecDeque<(String, String)>,
     retained_bytes: usize,
     pub watched: BTreeMap<String, Option<String>>,
+    generated: HashMap<String, GeneratedResource>,
+    context_sources: HashMap<String, PathBuf>,
 }
 impl CardFilesystem {
     pub fn new(project: Project) -> Self {
@@ -43,9 +56,58 @@ impl CardFilesystem {
             lru: VecDeque::new(),
             retained_bytes: 0,
             watched: BTreeMap::new(),
+            generated: HashMap::new(),
+            context_sources: HashMap::new(),
         }
     }
+    /// Admit only an explicit, already selected source for packet query context.
+    pub fn publish_context_source(&mut self, path: &Path) -> Result<String> {
+        if self.context_sources.len() >= MAX_SNAPSHOTS {
+            bail!("packet context limit reached");
+        }
+        let path = path.canonicalize()?;
+        let uri = format!("cards:context/source-{}.org", self.context_sources.len());
+        self.context_sources.insert(uri.clone(), path);
+        Ok(uri)
+    }
+    /// Publish an immutable invocation packet without assigning source positions.
+    pub fn publish_packet(
+        &mut self,
+        text: String,
+        name: String,
+        cwd: PathBuf,
+        context_uri: Option<String>,
+    ) -> Result<String> {
+        let bytes = self
+            .generated
+            .values()
+            .map(|resource| resource.text.len())
+            .sum::<usize>();
+        if text.len() > MAX_BYTES
+            || bytes + text.len() > MAX_RETAINED_BYTES
+            || self.generated.len() >= MAX_SNAPSHOTS
+        {
+            bail!("generated packet exceeds provider limits");
+        }
+        if let Some(uri) = &context_uri {
+            self.canonical(uri)?;
+        }
+        let uri = format!("cards:generated/packet-{}.org", self.generated.len());
+        self.generated.insert(
+            uri.clone(),
+            GeneratedResource {
+                text,
+                name,
+                cwd,
+                context_uri,
+            },
+        );
+        Ok(uri)
+    }
     pub fn canonical(&self, uri: &str) -> Result<String> {
+        if self.generated.contains_key(uri) || self.context_sources.contains_key(uri) {
+            return Ok(uri.to_owned());
+        }
         let tail = uri.strip_prefix("cards:").context("expected cards: URI")?;
         let tail = percent_encoding::percent_decode_str(tail).decode_utf8()?;
         if tail.chars().any(|c| c < ' ' || "\\?#".contains(c)) {
@@ -106,6 +168,17 @@ impl CardFilesystem {
         Ok(result)
     }
     pub fn source_path(&self, canonical: &str) -> Result<(PathBuf, Vec<String>)> {
+        if let Some(path) = self.context_sources.get(canonical) {
+            return Ok((
+                path.parent().context("source parent missing")?.to_owned(),
+                vec![
+                    path.file_name()
+                        .context("source filename missing")?
+                        .to_string_lossy()
+                        .into_owned(),
+                ],
+            ));
+        }
         let (base, tail) = if let Some(t) = canonical.strip_prefix("cards:files/") {
             (&self.project.root, t)
         } else if let Some(t) = canonical.strip_prefix("cards:notes/") {
@@ -133,6 +206,12 @@ impl CardFilesystem {
         secure_bytes(&base, &parts)
     }
     pub fn origin(&self, canonical: &str) -> Result<Option<Value>> {
+        if self.generated.contains_key(canonical) {
+            return Ok(None);
+        }
+        if let Some(path) = self.context_sources.get(canonical) {
+            return Ok(Some(json!({"path": path, "cwd": path.parent()})));
+        }
         if canonical == "cards:" || canonical.ends_with('/') {
             return Ok(None);
         }
@@ -316,7 +395,9 @@ impl CardFilesystem {
             }
             bail!("snapshot revision is not retained");
         }
-        let (data, mtime_ns) = if canonical == "cards:" || canonical.ends_with('/') {
+        let (data, mtime_ns) = if let Some(resource) = self.generated.get(&canonical) {
+            (resource.text.as_bytes().to_vec(), 0)
+        } else if canonical == "cards:" || canonical.ends_with('/') {
             let entries = self.entries(&canonical, false)?;
             let text = format!(
                 "#+title: {}\n\n{}",
@@ -368,6 +449,12 @@ impl CardFilesystem {
             }
             if let Some(origin) = origin {
                 row["origin"] = origin;
+            }
+            if let Some(resource) = self.generated.get(&canonical) {
+                row["name"] = json!(resource.name);
+                if let Some(uri) = &resource.context_uri {
+                    row["producer_context"] = json!({"uri": uri});
+                }
             }
             self.retained_bytes += row["text"].as_str().unwrap().len();
             self.retained.insert(key.clone(), row.clone());
@@ -533,6 +620,9 @@ impl CardFilesystem {
         let target = expand_home(Path::new(target));
         if target.is_absolute() {
             return resolve(&target);
+        }
+        if let Some(resource) = self.generated.get(canonical) {
+            return resolve(&resource.cwd.join(target));
         }
         let logical = if let Some(t) = canonical.strip_prefix("cards:files/") {
             PathBuf::from(t)

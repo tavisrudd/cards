@@ -14,6 +14,8 @@ pub mod lifecycle;
 pub mod model;
 pub mod org;
 pub mod output;
+#[cfg(feature = "socket-viewer")]
+mod output_socket;
 pub mod overview;
 pub mod packet;
 pub mod project;

@@ -1,0 +1,64 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C169
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: transparent socket-backed ov handoff with exactly the same CLI and UI
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10ccb-461f-7127-92f6-8f2791826d5f
+:ADDED: [2026-10-05 Mon 09:00]
+:END:
+:LOGBOOK:
+- Card state TODO → NEXT [2026-10-05 Mon 09:05]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state NEXT → STARTED [2026-10-05 Mon 09:05]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C169 — Drive ordinary c viewer handoff through the socket provider
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10ccb-461f-7127-92f6-8f2664962c5b
+:ADDED: [2026-10-05 Mon 09:00]
+:END:
+
+Drive ordinary c viewer handoff through the socket provider
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10ccb-461f-7127-92f6-8f2546c86a8f
+:ADDED: [2026-10-05 Mon 09:00]
+:END:
+
+Allowed paths: cards/src/output*, app.rs, provider*, Cargo.toml, native tests, flake.nix, user/context documentation and this card.
+
+Gate: separate c-socket package preserves the ordinary c CLI, terminal/pretty/plain decisions, direct receipts and JSON. Synthetic ov document handoffs use the socket; raw full-card viewing retains ordinary file handoff; generated packets retain relative links and single-source query context. Verify real ov and protocol fixtures, package and install the separate test build; main c stays unchanged.
+
+* STARTED Drive ordinary c viewer handoff through the socket provider
+:PROPERTIES:
+:ID: org:01a10ccb-461f-7127-92f6-8f24ad8cfdf7
+:ADDED: [2026-10-05 Mon 09:00]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-05 Mon 09:05] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Add a socket-viewer Cargo feature and c-socket Nix package. C351 in org-view supplies generic noninteractive provider printing and packet context support. Preserve ownership and command snapshots; do not reread/transform generated output in ov-specific task code.
+
+Fermi estimate before retained comparison: no redraw events are removed.
+Synthetic startup replaces a stdin write and context sidecar with registration
+and one packet read plus an optional original read over JSONL. Small packets
+add tens of microseconds of encoding/copying and a few socket round trips;
+process scheduling may dominate wall latency. Resource names are captured
+once, leaving redraw unchanged. Compare retained Nix control and candidate
+using the same viewer, fixed colored output, N/2N at three path lengths and
+six interleaved control/candidate/control-null orders. Treat added transport
+work as a cost, not a speedup.

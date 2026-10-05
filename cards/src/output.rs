@@ -1,15 +1,14 @@
 //! Delegate Org presentation to ov while keeping receipts and JSON direct.
-use crate::{
-    display,
-    model::Card,
-    packet::{self, PacketOutput},
-    project::Project,
-};
-use anyhow::{Context, Result, bail};
-use std::{
-    io::{IsTerminal, Write},
-    path::PathBuf,
-    process::{Command, Stdio},
+use crate::{display, model::Card, packet::PacketOutput, project::Project};
+use anyhow::{Result, bail};
+use std::{io::IsTerminal, path::PathBuf};
+use {
+    crate::packet,
+    anyhow::Context,
+    std::{
+        io::Write,
+        process::{Command, Stdio},
+    },
 };
 #[derive(Debug, Clone)]
 pub struct OutputOptions {
@@ -26,7 +25,7 @@ impl OutputOptions {
         !self.print && !self.json && (self.pretty || std::io::stdout().is_terminal())
     }
 }
-fn viewer() -> Result<PathBuf> {
+pub(crate) fn viewer() -> Result<PathBuf> {
     let paths = std::env::var_os("PATH").unwrap_or_default();
     for directory in std::env::split_paths(&paths) {
         let candidate = directory.join("ov");
@@ -74,7 +73,7 @@ fn run_input(command: &mut Command, text: &str, capture: bool) -> Result<(i32, V
     }
     Ok((output.status.code().unwrap_or(1), output.stdout))
 }
-fn trim_banner(bytes: &[u8]) -> &[u8] {
+pub(crate) fn trim_banner(bytes: &[u8]) -> &[u8] {
     let mut offset = 0;
     for line in bytes.split_inclusive(|b| *b == b'\n') {
         let mut at = 0;
@@ -102,7 +101,9 @@ fn trim_banner(bytes: &[u8]) -> &[u8] {
     }
     &bytes[offset..]
 }
-pub fn emit(options: &OutputOptions, packet: PacketOutput) -> Result<i32> {
+pub fn emit(project: &Project, options: &OutputOptions, packet: PacketOutput) -> Result<i32> {
+    #[cfg(not(feature = "socket-viewer"))]
+    let _ = project;
     let direct = options.print
         || options.json
         || !options.rich()
@@ -133,34 +134,41 @@ pub fn emit(options: &OutputOptions, packet: PacketOutput) -> Result<i32> {
     if packet.text.is_empty() {
         return Ok(0);
     }
-    let mut command = Command::new(viewer()?);
-    command.arg("-").arg("--cwd").arg(&options.cwd);
-    let static_pretty =
-        options.pretty || (options.command == "members" && std::io::stdout().is_terminal());
-    if static_pretty {
-        command.args(["--name", "", "--pretty"]);
-        if std::io::stdout().is_terminal() {
-            command.env("CLICOLOR_FORCE", "1");
-        }
-    } else {
-        command.arg("--name").arg(format!(
-            "*c {}*",
-            if options.command == "next" {
-                "status"
-            } else {
-                &options.command
+    #[cfg(feature = "socket-viewer")]
+    {
+        super::output_socket::packet(project, options, packet)
+    }
+    #[cfg(not(feature = "socket-viewer"))]
+    {
+        let mut command = Command::new(viewer()?);
+        command.arg("-").arg("--cwd").arg(&options.cwd);
+        let static_pretty =
+            options.pretty || (options.command == "members" && std::io::stdout().is_terminal());
+        if static_pretty {
+            command.args(["--name", "", "--pretty"]);
+            if std::io::stdout().is_terminal() {
+                command.env("CLICOLOR_FORCE", "1");
             }
-        ));
+        } else {
+            command.arg("--name").arg(format!(
+                "*c {}*",
+                if options.command == "next" {
+                    "status"
+                } else {
+                    &options.command
+                }
+            ));
+        }
+        let context = source_context(&packet)?;
+        if let Some((_, path)) = &context {
+            command.arg("--source-context").arg(path);
+        }
+        let (code, bytes) = run_input(&mut command, &packet.text, static_pretty)?;
+        if static_pretty {
+            std::io::stdout().write_all(trim_banner(&bytes))?;
+        }
+        Ok(code)
     }
-    let context = source_context(&packet)?;
-    if let Some((_, path)) = &context {
-        command.arg("--source-context").arg(path);
-    }
-    let (code, bytes) = run_input(&mut command, &packet.text, static_pretty)?;
-    if static_pretty {
-        std::io::stdout().write_all(trim_banner(&bytes))?;
-    }
-    Ok(code)
 }
 pub fn full(
     project: &Project,
@@ -169,6 +177,10 @@ pub fn full(
     print: bool,
     tokens: usize,
 ) -> Result<i32> {
+    #[cfg(feature = "socket-viewer")]
+    if pretty {
+        return super::output_socket::pretty_full(project, cards);
+    }
     let binary = viewer()?;
     if pretty {
         let packet = PacketOutput {

@@ -26,6 +26,137 @@ fn fixture() -> anyhow::Result<(tempfile::TempDir, Project, Card)> {
 }
 
 #[test]
+fn generated_packets_keep_context_separate_and_resolve_their_original_base() -> anyhow::Result<()> {
+    let (_directory, project, card) = fixture()?;
+    let mut backend = CardFilesystem::new(project.clone());
+    let source = backend.publish_context_source(&card.path)?;
+    let uri = backend.publish_packet(
+        "* Packet\n".into(),
+        "*c list*".into(),
+        card.path.parent().unwrap().to_owned(),
+        Some(source.clone()),
+    )?;
+    let first = backend.read(&uri, None, true)?;
+    assert_eq!(first["name"], "*c list*");
+    assert_eq!(first["text"], "* Packet\n");
+    assert!(first.get("origin").is_none());
+    assert_eq!(first["producer_context"]["uri"], source);
+    let original = backend.read(&source, None, true)?;
+    assert_eq!(
+        original["origin"]["path"],
+        card.path.to_string_lossy().as_ref()
+    );
+    assert!(
+        original["text"]
+            .as_str()
+            .unwrap()
+            .contains(":CARD_ID: C149")
+    );
+    assert_eq!(
+        backend.resolve(&uri, "index.org")?["uri"],
+        "cards:C149/index.org"
+    );
+    std::fs::write(&card.path, "Changed outside editor\n")?;
+    assert_eq!(
+        backend.read(&uri, None, true)?["revision"],
+        first["revision"]
+    );
+    assert_eq!(
+        backend.read(&source, original["revision"].as_str(), false)?["text"],
+        original["text"]
+    );
+    assert!(backend.canonical("cards:generated/unknown.org").is_err());
+    Ok(())
+}
+
+#[test]
+#[cfg(feature = "socket-viewer")]
+fn socket_context_accepts_the_original_four_mib_query_budget() -> anyhow::Result<()> {
+    let (_directory, project, card) = fixture()?;
+    let text = format!("* Large original\n{}", "x".repeat(2 * 1024 * 1024));
+    std::fs::write(&card.path, &text)?;
+    let mut backend = CardFilesystem::new(project);
+    let uri = backend.publish_context_source(&card.path)?;
+    assert_eq!(backend.read(&uri, None, true)?["text"], text);
+    std::fs::write(&card.path, "x".repeat(cards::provider::MAX_BYTES + 1))?;
+    assert!(backend.read(&uri, None, true).is_err());
+    Ok(())
+}
+
+#[test]
+fn socket_driver() -> anyhow::Result<()> {
+    use std::io::{BufRead, BufReader, Read, Write};
+    use std::os::fd::FromRawFd;
+    use std::os::unix::net::UnixStream;
+    let Some(fd) = std::env::var_os("CARDS_TEST_SOCKET_FD") else {
+        return Ok(());
+    };
+    let fd = fd.to_str().unwrap().parse()?;
+    // SAFETY: the launcher transfers this inherited descriptor to the child.
+    let mut socket = unsafe { UnixStream::from_raw_fd(fd) };
+    socket.set_read_timeout(Some(std::time::Duration::from_secs(5)))?;
+    let mut reader = BufReader::new(socket.try_clone()?);
+    let mut line = String::new();
+    reader.read_line(&mut line)?;
+    let initialized: serde_json::Value = serde_json::from_str(&line)?;
+    assert_eq!(initialized["method"], "session.initialize");
+    writeln!(
+        socket,
+        "{}",
+        json!({"jsonrpc":"2.0","id":initialized["id"],"result":{"mode":"print"}})
+    )?;
+    let uri = std::env::var("CARDS_TEST_SOCKET_URI")?;
+    writeln!(
+        socket,
+        "{}",
+        json!({"jsonrpc":"2.0","id":"ov:test-read","method":"fs.read","params":{"provider":"cards","uri":uri}})
+    )?;
+    line.clear();
+    reader.read_line(&mut line)?;
+    let response: serde_json::Value = serde_json::from_str(&line)?;
+    assert_eq!(response["result"]["text"], "* Socket packet\n");
+    assert!(response["result"].get("origin").is_none());
+    let mut stdin = Vec::new();
+    std::io::stdin().read_to_end(&mut stdin)?;
+    assert!(stdin.is_empty(), "document bytes arrived on stdin");
+    println!("SOCKET_PACKET_RECEIVED");
+    Ok(())
+}
+
+#[test]
+fn socket_launch_delivers_packets_without_stdin_and_collects_print_output() -> anyhow::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let (_directory, project, _card) = fixture()?;
+    let executable = project.root.join("mock-ov");
+    std::fs::write(
+        &executable,
+        format!(
+            "#!/bin/sh\nexport CARDS_TEST_SOCKET_FD=\"$2\" CARDS_TEST_SOCKET_URI=\"$3\"\nexec '{}' --exact socket_driver --nocapture\n",
+            std::env::current_exe()?
+                .to_string_lossy()
+                .replace('\'', "'\\''")
+        ),
+    )?;
+    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755))?;
+    let mut backend = CardFilesystem::new(project.clone());
+    let uri = backend.publish_packet(
+        "* Socket packet\n".into(),
+        String::new(),
+        project.root,
+        None,
+    )?;
+    let output = cards::provider_socket::launch(
+        backend,
+        vec![uri],
+        &executable,
+        cards::provider_socket::ViewerStyle::Pretty,
+    )?;
+    assert_eq!(output.code, 0);
+    assert!(String::from_utf8(output.stdout)?.contains("SOCKET_PACKET_RECEIVED"));
+    Ok(())
+}
+
+#[test]
 fn only_card_entry_links_are_simplified_and_literals_stay_exact() {
     let source = "[[../C1041/index.org]] [[file:notes/C3/index.org::#task][label]] [[file:C3/report--x.org][report]] [[https://example.org][web]]\n#+begin_example\n[[../C1041/index.org]]\n#+end_example\n";
     assert_eq!(
@@ -238,6 +369,7 @@ fn pretty_full_keeps_source_link_bases_and_literal_examples() -> anyhow::Result<
 
 #[cfg(unix)]
 #[test]
+#[cfg(not(feature = "socket-viewer"))]
 fn pretty_cli_handoff_has_private_live_context_and_no_empty_banner() -> anyhow::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let (directory, project, card) = fixture()?;

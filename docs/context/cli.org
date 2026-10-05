@@ -13,6 +13,15 @@ be extracted without sibling crates, Python sources or repository templates.
 install Rust; =c-fuse= enables the native feature and preserves its executable
 name. Packaging builds cards/ only with Cargo.lock and runs native contracts.
 Git is supplied at the process boundary; ov remains resolved from PATH.
+The separate experimental =c-socket= package enables =socket-viewer= without
+changing the main package. =output_socket= preserves output decisions and
+publishes generated packets plus eligible single originals through =provider=;
+=provider_socket= captures static rendering or inherits terminal input for TUI.
+Synthetic documents are never piped to viewer stdin. Raw full-card reads keep
+ordinary file-path handoff, including multi-file interactive viewing. ov remains an external PATH program
+and must support resource-only print registration and =producer_context=.
+The feature uses a 4 MiB resource ceiling and 32 MiB negotiated JSONL ceiling
+for worst-case escaping; retained content stays 16 MiB. Larger synthetic packets fail explicitly; raw full files keep ordinary handoff.
 Python remains source/reference tooling.
 Both implement the same CLI and persistent card/coordination formats.
 

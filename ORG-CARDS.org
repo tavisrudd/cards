@@ -814,6 +814,18 @@ nix build path:.#c-fuse
 fusermount3 -u /path/to/empty/mountpoint
 #+end_src
 
+The experimental =c-socket= package uses the ordinary command interface and
+output choices, but synthetic ov documents use this provider. Raw full reads
+keep ordinary file handoff. Main =c= stays
+independent. Generated packets omit physical origins, retain their original
+relative-link base and may reference one live original through =producer_context=.
+Static rendering uses resource-only initialization, with no window registry;
+raw interactive full batches keep ordinary ov file arguments.
+It requires ov socket print/context support. This feature raises the resource
+ceiling to 4 MiB, including original context, and negotiates a 32 MiB JSONL
+ceiling to cover escaping. Retained content stays 16 MiB. Synthetic packets or their originals above 4 MiB
+fail explicitly; raw full files keep ordinary handoff.
+
 The provider registers its =cards= scheme using frontend version 1 JSON-RPC
 over a bounded JSONL socket. =fs.read= returns immutable content with an opaque
 SHA-256 revision and canonical URI; retained revisions remain available until

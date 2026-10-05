@@ -24,25 +24,26 @@
               !(type == "directory" && builtins.elem (baseNameOf path)
                 [ "target" "bench-results" "__pycache__" ]);
           };
-          mkCards = fuse: pkgs.rustPlatform.buildRustPackage {
-            pname = if fuse then "c-fuse" else "c";
+          mkCards = name: features: pkgs.rustPlatform.buildRustPackage {
+            pname = name;
             version = "0.1.0";
             src = source;
             cargoLock.lockFile = ./cards/Cargo.lock;
-            buildFeatures = pkgs.lib.optional fuse "fuse";
+            buildFeatures = features;
             nativeBuildInputs = [ pkgs.makeWrapper ];
             nativeCheckInputs = [ pkgs.git ];
             postInstall = ''
-              ${pkgs.lib.optionalString fuse "mv $out/bin/c $out/bin/c-fuse"}
-              wrapProgram "$out/bin/${if fuse then "c-fuse" else "c"}" \
+              ${pkgs.lib.optionalString (name != "c") "mv $out/bin/c $out/bin/${name}"}
+              wrapProgram "$out/bin/${name}" \
                 --prefix PATH : "${pkgs.lib.makeBinPath [ pkgs.git ]}"
             '';
-            meta.mainProgram = if fuse then "c-fuse" else "c";
+            meta.mainProgram = name;
           };
-          c = mkCards false;
+          c = mkCards "c" [];
         in {
           inherit c;
-          c-fuse = mkCards true;
+          c-fuse = mkCards "c-fuse" [ "fuse" ];
+          c-socket = mkCards "c-socket" [ "socket-viewer" ];
           default = c;
         });
     };

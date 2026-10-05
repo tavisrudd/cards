@@ -36,7 +36,9 @@ pub fn run(arguments: Cli) -> Result<i32> {
     let result = execute_coherent(&mut context, &command, &mut output);
     match result {
         Ok(presentation) => present(&context, &output, presentation),
-        Err(error) if matches!(command, Command::Check) => check_failure(&output, error),
+        Err(error) if matches!(command, Command::Check) => {
+            check_failure(&context.project, &output, error)
+        }
         Err(error) => Err(error),
     }
 }
@@ -501,7 +503,7 @@ fn present(
     presentation: Presentation,
 ) -> Result<i32> {
     match presentation {
-        Presentation::Packet(packet) => output::emit(options, packet),
+        Presentation::Packet(packet) => output::emit(&context.project, options, packet),
         Presentation::Full { cards, tokens } => output::full(
             &context.project,
             &cards,
@@ -513,14 +515,18 @@ fn present(
     }
 }
 
-fn check_failure(options: &OutputOptions, error: anyhow::Error) -> Result<i32> {
+fn check_failure(
+    project: &crate::project::Project,
+    options: &OutputOptions,
+    error: anyhow::Error,
+) -> Result<i32> {
     let report = format!(
         "* Check :: FAIL\n- {error:#}\n- Correct the reported issue and rerun c check; further issues may then be reported.\n"
     );
     eprint!("{}", crate::display::text(&report));
     if std::io::stdout().is_terminal()
         && !options.print
-        && let Err(error) = output::emit(options, query::text_packet(report))
+        && let Err(error) = output::emit(project, options, query::text_packet(report))
     {
         eprintln!("c: diagnostic viewer unavailable: {error:#}");
     }

@@ -6,10 +6,16 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+#[cfg(not(feature = "socket-viewer"))]
 pub const RECORD_BYTES: usize = 2 * 1024 * 1024;
+// Four MiB documents can expand sixfold through JSON escaping. This is a
+// negotiated ceiling; ordinary small records retain their existing storage.
+#[cfg(feature = "socket-viewer")]
+pub const RECORD_BYTES: usize = 32 * 1024 * 1024;
 const PENDING_REQUESTS: usize = 32;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -255,12 +261,46 @@ pub fn await_initial_resource(
     Ok(snapshot)
 }
 
-pub fn launch_viewer(backend: CardFilesystem, mut uris: Vec<String>, binary: &str) -> Result<i32> {
+#[derive(Clone, Copy)]
+pub enum ViewerStyle {
+    Interactive,
+    Pretty,
+    Plain,
+}
+
+pub struct ViewerResult {
+    pub code: i32,
+    pub stdout: Vec<u8>,
+}
+
+pub fn launch_viewer(backend: CardFilesystem, uris: Vec<String>, binary: &str) -> Result<i32> {
+    Ok(launch_resources(backend, uris, Path::new(binary), ViewerStyle::Interactive)?.code)
+}
+
+/// Service one viewer lifetime. Documents travel over the socket, never stdin.
+pub fn launch(
+    backend: CardFilesystem,
+    uris: Vec<String>,
+    binary: &Path,
+    style: ViewerStyle,
+) -> Result<ViewerResult> {
+    launch_resources(backend, uris, binary, style)
+}
+
+fn launch_resources(
+    backend: CardFilesystem,
+    mut uris: Vec<String>,
+    binary: &Path,
+    style: ViewerStyle,
+) -> Result<ViewerResult> {
     if uris.is_empty() {
         uris.push("cards:active/".into());
     }
     for uri in &uris {
         backend.canonical(uri)?;
+    }
+    if !matches!(style, ViewerStyle::Interactive) && uris.len() != 1 {
+        bail!("socket printing requires exactly one resource");
     }
     let (controller, viewer) = UnixStream::pair()?;
     let descriptor = viewer.as_raw_fd();
@@ -273,17 +313,38 @@ pub fn launch_viewer(backend: CardFilesystem, mut uris: Vec<String>, binary: &st
     if unsafe { libc::fcntl(descriptor, libc::F_SETFD, flags & !libc::FD_CLOEXEC) } < 0 {
         return Err(std::io::Error::last_os_error().into());
     }
-    let mut child = Command::new(binary)
-        .args(["--tui", "--frontend-fd", &descriptor.to_string(), &uris[0]])
-        .stdin(Stdio::inherit())
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .spawn()?;
+    let interactive = matches!(style, ViewerStyle::Interactive);
+    let mut capture = (!interactive).then(tempfile::tempfile).transpose()?;
+    let mut command = Command::new(binary);
+    command.args(["--frontend-fd", &descriptor.to_string(), &uris[0]]);
+    command.arg(match style {
+        ViewerStyle::Interactive => "--tui",
+        ViewerStyle::Pretty => "--pretty",
+        ViewerStyle::Plain => "--plain",
+    });
+    command.stdin(if interactive {
+        Stdio::inherit()
+    } else {
+        Stdio::null()
+    });
+    command.stderr(Stdio::inherit());
+    if let Some(file) = &capture {
+        command.stdout(file.try_clone()?);
+        if matches!(style, ViewerStyle::Pretty)
+            && std::io::IsTerminal::is_terminal(&std::io::stdout())
+        {
+            command.env("CLICOLOR_FORCE", "1");
+        }
+    }
+    let mut child = command.spawn()?;
     drop(viewer);
     let mut connection = ProviderConnection::new(controller, backend)?;
     let result = (|| {
         let mut snapshot = connection.call("session.initialize", initialize_params())?;
-        if uris.len() > 1 {
+        if !interactive && snapshot["mode"] != "print" {
+            bail!("ov lacks socket printing support; upgrade org-view");
+        }
+        if interactive && uris.len() > 1 {
             let canonical = connection.backend.canonical(&uris[0])?;
             snapshot = await_initial_resource(
                 &mut connection,
@@ -330,5 +391,15 @@ pub fn launch_viewer(backend: CardFilesystem, mut uris: Vec<String>, binary: &st
         let _ = child.kill();
         let _ = child.wait();
     }
-    result
+    let code = result?;
+    let mut stdout = Vec::new();
+    if let Some(file) = &mut capture {
+        use std::io::{Seek, SeekFrom};
+        if file.metadata()?.len() > 16 * crate::provider::MAX_BYTES as u64 {
+            bail!("viewer output exceeds capture limit");
+        }
+        file.seek(SeekFrom::Start(0))?;
+        file.read_to_end(&mut stdout)?;
+    }
+    Ok(ViewerResult { code, stdout })
 }

@@ -1,0 +1,71 @@
+#+title: C169 socket handoff acceptance — 2026-10-05
+
+* Result and boundaries
+:PROPERTIES:
+:ID: org:01a10cfd-1455-74fb-b436-30d4a556b872
+:ADDED: [2026-10-05 Mon 09:54]
+:END:
+=c-socket= is an independent test package. The command grammar and output
+choices remain those of =c=. Synthetic Org views use registered immutable
+socket resources. Raw full-card viewing and plain full reads retain file paths;
+interactive batches still launch one ov. Receipts, JSON and direct =--print=
+packets do not launch a viewer. Generated packets retain link bases and one
+eligible live original for query metadata, without borrowing its coordinates.
+Synthetic resources and context originals are bounded to 4 MiB. Raw file
+handoff keeps its ordinary limits; no fallback silently changes transports.
+
+* Retained comparison
+:PROPERTIES:
+:ID: org:01a10cfd-1455-74fb-b436-30d30d438971
+:ADDED: [2026-10-05 Mon 09:54]
+:END:
+Fermi model: remove no redraw events; replace stdin and a context sidecar with
+registration plus one packet RPC and optionally one original RPC. Expect more
+startup work and scheduling delay. Captured names add no warm redraw lookup.
+
+Retained control is the deployed Rust c snapshot at 53101af. Candidate is the
+C169 socket feature packaged by Nix, dirty source on 869a84a; unrelated dirty
+card/lane paths were excluded from the packaged cards source. Both c builds
+use Nix Rust 1.98.1 release. Both invoke the identical C351 debug viewer built
+with Rust 1.98.1; this comparison is a transport check, not production ov
+startup-budget evidence. Keep a release viewer comparison for later promotion.
+
+The committed =cards/bench/socket_ab.py= generates identical Git fixtures at
+8/16 cards and three path lengths. Each case discards a warmup per arm, then
+cycles all six orders of control/candidate/control-null. Core 0, ASLR disabled,
+forced decorated output, user-mode instructions/cycles/branches/branch-misses
+and page/minor faults all 100% enabled. Every measured output SHA-256 matched.
+All instruction null medians were within 0.0001% of 1.0.
+
+| Case | Instruction ratio | Wall ratio | Control median ms | Candidate median ms |
+|------+-------------------+------------+-------------------+---------------------|
+| list pretty | 1.01139 | 1.63651 | 26.63 | 43.45 |
+| brief pretty | 1.00418 | 1.63843 | 60.66 | 99.34 |
+| full pretty | 1.02012 | 2.39907 | 26.17 | 62.95 |
+| full plain | 1.00006 | 0.99039 | 60.22 | 59.66 |
+
+This is a measured startup cost, not an optimization. The existing socket pump
+polls at 20 ms; multiple startup exchanges can add observable scheduling delay.
+Instruction deltas are small relative to process/tokenizer startup. Wall data
+were collected during concurrent host work; wall ratios do not establish a CPU
+cost. Raw full output is effectively unchanged. Keeping the socket build
+separate makes this suitable for functionality testing; promotion should review
+socket wakeup/startup cost. N/2N varies card-count work in list; brief/full hosts
+are fixed, so their differenced counts are a null rather than per-copy evidence.
+
+Reproduce with retained control/candidate executable paths and a shared ov
+passed to =python3 cards/bench/socket_ab.py --control ... --candidate ...
+--viewer ... --receipt ...=. Perf wrappers may alter PATH; the harness restores
+the chosen viewer PATH inside their measured child command.
+
+* Checks
+:PROPERTIES:
+:ID: org:01a10cfd-1455-74fb-b436-30d2cd5f1b5f
+:ADDED: [2026-10-05 Mon 09:54]
+:END:
+Native default/socket/all-features contracts, strict Clippy and rustfmt;
+Python reference suite 223 tests (6 optional viewer checks skipped), plus all
+6 real-viewer context checks explicitly enabled. Provider integration verifies
+empty stdin, print registration without invented windows, byte output parity,
+separate original query snapshots and bounded recursive-context rejection.
+Astra reviewed the final scope and found no remaining concrete blocker.

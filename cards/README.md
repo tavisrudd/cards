@@ -65,6 +65,18 @@ and stale.
 support builds with `cargo build --release --features fuse`; mounting requires
 accessible `/dev/fuse` and `fusermount3`. Ordinary CLI and socket use need no FUSE.
 
+The experimental `c-socket` Nix package enables `socket-viewer` and keeps the
+same arguments and output decisions as `c`. Install with
+`nix profile add .#c-socket`; run `c-socket next`, `c-socket 123 --pretty` or
+`c-socket show-full 123 124`. Main `c` is installed independently. Synthetic viewer
+documents travel through the inherited socket, including pretty packets;
+raw full-card viewing and plain full output keep ordinary file handoff; receipts, `--print` packets and JSON stay direct.
+This requires ov with socket print initialization and `producer_context` support.
+Synthetic packets and their query originals have a 4 MiB limit; larger ones
+fail explicitly. Raw full-card file handoff keeps its ordinary input limits. Retained content remains bounded to 16 MiB/128 snapshots.
+For a standalone build use `cargo build --release --features socket-viewer`;
+Cargo still names the executable `c`, so copy/rename it to `c-socket` yourself.
+
 ## Structure and verification
 
 `cli` defines arguments; `app` and `commands` orchestrate one invocation.

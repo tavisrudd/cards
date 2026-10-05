@@ -132,6 +132,39 @@ fn standalone_stamp_and_todo_do_not_require_a_notes_project() -> Result<()> {
 }
 
 #[test]
+fn raw_full_reads_keep_file_handoff_in_every_build() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new("notes")?;
+    let bin = fixture.directory.path().join("bin");
+    fs::create_dir(&bin)?;
+    let arguments = fixture.directory.path().join("viewer-arguments");
+    let viewer = bin.join("ov");
+    fs::write(
+        &viewer,
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$VIEWER_ARGUMENTS\"\nprintf 'Full card body\\n'\n",
+    )?;
+    fs::set_permissions(viewer, fs::Permissions::from_mode(0o755))?;
+    successful(
+        fixture
+            .command()
+            .env(
+                "PATH",
+                format!("{}:{}", bin.display(), std::env::var("PATH")?),
+            )
+            .env("VIEWER_ARGUMENTS", &arguments)
+            .args(["show-full", "149", "--print"])
+            .output()?,
+    )?;
+    let arguments = fs::read_to_string(arguments)?;
+    assert!(
+        arguments.contains("/C149/index.org\n--plain\n"),
+        "{arguments}"
+    );
+    assert!(!arguments.contains("--frontend-fd"));
+    Ok(())
+}
+
+#[test]
 fn human_mutation_receipts_never_launch_the_viewer() -> Result<()> {
     use std::os::unix::fs::PermissionsExt;
     let fixture = Fixture::new("notes")?;
@@ -291,10 +324,7 @@ fn failed_check_uses_a_terminal_viewer_but_keeps_failure_status() -> Result<()> 
     fs::create_dir(&bin)?;
     let marker = fixture.directory.path().join("check-viewed");
     let viewer = bin.join("ov");
-    fs::write(
-        &viewer,
-        "#!/bin/sh\ntouch \"$VIEWER_MARKER\"\ncat >/dev/null\nexit 42\n",
-    )?;
+    fs::write(&viewer, "#!/bin/sh\ntouch \"$VIEWER_MARKER\"\nexit 42\n")?;
     fs::set_permissions(viewer, fs::Permissions::from_mode(0o755))?;
     let mut command = fixture.command();
     command
