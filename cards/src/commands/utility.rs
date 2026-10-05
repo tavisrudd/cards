@@ -67,6 +67,11 @@ pub fn worktree(
                     &id,
                     path.context("assignment requires --path")?,
                 )?,
+                WorktreeAction::Reassign => coordination::reassign(
+                    &context.project,
+                    &id,
+                    path.context("reassignment requires --path")?,
+                )?,
                 WorktreeAction::Complete => {
                     coordination::receipt(&context.project, &id, "complete", commit, notes_only)?
                 }

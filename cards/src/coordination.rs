@@ -417,6 +417,14 @@ fn start_time(text: &str) -> Option<f64> {
         .map(|d| d.timestamp() as f64)
 }
 pub fn assign(project: &Project, cid: &str, worktree: &Path) -> Result<Value> {
+    register(project, cid, worktree, false)
+}
+
+pub fn reassign(project: &Project, cid: &str, worktree: &Path) -> Result<Value> {
+    register(project, cid, worktree, true)
+}
+
+fn register(project: &Project, cid: &str, worktree: &Path, reassign: bool) -> Result<Value> {
     let repo = primary_only(project)?;
     let target = resolve(worktree)?;
     let other = GitRepo::discover(&target)?
@@ -449,13 +457,41 @@ pub fn assign(project: &Project, cid: &str, worktree: &Path) -> Result<Value> {
             .ok()
             .and_then(|s| start_time(&s))
     });
-    update(project, &format!("Assign {cid} to {branch}"), |data| {
-        if data["owners"].get(cid).is_some()
-            || owners(data)?.values().any(|i| {
-                (i["branch"] == branch && i["project"].as_str().unwrap_or("") == project.project_id)
-                    || i["worktree"] == target.to_string_lossy().as_ref()
+    let verb = if reassign { "Reassign" } else { "Assign" };
+    update(project, &format!("{verb} {cid} to {branch}"), |data| {
+        let previous = data["owners"].get(cid).cloned();
+        if let Some(owner) = &previous {
+            if !reassign {
+                bail!(
+                    "card, branch or worktree already allocated; use a fresh task branch/worktree"
+                )
+            }
+            if Phase::read(owner)? != Phase::Assigned {
+                bail!("only an assigned card can be reassigned")
+            }
+            if project.mode == NotesMode::Shared
+                && owner["project"].as_str() != Some(project.project_id.as_str())
+            {
+                bail!("card ownership belongs to another application project")
+            }
+            if owner["branch"] == branch || owner["worktree"] == target.to_string_lossy().as_ref() {
+                bail!("reassignment requires a fresh branch and linked worktree")
+            }
+        } else if reassign {
+            bail!("no existing assignment for {cid}")
+        }
+        if owners(data)?.values().any(|i| {
+            (i["branch"] == branch && i["project"].as_str().unwrap_or("") == project.project_id)
+                || i["worktree"] == target.to_string_lossy().as_ref()
+        }) || owners(data)?.values().any(|i| {
+            i["history"].as_array().is_some_and(|history| {
+                history.iter().any(|old| {
+                    (old["branch"] == branch
+                        && old["project"].as_str().unwrap_or("") == project.project_id)
+                        || old["worktree"] == target.to_string_lossy().as_ref()
+                })
             })
-        {
+        }) {
             bail!("card, branch or worktree already allocated; use a fresh task branch/worktree")
         }
         let base = repo.run(&["rev-parse", &format!("refs/heads/{branch}")])?;
@@ -486,6 +522,14 @@ pub fn assign(project: &Project, cid: &str, worktree: &Path) -> Result<Value> {
             }
             item["project"] = json!(project.project_id);
             item["code_common"] = json!(repo.common.to_string_lossy());
+        }
+        if let Some(mut old) = previous {
+            let mut history = old["history"].as_array().cloned().unwrap_or_default();
+            if let Some(object) = old.as_object_mut() {
+                object.remove("history");
+            }
+            history.push(old);
+            item["history"] = json!(history);
         }
         data["owners"][cid] = item.clone();
         Ok(item)

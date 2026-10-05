@@ -65,8 +65,11 @@ instruction. End a work session with its outcome and the next route, usually
   index. Future reservations commit only `_meta_c_state`; stale checkout
   ledgers are ignored. `c worktree list` and allocator `check` inspect it.
 - From primary, create a fresh task branch/worktree containing the card, then
-  `c worktree assign <ID> --path PATH`. A branch/worktree is bound to that
-  card; never reuse or infer an allocation from a branch name.
+  `c worktree assign <ID> --path PATH`. To move an unfinished assignment,
+  create another fresh checkout and use `c worktree reassign <ID> --path PATH`;
+  this retains the previous assignment as history and leaves its checkout
+  untouched. Completed or integrated assignments cannot be reassigned. Never
+  reuse or infer an allocation from a branch name.
 - In the task checkout, `set`, clocks, `todo` and `stamp` may edit only the
   assigned card directory. New allocations, other-card and shared-state edits
   are rejected, including through `--root`, absolute paths and symlinks.

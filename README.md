@@ -567,8 +567,11 @@ The template is intentionally explicit. Reproduction is not a promise that a com
 it is a chain from a precise claim to public bytes, a verifier, and a stated boundary of trust.
 
 For task worktrees, register ownership from the primary checkout with
-`c worktree assign CID --path PATH`. `c next` shows only that task, and card
-mutations cannot target other cards or shared lane/allocation state. After
+`c worktree assign CID --path PATH`. Move an unfinished assignment to a fresh
+checkout with `c worktree reassign CID --path PATH`; the previous assignment
+stays in coordination history, and its branch and checkout are left untouched.
+`c next` shows only the current task checkout, and card mutations cannot target
+other cards or shared lane/allocation state. After
 upgrading every allocation entry point, `c worktree init` moves shared
 reservations to orphan `_meta_c_state`; see `ORG-CARDS.org` for migration,
 completion and integration commands. No Git integration happens automatically.

@@ -231,7 +231,7 @@ def guard(root, card_ids=(), files=(), shared=False):
     return owner
 
 
-def assign(root, cid, worktree):
+def assign(root, cid, worktree, reassign=False):
     primary_only(root)
     target = Path(worktree).resolve()
     repo, other = repository(root), repository(target)
@@ -246,8 +246,22 @@ def assign(root, cid, worktree):
     if not (notes_root(target) / cid / 'index.org').is_file():
         raise ValueError(f'{cid} contract must exist in the target checkout before assignment')
     def change(data):
-        if cid in data['owners'] or any((item['branch'] == branch and item.get('project') == location.project_id) or Path(item['worktree']) == target
-                                       for item in data['owners'].values()):
+        previous = data['owners'].get(cid)
+        if previous:
+            if not reassign:
+                raise ValueError('card, branch or worktree already allocated; use a fresh task branch/worktree')
+            if previous['phase'] != 'assigned':
+                raise ValueError('only an assigned card can be reassigned')
+            if location.mode == 'shared' and previous.get('project') != location.project_id:
+                raise ValueError('card ownership belongs to another application project')
+            if previous['branch'] == branch or Path(previous['worktree']) == target:
+                raise ValueError('reassignment requires a fresh branch and linked worktree')
+        elif reassign:
+            raise ValueError(f'no existing assignment for {cid}')
+        records = (record for item in data['owners'].values()
+                   for record in (item, *item.get('history', [])))
+        if any((item['branch'] == branch and item.get('project') == location.project_id)
+               or Path(item['worktree']) == target for item in records):
             raise ValueError('card, branch or worktree already allocated; use a fresh task branch/worktree')
         from cards import card
         from card_activity import card_start_time
@@ -256,10 +270,14 @@ def assign(root, cid, worktree):
         primary_card = notes_root(root) / cid / 'index.org'
         if started_at is None and primary_card.is_file():
             started_at = card_start_time(primary_card.read_text())
-        data['owners'][cid] = dict(branch=branch, worktree=str(target), phase='assigned',
-                                   lane=card(notes_root(target) / cid / 'index.org')['lane'],
-                                   base=git(root, 'rev-parse', f'refs/heads/{branch}').stdout.strip(),
-                                   assigned_at=time.time(), started_at=started_at)
+        owner = dict(branch=branch, worktree=str(target), phase='assigned',
+                     lane=card(notes_root(target) / cid / 'index.org')['lane'],
+                     base=git(root, 'rev-parse', f'refs/heads/{branch}').stdout.strip(),
+                     assigned_at=time.time(), started_at=started_at)
+        if previous:
+            owner['history'] = [*previous.get('history', []),
+                                {key: value for key, value in previous.items() if key != 'history'}]
+        data['owners'][cid] = owner
         ahead = git(root, 'rev-list', '--count', f'refs/heads/main..refs/heads/{branch}', check=False)
         data['owners'][cid]['base_commits'] = int(ahead.stdout.strip()) if not ahead.returncode else None
         if location.mode == 'shared':
@@ -267,7 +285,13 @@ def assign(root, cid, worktree):
                 raise ValueError('assigned card directory must not alias another path')
             data['owners'][cid].update(project=location.project_id, code_common=str(repo[2]))
         return data['owners'][cid]
-    return update(root, f'Assign {cid} to {branch}', change)
+    verb = 'Reassign' if reassign else 'Assign'
+    return update(root, f'{verb} {cid} to {branch}', change)
+
+
+def reassign(root, cid, worktree):
+    """Move an unfinished assignment to a fresh linked checkout, retaining its receipt."""
+    return assign(root, cid, worktree, reassign=True)
 
 
 def branch_card(root, cid, owner):

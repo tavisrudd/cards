@@ -162,6 +162,10 @@ resolver. Explicit other-card selection stays forbidden in a task checkout.
 Owner registration is primary-only. Retained completion receipts support
 discovery even when primary lacks the card. Routing remains conditional on
 started/recent work or completion awaiting integration.
+=c worktree reassign CID --path PATH= moves an unfinished assignment through
+the same coordination transaction and retains the prior owner record as
+history. It requires a fresh linked checkout and rejects completed/integrated
+cards, cross-project ownership, and branch/worktree conflicts.
 
 * Validation and packaging
 :PROPERTIES:

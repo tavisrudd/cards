@@ -1099,7 +1099,7 @@ def dispatch(args: SimpleNamespace) -> None:
             print(json.dumps(context.json(), ensure_ascii=False, indent=2) if args.json else context.agent)
             return
     if args.command == 'worktree':
-        from card_coordination import initialize, assign, receipt, snapshot
+        from card_coordination import initialize, assign, reassign, receipt, snapshot
         root = root_from((args.root or Path.cwd()).resolve())
         if args.action == 'list':
             print(json.dumps(snapshot(root) or {'owners': {}}, indent=2))
@@ -1110,10 +1110,10 @@ def dispatch(args: SimpleNamespace) -> None:
             if not args.card_id:
                 raise ValueError('worktree operation requires a card ID')
             cid = normalize_card_id(args.card_id)
-            if args.action == 'assign':
+            if args.action in ('assign', 'reassign'):
                 if not args.path:
-                    raise ValueError('assignment requires --path')
-                result = assign(root, cid, args.path)
+                    raise ValueError('worktree registration requires --path')
+                result = (reassign if args.action == 'reassign' else assign)(root, cid, args.path)
             else:
                 result = receipt(root, cid, args.action, args.commit, getattr(args, "notes_only", False))
             print(f'- {cid}: {result["phase"]} on {result["branch"]} at {result["worktree"]}')

@@ -101,6 +101,45 @@ class CoordinationTests(unittest.TestCase):
     def assign(self):
         coord.assign(self.root, 'C1', self.wt)
 
+    def test_reassign_preserves_old_checkout_and_retains_history(self):
+        self.assign()
+        old_owner = coord.snapshot(self.root)['owners']['C1']
+        old_head = coord.git(self.wt, 'rev-parse', 'HEAD').stdout.strip()
+        draft = self.wt / 'unfinished-draft.txt'
+        draft.write_text('keep this draft\n')
+        old_status = coord.git(self.wt, 'status', '--porcelain').stdout
+
+        replacement = Path(self.temp.name) / 'task-C1-replay'
+        self.git('worktree', 'add', '-qb', 'task-C1-replay', str(replacement))
+        result = self.run_cli(self.root, 'worktree', 'reassign', '1', '--path', str(replacement))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        owner = coord.snapshot(self.root)['owners']['C1']
+        self.assertEqual(owner['branch'], 'task-C1-replay')
+        self.assertEqual(owner['worktree'], str(replacement.resolve()))
+        self.assertEqual(owner['phase'], 'assigned')
+        self.assertEqual(owner['history'], [{key: value for key, value in old_owner.items() if key != 'history'}])
+        self.assertEqual(coord.git(self.wt, 'rev-parse', 'HEAD').stdout.strip(), old_head)
+        self.assertEqual(coord.git(self.wt, 'status', '--porcelain').stdout, old_status)
+        self.assertEqual(draft.read_text(), 'keep this draft\n')
+
+    def test_reassign_rejects_missing_assignment(self):
+        with self.assertRaisesRegex(ValueError, 'no existing assignment'):
+            coord.reassign(self.root, 'C1', self.wt)
+
+    def test_reassign_rejects_completed_assignment(self):
+        self.assign()
+        result = self.run_cli(self.wt, 'set', '1', 'done', '--note', 'Verified',
+                              '--session-id', 'observed', '--agent', 'test')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        coord.git(self.wt, 'add', 'notes/C1/index.org')
+        coord.git(self.wt, 'commit', '-qm', 'Complete C1')
+        coord.receipt(self.root, 'C1', 'complete')
+        replacement = Path(self.temp.name) / 'task-C1-replay'
+        self.git('worktree', 'add', '-qb', 'task-C1-replay', str(replacement))
+        with self.assertRaisesRegex(ValueError, 'only an assigned card'):
+            coord.reassign(self.root, 'C1', replacement)
+
     def test_branch_metrics_and_lane_output_use_real_divergence(self):
         self.git('update-ref', 'refs/heads/main', 'HEAD')
         context = ('--session-id', 'observed', '--agent', 'test')

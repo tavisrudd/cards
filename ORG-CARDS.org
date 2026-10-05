@@ -676,14 +676,19 @@ c worktree init
 # Create a fresh linked worktree containing the card using Git, then register it
 c worktree assign 129 --path ../task-C129
 c worktree list
+# Move unfinished work to a fresh checkout while retaining its old assignment
+c worktree reassign 129 --path ../task-C129-replay
 # After committing DONE and implementation on the task branch, from primary
 c worktree complete 129
 # After an authorized integration into primary, record the resulting commit
 c worktree integrate 129 --commit SHA
 #+end_src
 
-A registration binds card, branch and checkout; no reassignment or branch reuse
-is automatic. Linked worktrees can mutate only their assigned card directory
+A registration binds card, branch and checkout. Primary can explicitly reassign
+an unfinished card to a fresh branch and linked checkout; the previous
+assignment remains in coordination history and its checkout is not changed.
+Completed or integrated cards cannot be reassigned, and branch/worktree
+conflicts are rejected. Linked worktrees can mutate only their assigned card directory
 through set, clocks, todo and stamp. Allocate/new, other-card writes and shared
 coordination/lane writes fail before mutation, including root/path/symlink
 bypasses. Task-local lifecycle updates leave inherited lane links and archive

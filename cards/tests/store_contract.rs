@@ -106,6 +106,58 @@ fn unassigned_and_cross_card_mutations_fail() {
     );
     assert!(coordination::guard(&task, &["C1".into()], &[], true).is_err());
 }
+
+#[test]
+fn reassign_keeps_the_old_checkout_and_routes_to_fresh_worktree() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("primary");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    let project = Project::new(&root, None).unwrap();
+    coordination::initialize(&project).unwrap();
+    let old = t.path().join("old-task");
+    git::run(
+        &root,
+        &["worktree", "add", "-qb", "task-C1", old.to_str().unwrap()],
+    )
+    .unwrap();
+    coordination::assign(&project, "C1", &old).unwrap();
+    let old_head = git::run(&old, &["rev-parse", "HEAD"]).unwrap();
+    fs::write(old.join("draft.txt"), "preserve this draft").unwrap();
+    let old_status = git::run(&old, &["status", "--porcelain"]).unwrap();
+
+    let replacement = t.path().join("replay-task");
+    git::run(
+        &root,
+        &[
+            "worktree",
+            "add",
+            "-qb",
+            "task-C1-replay",
+            replacement.to_str().unwrap(),
+        ],
+    )
+    .unwrap();
+    let owner = coordination::reassign(&project, "C1", &replacement).unwrap();
+    assert_eq!(owner["branch"], "task-C1-replay");
+    assert_eq!(owner["worktree"], replacement.to_string_lossy().as_ref());
+    assert_eq!(owner["phase"], "assigned");
+    assert_eq!(owner["history"][0]["branch"], "task-C1");
+    assert_eq!(
+        owner["history"][0]["worktree"],
+        old.to_string_lossy().as_ref()
+    );
+    assert_eq!(git::run(&old, &["rev-parse", "HEAD"]).unwrap(), old_head);
+    assert_eq!(
+        git::run(&old, &["status", "--porcelain"]).unwrap(),
+        old_status
+    );
+    assert_eq!(
+        fs::read_to_string(old.join("draft.txt")).unwrap(),
+        "preserve this draft"
+    );
+}
+
 #[test]
 fn shared_transaction_rolls_back_and_recovers() {
     let t = tempfile::tempdir().unwrap();

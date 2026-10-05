@@ -75,6 +75,7 @@ pub enum State {
 pub enum WorktreeAction {
     Init,
     Assign,
+    Reassign,
     Complete,
     Integrate,
     List,
