@@ -55,6 +55,7 @@
 - [2026-10-05 Mon 13:36] [[file:../C188/index.org][C188]] — fe07b2b, 2b78e3e: single-card views list problems and blockers; malformed graph properties read leniently and repair with c deps/groups
 - [2026-10-05 Mon 14:21] [[file:../C181/index.org][C181]] — 91ff1d3, 9fe0c1c: git env scrubbed, reads share the graph lock, refs qualified, primary branch derived; installed c verified
 - [2026-10-05 Mon 16:32] [[file:../C189/index.org][C189]] — 8eeea91: socket viewer is the standard c build, deployed; c-socket removed; generated views named cards:<proj>/<label>.org; ov-side remainder on C190
+- [2026-10-05 Mon 16:49] [[file:../C191/index.org][C191]] — 91125de: socket viewer only for the interactive TUI; --print, --json and --pretty never open the socket; installed c verified with strace
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
