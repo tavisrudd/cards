@@ -52,6 +52,7 @@
 - [2026-10-05 Mon 13:22] [[file:../C174/index.org][C174]] — b2d8c0a refuses stale ledgers and closes legacy races; c26d729 marks this repo's ledger migrated
 - [2026-10-05 Mon 13:22] [[file:../C175/index.org][C175]] — 883e911 budgets packets per section; gate, current task and closeout note always shown
 - [2026-10-05 Mon 13:22] [[file:../C176/index.org][C176]] — c948e47 tolerant read snapshot with Problems section; repair commands allowed; check stays strict
+- [2026-10-05 Mon 13:36] [[file:../C188/index.org][C188]] — fe07b2b, 2b78e3e: single-card views list problems and blockers; malformed graph properties read leniently and repair with c deps/groups
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
