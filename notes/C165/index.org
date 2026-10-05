@@ -1,0 +1,91 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C165
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   C161 Rust port: standalone project, CLI/provenance, integration and retained measurements
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10a0b-dc79-754e-a156-3ad78600bf42
+:ADDED: [2026-10-04 Sun 20:11]
+:GROUPS: C161
+:END:
+:LOGBOOK:
+- GROUPS (none) → C161 [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state TODO → NEXT [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state NEXT → STARTED [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C165 — Rust clap CLI, provenance, parity and performance acceptance
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10a0b-dc78-77da-8f0e-510dd706786f
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+
+Rust clap CLI, provenance, parity and performance acceptance
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10a0b-dc77-717c-8eb1-2446ce02819a
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+
+Allowed paths: cards/Cargo.toml, Cargo.lock, src/lib.rs, src/main.rs, src/cli.rs, src/app.rs, src/provenance.rs, src/command_context.rs, src/commands/, cards/docs, cards/scripts, cards/bench, cards/README.md, cards/flake.nix, standalone tests and this card.
+
+Gate: Complete clap command surface, caller provenance, extraction, integrated parity and retained performance acceptance; no Python runtime fallback.
+Parent: C161. Follow org-view/performance.org and coordinate Rust interfaces
+with parent implementation. No commits by sub-agents; parent stages explicit paths.
+
+* DONE Rust clap CLI, provenance, parity and performance acceptance
+:PROPERTIES:
+:ID: org:01a10a0b-dc76-73ec-9821-05d0a5f0feee
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 20:12] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 21:34] \\
+  Native implementation, parity and review acceptance passed; evidence recorded in card.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Implemented clap argument normalization, lazy command context, typed JSON
+records, domain command orchestration and observed human/agent provenance.
+No command delegates to Python. Short mutations print directly; packet/viewer
+dispatch happens after command locks are released. Standalone file edits work
+without a notes store, while project ownership guards remain enforced.
+
+Native executable fixtures cover real terminal dispatch, explicit relocated and
+shared notes routes, standalone file edits, bare-go rejection and retained JSON
+parity. The package README documents extraction and optional FUSE operation.
+Performance reproduction and measured evidence are recorded separately below.
+
+Acceptance: full native all-features contracts and retained JSON/packet oracle
+pass; strict Clippy and rustfmt pass. Python suite: 223 tests, 6 optional skips.
+Native source fixtures: coordination23, human3, scheduling20, sharednotes16 and
+real ov context6 pass. Allocator concurrency self-test and live =c check= pass.
+Independent copy of cards/ built offline with its own manifest and executable.
+
+Performance acceptance evidence is in
+[[file:report--performance.org][retained performance report]]. The standalone
+stdlib harness generates deterministic N/2N fixtures across three path lengths,
+rotates six control/candidate/A-A orders, pins CPU 23, disables ASLR, records six
+fully enabled perf counters and requires exact output bytes. All 432 measured
+outputs match. Instruction A/A nulls include 1.0; native user-mode instruction
+ratios are 0.0154–0.0196 for path/list/status and 0.1414–0.1431 for brief.
+
+Timing null drift is explicitly rejected where present; no startup budget,
+mutation performance, allocation ceiling, peak RSS or TUI claim is made.
+Benchmark rounds completed before final validation/extraction builds resumed.

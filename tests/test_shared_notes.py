@@ -175,7 +175,10 @@ class SharedNotesTests(unittest.TestCase):
         self.run_cli('new', 'Other card', '--origin', 'fixture', *self.context())
         lane = self.store / 'main'
         sequence = lane / 'sequence.org'
-        sequence.write_text(sequence.read_text() + '\n- C1 Shared task\n')
+        # A real queue entry belongs in visible authored content. References
+        # under COMMENT meta are hidden context and must survive closeout.
+        visible, metadata = sequence.read_text().split('* COMMENT meta', 1)
+        sequence.write_text(visible + '\n- C1 Shared task\n* COMMENT meta' + metadata)
         self.run_cli('set', '1', 'started', *self.context(), root=self.wt)
         self.assertTrue((lane / 'active/C1').is_symlink())
         self.assertFalse((lane / 'next/C1').exists())

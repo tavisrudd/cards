@@ -1,0 +1,125 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C163
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   C161 Rust port: native Git/notes store, transactions, allocator and ownership
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10a0b-da08-7793-9b5d-7c45040663a0
+:ADDED: [2026-10-04 Sun 20:11]
+:GROUPS: C161
+:END:
+:LOGBOOK:
+- GROUPS (none) → C161 [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state TODO → NEXT [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state NEXT → STARTED [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C163 — Rust notes locations, allocator and worktree coordination
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10a0b-da08-718f-b219-759d8d368751
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+
+Rust notes locations, allocator and worktree coordination
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10a0b-da07-7a84-8642-f35b592c4617
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+
+Allowed paths: cards/src/project.rs, cards/src/git.rs, cards/src/store.rs, cards/src/allocator.rs, cards/src/coordination.rs, cards/src/overview.rs, matching cards/tests and this card.
+
+Gate: Native canonical/shared notes, locks/recovery, allocation and worktree ownership/integration match the Python contracts.
+Parent: C161. Follow org-view/performance.org and coordinate Rust interfaces
+with parent implementation. No commits by sub-agents; parent stages explicit paths.
+
+* DONE Rust notes locations, allocator and worktree coordination
+:PROPERTIES:
+:ID: org:01a10a0b-da06-7d45-a06b-787641fe60c9
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 20:24] \\
+  Native store and coordination modules implemented; validating integration contracts.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 21:34] \\
+  Native implementation, parity and review acceptance passed; evidence recorded in card.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Implemented native Rust command-scoped locations and Git identity; common-Git
+locks, adjacent durable atomic replacement, shared lane before-image rollback
+and explicit crash recovery; validated compatible allocation schema and
+concurrent contiguous reservations; v1/v2 orphan coordination with CAS updates,
+worktree ownership guards, assignment and pinned completion/integration receipts.
+Application-Git branch metrics retain rebase-aware baseline and start-time rules.
+
+Validation: =cargo test --manifest-path cards/Cargo.toml --test store_contract=
+passes 8 focused real-Git contracts: orphan/index invariance, concurrency,
+config/store bindings, nested separate-Git detection, guard boundaries,
+rollback/recovery and hostile journal rejection, terminal completion/integration.
+
+Performance estimate: repeated Python location calls launch roughly four Git
+children each. Rust retains repository identity once per invocation and reuses
+application identity for notes only when nearest Git ancestors match. Row
+formatting receives precomputed branch metrics. Project construction still parses
+configuration and probes repository identity before queries; this is explicit
+startup debt pending retained-control measurements, not a claimed speedup.
+
+Integration remains under C161; root owns full CLI differential validation.
+
+Parent expanded this subtask to include native lane overview rendering. The
+implementation captures lane/sequence/ownership inputs once, then renders
+non-overlapping sections, nested active/stale and selected-group lists, complete
+or bounded authored context, stable rich section IDs, compact routing and stale
+age details. Link resolution finishes in capture rather than row formatting.
+
+Validation now passes 15 focused contracts (10 store, 5 overview), including
+bounded Git helper cleanup and standalone Org-file editing without notes.
+Strict clippy reports no findings in owned modules; remaining integration-wide
+findings belong to other modules. Readability review extracted receipt actions,
+local/shared completion/integration, configuration overlay/root validation,
+section selection/counts/context and named rendering style rather than suppressing
+argument-count diagnostics. Root owns complete command parity and performance
+measurement before card closure.
+
+Astra follow-up validation: committed TODO cards with literal/example COMMENT
+metadata declaring DONE cannot produce completion receipts. Native metadata
+reads use the shared literal-aware Org parser (parent fix), and the real-Git
+regression proves the orphan state remains unchanged on refusal.
+
+Coordination ownership now validates typed Phase and OwnershipRecord structs;
+serde flatten preserves future extension fields and public JSON compatibility.
+Pinned shared completion evidence deserializes to a typed read structure, and
+required owner fields return descriptive errors instead of unchecked unwraps.
+
+Focused legacy next/status resolves ownership before reading a queue. It loads
+only the assigned card for presentation; completed owners route without reading
+any card. Regression coverage includes malformed unrelated cards and a missing
+completed card. Full focused contracts now pass 19 tests: 13 store, 6 overview.
+
+Native rebase acceptance found a timestamp-resolution mismatch: assignment
+receipts contain fractional seconds, but reflog timestamps are integral seconds.
+The native comparator now truncates assignment time for matching reflog events,
+matching the Python rule without changing precise elapsed-time calculations.
+
+A deterministic real-Git regression rebases within a fractional assignment
+second and verifies one commit since start, two ahead main, zero behind, and
+unchanged elapsed-time semantics. It passes. Rebuilt native CLI also passes
+=test_start_count_and_elapsed_hours_survive_rebase= from the existing Python
+acceptance suite with =C_TEST_CLI= pointing to the Rust executable.

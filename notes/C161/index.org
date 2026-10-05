@@ -1,0 +1,119 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C161
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: self-contained Rust c port using clap, full Python functionality, cleaner and faster; follow org-view performance.org
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10a0a-69bc-73a3-b2c6-af72c1e92efc
+:ADDED: [2026-10-04 Sun 20:10]
+:END:
+:LOGBOOK:
+- Card state TODO → NEXT [2026-10-04 Sun 20:11]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state NEXT → STARTED [2026-10-04 Sun 20:11]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C161 — Port c to a standalone Rust cards project
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10a0a-69bb-71ac-b611-6581d0d93f10
+:ADDED: [2026-10-04 Sun 20:10]
+:END:
+
+Port c to a standalone Rust cards project
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10a0a-69ba-7f6e-952c-d173bc74b560
+:ADDED: [2026-10-04 Sun 20:10]
+:END:
+
+Allowed paths: cards/**, docs/context/cli.org, docs/context/repository.org,
+README.md, ORG-CARDS.org, native acceptance fixtures in tests/ and this card. Preserve Python as the compatibility
+reference and retain unrelated user changes.
+
+Gate: standalone Cargo project with clap CLI and native Rust implementations
+of the Python command surface, lifecycle/provenance, configured/shared notes,
+allocator/worktree ownership, Org editing, scheduling, packets/viewer/provider
+and related records. No Python runtime or parent-tree dependency. Code must be idiomatic,
+professionally structured and readable, with focused functions and named
+responsibilities, standard rustfmt formatting and reviewed module boundaries.
+Formatting alone does not satisfy this acceptance criterion. Compare
+observable behavior on fixtures, test extraction and builds, and measure against
+the retained installed Python control under org-view performance rules.
+
+Performance Fermi estimate: Python interpreter/import initialization and repeated
+whole-project metadata/Git discovery dominate short queries. A native binary
+with lazy repository discovery and one immutable dense card snapshot per command
+should remove tens of milliseconds of startup and repeated scans. Mutations are
+limited by serialized Git commits and fsync; do not predict equal gains there.
+Measure startup and N/2N query scaling; report instruction and wall measurements
+and limits separately. There is no redraw loop here: ov retains TUI ownership.
+
+* STARTED Port c to a standalone Rust cards project
+:PROPERTIES:
+:ID: org:01a10a0a-69b9-72af-8b0e-f970cbc3209c
+:ADDED: [2026-10-04 Sun 20:10]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 20:11] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Implementation is split across C162 (Org/lifecycle/scheduling), C163
+(notes/Git/store/coordination), C164 (packets/viewer/providers) and C165
+(clap/provenance/integration/performance). All implementations are native Rust;
+Git and ov remain external tools. The standalone folder includes its own build,
+tests, docs and performance reproduction assets.
+
+Reusable ov library candidates, recorded during C162/C166 investigation:
+
+- =src/org_scan.rs=: borrowed line events, source offsets and checked heading
+  parts, including cancellation-aware scanning.
+- =src/document.rs=: dense source facts and source-line offsets.
+- =src/org_node.rs=: typed Org nodes and safe document/block writers for generated
+  packets. An initial =ov-org= extraction should separate these from rendering,
+  folds and mode handling.
+- Parser compatibility requires an explicit policy: ov follows orgize heading
+  boundaries inside blocks/drawers, while c preserves literal blocks and rejects
+  unclosed constructs. Reusing the scanner must preserve c's edit contract.
+
+See [[file:../C166/report--ov-wasm-plugin-feasibility.org][C166 investigation]] for
+source-grounded extraction and plugin boundaries. No sibling-crate dependency
+is introduced into this standalone port.
+
+Astra review found unsafe raw metadata parsing in worktree completion,
+unrelated-card reads before focused ownership dispatch, standalone file-edit
+binding failures and relocated/shared dispatch context errors. These paths now
+use structural Org metadata, typed ownership, focused pre-graph dispatch and
+explicit packet/file project contexts. Native executable fixtures cover the
+observed regressions and retained Python JSON parity. Mutation receipts and
+failed-check viewer behavior are also covered with a real pseudo-terminal.
+
+Source integration fixtures preserve parser-independent missing-argument
+semantics and put live sequence entries before COMMENT metadata. Hidden example
+references remain untouched during native closeout.
+
+Final acceptance: native all-features contracts and retained packet/JSON oracle,
+strict all-target/all-feature Clippy, rustfmt, Python regression suite (223 tests,
+6 optional tests skipped), native coordination (23), human caller (3), scheduling
+(20), shared notes (16) and real ov context fixtures (6) pass. Allocator check and
+concurrency self-test pass; =c check= passes before staging.
+
+Extraction: copied only =cards/= to =/tmp/c161-extracted/cards=, then built with
+=cargo build --locked --offline= and ran its own executable help. No parent or
+sibling project files were included. Optional FUSE compiles and has native
+immutable-handle tests; live mount acceptance is not claimed.
+
+See [[file:report--astra-review.org][Astra review and corrections]] and C165's
+performance report. The inherited cross-root ownership discrepancy is recorded
+as [[file:../C167/index.org][C167]] rather than changing compatibility inside this port.

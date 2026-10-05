@@ -1,0 +1,91 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C164
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   C161 Rust port: packets, ov handoff, related records, socket and optional mount
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10a0b-db42-76cc-bc57-014ecac774de
+:ADDED: [2026-10-04 Sun 20:11]
+:GROUPS: C161
+:END:
+:LOGBOOK:
+- GROUPS (none) → C161 [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state TODO → NEXT [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state NEXT → STARTED [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C164 — Rust packets, viewer, related records and card providers
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10a0b-db41-75c6-affd-ebe782f6c91e
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+
+Rust packets, viewer, related records and card providers
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10a0b-db41-7f3a-a466-a7fabc3a4fcf
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+
+Allowed paths: cards/src/packet.rs, cards/src/display.rs, cards/src/output.rs, cards/src/related.rs, cards/src/provider.rs, cards/src/provider_socket.rs, cards/src/provider_fuse.rs, matching cards/tests and this card.
+
+Gate: Bounded reads/links, ov and provenance sidecars, related records and native socket/provider including optional mount are self-contained and compatible.
+Parent: C161. Follow org-view/performance.org and coordinate Rust interfaces
+with parent implementation. No commits by sub-agents; parent stages explicit paths.
+
+* DONE Rust packets, viewer, related records and card providers
+:PROPERTIES:
+:ID: org:01a10a0b-db40-78c5-b2a0-94321eddf0fe
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 20:14] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 20:52] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Implemented native packet/display/output, scoped related queries, versioned
+cards resources, mount-free JSON-RPC controller and optional fuser adapter.
+No Python runtime fallback or sibling-repository dependency.
+
+Review: formatted all modules; separated packet header/section selection/ID
+resolution, transport dispatch/pump/readiness and FUSE snapshot/handle lifetime.
+ID references share one lazy document catalog per packet; card packet creation
+reuses its accepted model source rather than rereading the original file.
+
+Validation: 18 view/provider/related/CLI handoff contracts pass when the
+optional retained-control test is enabled, including 12 short/long packet and
+provider comparisons against the retained Python executable. Three optional
+FUSE adapter tests pass for immutable open handles, forgotten directories and
+unaccepted directory-entry snapshot retirement. All-features build includes
+native fuser; no live mount was attempted on the shared host.
+
+The CLI shim verifies single-card cwd, empty static-pretty name, exact leading
+banner removal, live-source JSON sidecar and its cleanup. Scheduling contracts
+cover [#A], omission of Selected/default noise, typed blocker states and manual
+WAITING holds. Rich references pin non-card Git history and keep cards live.
+
+Reproduce retained output parity with C_TEST_CONTROL pointing to the retained
+Python executable and cargo test --manifest-path cards/Cargo.toml --test
+views_contract -- --include-ignored. This baseline is a test oracle; native c
+never invokes Python. Strict clippy has no diagnostics in owned modules.
+
+Performance hypothesis: up to eight expanded ID links formerly imply repeated
+project scans; the Rust packet keeps one index per command. No speed claim or
+acceptance measurement yet; parent C161 owns the retained comparison.

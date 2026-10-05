@@ -1,0 +1,374 @@
+//! Native executable acceptance tests. Fixtures do not depend on Python or an
+//! installed viewer, and mutations remain confined to temporary directories.
+
+use anyhow::{Context, Result};
+use cards::org::OrgDocument;
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+struct Fixture {
+    directory: tempfile::TempDir,
+    root: PathBuf,
+    notes: PathBuf,
+}
+
+impl Fixture {
+    fn new(notes_name: &str) -> Result<Self> {
+        let directory = tempfile::tempdir()?;
+        let root = directory.path().join("application");
+        let notes = root.join(notes_name);
+        fs::create_dir_all(notes.join("main/active"))?;
+        fs::create_dir_all(notes.join("main/next"))?;
+        fs::write(root.join("AGENTS.md"), "Native CLI fixture\n")?;
+        if notes_name != "notes" {
+            fs::write(
+                root.join(".c.toml"),
+                format!("[notes]\npath = \"{notes_name}\"\nmode = \"checkout-local\"\n"),
+            )?;
+        }
+        fs::write(notes.join("main/index.org"), "* Main\n")?;
+        fs::write(notes.join("main/sequence.org"), "* Sequence\n")?;
+        fs::write(notes.join("main/archive-log.org"), "* Archive\n")?;
+        let fixture = Self {
+            directory,
+            root,
+            notes,
+        };
+        fixture.card(149, "Fixture", "")?;
+        Ok(fixture)
+    }
+
+    fn card(&self, id: u64, title: &str, properties: &str) -> Result<()> {
+        let directory = self.notes.join(format!("C{id}"));
+        fs::create_dir_all(&directory)?;
+        fs::write(
+            directory.join("index.org"),
+            format!(
+                "* COMMENT meta\n:PROPERTIES:\n:CARD_ID: C{id}\n:LANE: main\n:TODO_STATE: TODO\n:MODE: CONTRACT\n:ID: org:meta-{id}\n:ADDED: [2026-10-04 Sun]\n{properties}:END:\n#+title: C{id} — {title}\n#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED\n* Context\n:PROPERTIES:\n:ID: org:context-{id}\n:ADDED: [2026-10-04 Sun]\n:END:\nContext evidence\n* Scope and gate\n:PROPERTIES:\n:ID: org:scope-{id}\n:ADDED: [2026-10-04 Sun]\n:END:\nFixture only\n* TODO Task\n:PROPERTIES:\n:ID: org:task-{id}\n:ADDED: [2026-10-04 Sun]\n:END:\n"
+            ),
+        )?;
+        std::os::unix::fs::symlink(
+            format!("../../C{id}"),
+            self.notes.join(format!("main/next/C{id}")),
+        )?;
+        Ok(())
+    }
+
+    fn scheduled_group(&self) -> Result<()> {
+        fs::write(
+            self.notes.join("main/index.org"),
+            "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:SCHEDULING_SCHEMA: 1\n:END:\n* Main\n:PROPERTIES:\n:ID: org:main\n:ADDED: [2026-10-04 Sun]\n:END:\n",
+        )?;
+        let path = self.notes.join("C149/index.org");
+        fs::write(
+            &path,
+            fs::read_to_string(&path)?.replace(":TODO_STATE: TODO", ":TODO_STATE: NEXT"),
+        )?;
+        self.card(150, "Group child", ":GROUPS: C149\n")
+    }
+
+    fn command(&self) -> Command {
+        native_command(&self.root, self.directory.path())
+    }
+
+    fn run(&self, arguments: &[&str]) -> Result<Output> {
+        Ok(self.command().args(arguments).output()?)
+    }
+}
+
+fn native_command(cwd: &Path, home: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_c"));
+    command
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("HOME", home)
+        .env("USER", "fixture-human")
+        .env("TERM", "xterm-256color")
+        .current_dir(cwd);
+    command
+}
+
+fn successful(output: Output) -> Result<String> {
+    anyhow::ensure!(
+        output.status.success(),
+        "command failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(String::from_utf8(output.stdout)?)
+}
+
+fn json(output: Output) -> Result<Value> {
+    Ok(serde_json::from_str(&successful(output)?)?)
+}
+
+#[test]
+fn standalone_stamp_and_todo_do_not_require_a_notes_project() -> Result<()> {
+    let directory = tempfile::tempdir()?;
+    let path = directory.path().join("research.org");
+    fs::write(
+        &path,
+        "#+TODO: TODO STARTED | DONE\n* TODO Experiment\nEvidence\n",
+    )?;
+    successful(
+        native_command(directory.path(), directory.path())
+            .args(["stamp", "research.org"])
+            .output()?,
+    )?;
+    let document = OrgDocument::parse(fs::read_to_string(&path)?)?;
+    let heading = document.headings.first().context("stamped heading")?;
+    let properties = document.properties(heading)?;
+    let id = properties.get("ID").context("stamped ID")?;
+    assert!(properties.contains_key("ADDED"));
+    successful(
+        native_command(directory.path(), directory.path())
+            .args(["todo", "research.org", id, "STARTED"])
+            .output()?,
+    )?;
+    assert!(fs::read_to_string(path)?.contains("* STARTED Experiment"));
+    assert!(!directory.path().join("notes").exists());
+    Ok(())
+}
+
+#[test]
+fn human_mutation_receipts_never_launch_the_viewer() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new("notes")?;
+    let bin = fixture.directory.path().join("bin");
+    fs::create_dir(&bin)?;
+    let marker = fixture.directory.path().join("viewer-launched");
+    let viewer = bin.join("ov");
+    fs::write(&viewer, "#!/bin/sh\ntouch \"$VIEWER_MARKER\"\nexit 98\n")?;
+    fs::set_permissions(viewer, fs::Permissions::from_mode(0o755))?;
+    for arguments in [
+        vec!["--pretty", "set", "149", "next"],
+        vec!["--pretty", "clock-in", "149"],
+        vec!["--pretty", "clock-out", "149"],
+    ] {
+        successful(
+            fixture
+                .command()
+                .env(
+                    "PATH",
+                    format!("{}:{}", bin.display(), std::env::var("PATH")?),
+                )
+                .env("VIEWER_MARKER", &marker)
+                .args(arguments)
+                .output()?,
+        )?;
+        assert!(!marker.exists(), "mutation launched ov");
+    }
+    Ok(())
+}
+
+#[test]
+fn explicit_go_retains_a_relocated_notes_directory() -> Result<()> {
+    let fixture = Fixture::new("task-notes")?;
+    let text = successful(fixture.run(&["--print", "go", "149"])?)?;
+    assert!(text.contains("C149"));
+    assert!(text.contains("Context evidence"));
+    assert!(!fixture.root.join("notes").exists());
+    Ok(())
+}
+
+#[test]
+fn json_packets_expose_records_without_runtime_engine_fields() -> Result<()> {
+    let fixture = Fixture::new("notes")?;
+    let record = json(fixture.run(&["show-brief", "149", "--json"])?)?;
+    let card = &record;
+    assert_eq!(card["id"], "C149");
+    assert_eq!(card["todo"], "TODO");
+    assert_eq!(card["state"], "todo");
+    assert!(card["active"].is_boolean());
+    for field in ["document", "activity", "unmet_states", "routing_cache"] {
+        assert!(card.get(field).is_none(), "runtime field leaked: {field}");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "development parity oracle; set C_TEST_CONTROL to retained Python c"]
+fn json_packets_match_the_retained_cli() -> Result<()> {
+    let fixture = Fixture::new("notes")?;
+    fixture.scheduled_group()?;
+    let control = std::env::var_os("C_TEST_CONTROL").context("C_TEST_CONTROL")?;
+    for arguments in [
+        vec!["show-brief", "149", "--json"],
+        vec!["149", "groups", "--json"],
+        vec!["149", "members", "--json"],
+    ] {
+        let expected = Command::new(&control)
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+            .env("HOME", fixture.directory.path())
+            .env("USER", "fixture-human")
+            .args(&arguments)
+            .current_dir(&fixture.root)
+            .output()?;
+        assert_eq!(
+            json(fixture.run(&arguments)?)?,
+            json(expected)?,
+            "{arguments:?}"
+        );
+    }
+    Ok(())
+}
+
+fn initialize_git(root: &Path) -> Result<()> {
+    for arguments in [
+        vec!["init", "-q"],
+        vec!["config", "user.name", "Fixture"],
+        vec!["config", "user.email", "fixture@example.invalid"],
+        vec!["config", "commit.gpgsign", "false"],
+        vec!["add", "."],
+        vec!["commit", "-qm", "Fixture baseline"],
+    ] {
+        successful(
+            Command::new("git")
+                .current_dir(root)
+                .args(arguments)
+                .output()?,
+        )?;
+    }
+    Ok(())
+}
+
+#[test]
+fn explicit_go_reads_cards_from_a_separate_notes_repository() -> Result<()> {
+    let fixture = Fixture::new("notes")?;
+    let separate_notes = fixture.directory.path().join("notes store");
+    fs::rename(&fixture.notes, &separate_notes)?;
+    std::os::unix::fs::symlink(&separate_notes, &fixture.notes)?;
+    fs::write(
+        fixture.root.join(".c.toml"),
+        "[project]\nid = \"fixture\"\n[notes]\npath = \"notes\"\nmode = \"shared\"\n",
+    )?;
+    initialize_git(&separate_notes)?;
+    initialize_git(&fixture.root)?;
+    let text = successful(fixture.run(&["--print", "go", "149"])?)?;
+    assert!(text.contains("C149"));
+    assert!(text.contains("Context evidence"));
+    Ok(())
+}
+
+/// A terminal descriptor is sufficient for the CLI's viewer decision. The
+/// output is tiny; retaining the master until the child exits avoids a hangup.
+fn terminal_command(mut command: Command) -> Result<Output> {
+    use std::os::fd::{FromRawFd, OwnedFd};
+    use std::process::Stdio;
+    let mut master = -1;
+    let mut slave = -1;
+    // SAFETY: both result pointers are valid, optional termios/name/window
+    // arguments are null, and successful descriptors get exactly one owner.
+    let result = unsafe {
+        libc::openpty(
+            &mut master,
+            &mut slave,
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            std::ptr::null(),
+        )
+    };
+    if result != 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    // SAFETY: openpty succeeded, returning two distinct owned descriptors.
+    let master = unsafe { OwnedFd::from_raw_fd(master) };
+    // SAFETY: the slave descriptor has not been owned or closed elsewhere.
+    let slave = unsafe { OwnedFd::from_raw_fd(slave) };
+    let output = command.stdout(Stdio::from(slave)).output()?;
+    drop(master);
+    Ok(output)
+}
+
+#[test]
+fn failed_check_uses_a_terminal_viewer_but_keeps_failure_status() -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Fixture::new("notes")?;
+    // Deliberately unstamped lane headings make this a failing check.
+    let bin = fixture.directory.path().join("viewer bin");
+    fs::create_dir(&bin)?;
+    let marker = fixture.directory.path().join("check-viewed");
+    let viewer = bin.join("ov");
+    fs::write(
+        &viewer,
+        "#!/bin/sh\ntouch \"$VIEWER_MARKER\"\ncat >/dev/null\nexit 42\n",
+    )?;
+    fs::set_permissions(viewer, fs::Permissions::from_mode(0o755))?;
+    let mut command = fixture.command();
+    command
+        .env(
+            "PATH",
+            format!("{}:{}", bin.display(), std::env::var("PATH")?),
+        )
+        .env("VIEWER_MARKER", &marker)
+        .arg("check");
+    let output = terminal_command(command)?;
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("FAIL"));
+    assert!(
+        marker.exists(),
+        "terminal check did not launch diagnostic viewer"
+    );
+    fs::remove_file(&marker)?;
+    let mut command = fixture.command();
+    command
+        .env(
+            "PATH",
+            format!("{}:{}", bin.display(), std::env::var("PATH")?),
+        )
+        .env("VIEWER_MARKER", &marker)
+        .args(["--print", "check"]);
+    let output = terminal_command(command)?;
+    assert_eq!(output.status.code(), Some(1));
+    assert!(!marker.exists(), "explicit print launched ov");
+    Ok(())
+}
+
+#[test]
+fn scheduled_json_members_expose_typed_graph_annotations() -> Result<()> {
+    let fixture = Fixture::new("notes")?;
+    fixture.scheduled_group()?;
+    let members = json(fixture.run(&["149", "members", "--json"])?)?;
+    let members = members.as_array().context("member records")?;
+    assert_eq!(members.len(), 1);
+    assert_eq!(members[0]["id"], "C150");
+    assert_eq!(members[0]["groups"], serde_json::json!(["C149"]));
+    assert_eq!(members[0]["selected_by"], serde_json::json!(["C149"]));
+    assert_eq!(members[0]["ready"], true);
+    assert!(members[0].get("document").is_none());
+    Ok(())
+}
+
+#[test]
+fn bare_go_requires_a_subject_and_does_not_dispatch_work() -> Result<()> {
+    let fixture = Fixture::new("notes")?;
+    let output = fixture.run(&["go"])?;
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("CARD_ID"));
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("Dispatch"));
+    Ok(())
+}
+
+#[test]
+fn malformed_new_card_fields_fail_before_permanent_reservation() -> Result<()> {
+    let fixture = Fixture::new("notes")?;
+    let card_before = fs::read(fixture.notes.join("C149/index.org"))?;
+    for fields in [
+        ["new", "Invalid\nheading", "--origin", "Human request"],
+        ["new", "Valid title", "--origin", "Invalid\nproperty"],
+    ] {
+        let output = fixture.run(&fields)?;
+        assert_eq!(output.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("must be one line"));
+        assert!(
+            !fixture
+                .notes
+                .join("codex-task-id-allocations.json")
+                .exists()
+        );
+        assert_eq!(fs::read(fixture.notes.join("C149/index.org"))?, card_before);
+    }
+    Ok(())
+}

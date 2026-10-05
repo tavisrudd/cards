@@ -1,0 +1,59 @@
+#+title: C161 — Astra review and corrections
+#+date: 2026-10-04
+
+* Review scope and result
+:PROPERTIES:
+:ID: org:01a10a53-36d6-7e70-8938-02765f14f90a
+:ADDED: [2026-10-04 Sun 21:29]
+:END:
+
+User-requested gpt-6-astra sub-agent reviewed native Rust architecture,
+readability and observable compatibility, then verified the corrections.
+Read-only review used temporary projects and the compiled native executable.
+The correction pass found no remaining port-specific blocker in its scope.
+It is not full parity certification or live FUSE/performance acceptance.
+
+* Corrected findings
+:PROPERTIES:
+:ID: org:01a10a53-36d5-7a21-a325-d763f5076da5
+:ADDED: [2026-10-04 Sun 21:29]
+:END:
+
+- Completion formerly scanned raw metadata-like lines. Structural Org parsing
+  now prevents literal DONE examples from satisfying worktree completion;
+  typed ownership phases preserve protocol extensions at serialization edges.
+- Assigned legacy status now resolves ownership before graph capture, so an
+  unrelated malformed card does not block focused dispatch.
+- Standalone stamp/todo no longer require a notes store. Their file ownership
+  guard remains enforced.
+- Explicit relocated/shared go builds packets from the resolved notes project.
+- Scheduling mutations print direct receipts. Failed check diagnostics retain
+  terminal viewer presentation and their failure exit code.
+- Same-second rebase receipts compare integer reflog timestamps against the
+  truncated assignment timestamp, preserving since-start commit metrics.
+
+* Verification and structure
+:PROPERTIES:
+:ID: org:01a10a53-36d4-7b29-bd38-aa7ae6fff422
+:ADDED: [2026-10-04 Sun 21:29]
+:END:
+
+The reviewer verified nine native CLI contracts, including retained Python
+JSON parity, and reproduced focused dispatch with a malformed sibling card.
+The review confirmed completion parsing and examined the regression coverage
+for standalone edits, relocated/shared dispatch and pseudo-terminal output.
+
+Command orchestration, domain operations, presentation, cached provenance and
+ownership now have clear module boundaries. Root expanded remaining minified
+JSON macro bodies explicitly; rustfmt alone does not reformat macro tokens.
+
+* Remaining boundaries
+:PROPERTIES:
+:ID: org:01a10a53-36d3-746b-84c1-09f012382df2
+:ADDED: [2026-10-04 Sun 21:29]
+:END:
+
+The cross-root go ownership discrepancy also exists in Python and remains a
+separate documented-contract issue, tracked in [[file:../C167/index.org][C167]]. Optional FUSE open-handle behavior is
+covered by native tests; no live mount acceptance was claimed by this review.
+Performance and extraction evidence are recorded in the C165 acceptance report.

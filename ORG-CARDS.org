@@ -12,6 +12,11 @@ This profile supersedes Markdown card and lane routing filename examples in
 the general workflow guide for projects adopting the Org CLI. The broader
 evidence and research principles remain applicable.
 
+The CLI has a Python implementation under =bin/= and a standalone Rust
+implementation under =cards/=. Rust uses clap and shares existing on-disk
+formats. See =cards/README.md= for its explicit build and installation;
+root Nix packaging still selects Python.
+
 
 * Card-owned scheduling
 :PROPERTIES:

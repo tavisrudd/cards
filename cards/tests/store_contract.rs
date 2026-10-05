@@ -1,0 +1,393 @@
+use cards::{
+    allocator, coordination, git,
+    project::{NotesMode, Project},
+    store,
+};
+use serde_json::json;
+use std::{fs, path::Path};
+
+fn init(root: &Path) {
+    fs::create_dir_all(root.join("notes/main/active")).unwrap();
+    fs::create_dir_all(root.join("notes/main/next")).unwrap();
+    fs::write(root.join("AGENTS.md"), "Fixture").unwrap();
+    git::run(root, &["init", "-q"]).unwrap();
+    git::run(root, &["config", "user.name", "Test"]).unwrap();
+    git::run(root, &["config", "user.email", "test@example.invalid"]).unwrap();
+    git::run(root, &["config", "commit.gpgsign", "false"]).unwrap();
+    let state = json!({
+        "schema": allocator::SCHEMA,
+        "next_id": 2,
+        "allocations": [{
+            "sequence": 1,
+            "kind": "legacy-bootstrap",
+            "first": 1,
+            "last": 1,
+            "count": 1,
+            "lane": "legacy",
+            "purpose": "fixture",
+        }],
+    });
+    fs::write(
+        root.join("notes/codex-task-id-allocations.json"),
+        serde_json::to_string(&state).unwrap(),
+    )
+    .unwrap();
+    fs::create_dir(root.join("notes/C1")).unwrap();
+    fs::write(root.join("notes/C1/index.org"),"* COMMENT meta\n:PROPERTIES:\n:CARD_ID: C1\n:LANE: main\n:TODO_STATE: TODO\n:END:\n* Context\n").unwrap();
+    git::run(root, &["add", "."]).unwrap();
+    git::run(root, &["commit", "-qm", "Base"]).unwrap();
+}
+#[test]
+fn allocation_does_not_change_checkout_or_index() {
+    let t = tempfile::tempdir().unwrap();
+    init(t.path());
+    let p = Project::new(t.path(), None).unwrap();
+    let head = git::run(t.path(), &["rev-parse", "HEAD"]).unwrap();
+    fs::write(t.path().join("staged"), "leave me").unwrap();
+    git::run(t.path(), &["add", "staged"]).unwrap();
+    let index = fs::read(t.path().join(".git/index")).unwrap();
+    coordination::initialize(&p).unwrap();
+    let a = allocator::reserve(&p, 2, "main", "native test", true).unwrap();
+    assert_eq!(a["first"], 2);
+    assert_eq!(a["last"], 3);
+    assert_eq!(allocator::read(&p).unwrap()["next_id"], 4);
+    assert_eq!(head, git::run(t.path(), &["rev-parse", "HEAD"]).unwrap());
+    assert_eq!(index, fs::read(t.path().join(".git/index")).unwrap());
+    assert!(
+        !git::run(
+            t.path(),
+            &[
+                "status",
+                "--porcelain",
+                "--",
+                "notes/codex-task-id-allocations.json"
+            ]
+        )
+        .unwrap()
+        .contains("M ")
+    );
+}
+#[test]
+fn concurrent_reservations_are_contiguous() {
+    allocator::self_test().unwrap();
+}
+#[test]
+fn unassigned_and_cross_card_mutations_fail() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("primary");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    let p = Project::new(&root, None).unwrap();
+    coordination::initialize(&p).unwrap();
+    let wt = t.path().join("task");
+    git::run(
+        &root,
+        &["worktree", "add", "-qb", "task-C1", wt.to_str().unwrap()],
+    )
+    .unwrap();
+    let task = Project::new(&wt, None).unwrap();
+    assert!(coordination::ownership(&task).is_err());
+    coordination::assign(&p, "C1", &wt).unwrap();
+    assert_eq!(
+        coordination::ownership(&task).unwrap().unwrap()["card"],
+        "C1"
+    );
+    assert!(coordination::guard(&task, &["C2".into()], &[], false).is_err());
+    assert!(
+        coordination::guard(
+            &task,
+            &["C1".into()],
+            &[wt.join("notes/C1/index.org")],
+            false
+        )
+        .is_ok()
+    );
+    assert!(coordination::guard(&task, &["C1".into()], &[], true).is_err());
+}
+#[test]
+fn shared_transaction_rolls_back_and_recovers() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("application");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    let notes = t.path().join("notes");
+    fs::rename(root.join("notes"), &notes).unwrap();
+    git::run(&notes, &["init", "-q"]).unwrap();
+    std::os::unix::fs::symlink(&notes, root.join("notes")).unwrap();
+    fs::write(
+        root.join(".c.toml"),
+        "[project]\nid='fixture'\n[notes]\nmode='shared'\n",
+    )
+    .unwrap();
+    let p = Project::new(&root, None).unwrap();
+    assert_eq!(p.mode, NotesMode::Shared);
+    let lane = notes.join("main");
+    let card = notes.join("C1/index.org");
+    let before = fs::read_to_string(&card).unwrap();
+    let result: anyhow::Result<()> = store::transaction(&p, &lane, &card, || {
+        store::atomic_text(&card, "bad")?;
+        anyhow::bail!("rollback")
+    });
+    assert!(result.is_err());
+    assert_eq!(fs::read_to_string(&card).unwrap(), before);
+    assert!(!store::recover(&lane).unwrap());
+    let journal = store::lane_paths(&lane).unwrap().1;
+    let receipt = json!({
+        "lane": lane.to_string_lossy(),
+        "files": {card.to_string_lossy().to_string(): before},
+        "links": {},
+    });
+    store::atomic_text(&journal, &serde_json::to_string(&receipt).unwrap()).unwrap();
+    store::atomic_text(&card, "interrupted").unwrap();
+    assert!(store::assert_clean(&lane).is_err());
+    assert!(store::recover(&lane).unwrap());
+    assert_eq!(fs::read_to_string(card).unwrap(), before);
+}
+#[test]
+fn config_override_paths_and_attachment_binding() {
+    let t = tempfile::tempdir().unwrap();
+    init(t.path());
+    let p = Project::discover(t.path(), true, None).unwrap();
+    assert_eq!(p.notes, t.path().join("notes"));
+    let alternative = t.path().join("other");
+    fs::create_dir(&alternative).unwrap();
+    fs::write(t.path().join(".c.toml"), "[notes]\npath='other'\n").unwrap();
+    let p = Project::new(t.path(), None).unwrap();
+    assert_eq!(p.notes, alternative);
+    fs::write(
+        t.path().join(".git/c-notes-binding.json"),
+        serde_json::to_string(&json!({"project":"different","location":["",""]})).unwrap(),
+    )
+    .unwrap();
+    assert!(Project::new(t.path(), None).is_err());
+}
+#[test]
+fn invalid_ledgers_and_journal_destinations_are_rejected() {
+    let t = tempfile::tempdir().unwrap();
+    init(t.path());
+    let mut state = allocator::read(&Project::new(t.path(), None).unwrap()).unwrap();
+    state["next_id"] = json!(999);
+    assert!(allocator::validate(&state).is_err());
+    let lane = t.path().join("notes/main");
+    let (_, journal) = store::lane_paths(&lane).unwrap();
+    let receipt = json!({
+        "lane": lane.to_string_lossy(),
+        "files": {t.path().join("AGENTS.md").to_string_lossy().to_string(): "damage"},
+        "links": {},
+    });
+    store::atomic_text(&journal, &serde_json::to_string(&receipt).unwrap()).unwrap();
+    assert!(store::recover(&lane).is_err());
+    assert_eq!(
+        fs::read_to_string(t.path().join("AGENTS.md")).unwrap(),
+        "Fixture"
+    );
+}
+
+#[test]
+fn completion_and_integration_pin_terminal_card_commit() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("primary");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    let project = Project::new(&root, None).unwrap();
+    coordination::initialize(&project).unwrap();
+    let wt = t.path().join("task");
+    git::run(
+        &root,
+        &["worktree", "add", "-qb", "task-C1", wt.to_str().unwrap()],
+    )
+    .unwrap();
+    coordination::assign(&project, "C1", &wt).unwrap();
+    assert!(coordination::receipt(&project, "C1", "complete", None, false).is_err());
+    let file = wt.join("notes/C1/index.org");
+    let text = fs::read_to_string(&file)
+        .unwrap()
+        .replace(":TODO_STATE: TODO", ":TODO_STATE: DONE");
+    fs::write(file, text).unwrap();
+    git::run(&wt, &["add", "notes/C1/index.org"]).unwrap();
+    git::run(&wt, &["commit", "-qm", "Complete C1"]).unwrap();
+    let completed = coordination::receipt(&project, "C1", "complete", None, false).unwrap();
+    assert_eq!(completed["phase"], "completed");
+    assert!(coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false).is_err());
+    git::run(&root, &["merge", "--ff-only", "task-C1"]).unwrap();
+    let integrated =
+        coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false).unwrap();
+    assert_eq!(integrated["phase"], "integrated");
+    assert_eq!(integrated["integrated_commit"], completed["commit"]);
+}
+
+#[test]
+fn nested_git_notes_require_shared_mode() {
+    let t = tempfile::tempdir().unwrap();
+    init(t.path());
+    git::run(&t.path().join("notes"), &["init", "-q"]).unwrap();
+    let project = Project::new(t.path(), None).unwrap();
+    assert_eq!(project.mode, NotesMode::UnconfiguredShared);
+    assert!(project.mutation_ready().is_err());
+    fs::write(t.path().join(".c.toml"), "[notes]\nmode='checkout-local'\n").unwrap();
+    assert!(Project::new(t.path(), None).is_err());
+}
+
+#[test]
+fn bounded_git_query_reaps_stalled_helpers() {
+    let temp = tempfile::tempdir().unwrap();
+    init(temp.path());
+    let started = std::time::Instant::now();
+    let error = git::command_timeout(
+        temp.path(),
+        &["-c", "alias.stall=!sleep 5", "stall"],
+        None,
+        std::time::Duration::from_millis(30),
+    )
+    .unwrap_err();
+    assert!(error.to_string().contains("deadline"));
+    assert!(started.elapsed() < std::time::Duration::from_secs(1));
+    let output = git::command_timeout(
+        temp.path(),
+        &["rev-parse", "HEAD"],
+        None,
+        std::time::Duration::from_secs(1),
+    )
+    .unwrap();
+    assert!(output.status.success());
+}
+
+#[test]
+fn detached_file_edits_do_not_require_notes() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join("report.org"), "* Heading\n").unwrap();
+    let project = Project::for_file_edits(temp.path()).unwrap();
+    assert!(project.code_repo().unwrap().is_none());
+    let owner =
+        coordination::guard(&project, &[], &[temp.path().join("report.org")], false).unwrap();
+    assert!(owner.is_none());
+}
+
+#[test]
+fn pinned_sources_share_one_query_deadline() {
+    let temp = tempfile::tempdir().unwrap();
+    init(temp.path());
+    let project = Project::new(temp.path(), None).unwrap();
+    let source = temp.path().join("AGENTS.md");
+    let filename = Path::new("AGENTS.md");
+    let expired = std::time::Instant::now() - std::time::Duration::from_secs(1);
+    assert!(
+        project
+            .pinned_source_deadline(&source, filename, "HEAD", expired)
+            .is_err()
+    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(1);
+    let (path, text) = project
+        .pinned_source_deadline(&source, filename, "HEAD", deadline)
+        .unwrap();
+    assert_eq!(path, source);
+    assert_eq!(text, "Fixture");
+}
+
+#[test]
+fn literal_done_metadata_cannot_complete_a_todo_branch() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("primary");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    let project = Project::new(&root, None).unwrap();
+    coordination::initialize(&project).unwrap();
+    let worktree = temp.path().join("task");
+    git::run(
+        &root,
+        &[
+            "worktree",
+            "add",
+            "-qb",
+            "task-C1",
+            worktree.to_str().unwrap(),
+        ],
+    )
+    .unwrap();
+    coordination::assign(&project, "C1", &worktree).unwrap();
+    let path = worktree.join("notes/C1/index.org");
+    let mut text = fs::read_to_string(&path).unwrap();
+    text.push_str("\n#+begin_example\n* COMMENT meta\n:PROPERTIES:\n:TODO_STATE: DONE\n:END:\n#+end_example\n");
+    fs::write(path, text).unwrap();
+    git::run(&worktree, &["add", "notes/C1/index.org"]).unwrap();
+    git::run(
+        &worktree,
+        &["commit", "-qm", "Document terminal state example"],
+    )
+    .unwrap();
+    let before = coordination::snapshot(&project).unwrap().unwrap();
+    assert!(coordination::receipt(&project, "C1", "complete", None, false).is_err());
+    assert_eq!(coordination::snapshot(&project).unwrap().unwrap(), before);
+    assert_eq!(before["owners"]["C1"]["phase"], "assigned");
+}
+
+#[test]
+fn typed_ownership_preserves_future_extension_fields() {
+    let original = json!({"branch":"task-C1", "worktree":"/tmp/task", "phase":"assigned",
+        "project":"fixture", "future_receipt":{"version":3}, "base_commits":null});
+    let owner: coordination::OwnershipRecord = serde_json::from_value(original.clone()).unwrap();
+    assert_eq!(owner.phase, coordination::Phase::Assigned);
+    assert_eq!(serde_json::to_value(owner).unwrap(), original);
+}
+
+#[test]
+fn rebase_baseline_accepts_receipts_in_the_assignment_second() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("primary");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    git::run(&root, &["update-ref", "refs/heads/main", "HEAD"]).unwrap();
+    let project = Project::new(&root, None).unwrap();
+    coordination::initialize(&project).unwrap();
+    let worktree = temp.path().join("task");
+    git::run(
+        &root,
+        &[
+            "worktree",
+            "add",
+            "-qb",
+            "task-C1",
+            worktree.to_str().unwrap(),
+        ],
+    )
+    .unwrap();
+    fs::write(worktree.join("prepared"), "Before assignment").unwrap();
+    git::run(&worktree, &["add", "prepared"]).unwrap();
+    git::run(&worktree, &["commit", "-qm", "Prepare task"]).unwrap();
+    let owner = coordination::assign(&project, "C1", &worktree).unwrap();
+    assert_eq!(owner["base_commits"], 1);
+    fs::write(worktree.join("implementation"), "After assignment").unwrap();
+    git::run(&worktree, &["add", "implementation"]).unwrap();
+    git::run(&worktree, &["commit", "-qm", "Implement task"]).unwrap();
+    fs::write(root.join("other-work"), "Advance main").unwrap();
+    git::run(&root, &["add", "other-work"]).unwrap();
+    git::run(&root, &["commit", "-qm", "Advance main"]).unwrap();
+    git::run(&root, &["update-ref", "refs/heads/main", "HEAD"]).unwrap();
+    let timestamp = 1_700_000_000.0;
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&worktree)
+        .args(["rebase", "refs/heads/main"])
+        .env("GIT_COMMITTER_DATE", "1700000000 +0000")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let metrics = coordination::branch_metrics(
+        &project,
+        "task-C1",
+        Some(timestamp + 3600.0),
+        owner["base"].as_str(),
+        Some(timestamp),
+        Some(timestamp + 0.75),
+        Some(1),
+    )
+    .unwrap();
+    assert_eq!(metrics["since_start"], 1);
+    assert_eq!(metrics["age_hours"], 1.0);
+    assert_eq!(metrics["commits"], 2);
+    assert_eq!(metrics["behind"], 0);
+}

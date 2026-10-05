@@ -1,0 +1,83 @@
+# Org cards
+
+A standalone Rust implementation of `c`, using clap for arguments. Copy this
+directory into its own repository to build it; it does not depend on Python,
+the surrounding workflow repository, or org-view sources. Keep `Cargo.lock`.
+
+## Build and use
+
+Requires Rust 1.89 or newer and Git. Install `ov` separately for interactive
+viewing; printing and card mutations work without it.
+
+```sh
+cargo build --locked --release
+./target/release/c --help
+./target/release/c --root /path/to/project next --print
+cargo install --locked --path .
+```
+
+The executable is named `c`. Choose PATH precedence explicitly if another
+implementation is installed. Projects contain `AGENTS.md` and `notes/`, or
+configure notes with `.c.toml`. Checkout-local notes need no configuration.
+A separate notes Git repository uses:
+
+```toml
+[project]
+id = "my-project"
+[notes]
+path = "../my-project-notes"
+mode = "shared"
+```
+
+The implementation reads existing cards, lane schemas, allocator ledgers and
+`_meta_c_state` receipts. It does not migrate scheduling or coordination
+automatically. Pause allocations when changing installed versions and upgrade
+all allocator copies together.
+
+```sh
+c next                       # status overview
+c list --state started --print
+c 123                        # brief card
+c show-full 123 124           # one ov invocation for multiple files
+c new "Investigate a failure" # human origin defaults to User request
+c set 123 next
+c set 123 started
+c clock-in 123
+c clock-out 123
+c 123 priority A
+c 123 deps add 122
+c 123 groups add 200
+c 200 members
+c check
+```
+
+Agents require observed harness/session provenance and a new-card origin.
+Humans use account identity. Short mutation receipts print directly on a TTY;
+larger Org views use `ov`. `--print` forces text. Default scheduling fields are
+omitted; default overviews show each card once, dividing started into active
+and stale.
+
+`c fs view cards:C123` uses the viewer frontend socket protocol. Optional FUSE
+support builds with `cargo build --release --features fuse`; mounting requires
+accessible `/dev/fuse` and `fusermount3`. Ordinary CLI and socket use need no FUSE.
+
+## Structure and verification
+
+`cli` defines arguments; `app` and `commands` orchestrate one invocation.
+`command_context` captures caller and project facts lazily. `org`, `model`,
+`activity` and `scheduling` own parsing and the graph. `lifecycle`, `store`,
+`allocator` and `coordination` enforce mutation, ownership and recovery.
+`packet`, `overview`, `output` and provider modules own views and viewer protocols.
+Org writes are serialized and atomic; literal blocks and metadata examples do
+not become live queue entries.
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --locked --all-features
+```
+
+Tests use temporary projects and native executables. Optional retained-control
+tests accept `C_TEST_CONTROL=/absolute/path/to/control/c`; this is not a runtime
+dependency. See [CONTRIBUTING.md](CONTRIBUTING.md) for implementation standards
+and `bench/` for performance reproduction.

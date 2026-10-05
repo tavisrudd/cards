@@ -1,0 +1,334 @@
+//! Mount-free provider transport. ov owns the terminal; this loop owns the socket.
+use crate::provider::CardFilesystem;
+use anyhow::{Context, Result, bail};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::os::fd::AsRawFd;
+use std::os::unix::net::UnixStream;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+pub const RECORD_BYTES: usize = 2 * 1024 * 1024;
+const PENDING_REQUESTS: usize = 32;
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+
+pub struct ProviderConnection {
+    stream: UnixStream,
+    pub backend: CardFilesystem,
+    incoming: Vec<u8>,
+    pub outgoing: Vec<u8>,
+    responses: HashMap<String, Value>,
+    next_id: u64,
+}
+
+impl ProviderConnection {
+    pub fn new(stream: UnixStream, backend: CardFilesystem) -> Result<Self> {
+        stream.set_nonblocking(true)?;
+        Ok(Self {
+            stream,
+            backend,
+            incoming: Vec::with_capacity(65536),
+            outgoing: Vec::with_capacity(65536),
+            responses: HashMap::new(),
+            next_id: 0,
+        })
+    }
+
+    pub fn send(&mut self, mut message: Value) -> Result<()> {
+        message["jsonrpc"] = json!("2.0");
+        let mut record = serde_json::to_vec(&message)?;
+        record.push(b'\n');
+        if record.len() > RECORD_BYTES || self.outgoing.len() + record.len() > 4 * RECORD_BYTES {
+            bail!("provider output exceeds byte limit");
+        }
+        self.outgoing.extend(record);
+        Ok(())
+    }
+
+    pub fn request(&mut self, method: &str, params: Value) -> Result<String> {
+        self.next_id += 1;
+        let id = format!("controller:{}", self.next_id);
+        self.send(json!({"id": id, "method": method, "params": params}))?;
+        Ok(id)
+    }
+
+    pub fn handle(&mut self, message: Value) -> Result<()> {
+        if !message.is_object() || message["jsonrpc"] != "2.0" {
+            bail!("expected JSON-RPC 2.0 record");
+        }
+        let id = message["id"].as_str().unwrap_or("");
+        let Some(method) = message["method"].as_str() else {
+            if id.starts_with("controller:") {
+                if self.responses.len() >= PENDING_REQUESTS {
+                    bail!("too many controller responses");
+                }
+                self.responses.insert(id.to_owned(), message);
+            }
+            return Ok(());
+        };
+        if method == "request.cancel" {
+            return Ok(());
+        }
+        if !id.starts_with("ov:") {
+            bail!("provider request requires ov: identity");
+        }
+        let id = id.to_owned();
+        let result = self.provider_request(method, &message["params"]);
+        match result {
+            Ok(Some(result)) => self.send(json!({"id":id,"result":result})),
+            Ok(None) => self.send(json!({"id":id,"error":{"code":-32601,"message":"unsupported read-only operation"}})),
+            Err(error) => self.send(json!({"id":id,"error":{"code":-32001,"message":error.to_string()}})),
+        }
+    }
+
+    fn provider_request(&mut self, method: &str, params: &Value) -> Result<Option<Value>> {
+        if params["provider"] != "cards" {
+            bail!("unknown provider");
+        }
+        if !matches!(method, "fs.read" | "fs.resolve" | "fs.list") {
+            return Ok(None);
+        }
+        let uri = params["uri"].as_str().context("missing resource URI")?;
+        let result = match method {
+            "fs.read" => self.backend.read(uri, params["revision"].as_str(), true)?,
+            "fs.resolve" => self.backend.resolve(
+                uri,
+                params["target"].as_str().context("missing link target")?,
+            )?,
+            "fs.list" => {
+                let recursive = params["recursive"].as_bool().unwrap_or(false);
+                let entries = self
+                    .backend
+                    .entries(uri, recursive)?
+                    .into_iter()
+                    .map(|uri| json!({"uri": uri}))
+                    .collect::<Vec<_>>();
+                json!({"entries": entries})
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(result))
+    }
+
+    pub fn pump(&mut self, timeout: Duration) -> Result<()> {
+        let mut descriptor = libc::pollfd {
+            fd: self.stream.as_raw_fd(),
+            events: libc::POLLIN
+                | if self.outgoing.is_empty() {
+                    0
+                } else {
+                    libc::POLLOUT
+                },
+            revents: 0,
+        };
+        // SAFETY: descriptor points to one live pollfd for the entire call.
+        let status = unsafe {
+            libc::poll(
+                &mut descriptor,
+                1,
+                timeout.as_millis().min(i32::MAX as u128) as i32,
+            )
+        };
+        if status < 0 {
+            let error = std::io::Error::last_os_error();
+            if error.kind() == std::io::ErrorKind::Interrupted {
+                return Ok(());
+            }
+            return Err(error.into());
+        }
+        if descriptor.revents & libc::POLLOUT != 0 {
+            match self.stream.write(&self.outgoing) {
+                Ok(written) => {
+                    self.outgoing.drain(..written);
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        if descriptor.revents & (libc::POLLIN | libc::POLLHUP) != 0 {
+            let mut bytes = [0; 65536];
+            match self.stream.read(&mut bytes) {
+                Ok(0) => bail!("viewer disconnected"),
+                Ok(count) => self.incoming.extend_from_slice(&bytes[..count]),
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(error) => return Err(error.into()),
+            }
+            self.decode_records()?;
+        }
+        Ok(())
+    }
+
+    fn decode_records(&mut self) -> Result<()> {
+        let mut consumed = 0;
+        while let Some(end) = self.incoming[consumed..]
+            .iter()
+            .position(|byte| *byte == b'\n')
+        {
+            if end > RECORD_BYTES {
+                bail!("provider record exceeds byte limit");
+            }
+            let message = serde_json::from_slice(&self.incoming[consumed..consumed + end])?;
+            consumed += end + 1;
+            self.handle(message)?;
+        }
+        self.incoming.drain(..consumed);
+        if self.incoming.len() > RECORD_BYTES {
+            bail!("unterminated provider record exceeds byte limit");
+        }
+        Ok(())
+    }
+
+    pub fn await_reply(&mut self, id: &str, deadline: Instant) -> Result<Value> {
+        loop {
+            if let Some(message) = self.responses.remove(id) {
+                if let Some(error) = message.get("error") {
+                    bail!(
+                        "{}",
+                        error["message"]
+                            .as_str()
+                            .unwrap_or("viewer rejected controller request")
+                    );
+                }
+                return Ok(message["result"].clone());
+            }
+            let remaining = deadline
+                .checked_duration_since(Instant::now())
+                .context("viewer controller request timed out")?;
+            self.pump(remaining.min(Duration::from_millis(100)))?;
+        }
+    }
+
+    fn call(&mut self, method: &str, params: Value) -> Result<Value> {
+        let id = self.request(method, params)?;
+        self.await_reply(&id, Instant::now() + REQUEST_TIMEOUT)
+    }
+}
+
+pub fn initialize_params() -> Value {
+    json!({
+        "version": 1,
+        "providers": [{
+            "id": "cards",
+            "schemes": ["cards"],
+            "scopes": ["cards:"],
+            "capabilities": ["read", "resolve", "list"],
+        }],
+        "limits": {
+            "record_bytes": RECORD_BYTES,
+            "pending_requests": PENDING_REQUESTS,
+        },
+    })
+}
+
+fn resource_ready(snapshot: &Value, expected: &[String]) -> bool {
+    if snapshot["busy"] != false {
+        return false;
+    }
+    let Some(selected) = snapshot["frames"][0]["windows"][0]["buffer"].as_str() else {
+        return false;
+    };
+    snapshot["buffers"].as_array().is_some_and(|buffers| {
+        buffers.iter().any(|buffer| {
+            buffer["id"] == selected
+                && buffer["uri"]
+                    .as_str()
+                    .is_some_and(|uri| expected.iter().any(|candidate| candidate == uri))
+        })
+    })
+}
+
+pub fn await_initial_resource(
+    connection: &mut ProviderConnection,
+    mut snapshot: Value,
+    expected: &[String],
+    deadline: Instant,
+) -> Result<Value> {
+    while !resource_ready(&snapshot, expected) {
+        let remaining = deadline
+            .checked_duration_since(Instant::now())
+            .context("viewer initial resource did not become ready")?;
+        connection.pump(remaining.min(Duration::from_millis(100)))?;
+        let id = connection.request("session.snapshot", json!({}))?;
+        snapshot = connection.await_reply(&id, deadline)?;
+    }
+    Ok(snapshot)
+}
+
+pub fn launch_viewer(backend: CardFilesystem, mut uris: Vec<String>, binary: &str) -> Result<i32> {
+    if uris.is_empty() {
+        uris.push("cards:active/".into());
+    }
+    for uri in &uris {
+        backend.canonical(uri)?;
+    }
+    let (controller, viewer) = UnixStream::pair()?;
+    let descriptor = viewer.as_raw_fd();
+    // SAFETY: the descriptor is owned by viewer and remains live through spawn.
+    let flags = unsafe { libc::fcntl(descriptor, libc::F_GETFD) };
+    if flags < 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    // SAFETY: clear close-on-exec on the one descriptor explicitly passed to ov.
+    if unsafe { libc::fcntl(descriptor, libc::F_SETFD, flags & !libc::FD_CLOEXEC) } < 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    let mut child = Command::new(binary)
+        .args(["--tui", "--frontend-fd", &descriptor.to_string(), &uris[0]])
+        .stdin(Stdio::inherit())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .spawn()?;
+    drop(viewer);
+    let mut connection = ProviderConnection::new(controller, backend)?;
+    let result = (|| {
+        let mut snapshot = connection.call("session.initialize", initialize_params())?;
+        if uris.len() > 1 {
+            let canonical = connection.backend.canonical(&uris[0])?;
+            snapshot = await_initial_resource(
+                &mut connection,
+                snapshot,
+                &[uris[0].clone(), canonical],
+                Instant::now() + REQUEST_TIMEOUT,
+            )?;
+        }
+        for uri in &uris[1..] {
+            let window = &snapshot["frames"][0]["windows"][0];
+            connection.call(
+                "ui.open",
+                json!({
+                    "session": snapshot["session"],
+                    "connection": snapshot["connection"],
+                    "frame": snapshot["frames"][0]["id"],
+                    "window": window["id"],
+                    "buffer": window["buffer"],
+                    "uri": uri,
+                }),
+            )?;
+            snapshot = connection.call("session.snapshot", json!({}))?;
+        }
+        let mut next_poll = Instant::now() + Duration::from_millis(500);
+        loop {
+            if let Some(status) = child.try_wait()? {
+                return Ok(status.code().unwrap_or(1));
+            }
+            if let Err(error) = connection.pump(Duration::from_millis(100)) {
+                if error.to_string() == "viewer disconnected" {
+                    return Ok(child.wait()?.code().unwrap_or(1));
+                }
+                return Err(error);
+            }
+            if Instant::now() >= next_poll {
+                for change in connection.backend.changes()? {
+                    connection.send(json!({"method":"fs.changed","params":change}))?;
+                }
+                next_poll = Instant::now() + Duration::from_millis(500);
+            }
+        }
+    })();
+    if result.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    result
+}

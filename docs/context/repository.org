@@ -12,6 +12,11 @@ This repository holds a reproducible research workflow and its card CLI.
 continuity. =ORG-CARDS.org= is the current implementation profile and overrides
 Markdown card/routing filename examples for users of =c=.
 
+=cards/README.md= documents the extractable Rust CLI, external tools and
+verification. Root installation remains the Python Nix package; Rust is an
+explicit installation choice. Its implementation routes are in
+=docs/context/cli.org=.
+
 Topic guides deepen the research contract: =lean.md= covers formalization,
 =research-writing.md= scholarly prose, =literature-audit.md= literature review,
 =performance-discipline.md= measurement, and =export-and-mirror.md= public

@@ -1,0 +1,70 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C166
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: investigate making the Rust cards engine a WASM plugin that extends and specializes ov
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10a12-c8fa-7638-aedd-d39b8fc45b6d
+:ADDED: [2026-10-04 Sun 20:19]
+:END:
+:LOGBOOK:
+- Card state TODO → NEXT [2026-10-04 Sun 20:19]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state NEXT → STARTED [2026-10-04 Sun 20:19]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C166 — Investigate a WASM cards plugin for ov
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10a12-c8f9-7e46-aad2-3e5083df2896
+:ADDED: [2026-10-04 Sun 20:19]
+:END:
+
+Investigate a WASM cards plugin for ov
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10a12-c8f8-7c3b-b84b-ce17a9df4d74
+:ADDED: [2026-10-04 Sun 20:19]
+:END:
+
+Allowed paths: this card, notes/C166/report--ov-wasm-plugin-feasibility.org.
+Read-only investigation of ../org-view, cards/ and associated primary docs.
+
+Gate: self-contained recommendation on current ov plugin/WASM capabilities,
+feasible boundary between portable cards engine and host capabilities, filesystem/
+Git/provenance/provider needs, interaction and performance constraints, required
+ov changes, implementation stages and costs. Evidence tied to actual source;
+no speculative claim that a plugin interface already exists. Research only;
+do not implement or change ov. Keep C161 Rust port moving independently.
+
+* DONE Investigate a WASM cards plugin for ov
+:PROPERTIES:
+:ID: org:01a10a12-c8f7-7bd2-93e3-6e4e4a25e6e3
+:ADDED: [2026-10-04 Sun 20:19]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-04 Sun 20:23] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Evidence: [[file:report--ov-wasm-plugin-feasibility.org][Source-grounded feasibility report]].
+
+Inspected ov manifest, binary/private module boundary, ov-render, scanner and
+structural facts, typed Org serializer, query/include/provider runtime, source
+context, JSON-RPC controller and performance rules. Current ov has no WASM
+execution/plugin loader; extension-related keymap hooks are planned scaffolding.
+
+Recommendation: finish standalone native cards, expose a small reusable ov Org
+library, validate cards specialization through existing socket resources, then
+spike a bounded worker-only WASM host. Keep filesystem/Git/allocator/provenance
+transactions in the native host. No ov changes, no performance claims or measurements.

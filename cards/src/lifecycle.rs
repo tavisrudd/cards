@@ -1,0 +1,856 @@
+//! Lifecycle mutations own transactions; presentation only consumes their receipts.
+use crate::{
+    coordination,
+    model::{CardId, Lifecycle, Priority},
+    org::{self, OrgDocument},
+    project::Project,
+    provenance::AgentContext,
+    scheduling::{self, Graph},
+    store,
+};
+use anyhow::{Context, Result, bail};
+use chrono::{Local, NaiveDateTime};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+fn validate_note(note: Option<&str>) -> Result<()> {
+    if note.is_some_and(|n| n.contains(['\n', '\r'])) {
+        bail!("--note must be one line");
+    }
+    Ok(())
+}
+pub fn log(
+    doc: &mut OrgDocument,
+    id: &str,
+    event: &str,
+    context: &AgentContext,
+    note: Option<&str>,
+    state: bool,
+    now: NaiveDateTime,
+) -> Result<()> {
+    validate_note(note)?;
+    let mut lines = vec![format!(
+        "{event} {}{}",
+        now.format("[%Y-%m-%d %a %H:%M]"),
+        if state { " \\\\" } else { "" }
+    )];
+    if let Some(n) = note.filter(|n| !n.is_empty()) {
+        lines.push(format!("  {}{n}", if state { "" } else { "Note: " }));
+    }
+    lines.extend(context.log_lines());
+    doc.append_drawer(id, "LOGBOOK", &lines.join("\n"))
+}
+pub fn transition(
+    doc: &mut OrgDocument,
+    id: &str,
+    todo: &str,
+    context: &AgentContext,
+    note: Option<&str>,
+    card: bool,
+    now: NaiveDateTime,
+) -> Result<String> {
+    validate_note(note)?;
+    let h = doc.find(id)?;
+    let props = doc.properties(&h)?;
+    if card && props.contains_key("TODO_STATE") {
+        if h.level != 1 || doc.title(&h) != "COMMENT meta" {
+            bail!("card state belongs on * COMMENT meta");
+        }
+        let state: Lifecycle = todo.parse()?;
+        if todo != state.to_string() {
+            bail!("invalid card state: {todo}");
+        }
+        let old = &props["TODO_STATE"];
+        if old != todo {
+            doc.put(id, "TODO_STATE", Some(todo))?;
+            log(
+                doc,
+                id,
+                &format!("- Card state {old} → {todo}"),
+                context,
+                note,
+                false,
+                now,
+            )?;
+        }
+        return Ok(todo.into());
+    }
+    if props.contains_key("TODO_STATE") || ["meta", "COMMENT meta"].contains(&doc.title(&h)) {
+        bail!("use c set to change card metadata state");
+    }
+    let (states, done) = doc.keywords()?;
+    if !states.contains(todo) {
+        bail!("unknown TODO state: {todo}");
+    }
+    let title = doc.title(&h);
+    let (first, rest) = title.split_once(' ').unwrap_or((title, ""));
+    let old = if states.contains(first) { first } else { "" };
+    if old == todo {
+        return Ok(old.into());
+    }
+    if done.contains(todo) {
+        let body = if h.start + 1 < h.end {
+            &doc.text[doc.lines[h.start + 1].start..doc.lines[h.end - 1].end]
+        } else {
+            ""
+        };
+        let repeating =
+            regex::Regex::new(r"[<\[]\d{4}-\d{2}-\d{2}[^>\]\n]* (?:\+\+?|\.\+)\d+[hdwmy]")?;
+        if repeating.is_match(body) {
+            bail!("repeating Org tasks require a recurrence-aware transition");
+        }
+    }
+    let old = old.to_owned();
+    let next = format!(
+        "{} {todo} {}{}",
+        "*".repeat(h.level),
+        if old.is_empty() { title } else { rest },
+        doc.eol
+    );
+    doc.replace(doc.lines[h.start].clone(), &next)?;
+    log(
+        doc,
+        id,
+        &format!("- State \"{todo}\"       from \"{old}\""),
+        context,
+        note,
+        true,
+        now,
+    )?;
+    Ok(todo.into())
+}
+pub fn clock_document(
+    doc: &mut OrgDocument,
+    id: &str,
+    action: &str,
+    context: &AgentContext,
+    note: Option<&str>,
+    now: NaiveDateTime,
+) -> Result<()> {
+    validate_note(note)?;
+    let h = doc.find(id)?;
+    let props = doc.properties(&h)?;
+    let session = context.clock_session();
+    if props.get("CLOCK_SESSION_ID").is_some_and(|s| s != &session) {
+        bail!("clock belongs to another session");
+    }
+    let mut opened = Vec::new();
+    if let Some(r) = doc.drawer(&h, "CLOCK")? {
+        for i in r.start + 1..r.end - 1 {
+            let s = doc.line(i).trim_end();
+            if let Some(stamp) = s.strip_prefix("CLOCK: ")
+                && let Some(t) = crate::activity::timestamp(stamp.trim())
+            {
+                opened.push((i, stamp.trim().to_owned(), t));
+            }
+        }
+    }
+    if opened.len() > 1 {
+        bail!("multiple open clocks for heading");
+    }
+    if action == "clock-in" {
+        if !opened.is_empty() {
+            bail!("clock already open for heading");
+        }
+        doc.append_drawer(
+            id,
+            "CLOCK",
+            &format!("CLOCK: {}", now.format("[%Y-%m-%d %a %H:%M]")),
+        )?;
+        doc.put(id, "CLOCK_SESSION_ID", Some(&session))?;
+        log(doc, id, "- Clock-in", context, note, false, now)?;
+    } else if action == "clock-out" {
+        let (i, stamp, start) = opened.first().context("no open clock for heading")?;
+        if props.get("CLOCK_SESSION_ID") != Some(&session) {
+            bail!("clock belongs to another session");
+        }
+        let minutes = (now - *start).num_minutes().max(0);
+        let line = format!(
+            "CLOCK: {stamp}--{} => {}:{:02}{}",
+            now.format("[%Y-%m-%d %a %H:%M]"),
+            minutes / 60,
+            minutes % 60,
+            doc.eol
+        );
+        doc.replace(doc.lines[*i].clone(), &line)?;
+        doc.put(id, "CLOCK_SESSION_ID", None)?;
+        log(doc, id, "- Clock-out", context, note, false, now)?;
+    } else {
+        bail!("unknown Org clock action: {action}");
+    }
+    Ok(())
+}
+pub fn lock_directory(project: &Project, path: &Path) -> Result<PathBuf> {
+    if let Some(repo) = project.notes_repo()?
+        && path.starts_with(&repo.root)
+    {
+        return Ok(repo.common.join("c-org-locks"));
+    }
+    if let Some(repo) = project.code_repo()? {
+        return Ok(repo.common.join("c-org-locks"));
+    }
+    Ok(std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            std::env::var_os("HOME")
+                .map(PathBuf::from)
+                .unwrap_or_default()
+                .join(".cache")
+        })
+        .join("c/locks"))
+}
+pub fn todo(
+    project: &Project,
+    path: &Path,
+    id: &str,
+    state: &str,
+    context: &AgentContext,
+    note: Option<&str>,
+) -> Result<String> {
+    coordination::guard(project, &[], &[path.to_owned()], false)?;
+    let locks = lock_directory(project, path)?;
+    org::modify(path, &locks, |doc| {
+        transition(
+            doc,
+            &org::normalize_id(id),
+            state,
+            context,
+            note,
+            false,
+            Local::now().naive_local(),
+        )
+    })
+}
+pub fn stamp(project: &Project, path: &Path, clock_id: Option<&str>) -> Result<usize> {
+    coordination::guard(project, &[], &[path.to_owned()], false)?;
+    org::stamp_file(path, &lock_directory(project, path)?, clock_id)
+}
+pub fn update_links(lane: &Path, id: CardId, state: Lifecycle) -> Result<()> {
+    let active = lane.join("active").join(id.to_string());
+    let next = lane.join("next").join(id.to_string());
+    let wanted = match state {
+        Lifecycle::Started => Some(&active),
+        Lifecycle::Todo | Lifecycle::Next | Lifecycle::Waiting => Some(&next),
+        _ => None,
+    };
+    for link in [&active, &next] {
+        if Some(link) == wanted {
+            continue;
+        }
+        if link.is_symlink() {
+            fs::remove_file(link)?;
+        }
+    }
+    if let Some(link) = wanted
+        && !link.is_symlink()
+    {
+        std::os::unix::fs::symlink(PathBuf::from("../..").join(id.to_string()), link)?;
+    }
+    Ok(())
+}
+fn remove_sequence(lane: &Path, id: CardId) -> Result<()> {
+    if scheduling::enabled_lane(lane)? {
+        return Ok(());
+    }
+    let path = lane.join("sequence.org");
+    let text = fs::read_to_string(&path)?;
+    let document = OrgDocument::parse(text.clone())?;
+    let entries = sequence_entry_ranges(&document)?;
+    let mut updated = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (entry, lines) in entries {
+        if entry != id {
+            continue;
+        }
+        let start = document.lines[lines.start].start;
+        let end = document.lines[lines.end - 1].end;
+        updated.push_str(&text[copied..start]);
+        copied = end;
+    }
+    updated.push_str(&text[copied..]);
+    if updated != text {
+        store::atomic_text(&path, &updated)?;
+    }
+    Ok(())
+}
+fn archive(lane: &Path, id: CardId, note: &str) -> Result<()> {
+    let path = lane.join("archive-log.org");
+    let text = fs::read_to_string(&path)?;
+    let doc = OrgDocument::parse(text.clone())?;
+    let meta = doc
+        .headings
+        .iter()
+        .find(|h| h.level == 1 && ["meta", "COMMENT meta"].contains(&doc.title(h)))
+        .context("archive lacks COMMENT meta")?;
+    let card = id.to_string();
+    if text
+        .lines()
+        .any(|l| l.starts_with("- [") && l.contains(&format!("/{card}/index.org")))
+    {
+        return Ok(());
+    }
+    let line = format!(
+        "- {} [[file:../{id}/index.org][{id}]] — {note}\n",
+        Local::now().format("[%Y-%m-%d %a %H:%M]")
+    );
+    let updated = if meta.start == 0 {
+        if meta.end == doc.lines.len() {
+            bail!("archive has no body heading");
+        }
+        format!("{}\n{line}", text.trim_end_matches('\n'))
+    } else {
+        let offset = doc.lines[meta.start].start;
+        format!(
+            "{}\n{line}{}",
+            text[..offset].trim_end_matches('\n'),
+            &text[offset..]
+        )
+    };
+    store::atomic_text(&path, &updated)
+}
+pub fn set_state(
+    project: &Project,
+    graph: &Graph,
+    id: CardId,
+    state: Lifecycle,
+    context: &AgentContext,
+    note: Option<&str>,
+    reopen: bool,
+) -> Result<()> {
+    validate_note(note)?;
+    let card = graph.get(id)?;
+    let owner = coordination::guard(project, &[id.to_string()], &[], false)?;
+    validate_state_change(project, graph, id, state, note, reopen)?;
+    let lane = project.notes.join(&card.lane);
+    let _lane = store::lane_lock(&lane)?;
+    let locks = lock_directory(project, &card.path)?;
+    let local_assigned = owner.is_some() && !project.mode.is_shared();
+    store::transaction(project, &lane, &card.path, || {
+        org::modify(&card.path, &locks, |doc| {
+            if doc.text != card.document.text {
+                bail!(
+                    "{}: card changed after transition preflight; retry",
+                    card.path.display()
+                );
+            }
+            transition(
+                doc,
+                &card.org_id,
+                &state.to_string(),
+                context,
+                note,
+                true,
+                Local::now().naive_local(),
+            )
+        })?;
+        if !local_assigned {
+            update_links(&lane, id, state)?;
+            if state == Lifecycle::Started || state.terminal() {
+                remove_sequence(&lane, id)?;
+            }
+            if state.terminal() {
+                let result = if state == Lifecycle::Cancelled {
+                    format!("CANCELLED: {}", note.unwrap())
+                } else {
+                    note.unwrap().into()
+                };
+                archive(&lane, id, &result)?;
+            }
+        }
+        Ok(())
+    })
+}
+
+fn validate_state_change(
+    project: &Project,
+    graph: &Graph,
+    id: CardId,
+    state: Lifecycle,
+    note: Option<&str>,
+    reopen: bool,
+) -> Result<()> {
+    let card = graph.get(id)?;
+    if reopen {
+        coordination::primary_only(project)?;
+        if !card.todo.terminal()
+            || state != Lifecycle::Started
+            || note.is_none_or(|n| n.trim().is_empty())
+        {
+            bail!("--reopen requires closed card, started state and a nonempty reason");
+        }
+    } else if card.todo.terminal() && state != card.todo {
+        bail!("closed cards require --reopen");
+    }
+    if state.terminal() && (note.is_none_or(|n| n.trim().is_empty()) || card.activity.clocked_in) {
+        bail!("closeout requires a result note and no open clock");
+    }
+    if card.scheduling
+        || !card.deps.is_empty()
+        || !card.groups.is_empty()
+        || !card.members.is_empty()
+    {
+        graph.ensure_transition(id, state)?;
+        if card.scheduling
+            && state == Lifecycle::Waiting
+            && note.is_none_or(|n| n.trim().is_empty())
+        {
+            bail!("WAITING requires a reason");
+        }
+    }
+    Ok(())
+}
+pub fn clock(
+    project: &Project,
+    graph: &Graph,
+    id: CardId,
+    action: &str,
+    context: &AgentContext,
+    note: Option<&str>,
+) -> Result<()> {
+    clock_many(project, graph, &[id], action, context, note, None)
+}
+
+pub fn clock_many(
+    project: &Project,
+    graph: &Graph,
+    ids: &[CardId],
+    action: &str,
+    context: &AgentContext,
+    note: Option<&str>,
+    requested_lane: Option<&str>,
+) -> Result<()> {
+    validate_note(note)?;
+    if !["clock-in", "clock-out"].contains(&action) {
+        bail!("unknown Org clock action: {action}");
+    }
+    let names: Vec<_> = ids.iter().map(ToString::to_string).collect();
+    coordination::guard(project, &names, &[], false)?;
+    // Preflight the complete requested set before beginning any file edit.
+    for id in ids {
+        let card = graph.get(*id)?;
+        if requested_lane.is_some_and(|lane| lane != card.lane) {
+            bail!("{id} belongs to {}", card.lane);
+        }
+        validate_clock_card(graph, *id, action, context)?;
+    }
+    let lanes: std::collections::BTreeSet<_> = ids
+        .iter()
+        .map(|id| graph.get(*id).map(|c| c.lane.clone()))
+        .collect::<Result<_>>()?;
+    for lane in lanes {
+        let _lane_lock = store::lane_lock(&project.notes.join(&lane))?;
+        for id in ids {
+            let snapshot = graph.get(*id)?;
+            if snapshot.lane != lane {
+                continue;
+            }
+            let card = crate::model::load_card(&snapshot.path)?;
+            if card.todo.terminal() {
+                bail!("cannot clock a closed card");
+            }
+            let properties = crate::model::meta_properties(&card.document)?;
+            let owner = properties.get("CLOCK_SESSION_ID");
+            if owner.is_some_and(|owner| owner != &context.clock_session()) {
+                bail!("{id} clock belongs to another session");
+            }
+            if (action == "clock-in") == owner.is_some() {
+                continue;
+            }
+            org::modify(&card.path, &lock_directory(project, &card.path)?, |doc| {
+                clock_document(
+                    doc,
+                    &card.org_id,
+                    action,
+                    context,
+                    note,
+                    Local::now().naive_local(),
+                )
+            })?;
+        }
+    }
+    Ok(())
+}
+
+fn validate_clock_card(
+    graph: &Graph,
+    id: CardId,
+    action: &str,
+    context: &AgentContext,
+) -> Result<()> {
+    let card = graph.get(id)?;
+    if card.todo.terminal() {
+        bail!("closed card cannot be clocked");
+    }
+    if action == "clock-in" && (card.scheduling || !card.deps.is_empty() || !card.groups.is_empty())
+    {
+        graph.ensure_start(id)?;
+    }
+    let properties = crate::model::meta_properties(&card.document)?;
+    if properties
+        .get("CLOCK_SESSION_ID")
+        .is_some_and(|owner| owner != &context.clock_session())
+    {
+        bail!("{id} clock belongs to another session");
+    }
+    Ok(())
+}
+pub fn create_card(
+    project: &Project,
+    lane: &str,
+    id: CardId,
+    title: &str,
+    origin: &str,
+    context: &AgentContext,
+    priority: Option<Priority>,
+) -> Result<PathBuf> {
+    coordination::primary_only(project)?;
+    if [title, origin, &context.agent]
+        .iter()
+        .any(|s| s.contains(['\r', '\n']))
+    {
+        bail!("card fields must be one line");
+    }
+    let dir = project.notes.join(id.to_string());
+    let path = dir.join("index.org");
+    let caller = if let Some(user) = &context.user {
+        format!(":USER: {user}\n")
+    } else {
+        format!(
+            ":SESSION_ID: {}\n",
+            context
+                .session_id
+                .as_deref()
+                .context("agent context requires session ID")?
+        )
+    };
+    let priority = priority
+        .map(|p| format!(":CARD_PRIORITY: {p}\n"))
+        .unwrap_or_default();
+    let mut doc = OrgDocument::parse(format!(
+        "\
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  {id}
+:LANE:     {lane}
+:TODO_STATE: TODO
+{priority}:MODE:     CONTRACT
+:ORIGIN:   {origin}
+:CREATED_BY: {}
+{caller}:END:
+#+title: {id} — {title}
+#+date: {}
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+
+{title}
+
+* Scope and gate
+
+Define allowed paths and acceptance evidence before implementation.
+
+* TODO {title}
+
+Refine this headline into a short, concrete outcome or unit of work before
+dispatch. Put dependencies in Context and detailed steps and the stopping
+condition in this task body.
+
+Keep task notes under the relevant TODO heading. Add reports and pinned
+=file-rev:= links here as work proceeds.
+",
+        context.agent,
+        Local::now().format("%Y-%m-%d")
+    ))?;
+    doc.stamp(None, Local::now().naive_local())?;
+    fs::create_dir(&dir)?;
+    store::atomic_text(&path, &doc.text)?;
+    update_links(&project.notes.join(lane), id, Lifecycle::Todo)?;
+    Ok(path)
+}
+
+pub fn lane_names(project: &Project) -> Result<Vec<String>> {
+    let mut lanes = Vec::new();
+    for entry in fs::read_dir(&project.notes)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.join("index.org").is_file()
+            && path.join("active").is_dir()
+            && path.join("next").is_dir()
+        {
+            lanes.push(entry.file_name().to_string_lossy().into_owned());
+        }
+    }
+    lanes.sort();
+    Ok(lanes)
+}
+
+pub fn lane_from(project: &Project, requested: Option<&str>) -> Result<(String, PathBuf)> {
+    let name = if let Some(name) = requested {
+        if !project.notes.join(name).join("index.org").is_file() {
+            bail!(
+                "no lane entry: {}",
+                project.notes.join(name).join("index.org").display()
+            );
+        }
+        name.to_owned()
+    } else {
+        let lanes = lane_names(project)?;
+        if lanes.len() != 1 {
+            bail!("select a lane with --lane");
+        }
+        lanes[0].clone()
+    };
+    let path = project.notes.join(&name);
+    Ok((name, path))
+}
+
+pub fn lane_links(lane: &Path) -> Result<std::collections::BTreeMap<CardId, String>> {
+    let mut links = std::collections::BTreeMap::new();
+    for state in ["active", "next"] {
+        for entry in fs::read_dir(lane.join(state))? {
+            let entry = entry?;
+            let path = entry.path();
+            if entry.file_name() == ".gitignore" && path.is_file() && !path.is_symlink() {
+                continue;
+            }
+            let id: CardId = entry.file_name().to_string_lossy().parse()?;
+            if !path.is_symlink()
+                || path.canonicalize()?
+                    != lane.parent().unwrap().join(id.to_string()).canonicalize()?
+            {
+                bail!("bad status link: {}", path.display());
+            }
+            if links.insert(id, state.into()).is_some() {
+                bail!("duplicate status link: {id}");
+            }
+        }
+    }
+    Ok(links)
+}
+
+/// Sequence membership is authored at column zero. Literal blocks, drawers,
+/// metadata subtrees and nested list rows cannot silently schedule a card.
+pub fn sequence_ids(lane: &Path, strict: bool) -> Result<Vec<CardId>> {
+    let path = lane.join("sequence.org");
+    if !path.is_file() {
+        return Ok(Vec::new());
+    }
+    let doc = OrgDocument::parse(fs::read_to_string(path)?)?;
+    let mut ids = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for (id, _) in sequence_entry_ranges(&doc)? {
+        if strict && !seen.insert(id) {
+            bail!("duplicate C ID in sequence: {}", lane.display());
+        }
+        ids.push(id);
+    }
+    Ok(ids)
+}
+
+fn sequence_entry_ranges(doc: &OrgDocument) -> Result<Vec<(CardId, std::ops::Range<usize>)>> {
+    let id_pattern = regex::Regex::new(r"\bC[0-9]+\b")?;
+    let mut entries = Vec::new();
+    let mut block_end = None::<String>;
+    let mut drawer = false;
+    let mut hidden_level = None;
+    let mut heading = 0;
+    for line in 0..doc.lines.len() {
+        if let Some(h) = doc.headings.get(heading).filter(|h| h.start == line) {
+            if hidden_level.is_some_and(|level| h.level <= level) {
+                hidden_level = None;
+            }
+            if hidden_level.is_none()
+                && (doc.title(h) == "meta" || doc.title(h).starts_with("COMMENT "))
+            {
+                hidden_level = Some(h.level);
+            }
+            heading += 1;
+        }
+        let text = doc.line(line).trim_end();
+        let trimmed = text.trim();
+        if let Some(end) = &block_end {
+            if trimmed.eq_ignore_ascii_case(end) {
+                block_end = None;
+            }
+            continue;
+        }
+        if drawer {
+            if trimmed.eq_ignore_ascii_case(":END:") {
+                drawer = false;
+            }
+            continue;
+        }
+        if trimmed
+            .get(..8)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("#+begin_"))
+        {
+            if let Some(kind) = trimmed[8..].split_whitespace().next() {
+                block_end = Some(format!("#+end_{kind}"));
+            }
+            continue;
+        }
+        if trimmed.starts_with(':')
+            && trimmed.ends_with(':')
+            && !trimmed.eq_ignore_ascii_case(":END:")
+        {
+            drawer = true;
+            continue;
+        }
+        if hidden_level.is_some() || !text.starts_with("- ") {
+            continue;
+        }
+        if let Some(found) = id_pattern.find(text) {
+            let id = found.as_str().parse()?;
+            entries.push((id, line..list_item_end(doc, line)));
+        }
+    }
+    Ok(entries)
+}
+
+/// Continuations and nested list children are owned by their parent item.
+/// A blank separating the next heading/item is kept; blanks inside an
+/// indented continuation belong to the item and leave with it.
+fn list_item_end(document: &OrgDocument, first: usize) -> usize {
+    let mut end = first + 1;
+    let mut block_end = None::<String>;
+    for line in first + 1..document.lines.len() {
+        let text = document.line(line).trim_end_matches(['\r', '\n']);
+        if let Some(close) = &block_end {
+            if text.trim().eq_ignore_ascii_case(close) {
+                block_end = None;
+            }
+            end = line + 1;
+            continue;
+        }
+        if text.trim().is_empty() {
+            continue;
+        }
+        if !text.starts_with([' ', '\t']) {
+            break;
+        }
+        let trimmed = text.trim();
+        if trimmed
+            .get(..8)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("#+begin_"))
+            && let Some(kind) = trimmed[8..].split_whitespace().next()
+        {
+            block_end = Some(format!("#+end_{kind}"));
+        }
+        end = line + 1;
+    }
+    end
+}
+
+pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> Result<String> {
+    scheduling::assert_clean(project)?;
+    coordination::snapshot(project)?;
+    let owner = coordination::ownership(project)?;
+    let lanes = requested_lane.map_or_else(|| lane_names(project), |name| Ok(vec![name.into()]))?;
+    let mut reports = Vec::new();
+    for name in lanes {
+        let lane = project.notes.join(&name);
+        if project.mode.is_shared() {
+            store::assert_clean(&lane)?;
+        }
+        let scheduled = scheduling::enabled_lane(&lane)?;
+        let required: &[&str] = if scheduled {
+            &["index.org", "archive-log.org"]
+        } else {
+            &["index.org", "sequence.org", "archive-log.org"]
+        };
+        let mut files: Vec<_> = required.iter().map(|name| lane.join(name)).collect();
+        files.extend(graph.cards.iter().map(|c| c.path.clone()));
+        validate_unique_ids(&files)?;
+        let links = lane_links(&lane)?;
+        for card in graph.cards.iter().filter(|c| c.lane == name) {
+            if !project.mode.is_shared()
+                && owner
+                    .as_ref()
+                    .is_some_and(|o| o["card"].as_str() == Some(&card.id.to_string()))
+            {
+                continue;
+            }
+            validate_link_state(card, links.get(&card.id).map(String::as_str))?;
+        }
+        for id in links.keys() {
+            if graph.get(*id)?.lane != name {
+                bail!("status link has no lane card: {id}");
+            }
+        }
+        let sequence = if scheduled {
+            Vec::new()
+        } else {
+            sequence_ids(&lane, true)?
+        };
+        for id in &sequence {
+            if !project.mode.is_shared()
+                && owner
+                    .as_ref()
+                    .is_some_and(|o| o["card"].as_str() == Some(&id.to_string()))
+            {
+                continue;
+            }
+            if links.get(id).map(String::as_str) != Some("next") {
+                bail!("sequenced card is not in next/: {id}");
+            }
+        }
+        let cards: Vec<_> = graph.cards.iter().filter(|c| c.lane == name).collect();
+        reports.push(format!(
+            "PASS {name}: {} cards, {} started, {} todo, {} waiting, {} sequenced",
+            cards.len(),
+            links.values().filter(|s| *s == "active").count(),
+            cards.iter().filter(|c| c.todo == Lifecycle::Todo).count(),
+            cards
+                .iter()
+                .filter(|c| c.todo == Lifecycle::Waiting)
+                .count(),
+            sequence.len()
+        ));
+    }
+    Ok(reports.join("\n"))
+}
+
+fn validate_unique_ids(files: &[PathBuf]) -> Result<()> {
+    let mut locations = std::collections::HashMap::new();
+    for path in files {
+        let doc = OrgDocument::parse(fs::read_to_string(path)?)?;
+        if doc.headings.is_empty() {
+            bail!("no Org headings: {}", path.display());
+        }
+        for heading in &doc.headings {
+            let props = doc.properties(heading)?;
+            let id = props
+                .get("ID")
+                .filter(|id| !id.is_empty())
+                .context("heading lacks ID; run c stamp")?;
+            if props.get("ADDED").is_none_or(|value| value.is_empty()) {
+                bail!("heading lacks ADDED; run c stamp");
+            }
+            if let Some(previous) = locations.insert(id.clone(), path) {
+                bail!(
+                    "duplicate Org heading ID {id}: {} and {}",
+                    previous.display(),
+                    path.display()
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_link_state(card: &crate::model::Card, link: Option<&str>) -> Result<()> {
+    match (card.todo, link) {
+        (state, None) if !state.terminal() => bail!("open card has no status link: {}", card.id),
+        (state, Some(_)) if state.terminal() => bail!("closed card has status link: {}", card.id),
+        (Lifecycle::Started, Some(state)) if state != "active" => {
+            bail!("STARTED card is not in active/: {}", card.id)
+        }
+        (Lifecycle::Todo | Lifecycle::Next | Lifecycle::Waiting, Some(state))
+            if state != "next" =>
+        {
+            bail!("TODO/NEXT/WAITING card is not in next/: {}", card.id)
+        }
+        _ => Ok(()),
+    }
+}

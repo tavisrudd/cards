@@ -1,11 +1,30 @@
 #+title: CLI implementation and validation
-#+routes: bin/* tests/* requirements.txt flake.nix flake.lock notes/scripts/* notes/codex-task-id-allocations.json
+#+routes: bin/* cards/* tests/* requirements.txt flake.nix flake.lock notes/scripts/* notes/codex-task-id-allocations.json
 
 * Module map
 :PROPERTIES:
 :ID: org:01a0f914-6d6f-7542-9845-ccddf61c1d6e
 :ADDED: [2026-10-01 Thu 13:07]
 :END:
+
+The standalone Rust implementation lives in =cards/=. Its Cargo project can
+be extracted without sibling crates, Python sources or repository templates.
+=cards/README.md= documents build and installation. Root Nix packaging still
+installs Python; building and installing the Rust executable is explicit.
+Both implement the same CLI and persistent card/coordination formats.
+
+Rust =cli= defines clap arguments; =app= and =commands/= orchestrate dispatch.
+=command_context= lazily captures graph and caller facts. =org= owns lossless
+structural parsing and atomic edits; =model/activity/scheduling= own typed card
+state and command-scoped graphs. =project/git/store/allocator/coordination= own
+notes bindings, transactions and ownership. =packet/overview/output= render
+views; =provider*= owns resources and viewer protocols. =clock_window= owns
+the bounded tmux adapter.
+
+Rust contracts run with =cargo test --manifest-path cards/Cargo.toml
+--all-features=. Formatting and strict Clippy complement architecture review.
+Retained-control tests use =C_TEST_CONTROL= as an optional oracle. Python CLI
+integration fixtures supporting =C_TEST_CLI= also exercise the native binary.
 
 | File | Responsibility |
 |------+----------------|

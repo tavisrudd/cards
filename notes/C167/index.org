@@ -1,0 +1,50 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C167
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   C161 Astra review found an inherited Python ownership-contract discrepancy in explicit cross-root go
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10a53-5abe-77bb-89e2-afce0a9db645
+:ADDED: [2026-10-04 Sun 21:29]
+:END:
+#+title: C167 — Align explicit cross-root go with checkout ownership
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10a53-5abc-7d6a-a69b-57c3081692fd
+:ADDED: [2026-10-04 Sun 21:29]
+:END:
+
+The C161 review found that explicit =c --root OTHER go CID= can bypass the
+calling checkout's assigned-card dispatch boundary. Both Python and Rust share
+this behavior, while the documented ownership rules promise consistent root
+and caller checks. See [[file:../C161/report--astra-review.org][review evidence]].
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10a53-5aba-7be7-a1b9-aa91b2df66e5
+:ADDED: [2026-10-04 Sun 21:29]
+:END:
+
+Allowed paths: Python and Rust coordination/dispatch modules, ownership
+acceptance fixtures, ORG-CARDS.org and routed CLI context.
+
+Gate: decide the explicit cross-root read/dispatch policy, enforce it consistently
+in Python and Rust, and test assigned, completed, unassigned and primary callers
+with shared and checkout-local notes. Preserve intentional read-only inspection
+and report actionable ownership failures without mutation or implicit reassignment.
+
+* TODO Align explicit cross-root go with checkout ownership
+:PROPERTIES:
+:ID: org:01a10a53-5ab8-7973-b353-df656ecd619e
+:ADDED: [2026-10-04 Sun 21:29]
+:END:
+
+Reproduce the cross-root assigned-checkout route, compare it with the documented
+mutation/dispatch guard, and define one consistent policy before implementation.
+This is a separate follow-up; C161 preserves existing CLI behavior.

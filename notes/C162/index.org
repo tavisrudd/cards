@@ -1,0 +1,106 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C162
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   C161 Rust port: native Org edits, lifecycle, activity and scheduling
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10a0b-d8b4-79e7-b31b-d76a8333b3bd
+:ADDED: [2026-10-04 Sun 20:11]
+:GROUPS: C161
+:END:
+:LOGBOOK:
+- GROUPS (none) → C161 [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state TODO → NEXT [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state NEXT → STARTED [2026-10-04 Sun 20:12]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C162 — Rust Org model, lifecycle and scheduling
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10a0b-d8b3-7f0a-98f5-3f6fc64453b1
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+
+Rust Org model, lifecycle and scheduling
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10a0b-d8b2-7725-8722-0daee1aae86e
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+
+Allowed paths: cards/src/org.rs, cards/src/model.rs, cards/src/activity.rs, cards/src/scheduling.rs, cards/src/lifecycle.rs, cards/src/clock_window.rs, matching cards/tests and this card.
+
+Gate: Org documents preserve source/literals, edits are atomic and logged, activity/lifecycle and scheduling match Python fixtures.
+Parent: C161. Follow org-view/performance.org and coordinate Rust interfaces
+with parent implementation. No commits by sub-agents; parent stages explicit paths.
+
+* DONE Rust Org model, lifecycle and scheduling
+:PROPERTIES:
+:ID: org:01a10a0b-d8b1-7b6d-8ab3-3c4cb36a7724
+:ADDED: [2026-10-04 Sun 20:11]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 20:13] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 21:34] \\
+  Native implementation, parity and review acceptance passed; evidence recorded in card.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+The native model captures source bytes once into a lossless Org document with
+dense heading and line-offset records. Card lifecycle, recent activity and
+scheduling remain separate. Graph snapshots build reverse membership once and
+validate explicit prerequisites together with group completion edges using an
+iterative traversal.
+
+Optional tmux presentation preserves the coordinator's original claude/codex
+window name, follows only its own observed session clocks, and restores the
+original name after the last clock ends. Each subprocess has a two-second
+deadline; missing or failed tmux never changes an already committed clock.
+Six isolated shim tests cover eligibility, session filtering, title stability,
+restoration, compact card ranges and timeout behavior without changing a real
+terminal window.
+
+Native edits preserve literal blocks, existing properties, planning lines,
+CRLF and surrounding text. Stable file locks, before-image checks, synchronized
+temporary files and atomic replacement prevent partial writes and reject a
+card changed after mutation preflight. Clock ownership uses the observed caller
+and repeated card clock commands are harmless. Scheduling migration publishes
+lane activation last, preserves sequence bytes and retains recoverable before
+images with checked destination bindings.
+
+Legacy sequence closeout now removes only a real scheduled item and its
+attached list continuations. Matching references in independent literal
+blocks, drawers and COMMENT/meta context are preserved. This corrects an unsafe
+raw-line behavior found during the port review. The shared-worktree test
+fixture now places its real queue row before the final COMMENT meta section;
+hidden metadata references are not treated as work to remove. Legacy lane
+entries without a metadata heading or drawer remain valid and do not silently
+activate scheduling. Actual unsupported or ambiguous schema declarations still
+fail explicitly.
+
+Validation covers 20 native contracts, including temporary Git lifecycle
+round trips, dependency and container guards, migration and recovery, stale
+snapshot rejection, clock ownership, literal preservation and readable Org
+receipts. Existing scheduling and human CLI fixtures also run against the
+native executable; final whole-project parity evidence belongs to C161.
+
+The read-only scanner and byte offsets are candidates for a future shared Org
+library. This port remains self-contained: ov follows orgize structural rules,
+while native card editing deliberately retains the existing strict card profile,
+so exposing a parser requires an explicit profile rather than silently changing
+how literal examples or malformed drawers are interpreted.

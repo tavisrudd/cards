@@ -1,0 +1,444 @@
+//! Command-scoped immutable card snapshots.
+use crate::{
+    activity::{self, Activity},
+    org::{Heading, OrgDocument},
+};
+use anyhow::{Context, Result, bail};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::{
+    collections::{BTreeMap, HashSet},
+    fmt,
+    path::{Path, PathBuf},
+    str::FromStr,
+};
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+pub struct CardId(pub u64);
+impl fmt::Display for CardId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "C{}", self.0)
+    }
+}
+impl FromStr for CardId {
+    type Err = anyhow::Error;
+    fn from_str(s: &str) -> Result<Self> {
+        let v = s
+            .strip_prefix('C')
+            .or_else(|| s.strip_prefix('c'))
+            .unwrap_or(s);
+        if v.is_empty() || !v.bytes().all(|b| b.is_ascii_digit()) {
+            bail!("invalid card ID: {s}");
+        }
+        Ok(Self(v.parse()?))
+    }
+}
+impl Serialize for CardId {
+    fn serialize<S: Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.serialize_str(&self.to_string())
+    }
+}
+impl<'de> Deserialize<'de> for CardId {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        String::deserialize(d)?
+            .parse()
+            .map_err(serde::de::Error::custom)
+    }
+}
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
+pub enum Lifecycle {
+    Todo,
+    Next,
+    Started,
+    Waiting,
+    Done,
+    Cancelled,
+}
+impl Lifecycle {
+    pub fn terminal(self) -> bool {
+        matches!(self, Self::Done | Self::Cancelled)
+    }
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Todo => "todo",
+            Self::Next => "next",
+            Self::Started => "started",
+            Self::Waiting => "waiting",
+            Self::Done => "done",
+            Self::Cancelled => "cancelled",
+        }
+    }
+}
+impl fmt::Display for Lifecycle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Todo => "TODO",
+            Self::Next => "NEXT",
+            Self::Started => "STARTED",
+            Self::Waiting => "WAITING",
+            Self::Done => "DONE",
+            Self::Cancelled => "CANCELLED",
+        })
+    }
+}
+impl FromStr for Lifecycle {
+    type Err = anyhow::Error;
+    fn from_str(s: &str) -> Result<Self> {
+        match s.to_ascii_uppercase().as_str() {
+            "TODO" => Ok(Self::Todo),
+            "NEXT" => Ok(Self::Next),
+            "STARTED" | "ACTIVE" => Ok(Self::Started),
+            "WAITING" => Ok(Self::Waiting),
+            "DONE" => Ok(Self::Done),
+            "CANCELLED" => Ok(Self::Cancelled),
+            _ => bail!("invalid card state: {s}"),
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+pub enum Priority {
+    A,
+    #[default]
+    B,
+    C,
+}
+impl fmt::Display for Priority {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::A => "A",
+            Self::B => "B",
+            Self::C => "C",
+        })
+    }
+}
+impl FromStr for Priority {
+    type Err = anyhow::Error;
+    fn from_str(s: &str) -> Result<Self> {
+        match s {
+            "A" => Ok(Self::A),
+            "B" => Ok(Self::B),
+            "C" => Ok(Self::C),
+            _ => bail!("CARD_PRIORITY must be A, B or C"),
+        }
+    }
+}
+#[derive(Clone, Debug, Serialize)]
+pub struct Card {
+    pub id: CardId,
+    pub org_id: String,
+    pub todo: Lifecycle,
+    pub title: String,
+    pub summary: String,
+    pub lane: String,
+    pub mode: String,
+    pub path: PathBuf,
+    pub created: Option<String>,
+    pub priority: Priority,
+    pub deps: Vec<CardId>,
+    pub groups: Vec<CardId>,
+    pub waiting_reason: Option<String>,
+    #[serde(skip)]
+    pub document: OrgDocument,
+    pub activity: Activity,
+    pub selected: bool,
+    pub selected_by: Vec<CardId>,
+    pub unmet: Vec<CardId>,
+    #[serde(skip)]
+    pub unmet_states: Vec<(CardId, Lifecycle)>,
+    pub members: Vec<CardId>,
+    pub ready: bool,
+    pub blocked: bool,
+    pub scheduling: bool,
+    pub routing: Option<serde_json::Value>,
+}
+fn tokens(s: &str, id: CardId, key: &str) -> Result<Vec<CardId>> {
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    for word in s.split_whitespace() {
+        let cid: CardId = word.parse()?;
+        if cid.0 == 0 || word != cid.to_string() || !seen.insert(cid) {
+            bail!("{id}: {key} requires unique canonical C IDs");
+        }
+        out.push(cid);
+    }
+    Ok(out)
+}
+pub fn meta_properties(doc: &OrgDocument) -> Result<BTreeMap<String, String>> {
+    let h = doc
+        .headings
+        .iter()
+        .find(|h| h.level == 1 && ["meta", "COMMENT meta"].contains(&doc.title(h)))
+        .ok_or_else(|| anyhow::anyhow!("missing * COMMENT meta or * meta"))?;
+    if doc.drawer(h, "PROPERTIES")?.is_none() {
+        bail!("metadata heading has no properties");
+    }
+    doc.properties(h)
+}
+pub fn parse_card(path: &Path, text: String) -> Result<Card> {
+    let document = OrgDocument::parse(text)?;
+    validate_heading_metadata(&document, path)?;
+    let props = meta_properties(&document)?;
+    let id: CardId = path
+        .parent()
+        .and_then(Path::file_name)
+        .context("card directory missing")?
+        .to_string_lossy()
+        .parse()?;
+    if props.get("CARD_ID") != Some(&id.to_string())
+        || props.get("LANE").is_none_or(|v| v.is_empty())
+    {
+        bail!("bad card properties: {}", path.display());
+    }
+    let identity = card_identity(&document, &props, id, path)?;
+    let waiting_reason = if identity.todo == Lifecycle::Waiting {
+        recorded_hold(&document, &identity.org_id)?
+    } else {
+        None
+    };
+    let activity = activity::activity(&document)?;
+    Ok(Card {
+        id,
+        org_id: identity.org_id,
+        todo: identity.todo,
+        title: identity.title,
+        summary: context_summary(&document, &identity.context),
+        lane: props["LANE"].clone(),
+        mode: props.get("MODE").cloned().unwrap_or_default(),
+        path: path.to_owned(),
+        created: identity.created,
+        priority: props
+            .get("CARD_PRIORITY")
+            .map_or(Ok(Priority::B), |v| v.parse())?,
+        deps: tokens(
+            props.get("DEPENDS_ON").map_or("", String::as_str),
+            id,
+            "DEPENDS_ON",
+        )?,
+        groups: tokens(props.get("GROUPS").map_or("", String::as_str), id, "GROUPS")?,
+        waiting_reason,
+        document,
+        activity,
+        selected: false,
+        selected_by: Vec::new(),
+        unmet: Vec::new(),
+        unmet_states: Vec::new(),
+        members: Vec::new(),
+        ready: false,
+        blocked: false,
+        scheduling: false,
+        routing: None,
+    })
+}
+
+fn validate_heading_metadata(document: &OrgDocument, path: &Path) -> Result<()> {
+    if document.headings.is_empty() {
+        bail!("no Org headings: {}", path.display());
+    }
+    for h in &document.headings {
+        let p = document.properties(h)?;
+        if p.get("ID").is_none_or(|v| v.is_empty()) || p.get("ADDED").is_none_or(|v| v.is_empty()) {
+            bail!(
+                "heading lacks ID or ADDED: {}: {}; run c stamp",
+                path.display(),
+                document.title(h)
+            );
+        }
+    }
+    Ok(())
+}
+
+struct CardIdentity {
+    todo: Lifecycle,
+    title: String,
+    org_id: String,
+    created: Option<String>,
+    context: Heading,
+}
+
+fn card_identity(
+    document: &OrgDocument,
+    props: &BTreeMap<String, String>,
+    id: CardId,
+    path: &Path,
+) -> Result<CardIdentity> {
+    let (todo, title, org_id, created, context) = if let Some(state) = props.get("TODO_STATE") {
+        if !["TODO", "NEXT", "STARTED", "WAITING", "DONE", "CANCELLED"].contains(&state.as_str()) {
+            bail!("bad card TODO_STATE: {}", path.display());
+        }
+        let title = document
+            .lines
+            .iter()
+            .map(|r| &document.text[r.clone()])
+            .find_map(|l| {
+                l.trim()
+                    .split_once(':')
+                    .filter(|(k, _)| k.eq_ignore_ascii_case("#+title"))
+                    .map(|(_, v)| v.trim().to_owned())
+            })
+            .context("card needs a title")?;
+        let title = strip_card_title(&title, id);
+        let context = document
+            .headings
+            .iter()
+            .find(|h| h.level == 1 && document.title(h) == "Context")
+            .context("card needs Context")?
+            .clone();
+        (
+            state.parse()?,
+            title,
+            props.get("ID").context("metadata needs ID")?.clone(),
+            props.get("ADDED").cloned(),
+            context,
+        )
+    } else {
+        let mut found = None;
+        for h in &document.headings {
+            if h.level != 1 {
+                continue;
+            }
+            let title = document.title(h);
+            let words: Vec<_> = title.splitn(4, ' ').collect();
+            if words.len() == 4
+                && words[1] == id.to_string()
+                && ["—", "-"].contains(&words[2])
+                && let Ok(state) = words[0].parse::<Lifecycle>()
+            {
+                let p = document.properties(h)?;
+                found = Some((
+                    state,
+                    words[3].to_owned(),
+                    p.get("ID").context("missing heading ID")?.clone(),
+                    p.get("ADDED").cloned(),
+                    h.clone(),
+                ));
+                break;
+            }
+        }
+        found.context("bad card heading")?
+    };
+    Ok(CardIdentity {
+        todo,
+        title,
+        org_id,
+        created,
+        context,
+    })
+}
+
+fn strip_card_title(title: &str, id: CardId) -> String {
+    let prefix = id.to_string();
+    let Some(rest) = title.strip_prefix(&prefix) else {
+        return title.into();
+    };
+    let rest = rest.trim_start();
+    match rest.strip_prefix('—').or_else(|| rest.strip_prefix('-')) {
+        Some(rest) => rest.trim_start().into(),
+        None => title.into(),
+    }
+}
+
+fn context_summary(document: &OrgDocument, context: &Heading) -> String {
+    let mut summary = String::new();
+    let mut drawer = false;
+    for i in context.start + 1..context.end {
+        let s = document.line(i).trim();
+        if s.starts_with(':') && s.ends_with(':') {
+            drawer = !s.eq_ignore_ascii_case(":END:");
+            continue;
+        }
+        if !drawer && !s.is_empty() {
+            if !summary.is_empty() {
+                summary.push(' ');
+            }
+            summary.push_str(s);
+        }
+    }
+    summary
+}
+
+fn recorded_hold(document: &OrgDocument, org_id: &str) -> Result<Option<String>> {
+    let mut waiting_reason = None;
+    let h = document.find(org_id)?;
+    if let Some(r) = document.drawer(&h, "LOGBOOK")? {
+        let mut waiting = false;
+        for i in r.start + 1..r.end - 1 {
+            let s = document.line(i).trim_end();
+            if s.starts_with("- ") {
+                waiting = s.starts_with("- Card state ") && s.contains(" → WAITING ");
+                if waiting {
+                    waiting_reason = None;
+                }
+            } else if waiting && let Some(note) = s.trim().strip_prefix("Note: ") {
+                waiting_reason = Some(note.into());
+            }
+        }
+    }
+    Ok(waiting_reason)
+}
+pub fn load_card(path: &Path) -> Result<Card> {
+    let mut card = parse_card(path, std::fs::read_to_string(path)?)?;
+    let mut reports: Vec<_> = std::fs::read_dir(path.parent().context("missing card directory")?)?
+        .filter_map(|e| e.ok())
+        .filter(|e| {
+            let n = e.file_name();
+            let n = n.to_string_lossy();
+            n.starts_with("report--") && n.ends_with(".org")
+        })
+        .collect();
+    reports.sort_by_key(|e| e.file_name());
+    for e in reports {
+        card.activity.merge(activity::activity(&OrgDocument::parse(
+            std::fs::read_to_string(e.path())?,
+        )?)?);
+    }
+    Ok(card)
+}
+pub fn expand_card_ids(values: &[String]) -> Result<Vec<CardId>> {
+    let mut result = Vec::new();
+    let mut seen = HashSet::new();
+    for value in values {
+        if let Some((a, b)) = value.split_once('-') {
+            let a: CardId = a.parse()?;
+            let b: CardId = b.parse()?;
+            if b < a {
+                bail!("descending card range: {value}");
+            }
+            for i in a.0..=b.0 {
+                if seen.insert(CardId(i)) {
+                    result.push(CardId(i));
+                }
+            }
+        } else {
+            let cid = value.parse()?;
+            if seen.insert(cid) {
+                result.push(cid);
+            }
+        }
+    }
+    Ok(result)
+}
+
+/// Compress a card set into stable receipt ranges such as `C1-3,C5`.
+pub fn compact_card_ids(ids: &[CardId]) -> String {
+    let numbers: std::collections::BTreeSet<_> = ids.iter().map(|id| id.0).collect();
+    let mut ranges = Vec::<(u64, u64)>::new();
+    for number in numbers {
+        if let Some((_, last)) = ranges.last_mut()
+            && last.checked_add(1) == Some(number)
+        {
+            *last = number;
+        } else {
+            ranges.push((number, number));
+        }
+    }
+    ranges
+        .into_iter()
+        .map(|(first, last)| {
+            if first == last {
+                format!("C{first}")
+            } else {
+                format!("C{first}-{last}")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}

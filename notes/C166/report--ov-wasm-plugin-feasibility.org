@@ -1,0 +1,270 @@
+#+title: Cards as an ov specialization: native library first, WASM host later
+#+date: 2026-10-04
+
+* Recommendation
+:PROPERTIES:
+:ID: org:01a10a16-6953-72fb-a6b9-ff4788232468
+:ADDED: [2026-10-04 Sun 20:23]
+:END:
+
+Complete the standalone Rust cards engine and keep its CLI. Factor the portable
+card model, scheduling graph, packet construction and edit planning away from
+filesystem/Git/process/provenance adapters. Expose ov's reusable Org structure
+and generated-Org facilities as a small Rust library before adding a WASM runtime.
+Use the existing socket resource-provider/controller protocol for an initial
+cards specialization of ov. A WASM specialization is feasible, but ov does not
+currently supply a plugin loader or WASM execution host; that would be a separate
+ov feature with a versioned capability API and measured startup/worker costs.
+
+This ordering preserves c's extractability and the same human/agent CLI. It also
+lets cards stop duplicating Org interpretation once a stable ov library exists,
+without making mutation correctness depend on a terminal viewer or plugin runtime.
+WASM should initially provide views, navigation and pure scheduling decisions.
+Card writes should remain one host-owned transaction operation, not a plugin's
+sequence of unrestricted file writes and Git commands.
+
+* Evidence and present capability
+:PROPERTIES:
+:ID: org:01a10a16-6952-7545-8055-89c04fd147be
+:ADDED: [2026-10-04 Sun 20:23]
+:END:
+
+The examined ov checkout has HEAD =1aa8ada8105509765dab447acac558b88d654373= and
+uncommitted concurrent work. Findings about modified document/TUI modules describe
+the observed working tree, not a promise that all details are in that commit.
+No ov files were changed during this investigation.
+
+- [[file:../../../org-view/Cargo.toml][Cargo manifest]] defines a binary org-view and an ov-render workspace
+  member. No WASM execution runtime or plugin-host crate is declared. Searches of
+  src/, crates/ and the manifest found no dynamic module loader or WASM plugin
+  ABI. Cargo.lock's wasm-bindgen/WASI entries are transitive platform dependencies;
+  their presence does not establish an execution host.
+- [[file:../../../org-view/src/main.rs][main.rs]] declares the implementation modules privately. There is no
+  src/lib.rs for an external cards crate to import. Most useful structure,
+  resource, mode and query APIs are pub(crate), so pointing Cargo at org-view
+  today does not expose them as a reusable library.
+- [[file:../../../org-view/crates/ov-render/src/lib.rs][ov-render]] is already a dependency-free reusable crate for retained cells,
+  overlays, scratch, surfaces and themes. It explicitly owns no document parser,
+  terminal writer or global UI state. It is useful for a host renderer, not the
+  Org card parsing/editing engine.
+- [[file:../../../org-view/src/tui/keymap.rs][keymap.rs]] has namespaced commands and Mode::Custom(u32), with a comment
+  referring to a planned extension host. This is architectural preparation,
+  not an implemented registration/loading interface. MajorMode's capability
+  references and static lifetimes are native internal Rust contracts, not a
+  portable WASM ABI.
+- [[file:../../../org-view/src/frontend.rs][frontend.rs]], [[file:../../../org-view/src/frontend/protocol.rs][frontend/protocol.rs]] and
+  [[file:../../../org-view/docs/context/resource-providers.org][resource-provider context]] implement duplex JSON-RPC registration of
+  read-only URI resources plus viewer control. Providers advertise read, resolve
+  and optional list; write/mutate capabilities are not accepted. ui.open,
+  ui.jump, ui.execute and session.snapshot are concrete available integration
+  points. ui.execute dispatches named existing commands; it does not install
+  arbitrary plugin commands. Subscriptions are not an implemented supported
+  integration contract in the documented slice.
+
+The existing Python cards provider and the C164 native port already fit this
+boundary: cards: resources supply immutable source bytes and physical origins;
+ov owns ordinary Org preparation/rendering/query refresh and navigation.
+No FUSE mount is required for this socket path. FUSE is an optional native adapter,
+not something the portable core or a WASM guest should implement.
+
+* Reusable ov library boundaries
+:PROPERTIES:
+:ID: org:01a10a16-6951-74f6-8ab5-81ee3d2629a6
+:ADDED: [2026-10-04 Sun 20:23]
+:END:
+
+The main benefit is shared Org semantics and origin handling, rather than sharing
+the entire TUI. A small independently buildable crate, provisionally ov-org, could
+expose the following boundaries. Names are proposals, not APIs available today.
+
+| Boundary | Existing implementation | Useful exported contract |
+|----------+-------------------------+--------------------------|
+| Structural scanner | src/org_scan.rs | Immutable text plus heading/block/drawer/property events and byte/line coordinates |
+| Full structural facts | src/document/structure.rs | Dense headings, parents/subtree ranges, TODO keyword, ID/CUSTOM_ID, metadata status |
+| Literal ranges | src/document.rs | Non-owning literal-span views with checked range slicing |
+| Generated Org | src/org_node.rs | Typed free text/links/lists/tables and one safe Org serializer |
+| Source identity/origins | src/resource.rs, src/document/origins.rs | Immutable bytes/version, physical source descriptor, copied/generated run mappings |
+| Producer context | src/producer.rs | Validated one-live-document context separated from displayed packet coordinates |
+| Query syntax/indexing | src/query/parse.rs, src/query.rs | Parsed spec and pure selection/sorting over bounded supplied records |
+| Include projection | src/query/include.rs | Bounded projection of supplied source records plus origin runs |
+
+[[file:../../../org-view/src/org_scan.rs][org_scan]] explicitly aims to make heading, property, block, ID and jump
+interpretation agree with the renderer. It distinguishes valid positioned
+property drawers and closed blocks and supports file-defined TODO keywords.
+Cards' current Python packet scanner is simpler. Sharing ov's parser must include
+fixtures for literal/dangling blocks, malformed drawers and metadata visibility;
+it cannot silently change saved cards or treat the Python scanner's behavior as
+identical to ov's grammar.
+
+[[file:../../../org-view/src/document/structure.rs][SourceFacts]] carries parent indices and byte ranges, with a proven scanner
+and fallback reference parsing for unproved structural cases. This is a promising
+packed core. At present the fallback calls render::visible_source_with_rules;
+extracting it therefore needs a parser-provider boundary or reference-parser
+module, not merely changing pub(crate) to pub. Org scanning also calls rendering
+helpers for TODO keywords. Those helpers should move with syntax ownership.
+
+[[file:../../../org-view/src/org_node.rs][OrgNode/OrgText]] prevent untrusted free text from becoming headings, drawers
+or links and retain literal ranges. They could replace cards' ad hoc view string
+assembly while preserving intentionally authored Org. Path display and input
+sanitization helpers must be disentangled from viewer-global state.
+
+[[file:../../../org-view/src/query.rs][The query engine]] already separates mode syntax/indexing capabilities from
+selection and presentation, but its evaluator also owns resource loading,
+filesystem budgets, WorkerPermit, mode lookup and dependency tracking. Export a
+pure query core separately from a native query host. Do not put filesystem
+walks inside a generic parse API. [[file:../../../org-view/src/query/include.rs][Include projection]] likewise consumes provenance
+and worker cancellation; expose a supplied-record interface and keep source
+fetching in host adapters. It bounds includes to 256 KiB, 2000 lines and 20
+entries, suppresses nested queries and detects containing-document cycles.
+
+[[file:../../../org-view/src/producer.rs][Producer context]] currently validates a version-1 sidecar naming one absolute
+live original, loading a coherent immutable source snapshot. Mixed/historical
+packets are not valid single-original contexts. A reusable library should expose
+this distinction directly; an in-process cards plugin must not fabricate a live
+source merely because the displayed text contains a card ID.
+
+Do not export TUI windows, raw file descriptors, terminal painting internals or
+native provider trait objects as the portable library/ABI. Keep ov-render
+separate. Native c can depend on a released/vendored library crate; its extractable
+cards directory must not use a ../org-view path dependency or implicitly require
+that sibling checkout. Until such a crate is published or vendored with its own
+license/version, cards' parser remains self-contained.
+
+* Portable core and host capabilities
+:PROPERTIES:
+:ID: org:01a10a16-6951-7060-85ae-3c260723c8ed
+:ADDED: [2026-10-04 Sun 20:23]
+:END:
+
+The cards core can own immutable Org snapshots, typed C IDs/lifecycle/priority,
+prerequisite/group graphs, mutually exclusive view partitions, packet budgets,
+link selectors, validation and mutation plans. It should receive time/provenance
+as data and return requested effects rather than read process-global state.
+
+The native or WASM host must own these capabilities:
+
+| Capability | Why it belongs to the host |
+|------------+---------------------------|
+| Project/store discovery | Configured canonical notes/code roots, store UUIDs and attachment binding |
+| Coherent bounded reads | Descriptor identity checks, component-by-component nofollow protection, allowed roots |
+| Git queries and CAS | Notes/code repository identity, pinned blobs, allocator orphan refs, integration receipts |
+| Transactions/locks | Stable common-Git locks, journal recovery, atomic writes and lane symlink/archive consistency |
+| Provenance/ownership | Human versus observed agent caller, explicit session ownership, assigned worktree restrictions |
+| Time and UUID allocation | Real timestamp and allocator-owned unique IDs; no guest-invented identity |
+| Optional external tools | asg/tmux/viewer launch are scoped native integrations |
+| Resource publication | Immutable revisions, origin descriptors, retained bytes, watch generations and controller state |
+
+For mutation, the guest returns a typed request containing card/heading identity,
+expected source revision, action and arguments. The host validates provenance,
+worktree ownership, prerequisites and permitted target paths again, obtains the
+proper locks, verifies the expected revision, and performs the full transaction.
+A plugin can request a transition; it cannot bypass the same checks as native c.
+Expose neither a broad shell-execution hostcall nor arbitrary repository ref
+updates to accomplish card operations.
+
+Read-only guests may receive handles to accepted snapshots and bounded batches of
+heading/property records. Cache handles refer to one host-owned generation. A
+path string or an Org heading ID is not authority to mutate an arbitrary file.
+The host supplies source origin separately from resource address, content version,
+requested historical pin and guest instance ID.
+
+* Proposed plugin UX and lifecycle
+:PROPERTIES:
+:ID: org:01a10a16-6950-7383-ba58-d38646eaebbc
+:ADDED: [2026-10-04 Sun 20:23]
+:END:
+
+An initial external/native integration can open a cards overview resource,
+card/member view or authored original using today's socket/controller protocol.
+It can preserve ordinary ov navigation, queries, source origins and editor handoff.
+Keep c new/set/clocks usable independently for humans and agents. Read-only
+specialization does not require a new card command grammar.
+
+A future cards mode could add namespaced commands such as cards/next,
+cards/open-card, cards/members, cards/start and cards/clock-in, with host-owned
+argument collection and mutation receipts. Register these commands and their
+keybindings through a new versioned extension registry; current ui.execute can
+only dispatch existing commands. A cards mode should derive from Org and reuse
+its document preparation, not duplicate Org rendering or dynamic queries.
+
+The host lazily instantiates the guest when a cards resource or explicit cards
+command needs it, on a worker. Inputs and immutable results carry buffer/source
+revision plus activation/request generation. Cancel/suspend retires pending work;
+resume creates a new generation. A late guest completion cannot overwrite a newer
+view, change current point or apply an obsolete edit. On error/trap/deadline, retain
+the last accepted snapshot and report the problem. Bound guest memory, fuel/work,
+hostcall count, outstanding jobs, result bytes and cache retention. Disconnect or
+unload releases handles/jobs; accepted immutable snapshots remain readable.
+
+WASI alone is not this capability contract. A guest with generic filesystem
+preopens still needs notes-store identity, Git/allocator correctness, provenance,
+worktree guards and transaction semantics supplied by a specialized host. Choose
+the WASM runtime only after a small compile/load/execute spike on the actual target
+and required embedding API; no runtime performance advantage is claimed here.
+
+* Performance design and acceptance
+:PROPERTIES:
+:ID: org:01a10a16-694f-7788-9674-5854b9d22dca
+:ADDED: [2026-10-04 Sun 20:23]
+:END:
+
+[[file:../../../org-view/performance.org][ov performance.org]] requires 8 ms interactive frames, no filesystem/Git/parser
+work on the UI thread, no allocations on warmed common redraw paths, stable whole
+snapshots, and startup readiness/first-frame budgets of 7/16 ms. These are the
+user's ov budgets, not demonstrated timing for a new plugin or a c invocation.
+
+Do not load/compile/instantiate a WASM runtime, scan the card tree or cross the
+ABI once per row before the first frame. Keep guest evaluation on a cancellable
+worker. Publish one packed result arena plus offsets per accepted generation;
+ov then renders its cached native representation without guest calls. Batch
+source facts across the boundary rather than send one hostcall per property.
+Invalidate scheduling only on contributing source/time-generation changes.
+Rendering resize/theme/fold changes do not reread card metadata or Git history.
+
+Fermi estimate for a plugin spike: if a lane has 1000 cards and 8 consumed fields,
+a property-at-a-time API produces roughly 8000 hostcalls plus repeated string
+copies. One bounded fact batch per snapshot reduces crossings to order one per
+batch; the cost hypothesis must be tested, not converted into a speed claim.
+Cache accepted fact records, and keep Git lookups out of the repeated view path.
+
+Retain native control binaries before a performance-sensitive step; compare
+native cards versus guest evaluation on the same fixed corpus and revisions.
+Measure startup/load/first-view, graph invalidation, provider refresh, bounded
+large-card packet construction, peak retained memory and hostcalls/allocations.
+Use performance.org's interleaved control/candidate/A-A null, pinned core,
+instruction/cycle/fault counts, output parity hashes and recorded toolchain/load.
+For interactive integration run ov's frame and picker acceptance where affected.
+No measurement was performed for this research report; it establishes an
+architecture and experiments, not a demonstrated acceleration.
+
+* Staged effort and stopping points
+:PROPERTIES:
+:ID: org:01a10a16-694e-72c5-96e9-6bafc516b346
+:ADDED: [2026-10-04 Sun 20:23]
+:END:
+
+1. Finish C161 native parity and organize the pure/core versus native adapters.
+   Keep extraction self-contained and add the already requested parity/perf
+   evidence. This work does not wait for WASM.
+2. Create an ov-owned reusable Org library card: extract scanner/structure,
+   typed generated Org and coordinate/literal primitives, remove render/TUI
+   dependency cycles, and run crossconsumer malformed/literal/ID/query fixtures.
+   This is a substantive extraction, not a manifest-only change.
+3. Reuse that library in native cards with an explicit released/vendored source
+   and preserved licenses, then implement an external cards specialization
+   using the existing controller/provider. This validates UX and accepted
+   snapshots before adding another runtime.
+4. Create an ov extension-host spike: versioned manifest/command registry,
+   one pure worker-only WASM view transform, bounded snapshot hostcalls,
+   cancellation and resource lifetime, lazy startup, trap/deadline tests and
+   retained measurements. Reject or revise if the measured costs violate the
+   affected paths' contracts.
+5. Expand the successful host to cards read views. Add mutations only through
+   an audited transaction capability whose results and error semantics match c.
+   Keep allocator/Git/provenance native and keep the standalone CLI.
+
+The library extraction, extension registry/runtime and mutation capability are
+three separately testable deliverables. No calendar estimate is grounded by this
+inspection; introducing them into the initial full native port would materially
+increase its scope. Native reusable Org support has immediate value for both
+projects; a WASM host should earn its place through a bounded experiment.

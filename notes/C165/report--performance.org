@@ -1,0 +1,189 @@
+#+title: C165 retained Rust CLI performance acceptance
+#+date: 2026-10-04
+
+* Result and scope
+:PROPERTIES:
+:ID: org:01a10a55-93d2-7c98-bb07-f7d2df899397
+:ADDED: [2026-10-04 Sun 21:32]
+:END:
+
+The retained native release executable uses materially fewer user-mode
+instructions than the retained Python implementation for exact-output path,
+list, status and brief fixtures. Instruction A/A null confidence intervals
+include 1.0 for every case/size; all 432 measured outputs match byte-for-byte,
+and every requested PMU counter remains 100% enabled. This accepts measured
+instruction-work reductions on these corpora, not a universal runtime claim.
+
+Several wall/cycle nulls expose host drift. Path N=32 wall and cycles, and status
+N=64 cycles, exclude 1.0 in their bootstrap intervals. Those timing comparisons
+are rejected; do not infer latency wins from them. The instruction nulls remain
+valid independently. No performance floor, frame budget, mutation speed, warm
+allocation count or viewer rendering improvement is claimed.
+
+* Fermi estimate and retained arms
+:PROPERTIES:
+:ID: org:01a10a55-93d1-74eb-813a-5ae63ee88424
+:ADDED: [2026-10-04 Sun 21:32]
+:END:
+
+Before implementation, C161 predicted that removing Python interpreter/import
+initialization and repeated project/Git discovery would remove tens of
+milliseconds from short queries. This experiment counts those combined process
+and query costs; it does not assign a measured fraction to individual events.
+N/2N differencing additionally separates card/body growth from constant startup.
+Mutations remain serialized by Git and fsync and were not predicted to have the
+same gains.
+
+Control: installed Python c retained before Rust source edits, based on
+=c2b164ae26a34d215f6f7e3e5f53896c08f11661=. Its immutable Nix dependency closure
+contains Python 3.14.7. The retained shell launcher hash is
+=f7c552fae8c939e213a559db671a4cfa820661f4a33132e9f223c1bd5e78c39b=.
+Its cards.py hash matches the repository reference exactly:
+=89bd441c4f7471ba0b80077d841adc5413c1730586de8bd9c2c99b9c398cbf41=.
+It was copied from installed c; neither the Python baseline nor its dependencies
+were rebuilt for comparison.
+
+Candidate: native standalone crate on the same Git base plus uncommitted C161
+implementation, built in cards/target with release thin LTO, one codegen unit,
+and stripped debuginfo. Compiler: =rustc 1.99.0 (b940084d7 2026-09-28)=.
+Exact retained binary hash:
+=797596f99b9774945da96916742a87a1e3ac8adb573ef6a2dd5512e2e30cb207=.
+The candidate was copied before rounds; later source formatting and early-new
+input preflight changes did not enter this executable. Final source validation
+uses the final source separately; these figures describe this precise artifact.
+
+The control package is immutable. The checkout at retention and candidate
+measurement was dirty: Rust source and task cards were uncommitted. Foreign
+user paths were notes/C127/index.org,
+the removed notes/main/sequence.org, its sequence.org.bak backup, user cards
+C154/C156/C158/C160 and their lane links. They were preserved and never used as
+the benchmark corpus. Candidate comparisons use one target/build directory;
+independent extraction builds are correctness evidence only.
+
+* Method and reproducibility
+:PROPERTIES:
+:ID: org:01a10a55-93d0-7cd6-a33b-dc64993cfce7
+:ADDED: [2026-10-04 Sun 21:32]
+:END:
+
+The self-contained developer harness is
+[[file:../../cards/bench/retained_ab.py][cards/bench/retained_ab.py]], with
+[[file:../../cards/bench/README.md][method and reproduction instructions]]. It uses
+only Python's standard library; the c runtime has no Python fallback.
+
+Build through =CARGO_BUILD_JOBS=6 choom -n 1000 -- cargo build --release
+--manifest-path cards/Cargo.toml=, retain that binary, and invoke the harness
+with explicit retained control/candidate paths and revisions. Use the committed
+C161 implementation containing this report to reproduce the final source;
+retain the old reference before checkout changes rather than rebuilding it.
+The measured run used --size 32 --rounds 6; default reproduction uses 12 rounds.
+
+Each case has N=32 and 2N=64 at three path lengths. Graph cases vary card count;
+brief varies the selected card's task-body count with one card. Every case has
+one discarded warmup for each of control, candidate and control-null. Six
+balanced permutations run all three arms in each round, yielding 18 measured
+samples per case/size/arm. Median paired ratios and bootstrap 95% median
+intervals combine paths; raw path ratios were also checked.
+
+Queries use --print with stdout piped, fixed 100 columns and 30 lines,
+LC_ALL=C, TZ=UTC, PYTHONHASHSEED=0, a human caller and no agent overrides.
+List/status use --limit 2000; brief uses --tokens 250000 --no-links to expose
+untruncated body scaling. No ov instance, face configuration or coloured output
+participates in these plain CLI queries. This intentionally does not measure
+ov's --pretty pipeline or a TUI frame.
+
+CPU 23 was reserved from the available affinity set. Other agents' builds/tests
+finished before rounds; the remaining parent activity was documentation and
+source reads. One-minute host load ranged 3.70–5.93. ASLR disabling via setarch
+-R succeeded. The perf group was instructions:u,cycles:u,branches:u,
+branch-misses:u,page-faults,minor-faults, with enabled fractions verified at
+100%. perf_event_paranoid=2 confines observations to user mode; kernel work is
+represented imperfectly through fault counts and end-to-end wall intervals,
+not inferred from instructions.
+
+Instrumented wall intervals include perf/taskset/setarch process overhead and
+cannot establish c's uninstrumented startup latency. Allocations, peak RSS,
+system-call counts and mutation paths remain unmeasured.
+
+Corpus source hashes:
+- Graph N32: 0829e62b8d2fb2833fa8a95e3f5f64c7f24d01868c9653d021fb36948e40aeab
+- Graph N64: 4a8adc28baacf265156798d7961c48156af9e962b7f0111b8a93db55d6dfb488
+- Brief N32: ac38e4ac810856fd1cb6b5cad842b2c3b08e02a125c3163604bb28ffc54824a1
+- Brief N64: 526d520fbb9cff51b47488319395297045e8273555e0db388303526c346621ee
+
+* Counted results
+:PROPERTIES:
+:ID: org:01a10a55-93cf-7344-86cb-8ffd2dd9ad2c
+:ADDED: [2026-10-04 Sun 21:32]
+:END:
+
+Instruction totals are millions per invocation, including descendant Git work.
+Ratios are native/control; lower means less counted work.
+
+| Query | N | Python instructions M | Rust instructions M | Ratio | Bootstrap 95% | A/A median |
+|-------+---+-----------------------+---------------------+-------+---------------+------------|
+| brief | 32 | 2071.78 | 292.90 | 0.141377 | 0.141362–0.141377 | 1.000000112 |
+| brief | 64 | 2085.73 | 298.56 | 0.143143 | 0.143117–0.143237 | 0.999999912 |
+| list | 32 | 966.40 | 16.15 | 0.016712 | 0.016597–0.016821 | 1.000000020 |
+| list | 64 | 1053.39 | 20.65 | 0.019603 | 0.019340–0.019828 | 1.000000008 |
+| path | 32 | 860.35 | 13.27 | 0.015426 | 0.015314–0.015519 | 1.000000004 |
+| path | 64 | 928.46 | 16.66 | 0.017943 | 0.017756–0.018035 | 1.000000001 |
+| status | 32 | 978.36 | 16.20 | 0.016555 | 0.016490–0.016561 | 1.000000010 |
+| status | 64 | 1053.24 | 20.69 | 0.019644 | 0.019567–0.019774 | 0.999999993 |
+
+Across the three input paths, control instruction medians spread by 0.010–0.142%.
+Candidate ratios remain materially below 1 on every individual path, including
+the worst path/size pair. These large reductions survive the path-layout band;
+small native layout differences must not be interpreted as separate wins.
+
+Two-point instruction differences per additional card/task-body unit:
+
+| Query | Python instructions/unit | Rust instructions/unit | Ratio |
+|-------+--------------------------+------------------------+-------|
+| brief | 436048 | 176890 | 0.4057 |
+| list | 2718587 | 140674 | 0.0517 |
+| path | 2128633 | 105926 | 0.0498 |
+| status | 2339987 | 140252 | 0.0599 |
+
+Brief's startup includes tokenizer initialization. Its modest N/2N body delta
+and larger total than other native commands make that a useful future profiling
+hypothesis, not evidence that tokenizer initialization alone owns the measured
+cost. Brief wall N/2N subtraction is negative for control under drift and is
+rejected as a scaling estimate.
+
+Observed instrumented wall medians, milliseconds; contextual only:
+
+| Query | N | Control ms | Candidate ms | Wall A/A check |
+|-------+---+------------+--------------+----------------|
+| brief | 32 | 323.43 | 60.17 | passes |
+| brief | 64 | 321.97 | 60.45 | passes |
+| list | 32 | 185.56 | 18.08 | passes |
+| list | 64 | 194.41 | 19.37 | passes |
+| path | 32 | 166.87 | 16.33 | reject wall interpretation |
+| path | 64 | 173.92 | 17.43 | passes |
+| status | 32 | 194.11 | 17.98 | passes |
+| status | 64 | 205.55 | 19.48 | passes |
+
+Minor-fault medians fall from roughly 9005–11140 to 903–1142 for graph queries,
+and from 20359–20366 to 8705–8721 for brief. These describe the mapping/fault
+path; they do not count all kernel work or establish a memory-use claim.
+
+* Remaining acceptance boundaries
+:PROPERTIES:
+:ID: org:01a10a55-93cd-7f73-a095-13f979c4ca0b
+:ADDED: [2026-10-04 Sun 21:32]
+:END:
+
+The accepted result is fewer user-mode instructions on byte-identical plain
+queries. Timing-null failures remain recorded rather than erased or called
+improvements. They require a retained-arm rerun under a concrete timing
+hypothesis before making those latency claims. The final source's later
+formatting/preflight adjustments are verified by correctness tests; a future
+performance-risky change requires a newly retained candidate comparison.
+
+Project construction still parses configuration and discovers Git identity.
+Native packet/tokenizer loading and command snapshots allocate; no warm-loop
+allocation ceiling has been instrumented. Follow-up profiling should count
+startup syscalls, allocation events, selected-card discovery, tokenizer
+initialization and mutation commits before making finer claims. ov continues
+to own interactive frames and viewer performance.

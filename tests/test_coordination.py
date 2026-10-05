@@ -527,7 +527,7 @@ class CoordinationTests(unittest.TestCase):
     def test_next_replaces_bare_go_and_preserves_worktree_boundary(self):
         bare = self.run_cli(self.root, 'go')
         self.assertEqual(bare.returncode, 2)
-        self.assertIn("Missing argument 'CARD_ID'", bare.stderr)
+        self.assertIn('CARD_ID', bare.stderr)
         self.assertNotIn('Dispatch', bare.stdout)
         primary = self.run_cli(self.root, 'next')
         self.assertEqual(primary.returncode, 0, primary.stderr)
