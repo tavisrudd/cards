@@ -1,0 +1,83 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C155
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: allow c new without --origin for human callers; default User request
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a109e1-c882-7d4c-bf38-5581fb8001ab
+:ADDED: [2026-10-04 Sun 19:25]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-04 Sun 19:26]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C155 — Polish human card creation and inspection
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a109e1-c881-7198-bdaf-454c1282fb53
+:ADDED: [2026-10-04 Sun 19:25]
+:END:
+
+Default human origin for card creation
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a109e1-c880-757f-96e9-0dcdec9a5aa7
+:ADDED: [2026-10-04 Sun 19:25]
+:END:
+
+Allowed paths: bin/cards.py, bin/cards_cli.py, bin/card_scheduling.py, tests/test_human_context.py, tests/test_output_mode.py, tests/test_card_scheduling.py, tests/test_cards_cli.py,
+ORG-CARDS.org, docs/context/cli.org, docs/context/cards.org and this card.
+
+Gate: human c new without --origin stores User request; explicit origin is
+preserved. Agent signals retain required origin and provenance checks, failing
+before allocation. Group inspection also prints directly on terminals.
+Verify fixtures, commit and deploy.
+
+* STARTED Polish human card creation and inspection
+:PROPERTIES:
+:ID: org:01a109e1-c87f-7879-8ac3-fe6c9139488a
+:ADDED: [2026-10-04 Sun 19:25]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 19:26] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Resolve caller provenance before choosing an origin. Human callers may omit
+--origin; explicit human/agent values are preserved. Agent environment signals
+still require complete provenance and explicit origin. Reject missing agent
+origin before reserving an ID. Group inspection prints directly on TTYs,
+including through the c CID groups form.
+
+Additional scope: compact show-brief scheduling fields, omitting defaults
+and the entire section when no nondefault details remain. Preserve explicit
+property inspection.
+
+Scheduling details use valid Org description-list items (- Key :: value)
+in both brief packets and explicit property inspection.
+
+Additional presentation steering: member inspection uses ov --pretty
+automatically on a TTY, with plain output and pipe behavior preserved.
+
+Pretty output omits the synthetic *c COMMAND* viewer banner across briefs,
+listings, members and full-card views.
+
+Member inspection prints zero/one members directly and opens multiple members
+in ov --pretty on a TTY, without a command banner.
+
+Evidence: full source suite passes 219 tests. Human fixture tests omitted and
+explicit origins, agent environment signals and rejection before allocation.
+Real PTY tests verify direct group output and zero/one member output, with
+multiple members using ov --pretty and no synthetic command banner. Brief
+regression verifies omitted default section/fields, retained groups and [#A],
+and valid Org description-list syntax. Real ov preview has no command or stdin
+banner. Allocator and card checks pass; unrelated cards and user edits excluded.

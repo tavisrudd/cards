@@ -70,11 +70,29 @@ class HumanCliTests(unittest.TestCase):
         (self.fixture.notes / 'codex-task-id-allocations.json').write_text(json.dumps(ledger))
         self.fixture.git('add', '.')
         self.fixture.git('commit', '-qm', 'Fixture baseline')
-        self.cli('new', 'Human task', '--origin', 'Direct shell request')
+        self.cli('new', 'Human task')
         props = cards.meta_properties((self.fixture.notes / 'C7/index.org').read_text())
+        self.assertEqual(props['ORIGIN'], 'User request')
         self.assertEqual(props['USER'], 'operator-a')
         self.assertEqual(props['CREATED_BY'], 'human:operator-a')
         self.assertNotIn('SESSION_ID', props)
+        self.cli('new', 'Explicit human origin', '--origin', 'Direct shell request')
+        self.assertEqual(cards.meta_properties((self.fixture.notes / 'C8/index.org').read_text())['ORIGIN'],
+                         'Direct shell request')
+        for signals in ({'C_AGENT': 'test-agent', 'C_SESSION_ID': 'test-session'},
+                        {'C_HARNESS': 'codex'}, {'CLAUDECODE': '1'},
+                        {'CODEX_THREAD_ID': 'test-session', 'C_AGENT': 'test-agent'}):
+            ledger = self.fixture.notes / 'codex-task-id-allocations.json'
+            before = ledger.read_bytes()
+            result = self.cli('new', 'Agent missing origin', env=signals, ok=False)
+            self.assertFalse((self.fixture.notes / 'C9').exists())
+            self.assertEqual(ledger.read_bytes(), before)
+            if signals.get('C_AGENT'):
+                self.assertIn('--origin is required for agent callers', result.stderr)
+        self.cli('new', 'Agent with origin', '--origin', 'Agent discovery',
+                 env={'C_AGENT': 'test-agent', 'C_SESSION_ID': 'test-session'})
+        self.assertEqual(cards.meta_properties((self.fixture.notes / 'C9/index.org').read_text())['ORIGIN'],
+                         'Agent discovery')
         observed = json.loads(self.cli('agent', '--json').stdout)
         self.assertEqual(observed['user'], 'operator-a')
         self.assertIsNone(observed['session_id'])
@@ -90,7 +108,7 @@ class HumanCliTests(unittest.TestCase):
         marker = self.root / 'viewer-invoked'
         viewer = fake_bin / 'ov'
         viewer.write_text('#!/usr/bin/env python3\nfrom pathlib import Path\n'
-                          + 'Path(' + repr(str(marker)) + ').write_text("invoked")\n'
+                          + 'import sys\nPath(' + repr(str(marker)) + ').write_text(repr(sys.argv))\n'
                           + 'raise SystemExit(98)\n')
         viewer.chmod(0o755)
         env = dict(self.env, PATH=str(fake_bin) + os.pathsep + self.env['PATH'])
@@ -104,6 +122,28 @@ class HumanCliTests(unittest.TestCase):
             self.assertEqual(cards.card(self.fixture.notes / 'C1/index.org')['todo'], 'NEXT')
             self.assertTrue(select.select([master], [], [], 1)[0])
             self.assertIn('- C1 → next', os.read(master, 65536).decode())
+            self.cli('migrate-scheduling', '--apply')
+            groups = subprocess.run([*self.command, '--root', str(self.root), '1', 'groups'],
+                cwd=self.root, env=env, stdin=subprocess.DEVNULL, stdout=slave,
+                stderr=subprocess.PIPE, text=True, timeout=20)
+            self.assertEqual(groups.returncode, 0, groups.stderr)
+            self.assertFalse(marker.exists())
+            for cid in ('1', '3'):
+                if cid == '3':
+                    self.cli('1', 'groups', 'add', '3')
+                members = subprocess.run([*self.command, '--root', str(self.root), cid, 'members'],
+                    cwd=self.root, env=env, stdin=subprocess.DEVNULL, stdout=slave,
+                    stderr=subprocess.PIPE, text=True, timeout=20)
+                self.assertEqual(members.returncode, 0, members.stderr)
+                self.assertFalse(marker.exists())
+            self.cli('2', 'groups', 'add', '3')
+            members = subprocess.run([*self.command, '--root', str(self.root), '3', 'members'],
+                cwd=self.root, env=env, stdin=subprocess.DEVNULL, stdout=slave,
+                stderr=subprocess.PIPE, text=True, timeout=20)
+            self.assertEqual(members.returncode, 98, members.stderr)
+            self.assertIn('--pretty', marker.read_text())
+            self.assertNotIn('*c members*', marker.read_text())
+            marker.unlink()
             viewed = subprocess.run([*self.command, '--root', str(self.root), 'list'],
                 cwd=self.root, env=env, stdin=subprocess.DEVNULL, stdout=slave,
                 stderr=subprocess.PIPE, text=True, timeout=20)

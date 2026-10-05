@@ -39,7 +39,9 @@ takes precedence if present. Other missing Org card entries remain errors.
 =org_edit.py= owns file edits: preserve properties, planning lines, line
 endings and literal blocks; lock writes and atomically replace saved content.
 Incomplete agent provenance fails before mutation. Ordinary shell callers
-use observed USER/account identity. Do not guess agent identity or run
+use observed USER/account identity. After caller resolution, =c new= supplies
+=User request= for an omitted =--origin= only when context identifies a human;
+agent calls require origin before any allocation. Explicit origin is preserved. Do not guess agent identity or run
 Emacs hooks. Lane-level transitions additionally lock a stable common-Git lane lock and
 maintain symlink/metadata consistency.
 
@@ -469,7 +471,8 @@ edits, migration and failed incomplete-agent edits without writes.
 
 Short receipts and reports print directly on terminals: set, new, allocate,
 clock-in/out, todo, stamp, worktree, repair, route and scheduling migration.
-Priority/dependency/group edits also print; their read-only views retain viewer
+Group inspection (=c CID groups=) and group edits print directly.
+Priority/dependency edits also print; their read-only views retain viewer
 presentation. These direct commands ignore --pretty for viewer dispatch.
 Card reads, list/status/next, nonempty stale reports, members and related
 collections retain normal ov navigation. Existing check failure diagnostics
@@ -484,3 +487,16 @@ Default overviews display every card once. Started contains mutually exclusive
 active and stale subsections, based on recent activity. Empty subsections and
 an empty started parent are omitted. Lane counts include started once; explicit
 activity filters and c stale remain available. Lanes retains exhaustive diagnostic counts.
+
+Brief packets omit default scheduling fields and hide an empty Scheduling
+section. A/B/C priority appears only when non-B, as [#A] or [#C]. Nonempty
+groups, prerequisites, group selection sources and blockers remain visible.
+Scheduling details always use Org description-list items (- Key :: value).
+Explicit property commands retain the full detail view.
+
+Member inspection (c CID members) prints directly for zero or one members.
+With more than one, it uses ov --pretty automatically on a TTY; --print/--plain
+and non-TTY output remain direct.
+
+Pretty viewer output omits synthetic command banners such as *c show-brief*
+and *c members*; authored headings remain.

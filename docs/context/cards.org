@@ -141,6 +141,8 @@ adds missing heading properties with time-v7 IDs without replacing old values.
 Ordinary shell commands need no agent-session flags. With no agent context,
 c uses =$USER= (OS account fallback) and records =User:= in native LOGBOOK
 entries. Human-created cards retain the user without an invented session.
+For human callers, =c new TITLE= defaults =--origin= to =User request=; an
+explicit origin is preserved. Agents must provide =--origin=.
 Human clocks belong to that user across shells. Agent harnesses still require
 complete observed/explicit context; malformed agent context is not relabelled
 as human work.
@@ -407,7 +409,8 @@ file's declared keywords. No existing cards are automatically promoted.
 
 Short receipts and reports print directly on terminals: set, new, allocate,
 clock-in/out, todo, stamp, worktree, repair, route and scheduling migration.
-Priority/dependency/group edits also print; their read-only views retain viewer
+Group inspection (=c CID groups=) and group edits print directly.
+Priority/dependency edits also print; their read-only views retain viewer
 presentation. These direct commands ignore --pretty for viewer dispatch.
 Card reads, list/status/next, nonempty stale reports, members and related
 collections retain normal ov navigation. Existing check failure diagnostics
@@ -422,3 +425,16 @@ Default overviews display every card once. Started contains mutually exclusive
 active and stale subsections, based on recent activity. Empty subsections and
 an empty started parent are omitted. Lane counts include started once; explicit
 activity filters and c stale remain available. Lanes retains exhaustive diagnostic counts.
+
+Brief packets omit default scheduling fields and hide an empty Scheduling
+section. A/B/C priority appears only when non-B, as [#A] or [#C]. Nonempty
+groups, prerequisites, group selection sources and blockers remain visible.
+Scheduling details always use Org description-list items (- Key :: value).
+Explicit property commands retain the full detail view.
+
+Member inspection (c CID members) prints directly for zero or one members.
+With more than one, it uses ov --pretty automatically on a TTY; --print/--plain
+and non-TTY output remain direct.
+
+Pretty viewer output omits synthetic command banners such as *c show-brief*
+and *c members*; authored headings remain.

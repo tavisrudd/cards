@@ -883,7 +883,7 @@ def viewer_source_context(documents):
 def output_for(args: SimpleNamespace, action) -> None:
     """Send human Org output through ov; plain values and JSON stay direct."""
     org_commands = {"show-brief", "peek", "status", "list", "next", "stale",
-                    'priority', 'deps', 'groups', 'members', "related", "go"}
+                    'priority', 'deps', 'members', "related", "go"}
     if args.command not in org_commands or scheduling_mutation(args):
         args.pretty_output = False
         action()
@@ -893,12 +893,16 @@ def output_for(args: SimpleNamespace, action) -> None:
             or args.print or not args.pretty_output):
         action()
         return
-    binary = None if args.command == "stale" else viewer_binary()
+    binary = None if args.command in ("stale", "members") else viewer_binary()
     output = io.StringIO()
     args.source_documents = set()
     with redirect_stdout(output):
         action()
     if not output.getvalue():
+        return
+    if args.command == "members" and getattr(args, "members_count", 2) <= 1:
+        args.pretty_output = False
+        print(output.getvalue(), end="")
         return
     if args.command == "stale" and hasattr(args, "stale_counts") and not sum(args.stale_counts.values()):
         args.pretty_output = False
@@ -911,9 +915,11 @@ def output_for(args: SimpleNamespace, action) -> None:
         task_ids = expand_card_ids(args.card_id)
         if len(task_ids) == 1:
             viewer_cwd = notes_root(root) / task_ids[0]
-    command = [binary, "-", "--cwd", str(viewer_cwd), "--name", f"*c {args.command}*"]
-    if getattr(args, "pretty", False):
-        command.append("--pretty")
+    command = [binary, "-", "--cwd", str(viewer_cwd)]
+    if getattr(args, "pretty", False) or (args.command == "members" and sys.stdout.isatty()):
+        command.extend(["--name", "", "--pretty"])
+    else:
+        command.extend(["--name", f"*c {args.command}*"])
     with viewer_source_context(args.source_documents) as context:
         result = subprocess.run(command + context, input=display_text(output.getvalue()), text=True)
     if result.returncode:
@@ -1059,6 +1065,10 @@ def dispatch(args: SimpleNamespace) -> None:
     if args.command in ("agent", "new", "set", "clock-in", "clock-out", "todo") or (scheduling_mutation(args) and not (args.command == 'migrate-scheduling' and args.recover)):
         from agent_context import apply
         context = apply(args)
+        if args.command == "new" and args.origin is None:
+            if context.user is None:
+                raise click.UsageError("--origin is required for agent callers")
+            args.origin = "User request"
         if args.command == "agent":
             print(json.dumps(context.json(), ensure_ascii=False, indent=2) if args.json else context.agent)
             return
@@ -1146,6 +1156,9 @@ def dispatch(args: SimpleNamespace) -> None:
         if args.json:
             print(json.dumps([annotated[key] for key in item['members']] if args.command == 'members' else item, indent=2))
         elif args.command == 'members':
+            args.members_count = len(item['members'])
+            if args.members_count <= 1:
+                args.pretty_output = False
             print(member_view(annotated, cid, getattr(args, 'pretty_output', False), args.limit, args.table))
         else:
             print(f'* {cid} {args.command}\n' + detail(item, annotated))
@@ -1174,7 +1187,7 @@ def dispatch(args: SimpleNamespace) -> None:
             from card_packet import pretty_full_card
             text = '\n\n'.join(pretty_full_card(data) for data in selected) + '\n'
             tty = sys.stdout.isatty()
-            command = [binary, '-', '--cwd', str(root), '--name', '*c show-full*' if tty else '', '--pretty']
+            command = [binary, '-', '--cwd', str(root), '--name', '', '--pretty']
             documents = {(Path(data['path']).resolve(), None) for data in selected}
             with viewer_source_context(documents) as context:
                 if tty:
@@ -1215,7 +1228,7 @@ def dispatch(args: SimpleNamespace) -> None:
             packet_data = {**data, "state": state, "active": is_active(data, datetime.now())}
             packet_data['routing'] = routes(root, {task_id: packet_data}).get(task_id)
             if enabled(root, data['lane']):
-                packet_data['scheduling'] = detail(data, graph)
+                packet_data['scheduling'] = detail(data, graph, compact=True)
             selected.append(packet_data)
         if args.json:
             print(json.dumps(selected[0] if len(selected) == 1 else selected, ensure_ascii=False, indent=2))

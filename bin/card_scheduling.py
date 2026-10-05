@@ -268,16 +268,29 @@ def row_summary(item, data):
     return priority + (' [' + '; '.join(fields) + ']' if fields else '')
 
 
-def detail(item, data):
+def detail(item, data, *, compact=False):
     sources = (['individual ' + item['todo']] if item.get('selected') and item['todo'] in ('NEXT', 'STARTED') else []) + item.get('selected_by', [])
     blockers = [dep + ' (' + data[dep]['todo'] + ')' for dep in item.get('unmet', [])]
     if item['todo'] == 'WAITING':
         blockers.append('manual hold: ' + (item.get('waiting_reason') or 'reason not recorded'))
-    return (f"Priority :: {item.get('priority', 'B')}\n"
-            f"Selected :: {', '.join(sources) or 'no'}\n"
-            f"Prerequisites :: {', '.join(item.get('deps', [])) or 'none'}\n"
-            f"Groups :: {', '.join(item.get('groups', [])) or 'none'}\n"
-            f"Blocked by :: {', '.join(blockers) or 'none'}")
+    if compact:
+        fields = []
+        if item.get('priority', 'B') != 'B':
+            fields.append('Priority :: [#' + item['priority'] + ']')
+        if item.get('selected_by'):
+            fields.append('Selected by :: ' + ', '.join(item['selected_by']))
+        if item.get('deps'):
+            fields.append('Prerequisites :: ' + ', '.join(item['deps']))
+        if item.get('groups'):
+            fields.append('Groups :: ' + ', '.join(item['groups']))
+        if blockers:
+            fields.append('Blocked by :: ' + ', '.join(blockers))
+        return '\n'.join('- ' + field for field in fields)
+    return (f"- Priority :: {item.get('priority', 'B')}\n"
+            f"- Selected :: {', '.join(sources) or 'no'}\n"
+            f"- Prerequisites :: {', '.join(item.get('deps', [])) or 'none'}\n"
+            f"- Groups :: {', '.join(item.get('groups', [])) or 'none'}\n"
+            f"- Blocked by :: {', '.join(blockers) or 'none'}")
 
 
 def member_view(data, cid, pretty=False, limit=20, table=False):

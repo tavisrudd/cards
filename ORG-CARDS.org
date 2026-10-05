@@ -309,7 +309,9 @@ output keeps its existing serialization and does not invoke query evaluation.
 =c allocate --purpose TEXT= calls the packaged atomic allocator and
 commits only its ledger before migration, or only =_meta_c_state= afterward. =c new TITLE --origin TEXT= reserves an ID, commits the ledger, creates a stamped Org card,
 and adds a =next/= symlink. The new contract remains uncommitted so the
-operator can fill its gate and commit the card before dispatch.
+operator can fill its gate and commit the card before dispatch. For human
+callers, omitted =--origin= defaults to =User request=; explicit values are
+preserved. Agents must supply =--origin= and complete caller provenance.
 
 * Full cards and related records
 :PROPERTIES:
@@ -837,7 +839,8 @@ individual operating-system read on a stalled filesystem.
 
 Short receipts and reports print directly on terminals: set, new, allocate,
 clock-in/out, todo, stamp, worktree, repair, route and scheduling migration.
-Priority/dependency/group edits also print; their read-only views retain viewer
+Group inspection (=c CID groups=) and group edits print directly.
+Priority/dependency edits also print; their read-only views retain viewer
 presentation. These direct commands ignore --pretty for viewer dispatch.
 Card reads, list/status/next, nonempty stale reports, members and related
 collections retain normal ov navigation. Existing check failure diagnostics
@@ -852,3 +855,16 @@ Default overviews display every card once. Started contains mutually exclusive
 active and stale subsections, based on recent activity. Empty subsections and
 an empty started parent are omitted. Lane counts include started once; explicit
 activity filters and c stale remain available. Lanes retains exhaustive diagnostic counts.
+
+Brief packets omit default scheduling fields and hide an empty Scheduling
+section. A/B/C priority appears only when non-B, as [#A] or [#C]. Nonempty
+groups, prerequisites, group selection sources and blockers remain visible.
+Scheduling details always use Org description-list items (- Key :: value).
+Explicit property commands retain the full detail view.
+
+Member inspection (c CID members) prints directly for zero or one members.
+With more than one, it uses ov --pretty automatically on a TTY; --print/--plain
+and non-TTY output remain direct.
+
+Pretty viewer output omits synthetic command banners such as *c show-brief*
+and *c members*; authored headings remain.

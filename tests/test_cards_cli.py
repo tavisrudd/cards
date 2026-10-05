@@ -102,7 +102,7 @@ class CommandSurfaceTests(unittest.TestCase):
     def test_invalid_inputs_and_conflicting_flags_do_not_dispatch(self):
         seen = []
         cli = build_cli(seen.append)
-        for argv in (['new', 'Title'], ['set', 'C125', 'bogus'],
+        for argv in (['new'], ['set', 'C125', 'bogus'],
                      ['status', '--limit', 'words'], ['todo', 'file.org'],
                      ['--pretty', 'status', '--plain'], ['--plain', 'status', '--pretty']):
             with self.subTest(argv=argv):

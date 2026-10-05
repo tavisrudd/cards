@@ -53,6 +53,23 @@ class OutputTests(unittest.TestCase):
             cards.output_for(self.args,lambda:print('* Lane'))
         run.assert_called_once_with(['/bin/ov','-','--cwd',str(self.root),'--name','*c status*'], input='* Lane\n',text=True)
 
+    def test_members_tty_uses_pretty_and_print_bypasses_viewer(self):
+        for tty, plain in ((True, False), (True, True), (False, False)):
+            args = SimpleNamespace(command='members', json=False, print=plain,
+                                   pretty=False, root=self.root)
+            output = io.StringIO()
+            with patch.object(cards.sys, 'stdout', output), \
+                 patch.object(output, 'isatty', return_value=tty), \
+                 patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
+                 patch.object(cards.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as run:
+                cards.output_for(args, lambda: print('* Members'))
+            if tty and not plain:
+                self.assertIn('--pretty', run.call_args.args[0])
+                self.assertEqual(run.call_args.args[0][run.call_args.args[0].index('--name') + 1], '')
+            else:
+                run.assert_not_called()
+                self.assertEqual(output.getvalue(), '* Members\n')
+
     def test_short_receipts_print_on_tty_without_resolving_viewer(self):
         commands = ('set', 'new', 'allocate', 'clock-in', 'clock-out', 'todo',
                     'stamp', 'worktree', 'repair', 'route', 'migrate-scheduling',
@@ -71,7 +88,7 @@ class OutputTests(unittest.TestCase):
                     self.assertFalse(args.pretty_output)
 
     def test_plain_json_and_scalar_bypass_viewer(self):
-        for command,plain,json_output in [('status',True,False),('show-brief',False,True),('path',False,False),('agent',False,False)]:
+        for command,plain,json_output in [('status',True,False),('show-brief',False,True),('path',False,False),('agent',False,False),('groups',False,False)]:
             self.args.command=command;self.args.print=plain;self.args.json=json_output
             output=io.StringIO()
             with patch.object(cards.sys,'stdout',output),patch.object(output,'isatty',return_value=True),patch.object(cards.subprocess,'run') as run:
@@ -108,7 +125,7 @@ class OutputTests(unittest.TestCase):
                 cards.output_for(args, lambda: cards.dispatch(args))
                 self.assertIn('--pretty', run.call_args.args[0])
                 command_line = run.call_args.args[0]
-                self.assertEqual(command_line[command_line.index('--name') + 1], f'*c {command}*')
+                self.assertEqual(command_line[command_line.index('--name') + 1], '')
                 rendered = run.call_args.kwargs['input']
                 self.assertIn(f'[[file:{self.root}/notes/C1/index.org][C1]]', rendered)
                 self.assertNotIn('[[id:metadata][C1]]', rendered)
@@ -353,7 +370,7 @@ cards.main()
                 self.assertFalse(sidecar.exists())
                 command = command[:-2]
             self.assertEqual(command,
-                             ['/bin/ov', '-', '--cwd', str(base), '--name', '*c show-brief*', '--pretty'])
+                             ['/bin/ov', '-', '--cwd', str(base), '--name', '', '--pretty'])
             self.assertIn('[[file:report.org][Report]]', run.call_args.kwargs['input'])
 
     def test_original_context_lifetime_and_viewer_failure_cleanup(self):
@@ -424,8 +441,7 @@ cards.main()
                 cards.main()
                 self.assertEqual(run.call_count, 1)
                 self.assertEqual(run.call_args.args[0],
-                                 ['/bin/ov', '-', '--cwd', str(self.root), '--name',
-                                  '*c show-full*' if tty else '', '--pretty'])
+                                 ['/bin/ov', '-', '--cwd', str(self.root), '--name', '', '--pretty'])
                 text = run.call_args.kwargs['input']
                 for path in paths:
                     cid = path.parent.name

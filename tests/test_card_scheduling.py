@@ -366,6 +366,21 @@ class SchedulingTests(unittest.TestCase):
         self.assertEqual(cards.card(self.notes / 'C141/index.org')['priority'], 'A')
         self.assertFalse(scheduling.annotate(cards.cards(self.root))['C141']['selected'])
 
+    def test_brief_omits_default_scheduling_fields(self):
+        self.activate()
+        self.assertNotIn('** Scheduling', self.cli('show-brief', '1').stdout)
+        self.cli('1', 'groups', 'add', '3', *self.context)
+        text = self.cli('show-brief', '1').stdout
+        self.assertIn('** Scheduling\n- Groups :: C3', text)
+        for default in ('Priority :: B', 'Selected :: no', 'Prerequisites :: none', 'Blocked by :: none'):
+            self.assertNotIn(default, text)
+        self.cli('1', 'priority', 'A', *self.context)
+        self.assertIn('Priority :: [#A]', self.cli('show-brief', '1').stdout)
+        for report in (self.cli('show-brief', '1').stdout, self.cli('1', 'groups').stdout):
+            for line in report.splitlines():
+                if ' :: ' in line and any(field in line for field in ('Priority', 'Selected', 'Prerequisites', 'Groups', 'Blocked by')):
+                    self.assertTrue(line.startswith('- '), line)
+
     def test_listings_keep_defaults_one_line_and_scheduling_differences_inline(self):
         self.activate()
         self.state('4', 'next')
