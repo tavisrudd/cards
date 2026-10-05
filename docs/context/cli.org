@@ -9,8 +9,11 @@
 
 The standalone Rust implementation lives in =cards/=. Its Cargo project can
 be extracted without sibling crates, Python sources or repository templates.
-=cards/README.md= documents build and installation. Root Nix packaging still
-installs Python; building and installing the Rust executable is explicit.
+=cards/README.md= documents build and installation. Nix =c/default= packages
+install Rust; =c-fuse= enables the native feature and preserves its executable
+name. Packaging builds cards/ only with Cargo.lock and runs native contracts.
+Git is supplied at the process boundary; ov remains resolved from PATH.
+Python remains source/reference tooling.
 Both implement the same CLI and persistent card/coordination formats.
 
 Rust =cli= defines clap arguments; =app= and =commands/= orchestrate dispatch.
@@ -42,7 +45,7 @@ integration fixtures supporting =C_TEST_CLI= also exercise the native binary.
 | =bin/card_activity.py= | Parse recorded clocks/work events and compute rolling activity independently of lifecycle |
 | =bin/card_related.py= | Project-scoped related commits, files and sessions |
 | =notes/scripts/allocate_codex_task_ids.py= | Source wrapper for packaged allocator, or installed c when bin is absent |
-| =flake.nix= | Nix package for =c=, Python with Click and util-linux uuidgen |
+| =flake.nix= | Native Rust c/c-fuse packages and Rust/Python reference development shell |
 
 The project root requires =AGENTS.md= and =notes/= or =.c.toml=; explicit
 =--root= selects that exact root. =card_locations= owns all notes discovery. A lane is discovered through =index.org=, =active/= and =next/=. C-named
@@ -414,7 +417,7 @@ JSONL JSON-RPC framing, provider operations and the =ov --frontend-fd= controlle
 launcher. =bin/card_fs_fuse.py= optionally imports pyfuse3/Trio and maps namespace
 entries to versioned file inodes, immutable open handles and origin xattrs.
 =cards_cli.py= registers =c fs=; =cards.py= dispatches it before output formatting.
-The optional =c-fuse= package contains mount dependencies; ordinary =c= does not.
+The optional =c-fuse= package enables native FUSE; ordinary =c= does not.
 The public resource contract and mount prerequisites are in =ORG-CARDS.org=.
 Source-ID discovery and recursive card listings share a streaming traversal
 that counts every visited entry before filtering Org files. It excludes Git

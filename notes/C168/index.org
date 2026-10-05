@@ -1,0 +1,71 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C168
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: deploy rust version
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a10a72-1c2f-79b6-9a77-f8fa6402f0d0
+:ADDED: [2026-10-04 Sun 22:03]
+:END:
+:LOGBOOK:
+- Card state TODO → NEXT [2026-10-04 Sun 22:04]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state NEXT → STARTED [2026-10-04 Sun 22:04]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C168 — Deploy the native Rust c through Nix
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10a72-1c2e-7277-a452-acf937fe3ee0
+:ADDED: [2026-10-04 Sun 22:03]
+:END:
+
+Deploy the native Rust c through Nix
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10a72-1c2d-7101-80f2-9f6b4c01d90f
+:ADDED: [2026-10-04 Sun 22:03]
+:END:
+
+Allowed paths: flake.nix, README.md, ORG-CARDS.org, cards/README.md,
+docs/context/cli.org, docs/context/repository.org and this card.
+
+Gate: Nix c/default builds the standalone Rust implementation with native
+contracts; c-fuse builds the native optional feature and preserves its executable
+name. Commit packaging, upgrade the installed c profile and verify native
+identity, live read-only commands and fixture mutation. Keep Python available
+as source/reference tooling; retain unrelated user changes.
+
+* STARTED Deploy the native Rust c through Nix
+:PROPERTIES:
+:ID: org:01a10a72-1c2c-756c-ac1c-b647702ee2f3
+:ADDED: [2026-10-04 Sun 22:03]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 22:04] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Build native Cargo packages from cards/ only, include Git at the process boundary
+and preserve viewer discovery through PATH. Verify both package variants before
+upgrading the profile; installed commands must use the committed Rust artifact.
+
+Packaging acceptance: Nix c/default and c-fuse build from cards/ with Cargo.lock,
+Rust 1.98.1 and six build cores. Default package: 76 native contracts pass; FUSE
+package: 79 pass. Two optional retained-Python oracles are intentionally ignored
+in each sandbox. Tests include real Git fixtures and native terminal receipts.
+Git is supplied both to checks and the installed executable wrapper.
+
+Both packages report c 0.1.0. The wrapped executable is a native ELF binary.
+Packaged read-only check and next pass against the live repository. No live FUSE
+mount was attempted. Installation verification follows the committed upgrade.

@@ -16,6 +16,10 @@ cargo build --locked --release
 cargo install --locked --path .
 ```
 
+In the workflow repository, `nix profile add .#c` installs Rust;
+`nix profile upgrade c` upgrades an existing profile. The `c-fuse` package builds
+the same crate with the optional FUSE feature and installs it as `c-fuse`.
+
 The executable is named `c`. Choose PATH precedence explicitly if another
 implementation is installed. Projects contain `AGENTS.md` and `notes/`, or
 configure notes with `.c.toml`. Checkout-local notes need no configuration.

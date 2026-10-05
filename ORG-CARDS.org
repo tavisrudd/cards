@@ -15,7 +15,7 @@ evidence and research principles remain applicable.
 The CLI has a Python implementation under =bin/= and a standalone Rust
 implementation under =cards/=. Rust uses clap and shares existing on-disk
 formats. See =cards/README.md= for its explicit build and installation;
-root Nix packaging still selects Python.
+root Nix packaging installs Rust. Python remains source/reference tooling.
 
 
 * Card-owned scheduling
@@ -153,11 +153,11 @@ Install the CLI as one Nix profile element:
 nix profile add "path:$HOME/src/agentic-workflow#c"
 #+end_src
 
-The package supplies =c=, Python with Click, and =uuidgen --time-v7= for heading IDs.
-For source execution, enter =nix develop path:.= in the repository, then run
-=python3 bin/cards.py=. Alternatively install =requirements.txt= into your
-Python environment.
-=c --help= shows the agent work loop and commands grouped by purpose.
+The package supplies native Rust =c= and Git for repository operations.
+Heading IDs are generated internally. Build directly with =cargo build --locked
+--release --manifest-path cards/Cargo.toml=, or enter =nix develop .= for Rust
+and Python reference tooling. Python remains runnable with =python3 bin/cards.py=
+in that shell. =c --help= shows the work loop and command overview.
 =c help= also shows the overview. =c help COMMAND= (or =c COMMAND --help=)
 explains when to use a command and gives an example. Help works outside a project.
 Provenance integration overrides are accepted but hidden from ordinary help;
@@ -806,7 +806,7 @@ c fs view cards:C149 cards:waiting/
 c fs read cards:C149
 c fs list cards:C149/
 c fs resolve cards:C149 ../C146/index.org
-# Optional Nix package supplies pyfuse3 and Trio without changing ordinary c.
+# Optional Nix package enables the native FUSE feature.
 nix build path:.#c-fuse
 # The foreground mount requires /dev/fuse and an unprivileged fusermount3 helper.
 ./result/bin/c-fuse fs mount /path/to/empty/mountpoint

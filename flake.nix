@@ -10,26 +10,39 @@
     in {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          packages = [ (pkgs.python3.withPackages (ps: [ ps.click ps.tiktoken ])) pkgs.util-linux ];
+          packages = [
+            pkgs.cargo pkgs.rustc pkgs.clippy pkgs.rustfmt pkgs.git
+            (pkgs.python3.withPackages (ps: [ ps.click ps.tiktoken ])) pkgs.util-linux
+          ];
         };
       });
       packages = forAllSystems (pkgs:
         let
-          c = pkgs.symlinkJoin {
-            name = "c";
-            paths = [
-              (pkgs.writeShellScriptBin "c" ''
-                export PATH="${pkgs.lib.getBin pkgs.util-linux}/bin:$PATH"
-                exec "${pkgs.python3.withPackages (ps: [ ps.click ps.tiktoken ])}/bin/python3" "${./bin}/cards.py" "$@"
-              '')
-            ];
+          source = pkgs.lib.cleanSourceWith {
+            src = ./cards;
+            filter = path: type:
+              !(type == "directory" && builtins.elem (baseNameOf path)
+                [ "target" "bench-results" "__pycache__" ]);
           };
+          mkCards = fuse: pkgs.rustPlatform.buildRustPackage {
+            pname = if fuse then "c-fuse" else "c";
+            version = "0.1.0";
+            src = source;
+            cargoLock.lockFile = ./cards/Cargo.lock;
+            buildFeatures = pkgs.lib.optional fuse "fuse";
+            nativeBuildInputs = [ pkgs.makeWrapper ];
+            nativeCheckInputs = [ pkgs.git ];
+            postInstall = ''
+              ${pkgs.lib.optionalString fuse "mv $out/bin/c $out/bin/c-fuse"}
+              wrapProgram "$out/bin/${if fuse then "c-fuse" else "c"}" \
+                --prefix PATH : "${pkgs.lib.makeBinPath [ pkgs.git ]}"
+            '';
+            meta.mainProgram = if fuse then "c-fuse" else "c";
+          };
+          c = mkCards false;
         in {
           inherit c;
-          c-fuse = pkgs.writeShellScriptBin "c-fuse" ''
-            export PATH="${pkgs.lib.getBin pkgs.util-linux}/bin:$PATH"
-            exec "${pkgs.python3.withPackages (ps: [ ps.click ps.tiktoken ps.pyfuse3 ps.trio ])}/bin/python3" "${./bin}/cards.py" "$@"
-          '';
+          c-fuse = mkCards true;
           default = c;
         });
     };

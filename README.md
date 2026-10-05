@@ -61,7 +61,8 @@ overrides it. `show-full --pretty` combines cards with file-linked card headings
 Install `org-view` separately; `c` uses the `ov` found on `PATH` for every viewer command.
 The standalone Rust implementation is in [cards/](cards/README.md). Build with
 `cargo build --locked --release --manifest-path cards/Cargo.toml`, or extract
-that directory. Root Nix packaging continues to install Python.
+that directory. Nix `c` and default packages install Rust;
+`nix profile upgrade c` updates an existing installation.
 `c fs view cards:C149 cards:waiting/` launches the viewer with a read-only socket
 provider, without a mount. `cards:C149` aliases `cards:C149/index.org`; report
 files use `cards:C149/report--name.org`. `c fs read URI`, `c fs list URI` and
