@@ -45,6 +45,7 @@
 - [2026-10-04 Sun 21:34] [[file:../C161/index.org][C161]] — 4b4c72c implements standalone Rust c; 81 native contracts, Python regression, parity, extraction and Astra review pass. Performance evidence accepts scoped instruction reduction.
 - [2026-10-04 Sun 22:09] [[file:../C168/index.org][C168]] — Deployed native Rust c via Nix profile upgrade at a36d015; native package tests and installed command acceptance pass.
 - [2026-10-05 Mon 10:06] [[file:../C169/index.org][C169]] — 5bf35d4: separate c-socket installed; synthetic views use VFS; raw file handoff and installed main c retained; ov C351 deployed, installed acceptance passes
+- [2026-10-05 Mon 12:05] [[file:../C170/index.org][C170]] — Review report notes/C170/report--rust-c-review.org ranks all findings (5 P1); fix cards C171-C187 created and linked
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

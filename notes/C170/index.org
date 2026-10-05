@@ -1,0 +1,135 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C170
+:LANE:     main
+:TODO_STATE: DONE
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   User request: full review of the cards Rust implementation with issues grouped by priority, plus a UX review covering problems for human and agent users
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: acffbc18-5cfb-4a28-9f27-027ad011c84d
+:ID: org:01a10d5c-b1cc-734a-9adf-618cdda03de4
+:ADDED: [2026-10-05 Mon 11:39]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-05 Mon 11:48]
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+- Card state STARTED → DONE [2026-10-05 Mon 12:05]
+  Note: Review report notes/C170/report--rust-c-review.org ranks all findings (5 P1); fix cards C171-C187 created and linked
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:END:
+#+title: C170 — Review the Rust c implementation and its UX
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d5c-b1cc-734a-9adf-618b1221c185
+:ADDED: [2026-10-05 Mon 11:39]
+:END:
+
+The native Rust =c= (crate in [[file:../../cards/][cards/]]) replaced the Python CLI
+and is deployed through Nix as =c= and =c-fuse=. It has grown quickly across
+many cards and has never had a whole-crate review. It is now the daily driver
+for two kinds of user: a human reading and steering cards in a terminal (and
+through =ov=), and coding agents that run =c next=, =c <ID>=, =c set=,
+=c todo= and =c stamp= unattended from several repositories and worktrees.
+
+The contract the tool implements is [[file:../../ORG-CARDS.org][ORG-CARDS.org]]; area detail is
+in [[file:../../docs/context/cli.org][docs/context/cli.org]] and [[file:../../docs/context/cards.org][docs/context/cards.org]].
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d5c-b1cc-734a-9adf-618aa45e0c7a
+:ADDED: [2026-10-05 Mon 11:39]
+:END:
+
+Review only; no fixes on this card. Read access to the whole repository and
+to consumer repositories such as =~/src/org-view= for real usage. Writes are
+limited to this card and one report, =notes/C170/report--rust-c-review.org=.
+
+Gate: the report exists with every finding ranked, each finding names its
+file and line (or command and observed output) and a concrete failure
+scenario, and every finding worth fixing has a fix card created with =c new=
+and linked from the report.
+
+* DONE Implementation review
+:PROPERTIES:
+:ID: org:01a10d5d-0305-70a8-8d5b-b9e93ec756cb
+:ADDED: [2026-10-05 Mon 11:39]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-05 Mon 12:05] \\
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:END:
+
+Read the whole crate and rank issues as P1 (wrong results, lost or corrupted
+card data, races between concurrent agents, unsafe git or filesystem
+mutation), P2 (fragile behaviour, silent fallbacks, error handling, missing
+tests for risky paths, performance on large lanes) and P3 (structure,
+duplication, dead code, naming).
+
+Cover at least: Org parsing and writing round-trips ([[file:../../cards/src/org.rs][org.rs]]), ID
+allocation and concurrent writers ([[file:../../cards/src/allocator.rs][allocator.rs]],
+[[file:../../cards/src/coordination.rs][coordination.rs]]), state transitions, symlinks and
+the archive log ([[file:../../cards/src/lifecycle.rs][lifecycle.rs]], [[file:../../cards/src/commands/mutation.rs][commands/mutation.rs]]), git interaction
+([[file:../../cards/src/git.rs][git.rs]]), provenance and clock records, scheduling and =c next=
+ordering, and the socket and FUSE providers. Check the claims in the context
+docs against the code and record each divergence.
+
+Evidence: parallel area reviews of all of =cards/src= at 50316d7 (Org and
+packets; allocation, coordination and git; lifecycle, provenance and
+clocks; scheduling and views; socket and FUSE providers; docs against
+code), each run in throwaway repositories under the session scratchpad
+with the real repository and =_meta_c_state= only read. The coordinator
+re-ran every P1 in a fresh scratch copy of this lane. =cargo test= passes;
+=cargo test --all-features= is flaky. Findings are in the [[file:report--rust-c-review.org][review report]].
+
+* DONE UX review for humans and agents
+:PROPERTIES:
+:ID: org:01a10d5d-0305-70a8-8d5b-b9e80610566d
+:ADDED: [2026-10-05 Mon 11:39]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-05 Mon 12:05] \\
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:END:
+
+Exercise the CLI in a scratch copy of a lane and judge it from both seats.
+For humans: discoverability (=-h=, error messages, defaults), output
+readability on a terminal and through =--pretty=, and how much a person must
+know to recover from a mistake. For agents: whether output is stable and
+bounded enough to parse or read cheaply, whether failures say what to do next,
+whether the token caps on =c <ID>= cut useful context, and where agents
+predictably misuse the tool (states, =--origin=, heading stamps, editing TODO
+keywords by hand). Rank these findings with the same P1–P3 scale.
+
+Evidence: every subcommand was exercised in a scratch lane copy with task
+worktrees, and the real usage in =~/src/org-view= was read. The UX P1s
+(structural-heading =c todo=, stale-ledger allocation, packet truncation)
+are in the P1 section of the [[file:report--rust-c-review.org][review report]]; the agent-output and help
+findings are under its P2 "Docs, help and agent output" heading.
+
+* DONE Report and fix cards
+:PROPERTIES:
+:ID: org:01a10d5d-0305-70a8-8d5b-b9e780150e98
+:ADDED: [2026-10-05 Mon 11:39]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-05 Mon 12:05] \\
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:END:
+
+Write the report with findings grouped by priority and, within each group,
+by area. Create a fix card for each P1 finding and for each P2 cluster, and
+link them from the report.
+
+Evidence: [[file:report--rust-c-review.org][report--rust-c-review.org]] ranks every finding with its file and
+line or command and output, and links its fix card. Fix cards: one per P1
+(C171–C175, priority A), one per P2 cluster (C176–C186, priority B) and one
+for the remaining P3 polish items (C187, priority C). C181 depends on C174.

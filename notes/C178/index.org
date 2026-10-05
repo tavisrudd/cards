@@ -1,0 +1,60 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C178
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: clock ownership property drifts from real clocks; future timestamps hide activity
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dc29-77ef-8488-1b2727edb5b3
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C178 — Derive clock state from CLOCK lines and harden activity timestamps
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dc29-77ef-8488-1b26ebadff40
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced clock problems. Clock state is inferred from the
+=CLOCK_SESSION_ID= property, not from open CLOCK lines
+(=cards/src/lifecycle.rs:453-459=, =:139-148=). A clock closed in Emacs
+leaves the card wedged (clock-in is a silent no-op, clock-out errors); a
+clock Emacs opened in LOGBOOK makes =c clock-out= report success while the
+clock stays open, and a later clock-in opens a second concurrent clock.
+=c clock-out= with no open clock prints success. A future-dated work record
+(another timezone, DST, skew) hides real activity, so =c stale= lists a card
+worked on minutes ago (=cards/src/activity.rs:18-24=). Naive local times
+clamp a DST fall-back clock to zero minutes (=cards/src/lifecycle.rs:168=),
+and the archive line takes its own timestamp separate from the card log.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dc29-77ef-8488-1b256f5a4d1d
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/lifecycle.rs=, =cards/src/activity.rs=,
+=cards/src/clock_window.rs=, =cards/tests/=.
+
+Gate: open and closed state come from actual CLOCK lines in both drawers,
+with the session property only naming the owner; stale owners are cleared;
+clock-out with no open clock fails or says so; activity ignores timestamps
+beyond a small future skew; one =now= is used per transition; durations use
+offset-aware times; tests cover Emacs-closed, LOGBOOK-opened and
+future-dated cases; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Read clock state from CLOCK lines and use one offset-aware now
+:PROPERTIES:
+:ID: org:01a10d70-dc29-77ef-8488-1b24969dbc95
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

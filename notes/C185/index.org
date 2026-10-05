@@ -1,0 +1,68 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C185
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: context docs and help describe the Python reference
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dd51-77f1-8f81-a1128a9cb209
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C185 — Bring context docs and help in line with the Rust CLI
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dd51-77f1-8f81-a111e4a0ae69
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] lists divergences between the context docs and the Rust
+code. =--verbose= is parsed but nothing reads it, while =ORG-CARDS.org:377=
+says it adds the lane check receipt. Help is a flat clap list with no
+descriptions or examples, although the contract promises grouped help, the
+work loop and per-command examples; =--plain= is missing from =c -h=.
+=docs/context/cli.org= module map, mutation prose, scheduling and adapter
+sections name Python modules and Click. Smaller drift: peek budget 6000 at
+=ORG-CARDS.org:257= (code is 1500); rich =c stale= limit 20 in code versus
+2000 documented; the =*c show-full*= buffer claim; the brief packet header
+now includes activity; =uuidgen= versus the =uuid= crate; =c new= "commits
+only its ledger" in =cards.org=; =--priority= needing a migrated lane; and
+=c check= reporting a pathless error for a missing =sequence.org= and an
+empty =* Check ::= for a project with no lane.
+
+One divergence needs a user decision first: views nest group members
+directly under their group (=cards/src/overview.rs:504-526=), so an =[#A]=
+member of a =[#C]= group is listed last in =c list= but first in =c next=
+when the group falls outside the limit. The contract says each view sorts by
+the card's own priority. Python behaves the same, so either both
+implementations or the contract change.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dd51-77f1-8f81-a110024b50ea
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =ORG-CARDS.org=, =docs/context/cli.org=, =docs/context/cards.org=,
+=cards/README.md=, =cards/src/cli.rs=, =cards/src/overview.rs=,
+=cards/src/lifecycle.rs= (check messages only), =cards/tests/=.
+
+Gate: =--verbose= is implemented or removed with its doc claim; every
+subcommand and flag has help text and each subcommand an example; each
+listed doc divergence is resolved in the doc or the code; =c check= names
+the missing file and prints PASS or "no lanes"; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Resolve each doc divergence and write real command help
+:PROPERTIES:
+:ID: org:01a10d70-dd51-77f1-8f81-a10fe1c1e5e2
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

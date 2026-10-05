@@ -1,0 +1,62 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C175
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: A
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: packet truncation drops the gate, current task and closeout result
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dba7-7301-b1c5-d060fc249040
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C175 — Keep a card's gate and current task in c ID packets
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dba7-7301-b1c5-d05f8478fad7
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced that =c <ID>= can drop the card's own gate and
+current task. The packet is joined in document order and truncated as one
+string (=cards/src/packet.rs:1024-1110=); =bounded= cuts at the last newline
+(=cards/src/packet.rs:233=), so a long single-line gate paragraph vanishes
+whole; any link, even a non-expandable https link, shrinks the card body to
+two thirds of the budget (=cards/src/packet.rs:1030=). Packets of 38 and 58
+words were observed against a 1500-token budget with an empty Scope and
+gate. For closed cards the packet shows only "N completed task(s)", hiding
+the result paragraph and closeout note in nearly every DONE card here.
+Non-Org links also consume the 8 expansion slots and add noise lines to
+"omitted".
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dba7-7301-b1c5-d05e2d9a1480
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/packet.rs=, =cards/tests/views_contract.rs=,
+=cards/tests/org_contract.rs=, and the packet section of =ORG-CARDS.org=.
+
+Gate: the header, Scope and gate, current task heading and open-task outline
+are always present (long lines are clipped at a word boundary, not dropped);
+the link budget is reserved only for expandable links and unused budget
+returns to the card body; dropped open tasks are named under omitted; closed
+cards show the closeout note and last completed task body with a
+=c show-full= pointer; only expandable links count toward the limit; tests
+cover a long gate line, a long Context, an https-only link and a DONE card;
+=cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Budget packets per section so the contract always survives
+:PROPERTIES:
+:ID: org:01a10d70-dba7-7301-b1c5-d05dd13d43f2
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

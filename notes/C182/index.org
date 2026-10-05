@@ -1,0 +1,58 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C182
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: FUSE readdir pins file contents forever; every stat rescans
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dcd2-7148-b6cd-d8942f0caf7d
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C182 — Bound FUSE provider memory and lookup cost
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dcd2-7148-b6cd-d8935d801269
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced that FUSE =readdir= creates a node holding each
+file's full contents and bumps a lookup count the kernel never forgets
+(=cards/src/provider_fuse.rs:408-419=); after edits each listing pins another
+copy, and a 900 KB file grew the mount from 8.6 MB to 338 MB. Every lookup
+re-lists the parent (a full card scan at the root) and reads the whole file
+with zero TTL (=cards/src/provider_fuse.rs:265-292=): about 18 ms per =stat=
+with 131 cards. Readdir silently skips entries whose read fails, although
+the contract says such sources fail explicitly. The root hides entries by
+the literal name =notes= instead of the configured notes path
+(=cards/src/provider_fuse.rs:115=).
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dcd2-7148-b6cd-d892018c21b8
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/provider_fuse.rs=, =cards/src/provider.rs=, and the
+read-only resources section of =ORG-CARDS.org=.
+
+Gate: readdir creates no content nodes and takes no lookup references, with
+a unit test asserting node count is unchanged after listing a changed file;
+lookup resolves the child directly with a short positive TTL; readdir lists
+names from the directory; the root compares against the configured notes
+path; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project including a mounted edit-and-list loop with flat memory.
+
+* TODO Stop readdir from pinning content and make lookup direct
+:PROPERTIES:
+:ID: org:01a10d70-dcd1-75c1-89ea-737725e405e7
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

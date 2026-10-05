@@ -1,0 +1,75 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C187
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: C
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: P3 message, receipt and output inconsistencies
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d72-df6a-7262-9d3c-ea4760ee79e7
+:ADDED: [2026-10-05 Mon 12:03]
+:END:
+#+title: C187 — Polish CLI messages, receipts and small output gaps
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d72-df6a-7262-9d3c-ea4627b65220
+:ADDED: [2026-10-05 Mon 12:03]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] ranked these P3 items with no larger fix card:
+
+- State and priority case handling differs: =c set 171 done= works,
+  =c todo FILE ID done= fails, =c 171 priority a= fails; =c help set= lists
+  each state twice.
+- =c todo= receipts show only the heading UUID, not the heading or the
+  transition.
+- =c path= prints the index file while its help says it prints a directory.
+- =c 171 priority= and =c 171 deps= print nothing for default values, and
+  =deps remove= does not confirm the change.
+- Adding an unmet prerequisite to a STARTED card fails with a message that
+  reads as if the card is already blocked.
+- Errors omit the next command: bare =c go=, WAITING without =--note=, an
+  unknown =--lane=, and =c check= "closed card has status link".
+- =c go= on a STARTED card still says "before starting".
+- =c allocate= says "(ledger committed)" after migration
+  (=cards/src/commands/utility.rs:33=).
+- =c lanes= counts group members twice and disagrees with the =c next=
+  header (=cards/src/overview.rs:1055-1056=).
+- =c related ID commits= includes =_meta_c_state= bookkeeping commits
+  (=cards/src/related.rs:42-49=).
+- =--plain= output keeps an Org link in the sequence header
+  (=cards/src/overview.rs:635-645=).
+- Human-provenance fallback relies on a fixed list of harness variables, so
+  an agent shell missing them is recorded as the human
+  (=cards/src/provenance.rs:474-503=).
+- The viewer pipe writes all stdin before draining stdout when capturing,
+  which can deadlock on large output (=cards/src/output.rs:57-67=).
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d72-df6a-7262-9d3c-ea454a08523d
+:ADDED: [2026-10-05 Mon 12:03]
+:END:
+
+Allowed: =cards/src/cli.rs=, =cards/src/lifecycle.rs= (messages),
+=cards/src/commands/=, =cards/src/overview.rs=, =cards/src/related.rs=,
+=cards/src/provenance.rs=, =cards/src/output.rs=, =cards/tests/=.
+
+Gate: each listed item is fixed or explicitly dropped with a reason under
+the task; changed messages and receipts are covered by contract tests;
+=cargo test --manifest-path cards/Cargo.toml --all-features= and =c check=
+pass.
+
+* TODO Fix or drop each listed polish item
+:PROPERTIES:
+:ID: org:01a10d72-df6a-7262-9d3c-ea449aaa86a8
+:ADDED: [2026-10-05 Mon 12:03]
+:END:
+
+Work the list in Context in order; record each item's commit or the reason
+it was dropped under this heading. Stop when the gate holds.

@@ -1,0 +1,69 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C181
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: inherited GIT_DIR and an exclusive lock on reads
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dca9-73c7-a462-3ab94d017e0d
+:ADDED: [2026-10-05 Mon 12:01]
+:DEPENDS_ON: C174
+:END:
+:LOGBOOK:
+- DEPENDS_ON (none) → C174 [2026-10-05 Mon 12:02]
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:END:
+#+title: C181 — Isolate git environment and scope the graph lock
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dca9-73c7-a462-3ab8a835d17f
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced that git child processes inherit =GIT_DIR=,
+=GIT_INDEX_FILE= and related variables (=cards/src/git.rs:367-382=,
+=:280-298=): with another repository's =GIT_DIR= exported,
+=c allocator peek= reported that repository's next ID, and the legacy
+=commit --only= path could write into a hook's index. Every command,
+including reads, takes the exclusive per-store graph lock
+(=cards/src/app.rs:129=), so =c list= waited 1.8 s behind a held lock and
+parallel agents serialize on reads; that lock is also what currently masks
+the legacy allocation race, so this must land after the allocator card. No
+test covers concurrent =_meta_c_state= writers. Local completion resolves
+branch names without =refs/heads/= (=cards/src/coordination.rs:500=, =:606=),
+and the primary branch =main= is hard-coded (=:453=, =:767=).
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dca9-73c7-a462-3ab769c32f0c
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/git.rs=, =cards/src/app.rs=, =cards/src/scheduling.rs=,
+=cards/src/coordination.rs=, =cards/tests/=.
+
+Depends on the allocator fix card (C174) before the read lock becomes
+shared.
+
+Gate: both git spawn helpers remove the repository-selecting environment
+variables; reads take the graph lock shared and mutations exclusive; a
+multi-process test of =_meta_c_state= reservations passes; branch revisions
+are fully qualified; the primary branch is derived from the primary
+checkout; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Scrub git environment, share the read lock and qualify refs
+:PROPERTIES:
+:ID: org:01a10d70-dca9-73c7-a462-3ab62e41db1f
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

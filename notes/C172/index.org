@@ -1,0 +1,53 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C172
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: A
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: c todo on a structural heading makes every read fail
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-db29-720b-aa9c-d2f3fa3f96e4
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C172 — Refuse c todo on Context and Scope and gate headings
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-db29-720b-aa9c-d2f291ce669c
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced that =c todo= accepts the level-1 =Context=
+and =Scope and gate= headings (=cards/src/lifecycle.rs:79= guards only the
+metadata heading). =* DONE Context= then fails card parsing with
+"card needs Context" (=cards/src/model.rs:283=), which names no card, and
+every =c next=, =c list=, =c <ID>= and =c check= in the project exits 1.
+=c todo= cannot undo it, so the only recovery is a hand edit that AGENTS.md
+forbids. On =Scope and gate= the change passes =c check= and silently drops
+the gate from the packet.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-db29-720b-aa9c-d2f1f5e80f34
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/lifecycle.rs=, =cards/src/model.rs=, =cards/tests/=.
+
+Gate: =c todo= refuses structural headings with an error naming the heading
+and the card; card parse errors name the card file; a regression test covers
+both structural headings; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Refuse structural headings in c todo and name the card in parse errors
+:PROPERTIES:
+:ID: org:01a10d70-db29-720b-aa9c-d2f013779a27
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

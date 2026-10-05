@@ -1,0 +1,64 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C174
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: A
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: without _meta_c_state, c new reserves IDs that already exist
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-db7d-758e-9cbc-70d9f8aed947
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C174 — Stop allocating from a stale legacy ledger after migration
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-db7d-758e-9cbc-70d80789322d
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced that a checkout without the =_meta_c_state=
+branch falls back to the committed legacy ledger
+(=notes/codex-task-id-allocations.json=, =next_id= 130) although cards run
+past C170. =c new= then commits a reservation for an existing ID, fails with
+a raw "File exists (os error 17)", and burns another ID on each retry, while
+=c check= and =c allocator check= pass. Origin has only =main=, so any fresh
+clone hits this. The same review found two legacy-path problems: the
+migration check runs outside the allocator lock, so a legacy reserve racing
+=c worktree init= hands out an ID the orphan branch issues again
+(=cards/src/allocator.rs:147=, =bin/card_allocator.py:229-247=), and a failed
+=git commit= (hook or signing) leaves the ledger dirty and blocks all later
+allocation (=cards/src/allocator.rs:181-203=).
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-db7d-758e-9cbc-70d791f166f8
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/allocator.rs=, =cards/src/coordination.rs=,
+=cards/src/commands/allocator_cli.rs=, =bin/card_allocator.py=,
+=notes/scripts/allocate_codex_task_ids.py=, =cards/tests/=, and the
+allocation sections of =ORG-CARDS.org= and =docs/context/cli.org=.
+
+Gate: allocation and both checks refuse when the ledger's next ID is not
+above every existing card directory; a migrated ledger is marked so that a
+missing =_meta_c_state= produces "fetch _meta_c_state or run from primary";
+the migration check is repeated under the allocator lock; a failed ledger
+commit restores the ledger; the legacy commit disables signing and hooks;
+tests cover each case and a multi-process reservation after
+=c worktree init=; allocator =self-test= passes; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Refuse stale ledgers and close the legacy allocation races
+:PROPERTIES:
+:ID: org:01a10d70-db7d-758e-9cbc-70d6b582c79c
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

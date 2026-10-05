@@ -1,0 +1,61 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C183
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: watch limit, record limit, recursive fs.list and unencoded URIs
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dcfc-76c0-baee-89d6ebe41ec8
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C183 — Fix socket provider limits, recursive listing and URI encoding
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dcfc-76c0-baee-89d55d0ed29a
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced socket provider failures. Watches are never
+removed, so read 129 in a viewer session fails with "provider watch limit
+reached" for the rest of the session (=cards/src/provider.rs:383=, =:474=,
+=:589=), and each watched view rescans every card every 500 ms. A file under
+the 1 MiB resource limit can exceed the 2 MiB record limit after JSON
+escaping; the send error propagates and kills =ov=
+(=cards/src/provider_socket.rs:44-53=, =:83-88=). Recursive =fs.list=, which
+the org-view file picker always sends, drops subdirectories under
+=cards:files/= and returns nothing for =cards:notes/=
+(=cards/src/provider.rs:336-378=). Listed names are not percent-encoded but
+reads decode them, sometimes twice, so =a%41.org= and =b#c.org= are listed
+but unreadable (=cards/src/provider.rs:111-147=, =:234-253=).
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dcfc-76c0-baee-89d489838b9d
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/provider.rs=, =cards/src/provider_socket.rs=,
+=cards/tests/views_contract.rs=, and the read-only resources section of
+=ORG-CARDS.org=.
+
+Gate: watches are evicted least-recently-read instead of failing; view
+membership is computed once per poll; an oversized record becomes a
+per-request error reply; recursive list walks every directory scope and
+returns files; URIs are encoded on output and decoded once; tests cover
+each with a fake ov; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Evict watches, bound replies, recurse lists and encode URIs
+:PROPERTIES:
+:ID: org:01a10d70-dcfc-76c0-baee-89d3eeb48ce1
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

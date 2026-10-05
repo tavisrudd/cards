@@ -1,0 +1,61 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C176
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: one bad card, reference or stray directory blocks every command
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dbd1-778a-bced-ed5a9072c7f9
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C176 — Keep reads working when one card or reference is invalid
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dbd1-778a-bced-ed59a8105823
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] found several ways one bad file blocks the whole project.
+An invalid reference such as =DEPENDS_ON: C99=, even in a legacy lane, makes
+=c next=, =c list= and =c <ID>= fail everywhere, and the suggested repair
+=c 2 deps remove 99= is refused with the same error
+(=cards/src/scheduling.rs:59-91=, =:392=); a DONE group with an open member
+gets stuck the same way. A stray =notes/C500/= without =index.org= aborts
+every command (=cards/src/scheduling.rs:459-472=). One unstamped heading
+breaks all reads, not only =c check=. Parse errors such as "unclosed Org
+drawer or block" name no file (=cards/src/org.rs:105=, =:146=, =:166=). The
+socket and FUSE catalog stops at the first bad card
+(=cards/src/provider.rs:254-292=), and FUSE maps it to "Not a directory".
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dbd1-778a-bced-ed58321fce4e
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/scheduling.rs=, =cards/src/model.rs=,
+=cards/src/org.rs=, =cards/src/overview.rs=, =cards/src/command_context.rs=,
+=cards/src/provider.rs=, =cards/src/provider_fuse.rs=, =cards/tests/=.
+
+Gate: read commands build a tolerant snapshot that flags invalid cards and
+references instead of failing; edits that remove a bad reference or reopen a
+group are always allowed, with strict validation applied to the post-edit
+graph; =c check= and mutations of the affected card still fail with the card
+path; every parse error names its file; provider listings skip broken cards
+and FUSE reports EIO; tests cover each case; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Build a tolerant read snapshot and name the file in every parse error
+:PROPERTIES:
+:ID: org:01a10d70-dbd1-778a-bced-ed5752a3f0ee
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

@@ -1,0 +1,509 @@
+#+title: C170 report — review of the Rust c implementation and its UX
+#+date: 2026-10-05
+
+* Summary
+:PROPERTIES:
+:ID: org:01a10d74-87a2-735b-9863-a531891d4f8d
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+Whole-crate review of =cards/= at 50316d7 (the installed Nix snapshot), run
+as parallel area reviews: Org parsing and packets; allocation, coordination
+and git; lifecycle, provenance and clocks; scheduling and views; socket and
+FUSE providers; context docs against code; and UX from the human and agent
+seats. Every experiment ran in throwaway repositories under the session
+scratchpad; the real repository and =_meta_c_state= were only read. The
+coordinator re-ran each P1 in a fresh scratch copy of this lane before
+ranking it.
+
+Ranking: P1 means wrong results, lost or corrupted card data, races between
+concurrent agents, or unsafe git or filesystem mutation. P2 means fragile
+behaviour, silent fallbacks, poor error handling, missing tests for risky
+paths, or performance on large lanes. P3 means structure, duplication, dead
+code, naming and polish. "Reproduced" means a command or test showed the
+behaviour; "code-read" means it follows from the cited code.
+
+The dominant theme is blast radius: many single-card faults (a bad
+reference, an unstamped heading, a structural heading marked DONE, a stray
+directory) stop every read in the project, and several of those cannot be
+repaired with =c= itself. The second theme is that checkout-local mutations
+are not transactional. The third is that the agent-facing docs and help
+still describe the Python reference.
+
+** Fix cards
+:PROPERTIES:
+:ID: org:01a10d74-87a2-735b-9863-a53004925ed5
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+| Card                             | Priority | Covers                                                         |
+|----------------------------------+----------+----------------------------------------------------------------|
+| [[file:../C171/index.org][C171]] | A        | Notes and provenance fields that split LOGBOOK drawers         |
+| [[file:../C172/index.org][C172]] | A        | =c todo= on structural headings                                |
+| [[file:../C173/index.org][C173]] | A        | Non-atomic checkout-local transitions and multi-card clocks    |
+| [[file:../C174/index.org][C174]] | A        | Stale legacy ledger, legacy reserve race, dirty ledger         |
+| [[file:../C175/index.org][C175]] | A        | Packet truncation and closed-card packets                      |
+| [[file:../C176/index.org][C176]] | B        | One bad card or reference blocks every read                    |
+| [[file:../C177/index.org][C177]] | B        | Org drawer, title and section parsing fidelity                 |
+| [[file:../C178/index.org][C178]] | B        | Clock state, activity timestamps, DST                          |
+| [[file:../C179/index.org][C179]] | B        | Archive dedupe, notes, links and closeout guards               |
+| [[file:../C180/index.org][C180]] | B        | Worktree ownership visibility and guards                       |
+| [[file:../C181/index.org][C181]] | B        | Git environment, graph lock scope, ref qualification           |
+| [[file:../C182/index.org][C182]] | B        | FUSE memory and lookup cost                                    |
+| [[file:../C183/index.org][C183]] | B        | Socket provider limits, recursive listing, URI encoding        |
+| [[file:../C184/index.org][C184]] | B        | Agent check instructions, flaky test, native graph tests       |
+| [[file:../C185/index.org][C185]] | B        | Context docs and help against the Rust CLI                     |
+| [[file:../C186/index.org][C186]] | B        | Bounded, structured output for agents                          |
+| [[file:../C187/index.org][C187]] | C        | Message, receipt and small output polish                       |
+
+[[file:../C181/index.org][C181]] depends on [[file:../C174/index.org][C174]]: the exclusive graph lock currently masks the legacy
+allocation race, so the lock must not become shared before that race is
+closed. Suggested order: C172, C171, C173, C174, C175, then C176 (which
+removes most of the remaining "everything stops" failures).
+
+** What held up
+:PROPERTIES:
+:ID: org:01a10d74-87a2-735b-9863-a52f196ce407
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- Org writes are atomic (lock, temp file, fsync, directory fsync and a
+  changed-file guard in =cards/src/org.rs:397-426=); CRLF and missing final
+  newlines are preserved; headings inside literal blocks are protected;
+  re-stamping is idempotent; packet truncation never cuts inside a UTF-8
+  character.
+- Within one project every command holds the exclusive graph lock
+  (=cards/src/app.rs:129=), so two agents running =c set= or clocks on the
+  same card cannot lose an update.
+- Thirty parallel =c new= runs after =c worktree init= produced contiguous,
+  unique IDs; orphan-branch writes use compare-and-swap and never touch
+  HEAD, the index or the working tree. Lock names agree between Rust and
+  Python. Every task-worktree escape tried (relative, =..=, absolute,
+  =--root=, symlinked file and directory, another card's =set=) was refused.
+- Cycle detection is iterative; a 20,000-card prerequisite chain and a
+  5,000-card lane with groups render quickly, deterministically, with every
+  card exactly once. Rust and Python print identical =c next= for this lane.
+- The socket is an inherited socket pair (no filesystem path); resource
+  paths reject =..= and open each component without following symlinks;
+  FUSE is mounted read-only without =allow_other=; the wire format matches
+  org-view's transport.
+- =cargo test=, =cargo fmt --check= and clippy pass; the Python suite passes
+  against the Rust binary through =C_TEST_CLI=.
+
+* P1
+:PROPERTIES:
+:ID: org:01a10d74-87a2-735b-9863-a52ecf5d2f44
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+** Org writing
+:PROPERTIES:
+:ID: org:01a10d74-87a2-735b-9863-a52d017241f9
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+*** P1-1 A state-change note can close the LOGBOOK drawer early — reproduced
+:PROPERTIES:
+:ID: org:01a10d74-87a2-735b-9863-a52c409171d6
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- Where: =cards/src/lifecycle.rs:38-41= writes state notes as ="  {note}"=
+  with no prefix; =validate_note= (=:17-22=) rejects only newlines;
+  =cards/src/org.rs:87= and =:142= end a drawer at any line whose trimmed
+  form is =:END:=.
+- Observed: =c todo notes/C170/index.org ID STARTED --note ':END:'= followed
+  by =c todo ... DONE --note done= leaves the first transition's =Agent= and
+  =Session-ID= lines outside the drawer, with the second entry inserted
+  before the injected =:END:=. =c check= still prints PASS.
+- Scenario: an agent quotes Org syntax in a note; evidence and activity
+  parsing silently lose the provenance of that transition, and every later
+  entry lands in the wrong place.
+- Related P2 (reproduced): provenance fields are written unvalidated
+  (=cards/src/provenance.rs:203-219=; =single()= at =:539-546= checks only
+  some fields). =--turn-id $'t1\n:END:\n* Injected heading'= created a real
+  heading, after which every command in the project failed; empty
+  =--turn-id= and negative =--msg-idx= are accepted. Python rejected these,
+  and =docs/context/cli.org= still describes the Python validation.
+- Fix: [[file:../C171/index.org][C171]].
+
+** State transitions
+:PROPERTIES:
+:ID: org:01a10d74-87a2-735b-9863-a52b938b6f67
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+*** P1-2 =c todo= on a structural heading stops every command — reproduced
+:PROPERTIES:
+:ID: org:01a10d74-87a2-735b-9863-a52a35d68888
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- Where: =cards/src/lifecycle.rs:79= refuses only the metadata heading;
+  =cards/src/model.rs:283= fails with "card needs Context" and no path.
+- Observed: =c todo notes/C169/index.org <Context ID> DONE= succeeds; then
+  =c next=, =c 160= and =c check= all exit 1 with "card needs Context".
+  =c todo= has no state that removes a keyword, so recovery needs a hand
+  edit that AGENTS.md forbids. On =Scope and gate= the change passes
+  =c check= and the packet silently drops the gate.
+- Scenario: an agent copies the =Context= ID (directly above the task in
+  =ov --tree=) instead of the task ID; every agent in the checkout is
+  blocked until a human edits the file.
+- Fix: [[file:../C172/index.org][C172]].
+
+*** P1-3 Checkout-local =c set= is not atomic — reproduced
+:PROPERTIES:
+:ID: org:01a10d74-87a2-735b-9863-a529857e40db
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- Where: =cards/src/lifecycle.rs:329-362= runs the card edit, link update,
+  sequence removal and archive inside =store::transaction=, which is a
+  passthrough unless the store is shared (=cards/src/store.rs:168-170=).
+  Checkout-local is the default and this repository's mode. The Python
+  reference has the same gap.
+- Observed: with =archive-log.org= lacking its meta heading,
+  =c set C127 done --note "result X"= exits 1 with "archive lacks COMMENT
+  meta" after =:TODO_STATE: DONE= is written and =active/C127= is removed;
+  no archive line exists. With a directory at =active/CID=, =c set started=
+  fails with a pathless "File exists (os error 17)" after removing the
+  =next/= link, leaving the card with no status link. A crash between steps
+  does the same silently; a retry can archive a different note than the one
+  in the card LOGBOOK.
+- Same shape: multi-card =c clock-in A B= writes A before discovering B's
+  open clock (=cards/src/lifecycle.rs:429-471=) and names neither card.
+- Fix: [[file:../C173/index.org][C173]].
+
+** Allocation
+:PROPERTIES:
+:ID: org:01a10d74-87a2-735b-9863-a5283b2d570d
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+*** P1-4 Without =_meta_c_state=, =c new= reserves IDs that already exist — reproduced
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-7404e2d8ba82
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- Where: the allocator falls back to the committed legacy ledger whenever
+  the orphan branch is absent (=cards/src/allocator.rs:147=); this repo's
+  =notes/codex-task-id-allocations.json= still says =next_id: 130=.
+- Observed: in a copy of this lane without the orphan branch, =c new=
+  committed "Reserve C130 for main" and failed with "File exists (os error
+  17)"; a retry committed C131 and failed the same way. =c check= and
+  =c allocator check= both PASS.
+- Scenario: origin carries only =main=, so a clone on another machine or in
+  CI that runs =c new= commits junk reservations; on a branch where the
+  colliding directory is absent it creates a second card with a live ID.
+- Related P2 (reproduced): the legacy reserve checks for the orphan branch
+  before taking the allocator lock and never re-checks
+  (=bin/card_allocator.py:229-247=, same shape at =cards/src/allocator.rs:147=);
+  a legacy reserve racing =c worktree init= returned C125 while the orphan
+  branch still issues C125, in four of four runs. Ranked P2 because it needs
+  an old allocator running during migration, which AGENTS.md says to pause.
+- Related P2 (reproduced): if the legacy =git commit= fails (hook,
+  signing), the ledger stays modified and every later =c new= stops with
+  "allocation ledger is dirty" (=cards/src/allocator.rs:181-203=); that
+  commit also honours =commit.gpgsign= and hooks, unlike the orphan write.
+- Fix: [[file:../C174/index.org][C174]].
+
+** Packets
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-7403a75f5cf3
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+*** P1-5 =c ID= can drop the card's own gate and current task — reproduced
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-740284405c62
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- Where: the packet is joined in document order and truncated as one string
+  (=cards/src/packet.rs:1024-1110=); =bounded= cuts at the last newline
+  (=:233=), so a long single-line paragraph is dropped whole; any link,
+  even an unexpandable https link, caps the card body at two thirds of the
+  budget (=:1030=).
+- Observed: a card with a long one-line gate and one card link produced a
+  58-word packet with an empty "Scope and gate" under a 1500-token budget;
+  without the link and with a slightly longer gate, 38 words with the gate
+  and open task both gone and not named under omitted. A long Context alone
+  pushes the current task, open-task outline and References out.
+- Scenario: an agent follows AGENTS.md ("read =c <ID>=, its scope and
+  gate"), sees no gate, and starts work without acceptance criteria.
+- Fix: [[file:../C175/index.org][C175]].
+
+* P2
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-7401d34772af
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+** Org parsing and packets
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-7400010612a4
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- *A body line shaped like =:word:= opens a drawer that runs past the next
+  heading* — reproduced. =cards/src/org.rs:87-90=, =:137-147=. With a later
+  =:END:= a heading and its ID vanish and =c todo= reports "0 destinations";
+  without one, =c list= and =c next= fail project-wide with "unclosed Org
+  drawer or block". The packet parser disagrees, so =c <ID>= still renders.
+  [[file:../C177/index.org][C177]].
+- *Tags and priority cookies break structural matching* — reproduced.
+  =cards/src/model.rs:282=, =cards/src/packet.rs:652=, =:764-767=.
+  =* Context :ctx:= fails loading project-wide; =::*Some task= misses
+  =* TODO Some task :tag:=; a tagged =Scope and gate= is dropped from the
+  packet without error. [[file:../C177/index.org][C177]].
+- *Non-expandable links still take a third of the packet budget* —
+  reproduced. =cards/src/packet.rs:1030-1047=: one https link cut a fixture
+  packet from 105 lines to 72 while it said "More context".
+  [[file:../C175/index.org][C175]].
+- *Closed-card packets hide the result* — reproduced. =c 169 --print= shows
+  the contract and "1 completed task" but not the "Result:" paragraph or the
+  closeout note; nearly every DONE card here behaves the same. The 50-line
+  threshold counts metadata and LOGBOOK lines. [[file:../C175/index.org][C175]].
+- *Parse errors name no file* — reproduced. =cards/src/org.rs:105=, =:146=,
+  =:166=, =cards/src/model.rs:277=, =:283=: "unclosed Org drawer or block"
+  and "card needs Context" leave the user to bisect the notes tree.
+  [[file:../C176/index.org][C176]].
+- *JSON output abbreviates home paths* — reproduced. =cards/src/output.rs:119-128=
+  sends JSON through =display::text=, so =c worktree list= prints
+  ="worktree": "~/.cache/..."=, which a consumer cannot open without shell
+  expansion. [[file:../C186/index.org][C186]].
+
+** Lifecycle, provenance and clocks
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-73ff8eddcc33
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- *Closing a reopened card never archives again; dedupe matches other cards'
+  notes* — reproduced. =cards/src/lifecycle.rs:287-292= suppresses the
+  append for any line containing =/C<ID>/index.org=. After reopen and a
+  second close, only the first result is archived; a note on C203 linking
+  C201 permanently suppressed C201's archive line (Python anchored the
+  match). [[file:../C179/index.org][C179]].
+- *Same-state =c set= drops =--note= and reports success* — reproduced.
+  =cards/src/lifecycle.rs:65-77=: a second =c set C201 waiting --note "now
+  blocked on B"= leaves the old reason. [[file:../C179/index.org][C179]].
+- *Clock state comes from =CLOCK_SESSION_ID=, not from CLOCK lines* —
+  reproduced. =cards/src/lifecycle.rs:453-459=, =:139-148=;
+  =cards/src/activity.rs:94= reads both drawers. A clock closed in Emacs
+  wedges the card; an Emacs clock in LOGBOOK makes =clock-out= report success
+  while it stays open and a later =clock-in= opens a second concurrent
+  clock. [[file:../C178/index.org][C178]].
+- *A future-dated work record marks a busy card stale* — reproduced.
+  =cards/src/activity.rs:18-24=, =:109-115= keep only the maximum
+  timestamp and require it to be in the past day; one entry from another
+  timezone or after a DST change hides real work. [[file:../C178/index.org][C178]].
+- *Detached =c todo= and =c stamp= bypass the project lock and ownership
+  guard* — reproduced (locks), code-read (guard). From outside the project,
+  =cards/src/command_context.rs:30-37= picks a file-only project, =app.rs:117=
+  skips the graph lock, =cards/src/lifecycle.rs:184-202= puts the per-file
+  lock under =~/.cache/c/locks= rather than =.git/c-org-locks=, and
+  =cards/src/coordination.rs:304-316= returns no owner, so a card assigned
+  to a task worktree can be edited from a shell outside the repository.
+  [[file:../C180/index.org][C180]].
+- *Wrong-target status links are accepted* — reproduced.
+  =cards/src/lifecycle.rs:245-249= keeps any existing symlink; =c check= then
+  fails with a bare "No such file or directory" (=:618-620=).
+  [[file:../C179/index.org][C179]].
+- *Closeout accepts open task headings and template text* — reproduced in
+  scratch, observed in org-view. org-view C107 and C129 were closed DONE as
+  "superseded" with open =* TODO= tasks; DONE satisfies =DEPENDS_ON= where
+  CANCELLED would not. This repo's C157 and C159 closed with the =c new=
+  template body. [[file:../C179/index.org][C179]].
+- *The closeout error merges two causes* — reproduced. "closeout requires a
+  result note and no open clock" (=cards/src/lifecycle.rs:386=) sends an
+  agent with an open clock into rewording its note.
+  [[file:../C179/index.org][C179]].
+
+** Allocation, ownership and git
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-73fea3545d7f
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- *Git child processes inherit =GIT_DIR= and friends* — reproduced for
+  reads. =cards/src/git.rs:367-382=, =:280-298=: with another repository's
+  =GIT_DIR= exported, =c allocator peek= reported that repository's next ID;
+  from a hook the legacy =commit --only= path would write the hook's index.
+  [[file:../C181/index.org][C181]].
+- *Reads take the exclusive graph lock* — reproduced. =cards/src/app.rs:129=
+  → =cards/src/scheduling.rs:358-363=: =c list= waited 1.8 s behind a held
+  lock. [[file:../C181/index.org][C181]] (after [[file:../C174/index.org][C174]]).
+- *No test covers concurrent =_meta_c_state= writers* — code-read. The only
+  concurrency test threads the legacy path (=cards/src/allocator.rs:213-265=).
+  [[file:../C181/index.org][C181]].
+- *A detached HEAD makes an assigned worktree "unassigned"* — reproduced.
+  =cards/src/coordination.rs:274-294= matches path and branch; during a
+  stopped rebase even =c next= fails with advice that cannot succeed.
+  [[file:../C180/index.org][C180]].
+- *Assigned cards look ready in primary and can be started there* —
+  reproduced. After =c worktree assign 160=, =c next= and
+  =c list --state ready= list C160 unmarked and =c set 160 started=
+  succeeds, so two agents can take one card. [[file:../C180/index.org][C180]].
+- *Task worktrees still show the branch-local queue* — reproduced. =c next=
+  is scoped to the assignment, but bare =c= and =c list --state ready= list
+  the whole lane. [[file:../C180/index.org][C180]].
+
+** Scheduling and views
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-73fdd400336e
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- *One invalid reference blocks every read, and the suggested repair is
+  refused* — reproduced. =cards/src/scheduling.rs:59-91=, =:392=:
+  =DEPENDS_ON: C99= in any lane fails =c next=, =c list= and =c <ID>=;
+  =c 2 deps remove 99= fails with the same error. A DONE group with an open
+  member gets stuck the same way. [[file:../C176/index.org][C176]].
+- *A stray =notes/C<N>/= without =index.org= aborts every command* —
+  reproduced. =cards/src/scheduling.rs:459-472=; a leftover report file
+  after switching branches is enough. [[file:../C176/index.org][C176]].
+- *One unstamped heading breaks every read* — reproduced. Appending
+  =* TODO Another task= to one card fails =c next=, =c list= and unrelated
+  =c <ID>= until =c stamp= runs. [[file:../C176/index.org][C176]].
+- *Group nesting contradicts the documented priority order* — reproduced;
+  Python agrees. =cards/src/overview.rs:504-526=: an =[#A]= member of a
+  =[#C]= group is last in =c list= but first in =c next= when the group is
+  past the limit. Needs a contract decision. [[file:../C185/index.org][C185]].
+- *No native tests for risky graph paths* — code-read. Cycles, reference
+  validation, closed-group rules, transition guards and migration recovery
+  run only through the optional Python suite, which the Nix build does not
+  run. [[file:../C184/index.org][C184]].
+
+** Socket and FUSE providers
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-73fcaa05be4d
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- *FUSE =readdir= pins full file contents forever* — reproduced.
+  =cards/src/provider_fuse.rs:408-419= creates content nodes and lookup
+  references the kernel never forgets; edit-and-list loops on a 900 KB file
+  grew the mount from 8.6 MB to 338 MB. [[file:../C182/index.org][C182]].
+- *Every FUSE stat rescans* — code-read with timings.
+  =cards/src/provider_fuse.rs:265-292= re-lists the parent (a full card scan
+  at the root) and reads the file, with zero TTL: about 18 ms per =stat= at
+  131 cards. [[file:../C182/index.org][C182]].
+- *The socket viewer stops opening resources after 128 reads* —
+  reproduced. Watches are never removed (=cards/src/provider.rs:383=, =:474=,
+  =:589=); read 129 returns "provider watch limit reached" for the rest of
+  the session. Each watched view also rescans every card every 500 ms.
+  [[file:../C183/index.org][C183]].
+- *One escape-heavy file kills the viewer* — reproduced. A 400 KB file of
+  terminal colour codes, under the 1 MiB resource limit, exceeds the 2 MiB
+  record limit once escaped; the send error propagates and =c= kills =ov=
+  (=cards/src/provider_socket.rs:44-53=, =:83-88=). The =c-socket= build is
+  unaffected. [[file:../C183/index.org][C183]].
+- *One bad card blanks the provider namespace* — reproduced.
+  =cards/src/provider.rs:254-292= stops at the first parse error; the FUSE
+  root then reports "Not a directory" (=provider_fuse.rs:387=).
+  [[file:../C176/index.org][C176]].
+- *Recursive =fs.list= is incomplete* — reproduced.
+  =cards/src/provider.rs:336-378=: org-view's file picker always asks for a
+  recursive list; =cards:files/= drops subdirectories and =cards:notes/=
+  returns nothing. [[file:../C183/index.org][C183]].
+- *Listed names are not percent-encoded* — reproduced.
+  =cards/src/provider.rs:111-147=, =:234-253=: =a%41.org= and =b#c.org= are
+  listed but unreadable, and vanish from FUSE listings.
+  [[file:../C183/index.org][C183]].
+
+** Docs, help and agent output
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-73fb7633269a
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- *AGENTS.md checks exercise the Python reference* — verified. AGENTS.md
+  "Checks and implementation" and =docs/context/cli.org= say
+  =python3 bin/cards.py= tests the working tree; installed =c= is Rust, cargo
+  is never mentioned, and the Python commands need =nix develop= for Click.
+  An agent changing =cards/src= that follows AGENTS.md never runs its change.
+  [[file:../C184/index.org][C184]].
+- *The documented =cargo test --all-features= gate is flaky* — reproduced,
+  3 failures in 7 runs with "Text file busy". =cards/tests/views_contract.rs:127-157=
+  writes and executes a mock =ov= while other threads fork.
+  [[file:../C184/index.org][C184]].
+- *=--verbose= does nothing* — code-read. Declared in =cards/src/cli.rs:26-27=,
+  never read; =ORG-CARDS.org:377= says it adds the lane check receipt.
+  [[file:../C185/index.org][C185]].
+- *Command help has no descriptions or examples* — reproduced. =c help set=
+  lists bare arguments and flags; the contract promises intent and an
+  example per command; =--plain= is missing from =c -h=; =--note= and
+  =--lane= appear on read commands. [[file:../C185/index.org][C185]].
+- *=c worktree list= is unbounded* — reproduced. 93 KB (about 25k tokens)
+  in org-view, mostly allocator history; before init it prints ={"owners": {}}=
+  with no hint. [[file:../C186/index.org][C186]].
+- *No =--json= on =list=, =next= or =status=* — reproduced.
+  =c list --json= is rejected while =show-brief=, =deps= and =related= have
+  it. [[file:../C186/index.org][C186]].
+- *ID lookup scans nested worktrees* — reproduced. =cards/src/packet.rs:720-727=
+  skips only a few directory names, so in org-view thirty packets show "ID
+  has 2 destinations" from =.claude/worktrees= copies while =c check=
+  passes. [[file:../C186/index.org][C186]].
+- *Raw OS errors when a card ID is passed where a file is expected* —
+  reproduced. =c todo 171 ID DONE= and =c stamp 171= give "No such file or
+  directory"; =c stamp notes/C171= gives "Is a directory".
+  [[file:../C186/index.org][C186]].
+
+* P3
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-73faff1e8647
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- Packet =sections()= is a second Org scanner that misses lowercase =:end:=
+  (=cards/src/packet.rs:96-113=); links inside literal blocks are expanded
+  (=:1000-1012=); =:header-args:python:= and =:header-args:sh:= are
+  rejected as duplicate properties (=cards/src/org.rs:161-167=).
+  [[file:../C177/index.org][C177]].
+- =c show-brief 1-99999999999= hangs expanding the range
+  (=cards/src/model.rs:399-409=); one unknown ID fails a batch read;
+  =c next --limit 1= is about 6 KB in org-view because sequence prose is
+  unbounded. [[file:../C186/index.org][C186]].
+- Naive local times clamp a DST fall-back clock to zero
+  (=cards/src/lifecycle.rs:168=) and the archive takes its own timestamp;
+  =c clock-out= with no open clock prints success; clocking into a NEXT card
+  gives no hint that it stays NEXT. [[file:../C178/index.org][C178]].
+- =--reopen= is accepted on a NEXT card. [[file:../C179/index.org][C179]].
+- Local completion resolves branch names without =refs/heads/=
+  (=cards/src/coordination.rs:500=, =:606=); =main= is hard-coded (=:453=,
+  =:767=). [[file:../C181/index.org][C181]].
+- The FUSE root hides entries by the literal name =notes=
+  (=cards/src/provider_fuse.rs:115=). [[file:../C182/index.org][C182]].
+- Doc drift, each verified against code: peek default 6000 at
+  =ORG-CARDS.org:257= (code 1500); rich =c stale= limit 20 versus 2000
+  documented (=cards/src/overview.rs:48-54=); the =*c show-full*= buffer
+  claim (=cards/src/output.rs:202-215=); the brief header now includes
+  activity; =uuidgen= versus the =uuid= crate (=cards/src/org.rs:388=);
+  =cards.org= "commits only its ledger"; =--priority= needs a migrated lane;
+  =docs/context/cli.org= module map, mutation, scheduling and adapter
+  sections name Python modules and Click; =ORG-CARDS.org= lists two
+  provider views where the socket serves eight; "both implement the same
+  CLI" holds only for on-disk formats; =c check= gives a pathless error for
+  a missing =sequence.org= and an empty =* Check ::= for a project with no
+  lane. [[file:../C185/index.org][C185]].
+- Message, receipt and consistency items (state and priority case handling,
+  UUID-only =c todo= receipts, =c path= help, silent defaults in =priority=
+  and =deps=, a misleading =deps add= error, errors that omit the next
+  command, =c go= wording on started cards, the post-migration =c allocate=
+  receipt, double-counted =c lanes= totals, =_meta_c_state= commits in
+  =c related=, an Org link in =--plain= sequence headers, the
+  harness-variable list behind human provenance, and a possible viewer pipe
+  deadlock in =cards/src/output.rs:57-67=). [[file:../C187/index.org][C187]].
+
+* Process notes
+:PROPERTIES:
+:ID: org:01a10d74-87a1-74a3-836a-73f9f14d4874
+:ADDED: [2026-10-05 Mon 12:05]
+:END:
+
+- Running =git ls-remote origin= during verification triggered SSH key
+  prompts; review work needs no remote access and should avoid it.
+- Scratch repositories should disable commit and tag signing right after
+  =git init=, and cleanup should never pass a shell variable to =rm -rf=.

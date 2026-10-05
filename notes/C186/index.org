@@ -1,0 +1,61 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C186
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: unbounded worktree list, no --json listings, nested worktree ID collisions, raw OS errors
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dd7a-702a-b207-e41a7c1e09c2
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C186 — Bounded, structured output for agents
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dd7a-702a-b207-e4193bdd5272
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] found output that is costly or unreliable for agents.
+=c worktree list= dumps the whole coordination JSON: about 93 KB (roughly
+25k tokens) in org-view, and =~= is substituted into its JSON paths
+(=cards/src/output.rs:119-128=). =list=, =next= and =status= have no
+=--json=, so agents parse Org rows whose format changes often. ID lookup
+scans nested worktrees under =.claude/worktrees= (=cards/src/packet.rs:720-727=),
+so 30 org-view packets lose linked context with "ID has 2 destinations" while
+=c check= passes. Passing a card ID or directory to =c todo= or =c stamp=
+gives raw OS errors. One unknown ID fails a whole batch read. =c next
+--limit 1= is still about 6 KB in org-view because sequence prose is not
+bounded. Unbounded ranges such as =c show-brief 1-99999999999= hang.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dd7a-702a-b207-e41851f424f4
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/output.rs=, =cards/src/display.rs=,
+=cards/src/overview.rs=, =cards/src/packet.rs=, =cards/src/model.rs=,
+=cards/src/cli.rs=, =cards/src/commands/=, =cards/tests/=.
+
+Gate: =c worktree list= prints a bounded owner summary by default with raw
+JSON behind =--json=; JSON output never abbreviates paths; =list= and
+=status= accept =--json=; ID search skips nested worktrees and ignored
+paths; =todo= and =stamp= accept a CID or card directory or give a clear
+error; batch reads report bad IDs under omitted; sequence prose respects the
+limit; ranges are bounded; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Bound and structure agent-facing output
+:PROPERTIES:
+:ID: org:01a10d70-dd7a-702a-b207-e417f7512953
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

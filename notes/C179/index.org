@@ -1,0 +1,61 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C179
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: archive dedupe, dropped notes, stale links and loose closeout checks
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dc54-7787-86fe-1cba2e0b8ed9
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C179 — Tighten closeout and transition guards
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dc54-7787-86fe-1cb955062b26
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] found loose transition guards. Closing a reopened card never
+appends a new archive line, and the dedupe matches another card's note that
+merely links to this card, permanently suppressing its entry
+(=cards/src/lifecycle.rs:287-292=; a regression from Python's anchored
+match). =c set= to the current state silently drops =--note=, so a WAITING
+reason cannot be updated (=cards/src/lifecycle.rs:65-77=). An existing
+wrong-target or dangling status link is accepted, and =c check= then fails
+naming no file (=cards/src/lifecycle.rs:245-249=, =:618-620=). =--reopen= is
+accepted on a NEXT card. Closeout accepts open TODO task headings and
+unedited =c new= template text; org-view has cards closed DONE as
+"superseded", which satisfies dependents where CANCELLED would not. The
+closeout error merges "missing note" and "open clock".
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dc54-7787-86fe-1cb8f9556b41
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/lifecycle.rs=, =cards/src/commands/mutation.rs=,
+=cards/tests/=, and the transition section of =ORG-CARDS.org=.
+
+Gate: archive dedupe is anchored on the entry's own leading link and resets
+after reopen; a same-state =--note= is logged or refused; wrong-target links
+are replaced and link errors name the path; =--reopen= applies only to
+DONE and CANCELLED; closeout refuses open task headings and template text
+unless forced, and suggests CANCELLED for superseded work; the two closeout
+causes have separate messages; tests cover each; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Fix archive dedupe, note handling, link repair and closeout checks
+:PROPERTIES:
+:ID: org:01a10d70-dc54-7787-86fe-1cb7586cbcd1
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

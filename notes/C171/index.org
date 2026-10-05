@@ -1,0 +1,55 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C171
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: A
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: state-change notes and provenance fields can split LOGBOOK drawers
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-8a33-71f4-b7b7-ffff235098c1
+:ADDED: [2026-10-05 Mon 12:00]
+:END:
+#+title: C171 — Reject Org delimiters and control characters in logged notes and provenance
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-8a33-71f4-b7b7-fffe0c606fcb
+:ADDED: [2026-10-05 Mon 12:00]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] found that =c todo FILE ID STATE --note ':END:'= writes
+the note into the heading LOGBOOK as an indented =:END:= line with no prefix
+(=cards/src/lifecycle.rs:38-41=). The Org parser trims lines, so the drawer
+closes early, later provenance lines become body text, and =c check= still
+passes. Provenance fields (=--turn-id=, =--agent=, =--msg-idx=) are written
+verbatim (=cards/src/provenance.rs:203-219=): a newline in =--turn-id=
+injected a real heading that made every command fail, and empty or negative
+values are accepted. The Python reference rejected these.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-8a33-71f4-b7b7-fffdc0bdfd79
+:ADDED: [2026-10-05 Mon 12:00]
+:END:
+
+Allowed: =cards/src/lifecycle.rs=, =cards/src/provenance.rs=,
+=cards/tests/=, and =docs/context/cli.org= where it names the serializer.
+
+Gate: notes and every serialized provenance field reject control characters
+and Org drawer or block delimiters (or are always prefixed) before any file
+is written; =msg_idx= must be non-negative; regression tests cover =:END:=,
+=#+begin_= and newline injection; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Validate logged notes and provenance before writing
+:PROPERTIES:
+:ID: org:01a10d70-8a33-71f4-b7b7-fffc01d100e4
+:ADDED: [2026-10-05 Mon 12:00]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

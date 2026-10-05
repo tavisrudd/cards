@@ -1,0 +1,59 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C177
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: fake drawers, tagged headings and a second section parser diverge from Org
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dbfe-719d-923c-b9e5fc0f336e
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C177 — Match Org structure the way Org does
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dbfe-719d-923c-b9e4dcc72ba4
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced Org parsing divergences. Any body line shaped
+like =:word:= opens a drawer that runs past the next heading
+(=cards/src/org.rs:87-90=, =:137-147=): with a later =:END:= it swallows a
+heading and its ID, without one it fails every listing. Titles are compared
+with tags and priority cookies intact (=cards/src/model.rs:282=,
+=cards/src/packet.rs:652=, =:764-767=), so =* Context :ctx:= breaks loading
+and =::*Task= links miss tagged tasks. The packet uses its own section parser
+(=cards/src/packet.rs:96-113=) that disagrees with =org.rs= on drawer case.
+Babel sub-keyed properties such as =:header-args:python:= are rejected as
+duplicates (=cards/src/org.rs:161-167=). Links inside literal blocks are
+expanded as references.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dbfe-719d-923c-b9e3dbc2fb82
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/org.rs=, =cards/src/model.rs=, =cards/src/packet.rs=,
+=cards/tests/org_contract.rs=.
+
+Gate: a drawer exists only when its =:END:= precedes the next heading; one
+normalized-title helper (strip keyword, cookie, tags) serves all structural
+matches and =::*= search; packet sections are built from =OrgDocument=;
+sub-keyed properties parse; links in literal blocks are ignored; regression
+tests cover each case; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Use one Org scanner with Org's drawer and title rules
+:PROPERTIES:
+:ID: org:01a10d70-dbfe-719d-923c-b9e25860e0c6
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

@@ -1,0 +1,58 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C173
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: A
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: a failed archive or link step leaves a half-applied transition
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-db52-7250-b1b8-de7dab7e7078
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C173 — Make checkout-local c set atomic
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-db52-7250-b1b8-de7ce59ac6ac
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced that =c set= is not atomic in checkout-local
+mode, the default and the mode this repository uses. =store::transaction=
+(=cards/src/store.rs:168-170=) only journals shared stores. With an
+archive-log lacking its meta heading, =c set C127 done --note X= exited 1
+after the card became DONE and its status link was removed, with no archive
+line. With a directory at =active/CID=, =c set started= fails with a pathless
+"File exists" after removing the =next/= link. A crash between steps gives
+the same result silently. A retry can record a different note in the archive
+than in the card LOGBOOK. The same shape affects multi-card clock-in and
+clock-out (=cards/src/lifecycle.rs:429-471=).
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-db52-7250-b1b8-de7b096629ea
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/store.rs=, =cards/src/lifecycle.rs=,
+=cards/src/commands/mutation.rs=, =cards/tests/=.
+
+Gate: every precondition (archive meta, link targets, sequence file, clock
+state for each card) is checked before the first write, or the before-image
+journal applies to checkout-local lanes; link and archive errors name the
+path; tests inject a failure at each step and show the card, links, sequence
+and archive unchanged; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Preflight or journal every step of checkout-local transitions
+:PROPERTIES:
+:ID: org:01a10d70-db52-7250-b1b8-de7a2c0c0164
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

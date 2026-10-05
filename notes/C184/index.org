@@ -1,0 +1,60 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C184
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: AGENTS.md checks run the Python reference; flaky socket test; no native graph tests
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dd25-75ad-9a03-f5ee0fd99098
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C184 — Point agent checks at the Rust crate and close its test gaps
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dd25-75ad-9a03-f5eddb0edd8e
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] found that AGENTS.md "Checks and implementation" tells agents
+to run =python3 -m unittest discover -s tests= and =python3 bin/cards.py=,
+which exercise the Python reference, not the shipped Rust =c=; it never
+mentions =cargo=, and the Python commands fail outside =nix develop= because
+Click is missing. The documented acceptance command
+=cargo test --all-features= is flaky: the socket-viewer test writes a mock
+=ov= script and executes it while other threads fork, failing about 3 runs
+in 7 with "Text file busy" (=cards/tests/views_contract.rs:127-157=). Cycle
+detection, reference validation, closed-group rules, transition guards and
+migration recovery have no native Rust tests; they run only through the
+optional Python suite with =C_TEST_CLI=, which packaging does not run.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dd25-75ad-9a03-f5ecf824d310
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: AGENTS.md "Checks and implementation", =docs/context/cli.org=
+validation section, =cards/tests/=, =flake.nix= checks.
+
+Gate: AGENTS.md lists the cargo test, fmt and clippy commands and the
+working-tree binary, with the Python parity run as optional under
+=nix develop=; the mock-ov test no longer races (write then rename, or retry
+on ETXTBSY) and passes 20 consecutive runs; native tests cover the
+scheduling and transition-guard cases from =tests/test_card_scheduling.py=;
+=cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Route agent checks to cargo, fix the flaky test and port graph tests
+:PROPERTIES:
+:ID: org:01a10d70-dd25-75ad-9a03-f5eb4a1abd4b
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.

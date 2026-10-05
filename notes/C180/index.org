@@ -1,0 +1,62 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C180
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C170 review finding: assigned cards look ready in primary; detached HEAD and detached edits bypass ownership
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10d70-dc7d-7282-acbd-9783466edbf3
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+#+title: C180 — Show and enforce worktree ownership in every checkout
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10d70-dc7d-7282-acbd-97822e638f45
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced ownership gaps. In the primary checkout a card
+assigned to a task worktree but not yet started appears in =c next= and
+=c list --state ready= with no marker, and =c set <ID> started= succeeds, so
+two agents can take it. Inside a task worktree, bare =c= and
+=c list --state ready= show the branch-local queue that AGENTS.md says
+never to fall back to. A detached HEAD (for example a stopped rebase) makes
+an assigned worktree "unassigned", and even =c next= fails with advice that
+cannot succeed (=cards/src/coordination.rs:274-294=). =c todo= and =c stamp=
+run from outside the project use a different lock directory, skip the
+project lock and skip the ownership guard
+(=cards/src/command_context.rs:30-37=, =cards/src/lifecycle.rs:184-202=,
+=cards/src/coordination.rs:304-316=).
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10d70-dc7d-7282-acbd-978153928d47
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Allowed: =cards/src/coordination.rs=, =cards/src/overview.rs=,
+=cards/src/lifecycle.rs=, =cards/src/command_context.rs=, =cards/src/app.rs=,
+=cards/tests/=, and the worktree sections of =ORG-CARDS.org= and AGENTS.md.
+
+Gate: assigned cards are marked in every listing, excluded from ready, and
+primary =set= refuses them with a route to the owner; task-worktree listings
+are scoped to the assignment unless =--all=; ownership matches by worktree
+path and reports a detached HEAD explicitly; detached file edits discover
+the target file's project and apply its lock and guard; tests cover each;
+=cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+
+* TODO Mark, exclude and guard assigned cards in every checkout
+:PROPERTIES:
+:ID: org:01a10d70-dc7d-7282-acbd-9780433475ac
+:ADDED: [2026-10-05 Mon 12:01]
+:END:
+
+Work the findings listed in Context in order of risk; add a regression
+test for each before fixing it. Record evidence (commands, test names,
+commits) under this heading. Stop when the gate holds.
