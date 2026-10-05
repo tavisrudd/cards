@@ -459,13 +459,17 @@ pub fn assign(project: &Project, cid: &str, worktree: &Path) -> Result<Value> {
             bail!("card, branch or worktree already allocated; use a fresh task branch/worktree")
         }
         let base = repo.run(&["rev-parse", &format!("refs/heads/{branch}")])?;
-        let ahead = repo
-            .try_run(&[
-                "rev-list",
-                "--count",
-                &format!("refs/heads/main..refs/heads/{branch}"),
-            ])?
-            .and_then(|s| s.trim().parse::<u64>().ok());
+        // Unknown while primary is detached; never assume a branch name.
+        let ahead = match repo.primary_branch()? {
+            Some(primary) => repo
+                .try_run(&[
+                    "rev-list",
+                    "--count",
+                    &format!("refs/heads/{primary}..refs/heads/{branch}"),
+                ])?
+                .and_then(|s| s.trim().parse::<u64>().ok()),
+            None => None,
+        };
         let mut item = json!({
             "branch": branch,
             "worktree": target.to_string_lossy(),
@@ -509,7 +513,7 @@ pub fn branch_card(project: &Project, cid: &str, owner: &Value) -> Result<Option
         (
             r,
             format!(
-                "{}:{}",
+                "refs/heads/{}:{}",
                 owner["branch"].as_str().context("branch")?,
                 project
                     .notes
@@ -616,7 +620,11 @@ fn complete_local(project: &Project, cid: &str, owner: &mut Value) -> Result<()>
         bail!("completion requires assigned branch with committed DONE or CANCELLED card");
     }
     let code = project.code_repo()?.context("code Git")?;
-    let commit = code.run(&["rev-parse", owner_text(owner, "branch")?])?;
+    let commit = code.run(&[
+        "rev-parse",
+        "--verify",
+        &format!("refs/heads/{}^{{commit}}", owner_text(owner, "branch")?),
+    ])?;
     owner["phase"] = json!(Phase::Completed);
     owner["commit"] = json!(commit.trim());
     Ok(())
@@ -679,7 +687,8 @@ fn complete_shared(
     }
     let sha = code.run(&[
         "rev-parse",
-        &format!("{}^{{commit}}", owner_text(owner, "branch")?),
+        "--verify",
+        &format!("refs/heads/{}^{{commit}}", owner_text(owner, "branch")?),
     ])?;
     if !notes_only && owner["base"] == sha.trim() {
         bail!("completion requires an implementation commit or explicit --notes-only");
@@ -777,7 +786,20 @@ pub fn branch_metrics(
     let repo = project
         .code_repo()?
         .context("branch metrics require application Git")?;
-    let main = repo.try_run(&["rev-parse", "--verify", "refs/heads/main^{commit}"])?;
+    // Divergence is measured against the branch the primary checkout has
+    // checked out; a detached primary leaves commits/behind unknown.
+    let primary = repo.primary_branch()?;
+    let main = match &primary {
+        Some(name) => {
+            result["primary"] = json!(name);
+            repo.try_run(&[
+                "rev-parse",
+                "--verify",
+                &format!("refs/heads/{name}^{{commit}}"),
+            ])?
+        }
+        None => None,
+    };
     let Some(tip) = repo.try_run(&[
         "rev-parse",
         "--verify",
@@ -953,8 +975,9 @@ pub fn branch_summary(metrics: &Value) -> String {
         .as_f64()
         .map(|n| format!("{n:.1}h since started"))
         .unwrap_or_else(|| "start time unknown".into());
+    let primary = metrics["primary"].as_str().unwrap_or("primary");
     format!(
-        "{commits} {} ahead main, {age}, {behind} behind main, {since} {} since start",
+        "{commits} {} ahead {primary}, {age}, {behind} behind {primary}, {since} {} since start",
         if commits == "1" { "commit" } else { "commits" },
         if since == "1" { "commit" } else { "commits" }
     )

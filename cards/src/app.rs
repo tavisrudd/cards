@@ -77,36 +77,47 @@ fn output_options(context: &CommandContext, command: &Command) -> OutputOptions 
     }
 }
 
+/// Whether a command may write a card, lane file, journal, ledger, ref or
+/// coordination state. Mutations hold the graph lock exclusively; every other
+/// command holds it shared. The match is exhaustive so a new command must be
+/// classified; when in doubt, classify it as a mutation.
 fn is_mutation(command: &Command) -> bool {
-    matches!(
-        command,
+    match command {
         Command::New { .. }
-            | Command::Allocate { .. }
-            | Command::Set { .. }
-            | Command::ClockIn { .. }
-            | Command::ClockOut { .. }
-            | Command::Todo { .. }
-            | Command::Stamp { .. }
-            | Command::Repair
-            | Command::Worktree {
-                action: WorktreeAction::Init
-                    | WorktreeAction::Assign
-                    | WorktreeAction::Complete
-                    | WorktreeAction::Integrate,
-                ..
-            }
-            | Command::Priority { value: Some(_), .. }
-            | Command::Deps {
-                action: Some(_),
-                ..
-            }
-            | Command::Groups {
-                action: Some(_),
-                ..
-            }
-            | Command::MigrateScheduling { apply: true, .. }
-            | Command::MigrateScheduling { recover: true, .. }
-    )
+        | Command::Allocate { .. }
+        | Command::Set { .. }
+        | Command::ClockIn { .. }
+        | Command::ClockOut { .. }
+        | Command::Todo { .. }
+        | Command::Stamp { .. }
+        | Command::Repair => true,
+        Command::Worktree { action, .. } => !matches!(action, WorktreeAction::List),
+        Command::Priority { value, .. } => value.is_some(),
+        Command::Deps { action, .. } | Command::Groups { action, .. } => action.is_some(),
+        Command::MigrateScheduling { apply, recover } => *apply || *recover,
+        // Only the known read actions share; reserve and anything clap
+        // would reject are treated as writes.
+        Command::Allocator { arguments } => !matches!(
+            arguments.first().map(String::as_str),
+            Some("peek" | "check" | "self-test")
+        ),
+        Command::Status { .. }
+        | Command::List { .. }
+        | Command::Stale { .. }
+        | Command::Lanes
+        | Command::ShowBrief { .. }
+        | Command::ShowFull { .. }
+        | Command::Peek { .. }
+        | Command::Members { .. }
+        | Command::Path { .. }
+        | Command::Route { .. }
+        | Command::Go { .. }
+        | Command::Check
+        | Command::Related { .. } => false,
+        // Never locked: handled before discovery, or a provider that reads
+        // each resource on demand (see execute_coherent).
+        Command::Agent { .. } | Command::ClaudeHook | Command::Fs { .. } => false,
+    }
 }
 
 fn execute_coherent(
@@ -114,6 +125,9 @@ fn execute_coherent(
     command: &Command,
     output: &mut OutputOptions,
 ) -> Result<Presentation> {
+    // Providers take no graph lock: a mount or viewer session can last for
+    // hours and must not hold off writers, and each resource read is a
+    // single atomic-file read. Standalone Org edits have no project graph.
     if matches!(command, Command::Fs { .. }) || context.is_standalone_edit() {
         return execute(context, command, output);
     }
@@ -126,7 +140,8 @@ fn execute_coherent(
     } else {
         None
     };
-    let _graph_lock = scheduling::lock(&context.project)?;
+    // Released when this returns: presentation (viewer, pager) runs unlocked.
+    let _graph_lock = scheduling::lock(&context.project, mutating)?;
     if mutating {
         context.project.verify_binding()?;
     }

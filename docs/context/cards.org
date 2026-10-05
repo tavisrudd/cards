@@ -357,9 +357,10 @@ headline. Sequence counts link when a sequence section exists. These IDs
 are scoped by canonical notes store, lane and view; no source files change.
 Plain output retains plain summaries and omits generated ID drawers.
 
-Branch/worktree routing includes commits ahead of local =main=, commits
-since assignment, elapsed hours since the card first entered STARTED in its
-current lifecycle, and commits behind =main=. Both card rows and =Branch work=
+Branch/worktree routing includes commits ahead of the primary checkout's
+branch, commits since assignment, elapsed hours since the card first entered
+STARTED in its current lifecycle, and commits behind that branch; a detached
+primary checkout reports these as unknown. Both card rows and =Branch work=
 show these metrics. Ahead/behind counts compare reachable Git history; they
 are independent of the since-start count. Assignments pin their original
 branch tip and card start time when known. A later STARTED event is read from

@@ -9,6 +9,33 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// Variables that select a repository, worktree, index, object store or ref
+/// namespace other than the one named by `-C`. A caller's environment (a Git
+/// hook, `git rebase --exec`, a shell with `GIT_DIR` exported) must never
+/// redirect `c` away from the checkout it discovered. `GIT_CEILING_DIRECTORIES`
+/// and `GIT_DISCOVERY_ACROSS_FILESYSTEM` are kept: they can only stop
+/// discovery, never select another repository, and are user policy.
+pub const REPOSITORY_ENVIRONMENT: &[&str] = &[
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_PREFIX",
+    "GIT_NAMESPACE",
+];
+
+/// Every Git child is spawned here, isolated from inherited repository selection.
+fn git_command(root: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new("git");
+    for name in REPOSITORY_ENVIRONMENT {
+        command.env_remove(name);
+    }
+    command.arg("-C").arg(root).args(args);
+    command
+}
+
 /// Bounded query execution for providers and linked-excerpt lookups.
 /// The ordinary CLI plumbing path avoids these collector threads; callers with
 /// a shared deadline pass only the budget remaining for this operation.
@@ -19,11 +46,8 @@ pub fn command_timeout(
     timeout: Duration,
 ) -> Result<std::process::Output> {
     let deadline = Instant::now() + timeout;
-    let mut command = Command::new("git");
+    let mut command = git_command(root, args);
     command
-        .arg("-C")
-        .arg(root)
-        .args(args)
         .process_group(0)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -100,12 +124,8 @@ pub struct GitRepo {
 }
 
 pub fn command(root: &Path, args: &[&str], input: Option<&[u8]>) -> Result<std::process::Output> {
-    let mut cmd = Command::new("git");
-    cmd.arg("-C")
-        .arg(root)
-        .args(args)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+    let mut cmd = git_command(root, args);
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
     if input.is_some() {
         cmd.stdin(Stdio::piped());
     }
@@ -190,6 +210,19 @@ impl GitRepo {
         Ok(o.status
             .success()
             .then(|| String::from_utf8_lossy(&o.stdout).into_owned()))
+    }
+    /// The branch name checked out in the primary checkout, read from its
+    /// HEAD symbolic ref; None while that checkout is detached.
+    pub fn primary_branch(&self) -> Result<Option<String>> {
+        let output = command(&self.primary, &["symbolic-ref", "--quiet", "HEAD"], None)?;
+        if !output.status.success() {
+            return Ok(None);
+        }
+        Ok(String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .strip_prefix("refs/heads/")
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned))
     }
     pub fn run_input(&self, args: &[&str], bytes: &[u8]) -> Result<String> {
         checked(command(&self.root, args, Some(bytes))?)

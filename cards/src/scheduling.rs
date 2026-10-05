@@ -723,11 +723,14 @@ pub fn enabled_lane(lane: &Path) -> Result<bool> {
         Some(v) => bail!("unsupported SCHEDULING_SCHEMA: {v}"),
     }
 }
-pub fn lock(project: &Project) -> Result<store::Lock> {
+/// The per-store graph lock: readers hold it shared so they run in parallel
+/// and never observe a half-applied multi-file mutation; mutations hold it
+/// exclusive. flock gives no writer preference, so readers must stay short.
+pub fn lock(project: &Project, exclusive: bool) -> Result<store::Lock> {
     let base = scheduling_directory(project)?;
     store::lock_file(
         &base.join(format!("{}.lock", store::stable_key(&project.notes)?)),
-        true,
+        exclusive,
     )
 }
 fn scheduling_directory(project: &Project) -> Result<std::path::PathBuf> {

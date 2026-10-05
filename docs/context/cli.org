@@ -13,6 +13,11 @@ be extracted without sibling crates, Python sources or repository templates.
 install Rust; =c-fuse= enables the native feature and preserves its executable
 name. Packaging builds cards/ only with Cargo.lock and runs native contracts.
 Git is supplied at the process boundary; ov remains resolved from PATH.
+Every Git child is spawned through =git::command= or =git::command_timeout=,
+which remove =git::REPOSITORY_ENVIRONMENT= (=GIT_DIR=, =GIT_WORK_TREE=,
+=GIT_INDEX_FILE=, =GIT_COMMON_DIR=, the object-directory variables,
+=GIT_PREFIX=, =GIT_NAMESPACE=) so a hook or exported variable cannot redirect
+=c= away from the checkout it discovered.
 The separate experimental =c-socket= package enables =socket-viewer= without
 changing the main package. =output_socket= preserves output decisions and
 publishes generated packets plus eligible single originals through =provider=;
@@ -79,6 +84,17 @@ edit, status-link paths, sequence and archive before writing, then runs the
 writes inside the =store::transaction= before-image journal in every notes
 mode; checkout-local crashes also use =c repair=. Multi-card clocks apply
 every edit in memory before writing any card.
+
+Each project command holds the per-store graph lock (=scheduling::lock=)
+for its execution, not its presentation. =app::is_mutation= classifies every
+command exhaustively: anything that may write a card, lane file, journal,
+ledger, ref or =_meta_c_state= (including =allocator reserve= and any
+unrecognized allocator action) holds it exclusively; reads (views, packets,
+=check=, =go=, =route=, =related=, =worktree list=, =allocator
+peek/check/self-test=, scheduling queries and the migration preview) hold it
+shared and run in parallel. =c fs= providers take no graph lock, so a
+long-lived mount or viewer never holds off writers; =c agent= and
+=c claude-hook= run before project discovery.
 
 =org_edit.context_text= is the shared provenance serializer for card-state,
 heading-state and clock LOGBOOK events; the native equivalents are
@@ -397,9 +413,13 @@ headline. Sequence counts link when a sequence section exists. These IDs
 are scoped by canonical notes store, lane and view; no source files change.
 Plain output retains plain summaries and omits generated ID drawers.
 
-Branch/worktree routing includes commits ahead of local =main=, commits
-since assignment, elapsed hours since the card first entered STARTED in its
-current lifecycle, and commits behind =main=. Both card rows and =Branch work=
+Branch/worktree routing includes commits ahead of the primary branch,
+commits since assignment, elapsed hours since the card first entered STARTED
+in its current lifecycle, and commits behind the primary branch. The primary
+branch is the one the primary checkout's HEAD names; while that checkout is
+detached the ahead/behind counts are unknown, never assumed to be =main=. Task
+branches are always resolved as =refs/heads/<branch>=, so a same-named tag
+cannot change assignment, completion or metrics. Both card rows and =Branch work=
 show these metrics. Ahead/behind counts compare reachable Git history; they
 are independent of the since-start count. Assignments pin their original
 branch tip and card start time when known. A later STARTED event is read from
