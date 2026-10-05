@@ -272,6 +272,29 @@ CLOCK: [2026-10-01 Thu 12:00]
         sequence.unlink()
         self.assertNotIn('** sequenced ', run('status'))
 
+    def test_started_precedes_sequence_context_in_lane_views(self):
+        self.make('C1', evidence=self.log(datetime.now()))
+        self.make('C2', state='TODO')
+        lane = self.root / 'notes/main'
+        sequence = lane / 'sequence.org'
+        sequence.write_text(sequence.read_text() + '\nUseful planning context.\n')
+        cli = [sys.executable, str(Path(cards.__file__)), '--root', str(self.root)]
+        for scheduled in (False, True):
+            if scheduled:
+                entry = lane / 'index.org'
+                entry.write_text('* COMMENT meta\n:PROPERTIES:\n:SCHEDULING_SCHEMA: 1\n:END:\n' + entry.read_text())
+            for command in ('list', 'next', 'status'):
+                report = subprocess.run(cli + [command, '--print'], capture_output=True,
+                                        text=True, check=True).stdout
+                context = '** Context ::' if scheduled else '** sequenced '
+                self.assertLess(report.index('** started 1'), report.index(context))
+                self.assertLess(report.index('*** active 1'), report.index(context))
+                self.assertLess(report.index(context), report.index('** todo 1'))
+                self.assertEqual(report.count('- C1 Work'), 1)
+            for pretty in (False, True):
+                report = cards.status(self.root, cards.cards(self.root), pretty=pretty)
+                self.assertLess(report.index('*** active 1'), report.index(context))
+
     def test_active_requires_started_even_with_recent_work_or_open_clock(self):
         import json
         now = datetime.now()

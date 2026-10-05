@@ -278,8 +278,8 @@ Sequence links emitted by =c next=, =c status= and =c list= use plain
 =file:= links to the live =sequence.org= file, never =file-rev:=. This is
 an explicit exception to revision-pinned links for other non-card files.
 
-In default list/status views, authored sequence context remains separate
-from the non-overlapping state sections.
+In list/status/next views, started and its active/stale children precede
+authored sequence context. Remaining state sections follow that context.
 
 Status's sequence section includes the first five authored entries in file
 order, preserving the priority preamble, grouping headings, context and

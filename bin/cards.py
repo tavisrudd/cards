@@ -789,6 +789,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
         rows = [f'* {name} ::' + (' ' + counts if counts else '') +
                 (' ' + sequence_count if not scheduled and (sequenced or not shortlist) else '')]
         if shortlist:
+            rows.extend(group_rows({'started': groups.get('started', [])}, all_cards, name, pretty, limit, routing, ids))
             path = lane / 'sequence.org'
             if path.is_file():
                 label = f'[[file:{path}][sequence.org]]'
@@ -797,7 +798,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
                     rows.extend(section_properties(ids['sequenced']))
                 view = sequence_view(root, lane, all_cards, pretty, limit=limit)
                 rows.extend(view.splitlines()[1:])
-            rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in ('active', 'done', 'cancelled')},
+            rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in ('active', 'started', 'done', 'cancelled')},
                                    all_cards, name, pretty, limit, routing, ids))
         output.append('\n'.join(rows))
     visible = [(cid, item) for cid, item in routing.items()
@@ -1418,11 +1419,12 @@ def dispatch(args: SimpleNamespace) -> None:
     if pretty and rendered_sequence and not enabled(root, lane_name) and sequence(lane):
         counts += f" [[id:{ids['sequenced']}][sequenced:{len(sequence(lane))}]]"
     print(f"* {lane_name} :: cards:{len(selected)}" + (' ' + counts if counts else ''))
-    if groups.get('active'):
-        print('\n'.join(group_rows({'active': groups['active']}, all_cards, lane_name, pretty, args.limit, routing, ids)))
+    for label in ('started', 'active'):
+        if groups.get(label):
+            print('\n'.join(group_rows({label: groups[label]}, all_cards, lane_name, pretty, args.limit, routing, ids)))
     if rendered_sequence:
         print(rendered_sequence)
-    remaining = {key: ids for key, ids in groups.items() if key != 'active' and ids}
+    remaining = {key: ids for key, ids in groups.items() if key not in ('active', 'started') and ids}
     if remaining:
         print('\n'.join(group_rows(remaining, all_cards, lane_name, pretty, args.limit, routing, ids)))
 
