@@ -34,6 +34,7 @@
 - [2026-10-04 Sun 18:19] [[file:../C151/index.org][C151]] — Deployed 75ad619: default listing cards use one line; B is hidden, A/C use [#A]/[#C], and meaningful scheduling details are inline. 209 source tests plus installed plain/rich and shared-note acceptance pass.
 - [2026-10-04 Sun 18:35] [[file:../C152/index.org][C152]] — Deployed b5f26ba: human shells use USER, native logs record User without an agent session, and same-user clocks work across shells. 212 source tests and 14 installed caller tests pass.
 - [2026-10-04 Sun 19:08] [[file:../C153/index.org][C153]] — Deployed 175be50: direct short receipts, one next view, started partitioned into active/stale, no empty headings or zero counts; 215 suite tests and 17 activity tests pass
+- [2026-10-04 Sun 19:36] [[file:../C155/index.org][C155]] — Deployed 82047b4: human origin default, direct group/small-member reads, pretty multi-member views, compact valid Org scheduling and no pretty banners; 219 tests pass
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

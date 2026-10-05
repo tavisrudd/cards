@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C155
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: allow c new without --origin for human callers; default User request
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-04 Sun 19:26]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state STARTED → DONE [2026-10-04 Sun 19:36]
+  Note: Deployed 82047b4: human origin default, direct group/small-member reads, pretty multi-member views, compact valid Org scheduling and no pretty banners; 219 tests pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -41,13 +45,17 @@ preserved. Agent signals retain required origin and provenance checks, failing
 before allocation. Group inspection also prints directly on terminals.
 Verify fixtures, commit and deploy.
 
-* STARTED Polish human card creation and inspection
+* DONE Polish human card creation and inspection
 :PROPERTIES:
 :ID: org:01a109e1-c87f-7879-8ac3-fe6c9139488a
 :ADDED: [2026-10-04 Sun 19:25]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-04 Sun 19:26] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 19:36] \\
+  Deployed 82047b4; 219 source tests and installed human/brief fixtures pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -81,3 +89,8 @@ multiple members using ov --pretty and no synthetic command banner. Brief
 regression verifies omitted default section/fields, retained groups and [#A],
 and valid Org description-list syntax. Real ov preview has no command or stdin
 banner. Allocator and card checks pass; unrelated cards and user edits excluded.
+
+Deployment: installed c upgraded to 82047b4. Installed human suite passes
+3 tests, including real TTY zero/one/multiple-member behavior and human origin
+defaults. Installed brief regression passes; actual pretty C156 preview has
+valid list items and no synthetic banner. Installed c check passes.
