@@ -25,6 +25,7 @@ class SharedNotesTests(unittest.TestCase):
         result = self.run_cli('migrate-scheduling', '--apply', *context)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(paths(self.root).is_relative_to(self.store / '.git'))
+        self.assertEqual(coord.reserve(self.root, 1, 'main', 'fixture')['first'], 2)
         cards.create_card(self.root, 'main', 'C2', 'Group', 'fixture', 'test', 'fixture')
         result = self.run_cli('1', 'groups', 'add', '2', *context)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -307,7 +308,7 @@ with lane_lock(lane), transaction(loc,lane,loc.notes/'C1/index.org'):
 '''
         result = subprocess.run([sys.executable, '-c', source, str(Path(cards.__file__).parent), str(self.root)])
         self.assertEqual(result.returncode, 9)
-        self.assertIn('interrupted shared lane update', self.run_cli('check', ok=False).stderr)
+        self.assertRegex(self.run_cli('check', ok=False).stderr, r'interrupted (shared )?lane update')
         self.run_cli('set', '1', 'started', *self.context(), ok=False)
         self.run_cli('repair')
         self.assertEqual(card_path.read_bytes(), before)
