@@ -891,6 +891,18 @@ def viewer_source_context(documents):
         yield ['--source-context', str(sidecar)]
 
 
+def print_pretty(command, text, *, check=False):
+    """Capture static pretty output and remove only the empty banner padding."""
+    options = {'stdout': subprocess.PIPE, 'text': True, 'check': check}
+    if sys.stdout.isatty():
+        options['env'] = dict(os.environ, CLICOLOR_FORCE='1')
+    result = subprocess.run(command, input=display_text(text), **options)
+    if isinstance(result.stdout, str):
+        leading_empty = r'\A(?:(?:[ \t]|\x1b\[[0-?]*[ -/]*[@-~])*\r?\n)+'
+        print(re.sub(leading_empty, '', result.stdout), end='')
+    return result
+
+
 def output_for(args: SimpleNamespace, action) -> None:
     """Send human Org output through ov; plain values and JSON stay direct."""
     org_commands = {"show-brief", "peek", "status", "list", "next", "stale",
@@ -932,7 +944,10 @@ def output_for(args: SimpleNamespace, action) -> None:
     else:
         command.extend(["--name", f"*c {args.command}*"])
     with viewer_source_context(args.source_documents) as context:
-        result = subprocess.run(command + context, input=display_text(output.getvalue()), text=True)
+        if "--pretty" in command:
+            result = print_pretty(command + context, output.getvalue())
+        else:
+            result = subprocess.run(command + context, input=display_text(output.getvalue()), text=True)
     if result.returncode:
         raise SystemExit(result.returncode)
 
@@ -1201,11 +1216,7 @@ def dispatch(args: SimpleNamespace) -> None:
             command = [binary, '-', '--cwd', str(root), '--name', '', '--pretty']
             documents = {(Path(data['path']).resolve(), None) for data in selected}
             with viewer_source_context(documents) as context:
-                if tty:
-                    subprocess.run(command + context, input=display_text(text), text=True, check=True)
-                else:
-                    result = subprocess.run(command + context, input=display_text(text), text=True, check=True, stdout=subprocess.PIPE)
-                    print(result.stdout.lstrip('\n'), end='')
+                print_pretty(command + context, text, check=True)
             return
         plain = args.print or not sys.stdout.isatty()
         if not plain:
@@ -1239,7 +1250,7 @@ def dispatch(args: SimpleNamespace) -> None:
             packet_data = {**data, "state": state, "active": is_active(data, datetime.now())}
             packet_data['routing'] = routes(root, {task_id: packet_data}).get(task_id)
             if enabled(root, data['lane']):
-                packet_data['scheduling'] = detail(data, graph, compact=True)
+                packet_data['scheduling'] = detail(data, graph)
             selected.append(packet_data)
         if args.json:
             print(json.dumps(selected[0] if len(selected) == 1 else selected, ensure_ascii=False, indent=2))

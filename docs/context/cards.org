@@ -428,9 +428,11 @@ activity filters and c stale remain available. Lanes retains exhaustive diagnost
 
 Brief packets omit default scheduling fields and hide an empty Scheduling
 section. A/B/C priority appears only when non-B, as [#A] or [#C]. Nonempty
-groups, prerequisites, group selection sources and blockers remain visible.
+groups, prerequisites and blockers remain visible.
 Scheduling details always use Org description-list items (- Key :: value).
-Explicit property commands retain the full detail view.
+Property inspection and mutation receipts use the same compact details;
+default B/no/none fields and redundant selection sources are omitted. JSON
+retains the complete scheduling data.
 
 Member inspection (c CID members) prints directly for zero or one members.
 With more than one, it uses ov --pretty automatically on a TTY; --print/--plain
@@ -445,3 +447,6 @@ groups choose the first selecting group deterministically; each card appears
 once. Groups in another subsection or outside the limit remain an inline
 selection source. Nested rows omit the redundant inline source for their
 parent; priority, other memberships, dependencies and blockers remain.
+
+Pretty command output starts at its first visible line, without empty-banner
+padding. Member list rows omit default priority B; A/C appear as [#A]/[#C].

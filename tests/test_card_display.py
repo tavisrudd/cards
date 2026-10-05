@@ -63,7 +63,7 @@ class DisplayTests(unittest.TestCase):
         observed = {}
         def viewer(command, **kwargs):
             observed.update(command=command, **kwargs)
-            return SimpleNamespace(returncode=0)
+            return SimpleNamespace(returncode=0, stdout='')
         from card_locations import project, using
         with using(project(self.root)), patch('card_display.Path.home', return_value=self.home), \
              patch.object(cards, 'viewer_binary', return_value='ov'), \

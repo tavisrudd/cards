@@ -1,0 +1,70 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C159
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: groups add still dumps Priority B and empty scheduling fields
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a109fa-7a46-7123-bf06-ec4fd1cbf59a
+:ADDED: [2026-10-04 Sun 19:52]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-04 Sun 19:53]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C159 — Omit default scheduling noise from property commands
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a109fa-7a45-7d51-b86a-cbd00ec3ada7
+:ADDED: [2026-10-04 Sun 19:52]
+:END:
+
+Omit default scheduling noise from property commands
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a109fa-7a44-7414-b643-c986c79fcb59
+:ADDED: [2026-10-04 Sun 19:52]
+:END:
+
+Allowed paths: bin/cards.py, bin/card_scheduling.py, tests/test_card_scheduling.py, tests/test_output_mode.py, tests/test_card_display.py,
+ORG-CARDS.org, docs/context/cards.org, docs/context/cli.org and this card.
+
+Gate: property inspection and edit receipts omit default B/no/none fields
+and redundant selection sources. Keep nondefault settings, blockers and
+valid Org list syntax. JSON remains complete. Validate, commit and deploy.
+
+* STARTED Omit default scheduling noise from property commands
+:PROPERTIES:
+:ID: org:01a109fa-7a43-7ae2-9bdd-aa7fed537273
+:ADDED: [2026-10-04 Sun 19:52]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 19:53] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Refine this headline into a short, concrete outcome or unit of work before
+dispatch. Put dependencies in Context and detailed steps and the stopping
+condition in this task body.
+
+Keep task notes under the relevant TODO heading. Add reports and pinned
+=file-rev:= links here as work proceeds.
+
+Additional user steering: trim empty banner padding from pretty output,
+including ANSI-only empty lines, while preserving body spacing and TTY colors.
+Member rows omit default B and show only [#A]/[#C].
+
+Evidence: full source suite passes 223 tests. Group edit/inspection fixtures
+match only meaningful facts; JSON retains defaults. Member list tests retain
+non-B priorities only. Pretty-output regression strips ANSI-only empty banner
+lines while preserving internal spacing and TTY color behavior. Actual pretty
+member preview starts with its heading, without [B]. c check, allocator check
+and diff whitespace check pass.

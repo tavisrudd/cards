@@ -268,29 +268,21 @@ def row_summary(item, data):
     return priority + (' [' + '; '.join(fields) + ']' if fields else '')
 
 
-def detail(item, data, *, compact=False):
-    sources = (['individual ' + item['todo']] if item.get('selected') and item['todo'] in ('NEXT', 'STARTED') else []) + item.get('selected_by', [])
+def detail(item, data):
+    """Show nondefault scheduling facts as valid Org description-list items."""
+    fields = []
+    if item.get('priority', 'B') != 'B':
+        fields.append('Priority :: [#' + item['priority'] + ']')
+    if item.get('deps'):
+        fields.append('Prerequisites :: ' + ', '.join(item['deps']))
+    if item.get('groups'):
+        fields.append('Groups :: ' + ', '.join(item['groups']))
     blockers = [dep + ' (' + data[dep]['todo'] + ')' for dep in item.get('unmet', [])]
     if item['todo'] == 'WAITING':
         blockers.append('manual hold: ' + (item.get('waiting_reason') or 'reason not recorded'))
-    if compact:
-        fields = []
-        if item.get('priority', 'B') != 'B':
-            fields.append('Priority :: [#' + item['priority'] + ']')
-        if item.get('selected_by'):
-            fields.append('Selected by :: ' + ', '.join(item['selected_by']))
-        if item.get('deps'):
-            fields.append('Prerequisites :: ' + ', '.join(item['deps']))
-        if item.get('groups'):
-            fields.append('Groups :: ' + ', '.join(item['groups']))
-        if blockers:
-            fields.append('Blocked by :: ' + ', '.join(blockers))
-        return '\n'.join('- ' + field for field in fields)
-    return (f"- Priority :: {item.get('priority', 'B')}\n"
-            f"- Selected :: {', '.join(sources) or 'no'}\n"
-            f"- Prerequisites :: {', '.join(item.get('deps', [])) or 'none'}\n"
-            f"- Groups :: {', '.join(item.get('groups', [])) or 'none'}\n"
-            f"- Blocked by :: {', '.join(blockers) or 'none'}")
+    if blockers:
+        fields.append('Blocked by :: ' + ', '.join(blockers))
+    return '\n'.join('- ' + field for field in fields)
 
 
 def member_view(data, cid, pretty=False, limit=20, table=False):
@@ -311,7 +303,8 @@ def member_view(data, cid, pretty=False, limit=20, table=False):
             title = item['title'].replace('|', r'\vert{}').replace('\n', ' ')
             output.append(f"| {label(key)} | {item['todo']} | {item.get('priority', 'B')} | {title} | {blockers} |")
         else:
-            output.append(f"- {label(key)} {item['title']} :: {item['todo']} [{item.get('priority', 'B')}]" + (f' blocked by {blockers}' if blockers else ''))
+            priority = ' [#' + item['priority'] + ']' if item.get('priority', 'B') != 'B' else ''
+            output.append(f"- {label(key)} {item['title']} :: {item['todo']}" + priority + (f' blocked by {blockers}' if blockers else ''))
     if len(rows) > limit:
         output.append(f'- ... ({len(rows) - limit} more; increase --limit)')
     return '\n'.join(output)

@@ -396,6 +396,37 @@ class SchedulingTests(unittest.TestCase):
         self.assertIn('*** stale 1\n- C1 Task 1 [via C3, C4]', text)
         self.assertIn('*** active 2\n- C3 Task 3\n- C4 Task 4', text)
 
+    def test_member_lists_omit_default_priority(self):
+        self.activate()
+        self.cli('1', 'groups', 'add', '3', *self.context)
+        self.cli('2', 'groups', 'add', '3', *self.context)
+        self.cli('1', 'priority', 'C', *self.context)
+        text = self.cli('3', 'members').stdout
+        self.assertIn('- C1 Task 1 :: TODO [#C]', text)
+        self.assertIn('- C2 Task 2 :: TODO\n', text)
+        self.assertNotIn('[B]', text)
+        self.assertNotIn('[#B]', text)
+
+    def test_property_commands_omit_defaults_and_duplicate_selection(self):
+        self.activate()
+        self.state('3', 'started')
+        edit = self.cli('1', 'groups', 'add', '3', *self.context).stdout
+        self.assertEqual(edit, '* C1 groups\n- Groups :: C3\n')
+        self.assertEqual(self.cli('1', 'groups').stdout, edit)
+        self.assertNotIn('Selected', self.cli('1').stdout)
+        removed = self.cli('1', 'groups', 'remove', '3', *self.context).stdout
+        self.assertEqual(removed.strip(), '* C1 groups')
+        priority = self.cli('1', 'priority', 'C', *self.context).stdout
+        self.assertEqual(priority, '* C1 priority\n- Priority :: [#C]\n')
+        defaults = self.cli('1', 'priority', 'B', *self.context).stdout
+        self.assertEqual(defaults.strip(), '* C1 priority')
+        self.assertEqual(json.loads(self.cli('1', 'groups', '--json').stdout)['priority'], 'B')
+        deps = self.cli('1', 'deps', 'add', '2', *self.context).stdout
+        self.assertIn('- Prerequisites :: C2', deps)
+        self.assertIn('- Blocked by :: C2 (TODO)', deps)
+        for noise in ('Priority :: B', 'Selected ::', ' :: none', ' :: no'):
+            self.assertNotIn(noise, deps)
+
     def test_brief_omits_default_scheduling_fields(self):
         self.activate()
         self.assertNotIn('** Scheduling', self.cli('show-brief', '1').stdout)
@@ -446,7 +477,7 @@ class SchedulingTests(unittest.TestCase):
         self.state('1', 'todo')
         self.state('2', 'done')
         self.assertIn('deps: C2', self.cli('next').stdout)
-        self.assertIn('Priority :: A', self.cli('1', 'priority').stdout)
+        self.assertIn('Priority :: [#A]', self.cli('1', 'priority').stdout)
         self.state('1', 'done')
         row = next(line for line in self.cli('list').stdout.splitlines() if line.startswith('- C1 '))
         self.assertIn('groups: C4', row)

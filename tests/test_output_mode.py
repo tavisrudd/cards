@@ -70,6 +70,22 @@ class OutputTests(unittest.TestCase):
                 run.assert_not_called()
                 self.assertEqual(output.getvalue(), '* Members\n')
 
+    def test_pretty_trims_empty_banner_padding_and_preserves_body_spacing(self):
+        for tty in (False, True):
+            args = SimpleNamespace(command='members', json=False, print=False,
+                                   pretty=True, root=self.root)
+            output = io.StringIO()
+            rendered = '\x1b[2m\x1b[0m\n\n● Members\n\n  – C1\n'
+            with patch.object(cards.sys, 'stdout', output), \
+                 patch.object(output, 'isatty', return_value=tty), \
+                 patch.object(cards, 'viewer_binary', return_value='/bin/ov'), \
+                 patch.object(cards.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout=rendered)) as run:
+                cards.output_for(args, lambda: print('* Members'))
+            self.assertEqual(output.getvalue(), '● Members\n\n  – C1\n')
+            self.assertEqual(run.call_args.kwargs['stdout'], subprocess.PIPE)
+            if tty:
+                self.assertEqual(run.call_args.kwargs['env']['CLICOLOR_FORCE'], '1')
+
     def test_short_receipts_print_on_tty_without_resolving_viewer(self):
         commands = ('set', 'new', 'allocate', 'clock-in', 'clock-out', 'todo',
                     'stamp', 'worktree', 'repair', 'route', 'migrate-scheduling',
