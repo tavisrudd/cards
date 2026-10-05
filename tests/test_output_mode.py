@@ -53,6 +53,23 @@ class OutputTests(unittest.TestCase):
             cards.output_for(self.args,lambda:print('* Lane'))
         run.assert_called_once_with(['/bin/ov','-','--cwd',str(self.root),'--name','*c status*'], input='* Lane\n',text=True)
 
+    def test_short_receipts_print_on_tty_without_resolving_viewer(self):
+        commands = ('set', 'new', 'allocate', 'clock-in', 'clock-out', 'todo',
+                    'stamp', 'worktree', 'repair', 'route', 'migrate-scheduling',
+                    'priority', 'deps', 'groups')
+        for command in commands:
+            for pretty in (False, True):
+                with self.subTest(command=command, pretty=pretty):
+                    args = SimpleNamespace(command=command, print=False, pretty=pretty,
+                                           value='A', action='add', apply=True, recover=False)
+                    output = io.StringIO()
+                    with patch.object(cards.sys, 'stdout', output), \
+                         patch.object(output, 'isatty', return_value=True), \
+                         patch.object(cards, 'viewer_binary', side_effect=AssertionError('viewer invoked')):
+                        cards.output_for(args, lambda: print('- Receipt'))
+                    self.assertEqual(output.getvalue(), '- Receipt\n')
+                    self.assertFalse(args.pretty_output)
+
     def test_plain_json_and_scalar_bypass_viewer(self):
         for command,plain,json_output in [('status',True,False),('show-brief',False,True),('path',False,False),('agent',False,False)]:
             self.args.command=command;self.args.print=plain;self.args.json=json_output
@@ -100,7 +117,7 @@ class OutputTests(unittest.TestCase):
                 self.assertEqual(len(targets), len(set(targets)))
                 for target in targets:
                     self.assertEqual(rendered.count(':ID: ' + target + '\n'), 1)
-                self.assertIn('active:0', rendered.splitlines()[0])
+                self.assertNotIn('active:0', rendered.splitlines()[0])
                 self.assertNotIn('** active 0', rendered)
                 self.assertIn(f'[[file:{self.root}/notes/lane/sequence.org][sequence.org]]', rendered)
                 self.assertNotIn('file-rev:abc1234:notes/lane/sequence.org', rendered)
@@ -431,8 +448,8 @@ cards.main()
         data = cards.cards(self.root)
         first = cards.status(self.root, data, pretty=True)
         targets = re.findall(r'\[\[id:([^]]+)\]\[(?:todo|sequenced):\d+\]\]', first)
-        self.assertEqual(len(targets), 4)
-        self.assertEqual(len(set(targets)), 4)
+        self.assertEqual(len(targets), 2)
+        self.assertEqual(len(set(targets)), 2)
         for target in targets:
             self.assertEqual(first.count(':ID: ' + target + '\n'), 1)
         self.assertEqual(cards.status(self.root, data, pretty=True), first)

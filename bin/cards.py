@@ -662,12 +662,25 @@ def section_properties(org_id: str) -> list[str]:
     return [':PROPERTIES:', ':ID: ' + org_id, ':END:']
 
 
-def group_counts(groups: dict, ids=None) -> str:
+def group_counts(groups: dict, ids=None, *, omit_empty=False) -> str:
     counts = []
     for label, cards in groups.items():
+        if omit_empty and not cards:
+            continue
         text = f'{label}:{len(cards)}'
         counts.append(f'[[id:{ids[label]}][{text}]]' if ids and label in ids else text)
     return ' '.join(counts)
+
+
+def overview_groups(groups: dict) -> dict:
+    """One pending next view; lifecycle/query sets remain available as filters."""
+    started = set(groups.get('started', []))
+    pending = [cid for cid in groups.get('selected', groups.get('next', [])) if cid not in started]
+    pending_ids = set(pending)
+    if 'next' not in groups:
+        groups = {'next': [], **groups}
+    return {label: pending if label == 'next' else [cid for cid in ids if cid not in pending_ids]
+            for label, ids in groups.items() if label not in ('selected', 'ready', 'blocked', 'active', 'stale')}
 
 
 def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: int, routing=None, ids=None) -> list[str]:
@@ -679,6 +692,17 @@ def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: in
         rows.append(f'** {label} {len(task_ids)}')
         if ids and label in ids:
             rows.extend(section_properties(ids[label]))
+        if label == 'started':
+            now = datetime.now()
+            active = [cid for cid in task_ids if is_active(all_cards[cid], now)]
+            active_ids = set(active)
+            children = {'active': active, 'stale': [cid for cid in task_ids if cid not in active_ids]}
+            child_ids = ({child: 'org:' + str(uuid.uuid5(uuid.NAMESPACE_URL, ids[label] + '/' + child))
+                          for child, members in children.items() if members}
+                         if ids and label in ids else None)
+            nested = group_rows(children, all_cards, name, pretty, limit, routing, child_ids)
+            rows.extend('*' + line if line.startswith('** ') else line for line in nested)
+            continue
         for cid in task_ids[:limit]:
             if cid not in all_cards or all_cards[cid]['lane'] != name:
                 raise ValueError(f'status link has no lane card: {cid}')
@@ -720,6 +744,8 @@ def worktree_status(root: Path, all_cards: dict, owner: dict, selected_lane, pre
             groups[view] = [cid]
     if label == 'started':
         groups['active' if is_active(data, datetime.now()) else 'stale'] = [cid]
+    groups = overview_groups(groups)
+    groups = {label: ids for label, ids in groups.items() if ids}
     routing = {cid: dict(owner, awaiting_integration=False,
                          branch_metrics=route_metrics(root, cid, owner))}
     ids = section_ids(root, name, 'status', groups) if pretty else None
@@ -746,6 +772,8 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
     for name in ([selected_lane] if selected_lane else lane_names(root)):
         _, lane = lane_from(root, name)
         groups = card_groups(all_cards, name, lane, now)
+        if shortlist:
+            groups = overview_groups(groups)
         from card_scheduling import enabled
         scheduled = enabled(root, name)
         sequenced = 0 if scheduled else len(sequence(lane))
@@ -754,15 +782,13 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
         sequence_path = lane / 'sequence.org'
         if pretty and shortlist and sequence_path.is_file() and not scheduled:
             ids.update(section_ids(root, name, 'status', {'sequenced': [sequence_path]}))
-        counts = group_counts(visible_groups, ids)
+        counts = group_counts(visible_groups, ids, omit_empty=shortlist)
         sequence_count = f'sequenced:{sequenced}'
         if 'sequenced' in ids:
             sequence_count = f"[[id:{ids['sequenced']}][{sequence_count}]]"
-        rows = [f'* {name} :: {counts}' + ('' if scheduled else ' ' + sequence_count)]
+        rows = [f'* {name} ::' + (' ' + counts if counts else '') +
+                (' ' + sequence_count if not scheduled and (sequenced or not shortlist) else '')]
         if shortlist:
-            rows.extend(group_rows({'active': groups['active']}, all_cards, name, pretty, limit, routing, ids))
-            if scheduled:
-                rows.extend(group_rows({key: groups[key] for key in ('selected', 'ready', 'blocked')}, all_cards, name, pretty, limit, routing, ids))
             path = lane / 'sequence.org'
             if path.is_file():
                 label = f'[[file:{path}][sequence.org]]'
@@ -771,7 +797,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
                     rows.extend(section_properties(ids['sequenced']))
                 view = sequence_view(root, lane, all_cards, pretty, limit=limit)
                 rows.extend(view.splitlines()[1:])
-            rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in (('active', 'done', 'cancelled', 'selected', 'ready', 'blocked') if scheduled else ('active', 'done', 'cancelled'))},
+            rows.extend(group_rows({key: ids for key, ids in groups.items() if key not in ('active', 'done', 'cancelled')},
                                    all_cards, name, pretty, limit, routing, ids))
         output.append('\n'.join(rows))
     visible = [(cid, item) for cid, item in routing.items()
@@ -855,10 +881,9 @@ def viewer_source_context(documents):
 
 def output_for(args: SimpleNamespace, action) -> None:
     """Send human Org output through ov; plain values and JSON stay direct."""
-    org_commands = {"show-brief", "peek", "status", "list", "next", "stale", 'priority', 'deps', 'groups', 'members', 'migrate-scheduling',
-                    "route", "related", "check", "allocate", "new", "set", "go",
-                    "clock-in", "clock-out"}
-    if args.command in ("check", "lanes"):
+    org_commands = {"show-brief", "peek", "status", "list", "next", "stale",
+                    'priority', 'deps', 'groups', 'members', "related", "go"}
+    if args.command not in org_commands or scheduling_mutation(args):
         args.pretty_output = False
         action()
         return
@@ -1379,6 +1404,8 @@ def dispatch(args: SimpleNamespace) -> None:
         groups = {}
     elif args.state != 'all':
         groups = {args.state: groups[args.state]}
+    else:
+        groups = overview_groups(groups)
     selected = set(sequence(lane)) if args.state == 'sequenced' else {cid for ids in groups.values() for cid in ids}
     pretty = getattr(args, 'pretty_output', False)
     ids = section_ids(root, lane_name, 'list', groups) if pretty else {}
@@ -1387,8 +1414,8 @@ def dispatch(args: SimpleNamespace) -> None:
     if enabled(root, lane_name) and rendered_sequence:
         rendered_sequence = rendered_sequence.split('\n', 1)
         rendered_sequence = '** Context :: [[file:' + str(lane / 'sequence.org') + '][sequence.org]] (preserved sequence)' + ('\n' + rendered_sequence[1] if len(rendered_sequence) > 1 else '')
-    counts = group_counts(groups, ids) if pretty else ''
-    if pretty and rendered_sequence and not enabled(root, lane_name):
+    counts = group_counts(groups, ids, omit_empty=True) if pretty else ''
+    if pretty and rendered_sequence and not enabled(root, lane_name) and sequence(lane):
         counts += f" [[id:{ids['sequenced']}][sequenced:{len(sequence(lane))}]]"
     print(f"* {lane_name} :: cards:{len(selected)}" + (' ' + counts if counts else ''))
     if groups.get('active'):

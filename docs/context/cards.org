@@ -62,8 +62,10 @@ groups are rejected. Ready means selected TODO/NEXT with every prerequisite
 DONE. Blocked means selected unfinished work with an unmet prerequisite or
 its own WAITING hold. CANCELLED does not satisfy a prerequisite.
 
-=c next= and =c status= show selected, ready and blocked sections alongside
-lifecycle/activity sections. =c list --state selected|ready|blocked= filters
+Default =c list=, =c next= and =c status= show selected pending work once
+under =next=, including TODO/WAITING members selected through groups. STARTED
+work appears once under started; selected pending members are omitted
+from the separate todo/waiting backlog sections. Blockers remain inline. =c list --state selected|ready|blocked= filters
 these views; =--state next= still selects actual NEXT cards. Each view sorts
 by the card's own A/B/C priority, then numeric CID. Packets and rows show
 selection sources, prerequisites, groups and blocker states. Listing rows use
@@ -164,7 +166,7 @@ bypass ownership. Ordinary set commands continue to reject reopening.
 line. It requires a result note and rejects an open clock. =c clock-in= and
 =c clock-out= are optional explicit work clocks, not background timers.
 
-Bare =c= lists cards. =c status= shows separate active, started, stale and waiting counts; =c next= is an alias for the same status view. =c <ID>= loads a bounded packet; cards under 50 lines show
+Bare =c= lists cards. =c status= shows non-overlapping state sections and nonzero counts; =c next= is an alias for the same status view. =c <ID>= loads a bounded packet; cards under 50 lines show
 all content. =c show-full= loads the whole card; =c peek= follows content
 IDs and CUSTOM_IDs. Agent output is plain implicitly; TTY output uses =ov=.
 
@@ -253,12 +255,13 @@ definition-list items underneath show =Last work :: <timestamp>=,
 =Created :: <timestamp>= and =Inactive :: age=, without pipe separators.
 Dates include the weekday and preserve date-only creation records.
 
-=c status= and =c list= share activity/lifecycle sections: active, started,
-stale, waiting and todo, with counts and CID/title list entries. =c list= additionally
+=c status= and =c list= use non-overlapping next, started, waiting and todo
+sections, with nonzero counts and CID/title list entries. =c list= additionally
 includes done and cancelled; =c status= omits both terminal groups and links to =sequence.org=
 whenever that file exists, including an empty sequence. Todo cards retain
-sequenced-first order. Activity and lifecycle views overlap: active STARTED
-cards also appear in started, and inactive STARTED cards also appear in stale.
+sequenced-first order. Each card appears in one default state section. Started contains mutually
+exclusive active/stale children, omitting empty children and parents. Explicit
+activity filters remain available.
 WAITING cards appear only in waiting among these groups, even with recent work
 or an open clock; todo excludes WAITING despite its next/ storage link.
 =list --state waiting= selects the waiting group. Authored sequence entries
@@ -275,8 +278,8 @@ Sequence links emitted by =c next=, =c status= and =c list= use plain
 =file:= links to the live =sequence.org= file, never =file-rev:=. This is
 an explicit exception to revision-pinned links for other non-card files.
 
-In =c list= and =c status=, the active section and its cards precede the
-sequence section. Remaining lifecycle sections follow the sequence.
+In default list/status views, authored sequence context remains separate
+from the non-overlapping state sections.
 
 Status's sequence section includes the first five authored entries in file
 order, preserving the priority preamble, grouping headings, context and
@@ -401,3 +404,21 @@ NEXT does not start a clock or make a card active; activity still requires
 STARTED. =c next= remains the alias for the status overview. New cards declare
 =TODO NEXT STARTED WAITING | DONE CANCELLED=; content headings use their
 file's declared keywords. No existing cards are automatically promoted.
+
+Short receipts and reports print directly on terminals: set, new, allocate,
+clock-in/out, todo, stamp, worktree, repair, route and scheduling migration.
+Priority/dependency/group edits also print; their read-only views retain viewer
+presentation. These direct commands ignore --pretty for viewer dispatch.
+Card reads, list/status/next, nonempty stale reports, members and related
+collections retain normal ov navigation. Existing check failure diagnostics
+retain their explicit viewer behavior.
+
+List/status/next lane headlines omit zero state counts. Migrated default views
+use next for pending selection and omit selected/ready/blocked projections from
+both headings and counts. Explicit list --state selected/ready/blocked/next
+filters remain available; --state next still means the stored NEXT keyword.
+
+Default overviews display every card once. Started contains mutually exclusive
+active and stale subsections, based on recent activity. Empty subsections and
+an empty started parent are omitted. Lane counts include started once; explicit
+activity filters and c stale remain available. Lanes retains exhaustive diagnostic counts.

@@ -1,0 +1,82 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C153
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: c set 127 next and similar short commands should not open ov on a TTY
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:ID: org:01a109c0-8473-748d-817b-fd46da984cbd
+:ADDED: [2026-10-04 Sun 18:49]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-04 Sun 18:50]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+#+title: C153 — Print short receipts and simplify lane overviews
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a109c0-8472-7c1f-b8e3-c5eaf6b6da1b
+:ADDED: [2026-10-04 Sun 18:49]
+:END:
+
+The user requests that state changes and other short command receipts print
+directly rather than opening ov automatically on a terminal.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a109c0-8471-7258-a6ee-a16a12d2f910
+:ADDED: [2026-10-04 Sun 18:49]
+:END:
+
+Allowed paths: bin/cards.py, relevant output/scheduling/related tests, ORG-CARDS.org,
+docs/context/cards.org, docs/context/cli.org, docs/context/repository.org,
+README.md and this card.
+
+Gate: short receipts print on TTYs without a viewer, including mutations,
+allocation/creation, clocks and migration reports. Card reads, listings and
+member/related views retain viewer behavior. Validate real TTY mutations and
+fixture state, commit and deploy. Migrated default views collapse selected,
+ready and actual NEXT into one next section, including group-selected pending
+cards with inline blockers. Omit zero state counts and overlapping projections
+from lane headlines. Retain explicit state filters and render STARTED once under started, partitioned into active or stale; omit empty children and parents.
+
+* STARTED Print short receipts and simplify lane overviews
+:PROPERTIES:
+:ID: org:01a109c0-846f-78e8-a64f-e7f8ae55004c
+:ADDED: [2026-10-04 Sun 18:49]
+:END:
+:LOGBOOK:
+- State "STARTED"       from "TODO" [2026-10-04 Sun 18:50] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+:END:
+
+Choose viewer presentation by command purpose. All mutation receipts and
+short reports print directly, even with --pretty. Preserve viewer navigation
+for authored card reads and collections. Retain existing check diagnostics.
+
+User steering: show the combined pending selection as next, not selected.
+Remove the selected/ready/next overlap from default rows and lane summaries,
+and suppress zero state counts. Stored lifecycle and graph projections remain
+available through explicit filters. Independent active/stale sections are omitted; explicit activity filters stay intact.
+
+Further user steering: each card must appear in only one default state section.
+STARTED cards appear once under started, partitioned into active or stale
+subsections. Omit empty children and the parent when no started cards exist.
+Filter commands preserve activity
+and graph queries. The exhaustive lanes diagnostic remains unchanged.
+
+Evidence: source suite passed 215 tests (C_TEST_OV=ov); the activity suite
+passed 17 tests including added empty parent/child and rich heading-ID cases.
+Real PTY fixture verifies set prints without invoking ov, while list still
+uses the viewer. Pending group selection appears once as next, with blockers
+inline; STARTED cards partition into active/stale exactly once. Source next
+shows C153 only under started/active and omits stale and all zero counts.
+Allocator check and c check pass. User C127 transition and sequence-file
+changes remain outside this commit.

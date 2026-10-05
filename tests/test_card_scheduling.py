@@ -406,3 +406,41 @@ class SchedulingTests(unittest.TestCase):
         row = next(line for line in self.cli('list').stdout.splitlines() if line.startswith('- C1 '))
         self.assertIn('groups: C4', row)
         self.assertNotIn('via C4', row)
+
+    def test_next_overview_consolidates_group_selection_and_omits_zero_counts(self):
+        self.activate()
+        self.cli('1', 'groups', 'add', '3', *self.context)
+        self.cli('1', 'deps', 'add', '2', *self.context)
+        self.state('3', 'next')
+        for command in ('list', 'status', 'next'):
+            text = self.cli(command).stdout
+            self.assertEqual(text.count('- C1 Task 1'), 1)
+            self.assertEqual(text.count('- C3 Task 3'), 1)
+            self.assertIn('** next 2', text)
+            self.assertIn('blocked: C2 (TODO)', text)
+            self.assertNotIn('** selected', text)
+            self.assertNotIn('** ready', text)
+            self.assertNotIn('** blocked', text)
+            self.assertNotIn('selected:', text.splitlines()[0])
+            self.assertNotIn('ready:', text.splitlines()[0])
+            self.assertNotIn('blocked:', text.splitlines()[0])
+            self.assertNotRegex(text.splitlines()[0], r'\b[a-z]+:0\b')
+        actual = self.cli('list', '--state', 'next').stdout
+        self.assertNotIn('- C1 Task 1', actual)
+        self.assertIn('- C3 Task 3', actual)
+        blocked = self.cli('list', '--state', 'blocked').stdout
+        self.assertIn('- C1 Task 1', blocked)
+        self.state('1', 'waiting')
+        text = self.cli('next').stdout
+        self.assertEqual(text.count('- C1 Task 1'), 1)
+        self.assertIn('waiting: Fixture gate/reason', text)
+        self.state('1', 'todo')
+        self.state('2', 'done')
+        self.state('1', 'started')
+        text = self.cli('next').stdout
+        next_section = text.split('** next 1', 1)[1].split('**', 1)[0]
+        self.assertNotIn('C1', next_section)
+        self.assertIn('** started 1', text)
+        self.assertEqual(text.count('- C1 Task 1'), 1)
+        self.assertIn('*** active 1', text)
+        self.assertNotIn('*** stale', text)

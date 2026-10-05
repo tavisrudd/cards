@@ -269,7 +269,7 @@ class RelatedTests(unittest.TestCase):
         data = cards.cards(self.root)
         result = cards.status(self.root, data)
         rows = result.splitlines()
-        self.assertEqual(rows[0], "* lane :: active:0 next:0 started:0 stale:0 waiting:0 todo:7 sequenced:2")
+        self.assertEqual(rows[0], "* lane :: todo:7 sequenced:2")
         self.assertEqual(len(rows), 12)
         self.assertNotIn("** active 0", rows)
         self.assertEqual(rows[1], f"** sequenced 2 :: [[file:{lane / 'sequence.org'}][sequence.org]]")
@@ -297,7 +297,7 @@ class RelatedTests(unittest.TestCase):
         (second / "next").mkdir()
         (second / "index.org").write_text("* Other\n")
         (second / "sequence.org").write_text("* Sequence\n")
-        self.assertIn("* other :: active:0 next:0 started:0 stale:0 waiting:0 todo:0 sequenced:0", cards.status(self.root, data))
+        self.assertIn("* other ::", cards.status(self.root, data))
         self.assertNotIn("* other", cards.status(self.root, data, "lane"))
 
     def test_status_sequence_shortlist_preserves_order_notes_and_ellipsis(self):

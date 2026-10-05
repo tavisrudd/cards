@@ -31,7 +31,7 @@ and selected node; a level-3 node becomes level 4 under the file heading.
 ```sh
 c next                           # inspect work with checkout ownership
 c worktree list                  # shared branch/worktree allocation receipts
-c status                         # activity, started/stale counts and TODO cards
+c status                         # non-overlapping open-work state sections
 c stale                          # aged started tasks without recent activity
 c list --state started           # durable started tasks
 c list --state active            # STARTED with open clock or work in the last 24 hours
@@ -75,8 +75,8 @@ and generated status views carry no physical source position.
 
 Card-owned scheduling is opt-in per lane: preview `c migrate-scheduling`,
 then apply with `--apply`. Existing projects keep their authored sequence until
-that explicit migration. Migrated `c next` shows selected, ready and blocked
-work; `c list --state ready` filters work ready to start. `c 123 priority A`,
+that explicit migration. Migrated `c next` shows pending selected work once under `next`, with
+blockers inline; `c list --state ready` filters work ready to start. `c 123 priority A`,
 `c 123 deps add 120`, `c 123 groups add 200` and `c 200 members` manage card
 properties and generated membership. DONE satisfies prerequisites; CANCELLED
 and WAITING do not. Selecting a group selects members without changing their
@@ -84,6 +84,7 @@ states. The complete state model, guards and recovery are in `ORG-CARDS.org`.
 The sequence ordering described below applies to legacy lanes; migrated lanes
 retain that document as context and sort by each card's priority and numeric ID.
 
+Short mutation receipts print directly, including on a TTY.
 TTY output goes through `ov -` for rich viewing; `--pretty` selects it
 explicitly. Generated views pass `--name` with names such as `*c list*` and
 `*c peek*`; full card views retain their filenames. `--plain` or `--print`
@@ -100,8 +101,9 @@ limited entries; rich context links resolve from sequence.org. This section is o
 card limit and state filter; its rich heading links to the sequence document.
 Plain listings use bare CIDs; rich listings link them to the card
 files, so opening a card keeps its metadata and drawers hidden.
-`c check` validates the lane; `c status` reports open-work counts and active, started, stale, waiting and todo sections,
-with card lists under each heading and a link to the lane sequence. It omits
+`c check` validates the lane; `c status` reports nonzero open-work counts and non-overlapping next, started, waiting and todo sections. Started contains
+active and stale subsections; empty subsections and parents are omitted.
+Each section lists its cards, with a link to the lane sequence. It omits
 done tasks; `c list` includes them. `--limit` bounds each section.
 Started is a durable lifecycle state (`c set 123 started`; `active` remains
 an alias). Activity is derived separately from an open clock or recorded

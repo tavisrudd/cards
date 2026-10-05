@@ -1,6 +1,8 @@
 """Ordinary shell mutations, user provenance and stable clock ownership."""
 import json
 import os
+import pty
+import select
 from pathlib import Path
 import subprocess
 import sys
@@ -81,3 +83,32 @@ class HumanCliTests(unittest.TestCase):
         self.cli('set', '1', 'next', env={'C_HARNESS': 'codex'}, ok=False)
         self.cli('set', '1', 'next', env={'C_AGENT': 'explicit-agent'}, ok=False)
         self.assertEqual(path.read_bytes(), before)
+
+    def test_tty_mutation_receipt_bypasses_viewer_and_list_still_uses_it(self):
+        fake_bin = self.root / 'fake-bin'
+        fake_bin.mkdir()
+        marker = self.root / 'viewer-invoked'
+        viewer = fake_bin / 'ov'
+        viewer.write_text('#!/usr/bin/env python3\nfrom pathlib import Path\n'
+                          + 'Path(' + repr(str(marker)) + ').write_text("invoked")\n'
+                          + 'raise SystemExit(98)\n')
+        viewer.chmod(0o755)
+        env = dict(self.env, PATH=str(fake_bin) + os.pathsep + self.env['PATH'])
+        master, slave = pty.openpty()
+        try:
+            result = subprocess.run([*self.command, '--root', str(self.root), 'set', '1', 'next'],
+                cwd=self.root, env=env, stdin=subprocess.DEVNULL, stdout=slave,
+                stderr=subprocess.PIPE, text=True, timeout=20)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse(marker.exists())
+            self.assertEqual(cards.card(self.fixture.notes / 'C1/index.org')['todo'], 'NEXT')
+            self.assertTrue(select.select([master], [], [], 1)[0])
+            self.assertIn('- C1 → next', os.read(master, 65536).decode())
+            viewed = subprocess.run([*self.command, '--root', str(self.root), 'list'],
+                cwd=self.root, env=env, stdin=subprocess.DEVNULL, stdout=slave,
+                stderr=subprocess.PIPE, text=True, timeout=20)
+            self.assertEqual(viewed.returncode, 98, viewed.stderr)
+            self.assertTrue(marker.exists())
+        finally:
+            os.close(master)
+            os.close(slave)

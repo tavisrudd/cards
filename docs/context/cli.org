@@ -170,12 +170,13 @@ definition-list items underneath show =Last work :: <timestamp>=,
 =Created :: <timestamp>= and =Inactive :: age=, without pipe separators.
 Dates include the weekday and preserve date-only creation records.
 
-=c status= and =c list= share activity/lifecycle sections: active, started,
-stale, waiting and todo, with counts and CID/title list entries. =c list= additionally
+=c status= and =c list= use non-overlapping next, started, waiting and todo
+sections, with nonzero counts and CID/title list entries. =c list= additionally
 includes done and cancelled; =c status= omits both terminal groups and links to =sequence.org=
 whenever that file exists, including an empty sequence. Todo cards retain
-sequenced-first order. Activity and lifecycle views overlap: active STARTED
-cards also appear in started, and inactive STARTED cards also appear in stale.
+sequenced-first order. Each card appears in one default state section. Started contains mutually
+exclusive active/stale children, omitting empty children and parents. Explicit
+activity filters remain available.
 WAITING cards appear only in waiting among these groups, even with recent work
 or an open clock; todo excludes WAITING despite its next/ storage link.
 =list --state waiting= selects the waiting group. Authored sequence entries
@@ -192,8 +193,8 @@ Sequence links emitted by =c next=, =c status= and =c list= use plain
 =file:= links to the live =sequence.org= file, never =file-rev:=. This is
 an explicit exception to revision-pinned links for other non-card files.
 
-In =c list= and =c status=, the active section and its cards precede the
-sequence section. Remaining lifecycle sections follow the sequence.
+In default list/status views, authored sequence context remains separate
+from the non-overlapping state sections.
 
 Status's sequence section includes the first five authored entries in file
 order, preserving the priority preamble, grouping headings, context and
@@ -465,3 +466,21 @@ Incomplete agent contexts and explicit integration overrides remain strict.
 =tests/test_human_context.py= exercises real shell mutations without harness
 variables, user/agent clock boundaries, card creation, native headings, graph
 edits, migration and failed incomplete-agent edits without writes.
+
+Short receipts and reports print directly on terminals: set, new, allocate,
+clock-in/out, todo, stamp, worktree, repair, route and scheduling migration.
+Priority/dependency/group edits also print; their read-only views retain viewer
+presentation. These direct commands ignore --pretty for viewer dispatch.
+Card reads, list/status/next, nonempty stale reports, members and related
+collections retain normal ov navigation. Existing check failure diagnostics
+retain their explicit viewer behavior.
+
+=overview_groups= collapses migrated default pending selection into next,
+excluding STARTED cards and removing pending members from backlog sections.
+Explicit state filters retain the original graph projections. Lane summaries
+for list/status/next omit zero state counts; lanes retains its exhaustive counts.
+
+Default overviews display every card once. Started contains mutually exclusive
+active and stale subsections, based on recent activity. Empty subsections and
+an empty started parent are omitted. Lane counts include started once; explicit
+activity filters and c stale remain available. Lanes retains exhaustive diagnostic counts.
