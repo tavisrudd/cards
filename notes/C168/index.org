@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C168
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: deploy rust version
 :CREATED_BY: gpt-6.1-sol-medium
@@ -15,6 +15,10 @@
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 - Card state NEXT → STARTED [2026-10-04 Sun 22:04]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- Card state STARTED → DONE [2026-10-04 Sun 22:09]
+  Note: Deployed native Rust c via Nix profile upgrade at a36d015; native package tests and installed command acceptance pass.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -45,13 +49,17 @@ name. Commit packaging, upgrade the installed c profile and verify native
 identity, live read-only commands and fixture mutation. Keep Python available
 as source/reference tooling; retain unrelated user changes.
 
-* STARTED Deploy the native Rust c through Nix
+* DONE Deploy the native Rust c through Nix
 :PROPERTIES:
 :ID: org:01a10a72-1c2c-756c-ac1c-b647702ee2f3
 :ADDED: [2026-10-04 Sun 22:03]
 :END:
 :LOGBOOK:
 - State "STARTED"       from "TODO" [2026-10-04 Sun 22:04] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
+- State "DONE"       from "STARTED" [2026-10-04 Sun 22:09] \\
+  a36d015: native c and c-fuse Nix builds pass; installed native identity, live check and human fixture mutations verified.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :END:
@@ -69,3 +77,9 @@ Git is supplied both to checks and the installed executable wrapper.
 Both packages report c 0.1.0. The wrapped executable is a native ELF binary.
 Packaged read-only check and next pass against the live repository. No live FUSE
 mount was attempted. Installation verification follows the committed upgrade.
+
+Deployed a36d015 using =nix profile upgrade c=. PATH resolves the native
+=/nix/store/ygnlb6dxj63vyc2hvalgxjf8dpscfavr-c-0.1.0/bin/c= wrapper;
+its .c-wrapped target is ELF. Installed =c --version= reports 0.1.0 and
+=c check --print= passes. All three human CLI acceptance fixtures pass using
+installed c, including temporary-project creation, lifecycle, heading edits,+clocks and provenance boundaries. No unrelated live cards were mutated.
