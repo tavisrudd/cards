@@ -1,0 +1,78 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C190
+:LANE:     main
+:TODO_STATE: TODO
+:CARD_PRIORITY: B
+:MODE:     CONTRACT
+:ORIGIN:   C189 follow-up: real files still reach ov as cards: URIs for context sources, c fs view and the file picker; ov must accept real paths
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10e69-3e7e-73ea-885c-0eea68d63932
+:ADDED: [2026-10-05 Mon 16:32]
+:END:
+#+title: C190 — Finish synthetic-only cards: namespace for the socket viewer (needs ov changes)
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10e69-3e7e-73ea-885c-0ee916f748e9
+:ADDED: [2026-10-05 Mon 16:32]
+:END:
+
+User rule (2026-10-05): only synthetic views belong in the socket viewer's
+=cards:= namespace; every real file reaches =ov= by its real path, and links
+in a synthetic view open real files exactly as they do for a stdin buffer.
+The FUSE mount may keep presenting real card files.
+
+[[file:../C189/index.org][C189]] (8eeea91) named generated views =cards:<proj>/<label>.org= and made
+link following return =file:= real paths. Three paths still hand =ov= a
+=cards:= URI for a real file, because =ov= accepts only provider URIs there
+(read-only survey of =~/src/org-view=):
+
+- Context sources: =read_with_context= in =src/frontend/transport.rs=
+  requires a =cards:= context URI, so =c= still publishes
+  =cards:context/source-N.org=. Change: accept a context =path= and read it
+  from disk.
+- =c fs view= and =ui.open=: =src/cli.rs= (around lines 173 and 434) and
+  =src/frontend/protocol.rs= (around lines 206–214) accept only =cards:=
+  resources. Change: accept =file:= or absolute paths and open them from
+  disk.
+- File picker: lists from the current buffer's directory; =cards:<proj>/=
+  cannot be listed and real entries come back as =cards:= URIs. Change:
+  allow =file:= entries, or fall back to the generated buffer's cwd on disk.
+- Optional, to match stdin exactly: the provider read result carries the
+  cwd (and per-node base directory once [[file:../C127/index.org][C127]] lands), and
+  =activate_document_link= in =src/tui.rs= resolves relative and =id:=
+  links locally when it is present.
+
+Also: =bin/card_fs*.py= (Python reference) still returns =cards:= URIs for
+real files, and the unit test in =cards/src/clock_window.rs= still writes
+then executes a script (the "Text file busy" pattern fixed in C189's tests).
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10e69-3e7e-73ea-885c-0ee8adffebd9
+:ADDED: [2026-10-05 Mon 16:32]
+:END:
+
+Allowed: =cards/src/provider.rs=, =cards/src/provider_socket.rs=,
+=cards/src/output_socket.rs=, =cards/src/clock_window.rs= (test only),
+=cards/tests/=, =bin/card_fs*.py=, resource sections of =ORG-CARDS.org= and
+=docs/context/cli.org=; the =ov= changes go through an org-view card in that
+repository.
+
+Gate: with the matching =ov= deployed, no real file reaches =ov= as a
+=cards:= URI (context sources, =c fs view=, file picker, link following);
+the FUSE mount is unchanged; fake-ov and real-ov tests cover each path; the
+Rust and Python suites pass; installed =c= and =ov= verified.
+
+* TODO Land the ov changes, then drop the remaining cards: URIs for real files
+:PROPERTIES:
+:ID: org:01a10e69-3e7e-73ea-885c-0ee7e9e9d473
+:ADDED: [2026-10-05 Mon 16:32]
+:END:
+
+Open an org-view card for the =ov= changes listed in Context, deploy it,
+then switch each remaining =c= path to real paths. Record evidence here.

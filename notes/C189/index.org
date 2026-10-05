@@ -1,0 +1,101 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C189
+:LANE:     main
+:TODO_STATE: DONE
+:CARD_PRIORITY: A
+:MODE:     CONTRACT
+:ORIGIN:   User request: make c-socket the standard c deployable version and deploy it
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10e51-8390-7545-b726-66e54a877361
+:ADDED: [2026-10-05 Mon 16:06]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-05 Mon 16:06]
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+- Card state STARTED → DONE [2026-10-05 Mon 16:32]
+  Note: 8eeea91: socket viewer is the standard c build, deployed; c-socket removed; generated views named cards:<proj>/<label>.org; ov-side remainder on C190
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:END:
+#+title: C189 — Make the socket viewer the standard c build and deploy it
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10e51-8390-7545-b726-66e455b914c4
+:ADDED: [2026-10-05 Mon 16:06]
+:END:
+
+[[file:../C169/index.org][C169]] added the =socket-viewer= Cargo feature and a separate,
+experimental =c-socket= Nix package; the standard =c= package was built
+without it. The user asked for =c-socket= to become the standard deployable
+=c=. Two known problems block that: with =socket-viewer= on, a viewer that
+exits early without reading makes =c= fail with "Connection reset by peer"
+instead of returning the viewer's exit status (the Python test
+=test_tty_mutation_receipt_bypasses_viewer_and_list_still_uses_it=), and the
+=views_contract= socket test that writes and runs a mock =ov= fails
+intermittently with "Text file busy", which would now break Nix builds
+([[file:../C184/index.org][C184]]).
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10e51-8390-7545-b726-66e3d9a1d91e
+:ADDED: [2026-10-05 Mon 16:06]
+:END:
+
+Allowed: =cards/Cargo.toml=, =flake.nix=, =cards/src/output.rs=,
+=cards/src/output_socket.rs=, =cards/src/provider_socket.rs=,
+=cards/tests/=, =cards/README.md=, and the packaging paragraphs of
+=ORG-CARDS.org= and =docs/context/cli.org=; the user's Nix profile entries
+for =c= and =c-socket=.
+
+Gate: =socket-viewer= is a default feature and the =c= package builds it;
+the =c-socket= package and profile entry are gone; an early-exiting viewer's
+status propagates; the mock-ov test passes repeated runs; the Rust suite
+(default and all features, =master= default branch, no =ov= on PATH), fmt,
+clippy and the Python suite pass; the installed =c= is upgraded with the
+capped command in AGENTS.md and smoke-tested.
+
+* DONE Make the socket viewer the standard c build and deploy it
+:PROPERTIES:
+:ID: org:01a10e51-838f-7551-9b36-78201c21361d
+:ADDED: [2026-10-05 Mon 16:06]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-05 Mon 16:32] \\
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:END:
+
+Fix the two blockers with regression tests, switch the default feature and
+package, update the docs, then deploy. Record evidence here.
+
+Result (8eeea91):
+- An early-exiting viewer's status now propagates: on broken pipe, reset or
+  EOF from the socket, =c= waits for =ov= and returns its exit code
+  (=socket_viewer_exiting_without_reading_returns_its_status=; the Python
+  TTY test now passes).
+- The "Text file busy" flake is fixed at its cause: test scripts are
+  installed by a separate process, so the test process never holds them
+  open for writing. =views_contract= went from 9 failures in 100 runs to 0
+  in 100.
+- =socket-viewer= is a default Cargo feature; =flake.nix= builds =c= with
+  it and drops =c-socket=; =c-fuse= is defaults plus =fuse=.
+- Generated views are named =cards:<proj>/<label>.org= (for example
+  =cards:agentic-workflow/next.org=, =C170.org=, =C170-C171-full.org=),
+  with a =project-= prefix when the directory name would clash.
+- Link following from generated views returns the real =file:= path, so
+  =ov= opens real, editable file buffers; the FUSE mount is unchanged.
+- Checks: Rust suite with default, all and no default features, and with
+  =master= as default branch and no =ov= on PATH; fmt; clippy; the Python
+  suite; =nix build .#c= in the sandbox.
+
+Deployed with the capped upgrade from AGENTS.md; =nix profile remove
+c-socket= removed the separate entry; installed =c check=, =c status= and
+=c 189 --pretty= (through the socket viewer) work. Real files still reach
+=ov= as =cards:= URIs in three places that need =ov= changes; that work and
+the exact =ov= change list are on [[file:../C190/index.org][C190]].
