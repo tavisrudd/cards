@@ -24,13 +24,16 @@ pub enum ProblemKind {
     Reference,
     /// Prerequisites and group membership form a completion cycle.
     Cycle,
+    /// A DEPENDS_ON or GROUPS value is not a unique canonical ID list; the
+    /// card reads the valid IDs and a deps/groups edit rewrites the value.
+    Property,
 }
 
 impl ProblemKind {
     /// Graph problems are recomputed whenever the graph changes; load
     /// problems belong to the files read for the snapshot.
     pub fn is_graph(self) -> bool {
-        matches!(self, Self::Reference | Self::Cycle)
+        matches!(self, Self::Reference | Self::Cycle | Self::Property)
     }
 }
 
@@ -204,7 +207,8 @@ impl Graph {
     fn analyse(&mut self) {
         self.problems.retain(|p| !p.kind.is_graph());
         self.rebuild_membership();
-        let mut found = self.reference_problems();
+        let mut found = self.property_problems();
+        found.extend(self.reference_problems());
         found.extend(self.cycle_problems());
         self.problems.extend(found);
         self.problems.sort_by_key(|p| p.card);
@@ -227,6 +231,54 @@ impl Graph {
             fix,
             involves,
         }
+    }
+
+    /// Malformed DEPENDS_ON/GROUPS values. The repair is a deps/groups edit,
+    /// which always rewrites the whole property canonically: removing the
+    /// junk tokens, or re-adding the respelled IDs when there is no junk.
+    fn property_problems(&self) -> Vec<Problem> {
+        let mut problems = Vec::new();
+        for c in &self.cards {
+            for m in &c.malformed {
+                let verb = if m.key == "GROUPS" { "groups" } else { "deps" };
+                let read = match m.key {
+                    "GROUPS" => &c.groups,
+                    _ => &c.deps,
+                };
+                let read = if read.is_empty() {
+                    "none".to_owned()
+                } else {
+                    join(read)
+                };
+                let fix = if m.invalid.is_empty() {
+                    let ids = m
+                        .respelled
+                        .iter()
+                        .map(|id| id.0.to_string())
+                        .collect::<Vec<_>>();
+                    format!("c {} {verb} add {}", c.id.0, ids.join(" "))
+                } else {
+                    let separator = if m.invalid.iter().any(|w| w.starts_with('-')) {
+                        "-- "
+                    } else {
+                        ""
+                    };
+                    let words = m.invalid.iter().map(|w| shell_word(w)).collect::<Vec<_>>();
+                    format!("c {} {verb} remove {separator}{}", c.id.0, words.join(" "))
+                };
+                problems.push(self.graph_problem(
+                    c,
+                    ProblemKind::Property,
+                    format!(
+                        "{}: {} \"{}\" is not a unique canonical ID list (read as {read})",
+                        c.id, m.key, m.raw
+                    ),
+                    fix,
+                    vec![c.id],
+                ));
+            }
+        }
+        problems
     }
 
     fn reference_problems(&self) -> Vec<Problem> {
@@ -427,9 +479,9 @@ impl Graph {
                 .iter()
                 .map(|j| self.cards[*j].id)
                 .collect();
-            let unmet_states = unmet
+            let unmet_labels = unmet
                 .iter()
-                .filter_map(|id| self.state(*id).map(|state| (*id, state)))
+                .map(|id| (*id, self.reference_label(*id)))
                 .collect();
             let c = &mut self.cards[i];
             c.selected = !c.todo.terminal()
@@ -440,7 +492,7 @@ impl Graph {
             c.blocked = c.selected && (!unmet.is_empty() || c.todo == Lifecycle::Waiting);
             c.selected_by = sources;
             c.unmet = unmet;
-            c.unmet_states = unmet_states;
+            c.unmet_labels = unmet_labels;
             c.members = members;
         }
     }
@@ -518,13 +570,38 @@ impl Graph {
         if !blockers.is_empty() {
             lines.push(format!("- Blocked by :: {}", blockers.join(", ")));
         }
-        for problem in self.card_problems(id) {
-            lines.push(format!(
-                "- Problem :: {}; fix: {}",
-                problem.message, problem.fix
-            ));
-        }
+        lines.extend(
+            self.problem_notes(id)
+                .iter()
+                .map(|note| format!("- Problem :: {note}")),
+        );
         Ok(lines.join("\n"))
+    }
+    /// One short line per problem a single-card view should show for `id`:
+    /// its own and shared problems, plus each unreadable card it references
+    /// (recorded against that card's file, so absent from `card_problems`).
+    pub fn problem_notes(&self, id: CardId) -> Vec<String> {
+        let mut notes = self
+            .card_problems(id)
+            .map(|p| format!("{}; fix: {}", p.message, p.fix))
+            .collect::<Vec<_>>();
+        if let Some(i) = self.index.get(&id) {
+            let c = &self.cards[*i];
+            for (role, verb, targets) in [
+                ("prerequisite", "deps", &c.deps),
+                ("group", "groups", &c.groups),
+            ] {
+                for target in targets {
+                    if self.unreadable(*target).is_some() {
+                        notes.push(format!(
+                            "{id}: {role} {target} is unreadable; fix: repair {target} (see c check) or c {} {verb} remove {}",
+                            id.0, target.0
+                        ));
+                    }
+                }
+            }
+        }
+        notes
     }
     pub fn row_summary(&self, id: CardId, parent: Option<CardId>) -> Result<String> {
         let c = self.get(id)?;
@@ -588,6 +665,17 @@ fn join(ids: &[CardId]) -> String {
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join(", ")
+}
+/// Quote a raw property token for a copyable fix command.
+fn shell_word(word: &str) -> String {
+    if word
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"_-.,:/=+@%".contains(&b))
+    {
+        word.to_owned()
+    } else {
+        format!("'{}'", word.replace('\'', r"'\''"))
+    }
 }
 pub fn enabled_lane(lane: &Path) -> Result<bool> {
     let path = lane.join("index.org");
@@ -837,6 +925,8 @@ pub fn property_edit(
         "GROUPS" => changed.get_mut(id)?.groups = targets,
         _ => bail!("unsupported scheduling property: {key}"),
     }
+    // The canonical rewrite replaces any malformed stored value.
+    changed.get_mut(id)?.malformed.retain(|m| m.key != key);
     graph.check_edit(&mut changed, &[id])?;
     validate_project_references(project, &changed)?;
     validate_property_change(graph, &changed, id, key, removal_only)?;

@@ -527,6 +527,19 @@ section. The provider catalog skips cards that fail to parse, and FUSE
 =opendir= reports listing failures as EIO. The Python reference still fails
 reads strictly. =cards/tests/snapshot_fixes_contract.rs= covers these paths.
 
+=model::reference_tokens= reads DEPENDS_ON/GROUPS leniently and stores a
+=MalformedProperty= (raw value, non-ID tokens, respelled IDs) on the card;
+=Graph::analyse= turns it into a =ProblemKind::Property= graph problem, so
+=Graph::new=, =c check= and edits of that card stay strict.
+=scheduling::property_edit= clears it when it rewrites that key canonically,
+and =commands::mutation::references= accepts the stored non-ID tokens as
+=remove= arguments. =Graph::problem_notes= gives the single-card problem
+lines (own problems plus unreadable referenced cards); =Graph::detail= and
+=commands::query::brief= (which fills =Card::problems= in every lane) use it,
+and =packet::card_header= emits them as a fixed-tier =** Problems= part.
+=Card::unmet_labels= carries "missing"/"unreadable" labels for blockers.
+=cards/tests/single_card_problems_contract.rs= covers these paths.
+
 =tests/test_card_scheduling.py= covers selection, holds, multiple containers,
 completion/reopening, graph validation/concurrency, start and clock guards,
 legacy compatibility, relocation, worktree ownership and migration recovery.

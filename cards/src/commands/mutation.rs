@@ -163,12 +163,36 @@ pub fn references(
     if references.is_empty() {
         bail!("add/remove requires at least one card ID");
     }
-    let targets = references
+    let card = context.card(id)?;
+    // A malformed stored value may hold tokens that are not card IDs;
+    // `remove` names them verbatim to drop them.
+    let junk = card
+        .malformed
         .iter()
-        .map(|subject| subject.parse::<CardId>())
-        .collect::<Result<BTreeSet<_>>>()?;
-    if targets.len() != references.len() {
-        bail!("duplicate references in edit");
+        .filter(|m| m.key == key)
+        .flat_map(|m| m.invalid.iter())
+        .collect::<BTreeSet<_>>();
+    let mut targets = BTreeSet::new();
+    let mut dropped = BTreeSet::new();
+    for subject in references {
+        let parsed = subject.parse::<CardId>().ok().filter(|id| id.0 != 0);
+        let fresh = match parsed {
+            Some(target) => targets.insert(target),
+            None if matches!(action, EditAction::Remove) && junk.contains(subject) => {
+                dropped.insert(subject)
+            }
+            None if matches!(action, EditAction::Remove) && !junk.is_empty() => bail!(
+                "{id}: {key} has no token {subject}; remove one of: {}",
+                junk.iter()
+                    .map(|w| w.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            ),
+            None => bail!("invalid card ID: {subject}"),
+        };
+        if !fresh {
+            bail!("duplicate references in edit");
+        }
     }
     // Removing a missing or unreadable reference is the repair, so only
     // additions must name a readable card.
@@ -177,7 +201,6 @@ pub fn references(
             context.graph()?.get(*target)?;
         }
     }
-    let card = context.card(id)?;
     let current = match key {
         "DEPENDS_ON" => &card.deps,
         "GROUPS" => &card.groups,

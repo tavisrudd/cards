@@ -142,25 +142,69 @@ pub struct Card {
     pub selected: bool,
     pub selected_by: Vec<CardId>,
     pub unmet: Vec<CardId>,
+    /// Each unmet prerequisite with its state, or "missing"/"unreadable".
     #[serde(skip)]
-    pub unmet_states: Vec<(CardId, Lifecycle)>,
+    pub unmet_labels: Vec<(CardId, String)>,
+    /// Graph-property values that were read leniently; see `Graph` problems.
+    #[serde(skip)]
+    pub malformed: Vec<MalformedProperty>,
+    /// Problem lines ("message; fix: command") attached for single-card
+    /// views; empty unless a command fills them from the snapshot.
+    #[serde(skip)]
+    pub problems: Vec<String>,
     pub members: Vec<CardId>,
     pub ready: bool,
     pub blocked: bool,
     pub scheduling: bool,
     pub routing: Option<serde_json::Value>,
 }
-fn tokens(s: &str, id: CardId, key: &str) -> Result<Vec<CardId>> {
+/// A DEPENDS_ON or GROUPS value that is not a unique canonical ID list. The
+/// card keeps the IDs that could be read; the graph reports this as a
+/// problem until a deps/groups edit rewrites the property canonically.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MalformedProperty {
+    pub key: &'static str,
+    /// The stored value, verbatim.
+    pub raw: String,
+    /// Tokens that are not card IDs at all (or C0); they are ignored.
+    pub invalid: Vec<String>,
+    /// IDs that were read but spelled non-canonically or repeated.
+    pub respelled: Vec<CardId>,
+}
+
+/// Read an ID-list property leniently: every token that names a card (in any
+/// spelling `CardId` accepts) counts once, junk is ignored, and anything
+/// other than a unique canonical list is returned as `MalformedProperty`.
+pub fn reference_tokens(s: &str, key: &'static str) -> (Vec<CardId>, Option<MalformedProperty>) {
     let mut out = Vec::new();
+    let mut invalid = Vec::new();
+    let mut respelled = Vec::new();
     let mut seen = HashSet::new();
     for word in s.split_whitespace() {
-        let cid: CardId = word.parse()?;
-        if cid.0 == 0 || word != cid.to_string() || !seen.insert(cid) {
-            bail!("{id}: {key} requires unique canonical C IDs");
+        match word.parse::<CardId>() {
+            Ok(cid) if cid.0 != 0 => {
+                let first = seen.insert(cid);
+                if (!first || word != cid.to_string()) && !respelled.contains(&cid) {
+                    respelled.push(cid);
+                }
+                if first {
+                    out.push(cid);
+                }
+            }
+            _ => {
+                if !invalid.iter().any(|w| w == word) {
+                    invalid.push(word.to_owned());
+                }
+            }
         }
-        out.push(cid);
     }
-    Ok(out)
+    let malformed = (!invalid.is_empty() || !respelled.is_empty()).then(|| MalformedProperty {
+        key,
+        raw: s.trim().to_owned(),
+        invalid,
+        respelled,
+    });
+    (out, malformed)
 }
 pub fn meta_properties(doc: &OrgDocument) -> Result<BTreeMap<String, String>> {
     let h = doc
@@ -212,6 +256,12 @@ fn parse_card_lenient(path: &Path, text: String) -> Result<(Card, Vec<String>)> 
         None
     };
     let activity = activity::activity(&document)?;
+    let (deps, malformed_deps) = reference_tokens(
+        props.get("DEPENDS_ON").map_or("", String::as_str),
+        "DEPENDS_ON",
+    );
+    let (groups, malformed_groups) =
+        reference_tokens(props.get("GROUPS").map_or("", String::as_str), "GROUPS");
     Ok((
         Card {
             id,
@@ -226,19 +276,17 @@ fn parse_card_lenient(path: &Path, text: String) -> Result<(Card, Vec<String>)> 
             priority: props
                 .get("CARD_PRIORITY")
                 .map_or(Ok(Priority::B), |v| v.parse())?,
-            deps: tokens(
-                props.get("DEPENDS_ON").map_or("", String::as_str),
-                id,
-                "DEPENDS_ON",
-            )?,
-            groups: tokens(props.get("GROUPS").map_or("", String::as_str), id, "GROUPS")?,
+            deps,
+            groups,
             waiting_reason,
             document,
             activity,
             selected: false,
             selected_by: Vec::new(),
             unmet: Vec::new(),
-            unmet_states: Vec::new(),
+            unmet_labels: Vec::new(),
+            malformed: malformed_deps.into_iter().chain(malformed_groups).collect(),
+            problems: Vec::new(),
             members: Vec::new(),
             ready: false,
             blocked: false,

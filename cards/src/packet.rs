@@ -1184,9 +1184,9 @@ fn card_header(project: &Project, card: &Card, options: BriefOptions) -> Result<
             }
         }
         let mut blockers = card
-            .unmet_states
+            .unmet_labels
             .iter()
-            .map(|(id, state)| format!("{id} ({state})"))
+            .map(|(id, label)| format!("{id} ({label})"))
             .collect::<Vec<_>>();
         if card.todo == crate::model::Lifecycle::Waiting {
             blockers.push(format!(
@@ -1202,6 +1202,17 @@ fn card_header(project: &Project, card: &Card, options: BriefOptions) -> Result<
         if !values.is_empty() {
             parts.push(format!("** Scheduling\n{}", values.join("\n")));
         }
+    }
+    // Header parts are fixed-tier, so problem lines survive any budget.
+    if !card.problems.is_empty() {
+        parts.push(format!(
+            "** Problems\n{}",
+            card.problems
+                .iter()
+                .map(|note| format!("- Problem :: {note}"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        ));
     }
     Ok(parts)
 }

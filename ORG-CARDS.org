@@ -101,10 +101,24 @@ inspection) build a tolerant snapshot: an unparseable card, a card directory
 without index.org, a heading lacking ID or ADDED, an invalid reference, an
 open member of a DONE group or a completion cycle becomes a problem. Overviews
 end with a =* Problems= section naming each card, its file and a repair
-command, and mark affected rows. An unreadable card is left out of scheduling;
-a missing or unreadable prerequisite counts as unmet, so a selected card
-waiting on it is blocked; a missing group selects nothing. Reading an
-unreadable card, or a stray card directory, fails naming its file.
+command, and mark affected rows. The single-card views (=c <ID>=,
+=c <ID> deps= and =c <ID> groups=) list that card's own problems as
+=- Problem :: MESSAGE; fix: COMMAND= lines; in a packet they sit under
+=** Problems= beside the header and survive any token budget. An unreadable
+card is left out of scheduling; a missing or unreadable prerequisite counts
+as unmet and appears under "Blocked by" as =C99 (missing)= or
+=C5 (unreadable)=, so a selected card waiting on it is blocked; a missing
+group selects nothing. Reading an unreadable card, or a stray card
+directory, fails naming its file.
+
+A =DEPENDS_ON= or =GROUPS= value that is not a unique canonical ID list
+(=C2 C2=, =c2=, =junk=) does not make the card unreadable. Every token that
+names a card counts once; other tokens are ignored; the value is a problem
+quoting the property and raw value. Any =deps= or =groups= edit rewrites the
+whole property canonically, so the fix is =c 3 deps remove junk= (naming
+the non-ID tokens verbatim) or, when only spelling or repetition is wrong,
+an idempotent =c 3 deps add 2=. Both count as repairs, needing neither a
+migrated lane nor an open card. Adding a non-ID value is still refused.
 
 =c check= and migration stay strict and list every problem with its card file.
 Edits are validated against the post-edit graph: an edit is refused when it

@@ -644,7 +644,10 @@ fn brief_scheduling_uses_typed_blocker_states_without_selection_noise() -> anyho
     card.priority = cards::model::Priority::A;
     card.selected = true;
     card.selected_by = vec![cards::model::CardId(154)];
-    card.unmet_states = vec![(cards::model::CardId(150), cards::model::Lifecycle::Todo)];
+    card.unmet_labels = vec![(
+        cards::model::CardId(150),
+        cards::model::Lifecycle::Todo.to_string(),
+    )];
     let output = packet::brief(&project, &[card], BriefOptions::default())?;
     assert!(output.text.contains("- Priority :: [#A]"));
     assert!(

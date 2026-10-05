@@ -51,6 +51,9 @@ pub fn brief(
         if scheduling::enabled_lane(&context.project.notes.join(&card.lane))? {
             *card = context.card(card.id)?.clone();
         }
+        // Problems come from the snapshot in every lane, so an agent reading
+        // only its card learns of a broken reference and its repair.
+        card.problems = context.graph()?.problem_notes(card.id);
     }
     let routes = coordination::routes(&context.project, &cards)?;
     for card in &mut cards {
@@ -156,10 +159,10 @@ pub fn members(
             card.id.to_string()
         };
         let mut blockers = card
-            .unmet
+            .unmet_labels
             .iter()
-            .map(|id| graph.get(*id).map(|card| format!("{id} ({})", card.todo)))
-            .collect::<Result<Vec<_>>>()?;
+            .map(|(id, label)| format!("{id} ({label})"))
+            .collect::<Vec<_>>();
         if card.todo == crate::model::Lifecycle::Waiting {
             blockers.push(format!(
                 "manual hold: {}",
