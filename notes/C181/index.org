@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C181
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: DONE
 :CARD_PRIORITY: B
 :MODE:     CONTRACT
 :ORIGIN:   C170 review finding: inherited GIT_DIR and an exclusive lock on reads
@@ -14,6 +14,13 @@
 :END:
 :LOGBOOK:
 - DEPENDS_ON (none) → C174 [2026-10-05 Mon 12:02]
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+- Card state TODO → STARTED [2026-10-05 Mon 14:05]
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+- Card state STARTED → DONE [2026-10-05 Mon 14:21]
+  Note: 91ff1d3, 9fe0c1c: git env scrubbed, reads share the graph lock, refs qualified, primary branch derived; installed c verified
   Agent: opus-5.5-medium
   Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
 :END:
@@ -58,12 +65,39 @@ multi-process test of =_meta_c_state= reservations passes; branch revisions
 are fully qualified; the primary branch is derived from the primary
 checkout; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
 
-* TODO Scrub git environment, share the read lock and qualify refs
+* DONE Scrub git environment, share the read lock and qualify refs
 :PROPERTIES:
 :ID: org:01a10d70-dca9-73c7-a462-3ab62e41db1f
 :ADDED: [2026-10-05 Mon 12:01]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-05 Mon 14:21] \\
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
 :END:
 
 Work the findings listed in Context in order of risk; add a regression
 test for each before fixing it. Record evidence (commands, test names,
 commits) under this heading. Stop when the gate holds.
+
+Result (91ff1d3, 9fe0c1c): every git child process starts through one
+helper in =cards/src/git.rs= that removes =GIT_DIR=, =GIT_WORK_TREE=,
+=GIT_INDEX_FILE=, =GIT_COMMON_DIR=, =GIT_OBJECT_DIRECTORY=,
+=GIT_ALTERNATE_OBJECT_DIRECTORIES=, =GIT_PREFIX= and =GIT_NAMESPACE=; no
+other git spawn sites exist. =is_mutation= in =cards/src/app.rs= is an
+exhaustive match: reads take the graph lock shared, writes exclusive, and
+unknown =c allocator= arguments count as writes; =c fs= and standalone file
+edits stay unlocked. Task-branch revisions use =refs/heads/= (including
+=complete_shared=), and the primary branch comes from the primary
+checkout's HEAD, with "unknown" metrics when it is detached. Tests:
+=cards/tests/git_lock_contract.rs= (foreign =GIT_DIR= and
+=GIT_INDEX_FILE=, shared reads, waiting mutations, exclusive writer,
+eight concurrent =_meta_c_state= writers with readers, a same-named tag,
+a =trunk= primary branch). The Nix build needed the shared-read test to
+tolerate a missing =ov= (9fe0c1c). Rust suite (all features, and default
+features with =master= as default branch and no =ov= on PATH), fmt, clippy
+and the Python suite pass. Installed =c=: with a foreign =GIT_DIR=,
+=c allocator peek= prints C189 for this repo; in a scratch lane =c list=
+took 40 ms behind a shared holder and 1709 ms behind an exclusive one.
+Follow-ups not done here: =bin/card_coordination.py= still hard-codes
+=main=, and =ov=, =asg= and =tmux= children still inherit =GIT_*=.
