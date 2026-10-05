@@ -289,6 +289,26 @@ fn malformed_groups_property_is_repaired_by_groups_remove() -> Result<()> {
 }
 
 #[test]
+fn each_printed_fix_works_when_a_card_has_several_problems() -> Result<()> {
+    let fixture = Fixture::new(true)?;
+    fixture.card(1, "TODO", "")?;
+    let path = fixture.card(3, "NEXT", ":DEPENDS_ON: C1 C1 junk C99\n")?;
+    let deps = fixture.ok(&["--print", "3", "deps"])?;
+    assert!(deps.contains("fix: c 3 deps remove junk"), "{deps}");
+    assert!(deps.contains("fix: c 3 deps remove 99"), "{deps}");
+    // The first fix is a partial repair: it clears one problem and adds none.
+    fixture.ok(&["3", "deps", "remove", "junk"])?;
+    assert_eq!(property(&path, "DEPENDS_ON")?.as_deref(), Some("C1 C99"));
+    fixture.fails(&["check"])?;
+    // An edit that clears nothing on the damaged card stays refused.
+    fixture.fails(&["3", "priority", "A"])?;
+    fixture.ok(&["3", "deps", "remove", "99"])?;
+    assert_eq!(property(&path, "DEPENDS_ON")?.as_deref(), Some("C1"));
+    fixture.ok(&["check"])?;
+    Ok(())
+}
+
+#[test]
 fn malformed_values_are_still_refused_as_new_edits() -> Result<()> {
     let fixture = Fixture::new(true)?;
     fixture.card(1, "TODO", "")?;

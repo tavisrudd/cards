@@ -176,25 +176,40 @@ impl Graph {
         }
     }
     /// Validate a proposed post-edit graph. An edit is rejected when it
-    /// introduces any graph problem, or leaves one involving an edited card.
-    /// Problems elsewhere that the edit neither causes nor touches are not
-    /// the edit's concern, so repairs stay possible in a damaged project.
+    /// introduces any graph problem, or leaves problems involving an edited
+    /// card without clearing any of them. Clearing one of several problems
+    /// is a partial repair and is accepted, so each printed fix works on its
+    /// own. Problems elsewhere that the edit neither causes nor touches are
+    /// not the edit's concern, so repairs stay possible in a damaged project.
     pub fn check_edit(&self, after: &mut Graph, edited: &[CardId]) -> Result<()> {
         after.analyse();
+        let touches =
+            |p: &Problem| edited.contains(&p.card) || p.involves.iter().any(|c| edited.contains(c));
         let before: HashSet<String> = self
             .problems
             .iter()
             .filter(|p| p.kind.is_graph())
             .map(Problem::key)
             .collect();
+        let touched_before = self
+            .problems
+            .iter()
+            .filter(|p| p.kind.is_graph() && touches(p))
+            .map(Problem::key)
+            .collect::<HashSet<_>>();
+        let touched_after = after
+            .problems
+            .iter()
+            .filter(|p| p.kind.is_graph() && touches(p))
+            .map(Problem::key)
+            .collect::<HashSet<_>>();
+        let repairs =
+            touched_after.len() < touched_before.len() && touched_after.is_subset(&touched_before);
         let rejected = after
             .problems
             .iter()
             .filter(|p| {
-                p.kind.is_graph()
-                    && (!before.contains(&p.key())
-                        || edited.contains(&p.card)
-                        || p.involves.iter().any(|c| edited.contains(c)))
+                p.kind.is_graph() && (!before.contains(&p.key()) || (touches(p) && !repairs))
             })
             .map(|p| format!("{}; fix: {}", p.message, p.fix))
             .collect::<Vec<_>>();
