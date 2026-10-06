@@ -74,6 +74,7 @@ fn output_options(context: &CommandContext, command: &Command) -> OutputOptions 
         cwd: context.project.root.clone(),
         members_count: None,
         stale_count: None,
+        overview: None,
     }
 }
 
@@ -395,7 +396,7 @@ fn execute(
 
 fn overview_packet(
     context: &CommandContext,
-    output: &OutputOptions,
+    output: &mut OutputOptions,
     kind: OverviewKind,
     state: &str,
     limit: Option<usize>,
@@ -408,6 +409,7 @@ fn overview_packet(
         pretty: output.rich(),
         now: None,
     };
+    output.overview = Some(options.clone());
     if kind == OverviewKind::Status
         && let Some(text) = overview::render_focused_legacy(&context.project, &options)?
     {

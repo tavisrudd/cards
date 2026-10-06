@@ -548,6 +548,46 @@ fn list_view_renders_c_list_live_and_links_open_real_files() -> anyhow::Result<(
 }
 
 #[test]
+fn live_overview_packets_rerender_on_card_changes() -> anyhow::Result<()> {
+    let (_directory, project, card) = fixture()?;
+    let lane = project.notes.join("main");
+    std::fs::create_dir_all(lane.join("active"))?;
+    std::fs::create_dir_all(lane.join("next"))?;
+    std::fs::write(lane.join("index.org"), "* Main\n")?;
+    std::fs::write(lane.join("sequence.org"), "* Sequence\n")?;
+    std::fs::write(lane.join("archive-log.org"), "* Archive\n")?;
+    let options = cards::overview::OverviewOptions {
+        kind: cards::overview::OverviewKind::List,
+        pretty: true,
+        ..Default::default()
+    };
+    let mut backend = CardFilesystem::new(project.clone());
+    let text = cards::overview::render_current(&project, &options)?;
+    let uri = backend.publish_packet(
+        display::text(&text),
+        "*c list*".into(),
+        project.root.clone(),
+        None,
+        "list",
+    )?;
+    backend.make_live(&uri, options);
+    let first = backend.read(&uri, None, true)?;
+    assert!(first["text"].as_str().unwrap().contains("Fixture"));
+    // `c list` in the socket viewer follows card changes, not its launch text.
+    let text = std::fs::read_to_string(&card.path)?
+        .replace("#+title: C149 — Fixture", "#+title: C149 — Renamed");
+    std::fs::write(&card.path, text)?;
+    let changes = backend.changes()?;
+    assert!(changes.iter().any(|row| row["uri"] == uri), "{changes:?}");
+    let second = backend.read(&uri, None, false)?;
+    assert!(second["text"].as_str().unwrap().contains("Renamed"));
+    // The launch revision stays retained and immutable.
+    let pinned = backend.read(&uri, first["revision"].as_str(), false)?;
+    assert_eq!(pinned["text"], first["text"]);
+    Ok(())
+}
+
+#[test]
 fn generated_views_have_no_fabricated_origin() -> anyhow::Result<()> {
     let (_directory, project, _card) = fixture()?;
     let mut backend = CardFilesystem::new(project);

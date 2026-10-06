@@ -38,6 +38,8 @@ struct GeneratedResource {
     name: String,
     cwd: PathBuf,
     context_uri: Option<String>,
+    /// Overview options of a live view; each read re-renders from the cards.
+    live: Option<crate::overview::OverviewOptions>,
 }
 
 #[derive(Clone)]
@@ -145,9 +147,17 @@ impl CardFilesystem {
                 name,
                 cwd,
                 context_uri,
+                live: None,
             },
         );
         Ok(uri)
+    }
+    /// Make a published overview packet live: reads re-render it with the
+    /// command's options, so watches and reloads see card changes.
+    pub fn make_live(&mut self, uri: &str, options: crate::overview::OverviewOptions) {
+        if let Some(resource) = self.generated.get_mut(uri) {
+            resource.live = Some(options);
+        }
     }
     pub fn canonical(&self, uri: &str) -> Result<String> {
         if self.generated.contains_key(uri) || self.context_sources.contains_key(uri) {
@@ -435,32 +445,41 @@ impl CardFilesystem {
         }
         Ok(result)
     }
-    /// Render the live `c list` view into the generated map. Each read
-    /// re-renders, so watches see card changes; links resolve against the
-    /// project root like the stdin packet of `c list`.
+    /// Register the live `c list` view in the generated map; links resolve
+    /// against the project root like the stdin packet of `c list`.
     fn render_list(&mut self, canonical: &str) -> Result<()> {
-        let graph = crate::scheduling::snapshot(&self.project)?;
-        let text = crate::overview::render(
-            &self.project,
-            &graph,
-            &crate::overview::OverviewOptions {
-                kind: crate::overview::OverviewKind::List,
-                pretty: true,
-                ..Default::default()
-            },
-        )?;
-        if text.len() > MAX_BYTES {
-            bail!("generated resource exceeds byte limit");
-        }
         self.generated.insert(
             canonical.to_owned(),
             GeneratedResource {
-                text: crate::display::text(&text),
+                text: String::new(),
                 name: "*c list*".into(),
                 cwd: self.project.root.clone(),
                 context_uri: None,
+                live: Some(crate::overview::OverviewOptions {
+                    kind: crate::overview::OverviewKind::List,
+                    pretty: true,
+                    ..Default::default()
+                }),
             },
         );
+        self.rerender(canonical)
+    }
+    /// Re-render a live generated view from the current cards.
+    fn rerender(&mut self, canonical: &str) -> Result<()> {
+        let Some(options) = self
+            .generated
+            .get(canonical)
+            .and_then(|resource| resource.live.clone())
+        else {
+            return Ok(());
+        };
+        let text = crate::overview::render_current(&self.project, &options)?;
+        if text.len() > MAX_BYTES {
+            bail!("generated resource exceeds byte limit");
+        }
+        if let Some(resource) = self.generated.get_mut(canonical) {
+            resource.text = crate::display::text(&text);
+        }
         Ok(())
     }
     pub fn read(&mut self, uri: &str, revision: Option<&str>, watch: bool) -> Result<Value> {
@@ -480,8 +499,11 @@ impl CardFilesystem {
             }
             bail!("snapshot revision is not retained");
         }
-        if canonical == format!("cards:{LIST_VIEW}") {
+        if canonical == format!("cards:{LIST_VIEW}") && !self.generated.contains_key(&canonical)
+        {
             self.render_list(&canonical)?;
+        } else {
+            self.rerender(&canonical)?;
         }
         let (data, mtime_ns) = if let Some(resource) = self.generated.get(&canonical) {
             (resource.text.as_bytes().to_vec(), 0)

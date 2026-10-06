@@ -500,8 +500,12 @@ entries to versioned file inodes, immutable open handles and origin xattrs.
 In Rust, =CardFilesystem::render_list= (=cards/src/provider.rs=) backs the live
 =cards:list= document: each read re-renders =overview::render= with
 =OverviewKind::List= into the generated map with the project root as cwd, so
-watches report card changes and links resolve to real files. The Python
-reference has no =cards:list=.
+watches report card changes and links resolve to real files. Socket launches
+of =status=, =list= and =stale= carry their =OverviewOptions= on
+=OutputOptions::overview=; =output_socket= marks the published packet live with
+=CardFilesystem::make_live=, and reads re-render it through
+=overview::render_current= from a fresh snapshot. Other generated packets stay
+frozen. The Python reference has no =cards:list=.
 The optional =c-fuse= package enables native FUSE; ordinary =c= does not.
 The public resource contract and mount prerequisites are in =ORG-CARDS.org=.
 Source-ID discovery and recursive card listings share a streaming traversal

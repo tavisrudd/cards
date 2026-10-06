@@ -933,7 +933,10 @@ project segment is the root's basename sanitized to =[A-Za-z0-9._-]=
 (=next= for status, =list=, =stale=, =lanes=), the subject cards joined with
 =-= plus a command suffix (=C170=, =C170-C171-full=, =C170-members=; more
 than four as =C125-to-C140-12-cards=) or =peek-<file>=, with =-2=, =-3=
-for repeats. These URIs are exact keys and are not listed. Generated packets
+for repeats. These URIs are exact keys and are not listed. The =status=,
+=list= and =stale= views are live like =cards:list=: each read re-renders
+them with the command's options, so watchers and reloads see card changes
+while earlier revisions stay retained. Generated packets
 omit physical origins, retain their original
 relative-link base and may reference one live original through =producer_context=.
 Static rendering uses resource-only initialization, with no window registry;

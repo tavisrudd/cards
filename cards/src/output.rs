@@ -19,6 +19,9 @@ pub struct OutputOptions {
     pub cwd: PathBuf,
     pub members_count: Option<usize>,
     pub stale_count: Option<usize>,
+    /// Render options of an overview command, so the socket viewer can serve
+    /// it live instead of as a frozen packet.
+    pub overview: Option<crate::overview::OverviewOptions>,
 }
 impl OutputOptions {
     pub fn rich(&self) -> bool {

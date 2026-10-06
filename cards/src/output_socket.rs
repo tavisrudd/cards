@@ -43,6 +43,9 @@ pub fn packet(project: &Project, options: &OutputOptions, packet: PacketOutput) 
         context,
         &crate::provider::packet_label(&options.command, &packet.text, &sources),
     )?;
+    if let Some(overview) = &options.overview {
+        backend.make_live(&uri, overview.clone());
+    }
     let result = provider_socket::launch(backend, vec![uri], &viewer()?, ViewerStyle::Interactive)?;
     Ok(result.code)
 }

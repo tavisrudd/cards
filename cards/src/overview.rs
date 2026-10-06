@@ -204,6 +204,17 @@ fn render_views(project: &Project, graph: &Graph, options: &OverviewOptions) -> 
     Ok(output.join("\n\n"))
 }
 
+/// Render an overview from a fresh card snapshot, as its command would now.
+/// Live provider views re-run this on every read.
+pub fn render_current(project: &Project, options: &OverviewOptions) -> Result<String> {
+    if options.kind == OverviewKind::Status
+        && let Some(text) = render_focused_legacy(project, options)?
+    {
+        return Ok(text);
+    }
+    render(project, &scheduling::snapshot(project)?, options)
+}
+
 /// Legacy task checkouts must inspect their assigned card before touching the
 /// branch-local queue. The partial graph is a presentation snapshot only: no
 /// scheduling or mutation decision may use it.
