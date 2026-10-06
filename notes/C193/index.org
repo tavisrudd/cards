@@ -1,0 +1,74 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C193
+:LANE:     main
+:TODO_STATE: DONE
+:CARD_PRIORITY: A
+:MODE:     CONTRACT
+:ORIGIN:   User report: the headline links in c list (cards:list) are broken
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:ID: org:01a10e8b-ca00-75bc-a3dd-0f52bb9f2689
+:ADDED: [2026-10-05 Mon 17:10]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-05 Mon 17:10]
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+- Card state STARTED → DONE [2026-10-05 Mon 17:13]
+  Note: d5016e9: id links to headings inside generated views resolve in place; c list headline links work; installed c verified
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:END:
+#+title: C193 — Resolve id links to headings inside generated views
+#+date: 2026-10-05
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a10e8b-ca00-75bc-a3dd-0f5150982e4f
+:ADDED: [2026-10-05 Mon 17:10]
+:END:
+
+The user reported that the headline links in =c list= ([[file:../C192/index.org][C192]]'s =cards:list=)
+are broken. The lane headline links its state counts with =[[id:...][next:3]]=
+to section headings that exist only in the generated document; the provider
+resolved =id:= links only against Org files on disk and answered "missing or
+ambiguous Org ID". Generated =c next= and packet views in the TUI had the
+same gap. Card-row =file:= links were already correct: the =~= seen in
+=c fs resolve= output is the CLI's JSON home abbreviation ([[file:../C186/index.org][C186]]).
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a10e8b-ca00-75bc-a3dd-0f5032cf536e
+:ADDED: [2026-10-05 Mon 17:10]
+:END:
+
+Allowed: =cards/src/provider.rs=, =cards/tests/views_contract.rs=.
+
+Gate: an =id:= link whose heading is defined in the viewed generated
+document resolves to that document with an =id= target; other IDs still
+resolve through the notes files; test matrix, clippy and fmt pass;
+installed =c= verified on this lane's =cards:list=.
+
+* DONE Resolve in-document id links in generated views
+:PROPERTIES:
+:ID: org:01a10e8b-ca00-75bc-a3dd-0f4f4084d157
+:ADDED: [2026-10-05 Mon 17:10]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-05 Mon 17:13] \\
+  Agent: opus-5.5-medium
+  Session-ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
+:END:
+
+Result (d5016e9): =CardFilesystem::resolve= checks the viewed generated
+resource for a matching =:ID:= property (=org_defines_id=) before searching
+the notes, and returns ={"uri": <view>, "target": {"id": ...}}=, the same
+same-document form used for heading links; =cards:list= is rendered on
+demand when a fresh backend resolves into it. Test:
+=list_view_renders_c_list_live_and_links_open_real_files= (in-view ID, fresh
+backend, and a notes ID still resolving to its file). Default,
+all-features, no-default-features and sandbox-like suites, clippy and fmt
+pass. Deployed; installed =c fs resolve cards:list id:org:49b3...= returns
+the =next= section inside =cards:list=.
