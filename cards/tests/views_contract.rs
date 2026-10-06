@@ -523,6 +523,27 @@ fn list_view_renders_c_list_live_and_links_open_real_files() -> anyhow::Result<(
         backend.resolve("cards:list", "notes/C149/index.org")?["uri"],
         format!("file:{}", card.path.canonicalize()?.display())
     );
+    // Headline count links target headings inside the view itself.
+    let text = second["text"].as_str().unwrap();
+    let id = regex::Regex::new(r"\[\[id:([^\]]+)\]")?
+        .captures(text)
+        .map(|c| c[1].to_owned())
+        .expect("c list headline has an id link");
+    assert_eq!(
+        backend.resolve("cards:list", &format!("id:{id}"))?,
+        json!({"uri":"cards:list","target":{"id":id}})
+    );
+    // A fresh backend renders the view on demand to resolve the same link.
+    let mut fresh = CardFilesystem::new(project.clone());
+    assert_eq!(
+        fresh.resolve("cards:list", &format!("id:{id}"))?["uri"],
+        "cards:list"
+    );
+    // IDs not defined in the view still resolve through the notes files.
+    assert_eq!(
+        backend.resolve("cards:list", "id:org:context")?["target"],
+        json!({"id":"org:context"})
+    );
     Ok(())
 }
 

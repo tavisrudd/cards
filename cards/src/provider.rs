@@ -638,6 +638,19 @@ impl CardFilesystem {
             return Ok(json!({"uri":canonical,"target":{"anchor":anchor}}));
         }
         if let Some(needle) = target.strip_prefix("id:") {
+            // Generated views (c list, c next, packets) carry their own
+            // heading IDs; those links stay inside the viewed document.
+            if canonical == format!("cards:{LIST_VIEW}") && !self.generated.contains_key(&canonical)
+            {
+                self.render_list(&canonical)?;
+            }
+            if self
+                .generated
+                .get(&canonical)
+                .is_some_and(|resource| org_defines_id(&resource.text, needle))
+            {
+                return Ok(json!({"uri":canonical,"target":{"id":needle}}));
+            }
             return self.resolve_id(needle);
         }
         let (target, selector) = if let Some((target, search)) = target.split_once("::") {
@@ -986,6 +999,14 @@ pub fn sanitize_segment(text: &str) -> String {
         })
         .collect::<String>();
     mapped.trim_matches(['-', '.']).to_owned()
+}
+
+/// Whether an Org text has a property line `:ID: <id>` (key case-insensitive).
+fn org_defines_id(text: &str, id: &str) -> bool {
+    text.lines().any(|line| {
+        let line = line.trim();
+        line.len() > 4 && line[..4].eq_ignore_ascii_case(":ID:") && line[4..].trim() == id
+    })
 }
 
 fn valid_card(name: &str) -> bool {
