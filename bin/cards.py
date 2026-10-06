@@ -144,10 +144,15 @@ def card(path: Path, text: str | None = None) -> dict[str, str]:
     tail = re.sub(r"^:(?:CLOCK|LOGBOOK):\n.*?^:END:\n?", "", tail, flags=re.M | re.S)
     summary = " ".join(line.strip() for line in tail.splitlines() if line.strip())
     from card_scheduling import tokens, waiting_reason
+    from org_edit import read_filetags
+    try:
+        tags = read_filetags(text)
+    except ValueError as exc:
+        raise ValueError(f'{path}: {exc}') from None
     priority = props.get('CARD_PRIORITY', 'B')
     if priority not in ('A', 'B', 'C'):
         raise ValueError(f'{task_id}: CARD_PRIORITY must be A, B or C')
-    return {"id": task_id, "org_id": org_id, "todo": state, "title": title, "summary": summary, "lane": props["LANE"], "mode": props.get("MODE", ""), "path": str(path), "created": created,
+    return {"id": task_id, "org_id": org_id, "todo": state, "title": title, "summary": summary, "lane": props["LANE"], "mode": props.get("MODE", ""), "path": str(path), "created": created, "tags": tags,
             'priority': priority, 'deps': tokens(props.get('DEPENDS_ON', ''), task_id, 'DEPENDS_ON'),
             'groups': tokens(props.get('GROUPS', ''), task_id, 'GROUPS'),
             'waiting_reason': waiting_reason(text, org_id) if state == 'WAITING' else None}
@@ -240,8 +245,10 @@ def sequence_entries(lane: Path) -> list[tuple[str, str]]:
     return [(task_id, body) for _, task_id, body in sequence_document(lane)[1]]
 
 
-def sequence(lane: Path) -> list[str]:
-    return [task_id for task_id, _ in sequence_entries(lane)]
+def sequence(lane: Path, all_cards: dict | None = None) -> list[str]:
+    """Sequenced IDs; with all_cards, parked cards are left out of the eligible queue."""
+    return [task_id for task_id, _ in sequence_entries(lane)
+            if not (all_cards and task_id in all_cards and is_parked(all_cards[task_id]))]
 
 
 def check(root: Path, lane_name: str, lane: Path, all_cards: dict[str, dict[str, str]], states: dict[str, str], *, pending=True) -> str:
@@ -550,6 +557,19 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False,
     lines, entries = sequence_document(lane, strict=not enabled_lane(lane))
     if not entries and not any(line.strip() and not re.match(r'^\*+ ', line) for line in lines):
         return ''
+    skip = set()
+    unparked = []
+    for entry in entries:
+        index, cid, _ = entry
+        if cid in all_cards and is_parked(all_cards[cid]):
+            skip.add(index)
+            follow = index + 1
+            while follow < len(lines) and lines[follow][:1] in (' ', '\t'):
+                skip.add(follow)
+                follow += 1
+        else:
+            unparked.append(entry)
+    entries = unparked
     shown = entries[:limit]
     cutoff = len(lines)
     if len(shown) < len(entries):
@@ -570,6 +590,8 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False,
     block = None
     continuation_indent = 0
     for index, line in enumerate(lines[:cutoff]):
+        if index in skip:
+            continue
         if block:
             rows.append(line)
             if re.match(r'^\s*#\+end_' + re.escape(block) + r'\s*$', line, re.I):
@@ -620,6 +642,14 @@ def sequence_view(root: Path, lane: Path, all_cards: dict, pretty: bool = False,
     return '\n'.join(rows).strip('\n')
 
 
+PARKED_TAG = 'parked'
+
+
+def is_parked(data: dict) -> bool:
+    """Parked cards keep their TODO state; open ones are reported apart from eligible work."""
+    return PARKED_TAG in data.get('tags', ()) and data['todo'] in ('TODO', 'NEXT', 'WAITING')
+
+
 def card_groups(all_cards: dict, name: str, lane: Path, now: datetime) -> dict:
     """Shared activity/lifecycle views for list and status."""
     states = links(lane)
@@ -628,25 +658,31 @@ def card_groups(all_cards: dict, name: str, lane: Path, now: datetime) -> dict:
     by_id = lambda cid: int(cid[1:])
     from card_scheduling import enabled_lane, annotate
     scheduled = enabled_lane(lane)
-    sequenced = [] if scheduled else [cid for cid in sequence(lane) if states.get(cid) == 'next']
+    parked_ids = {cid for cid, item in data.items() if is_parked(item)}
+    sequenced = [] if scheduled else [cid for cid in sequence(lane) if states.get(cid) == 'next' and cid not in parked_ids]
     pending = sequenced + sorted((cid for cid, state in states.items()
                                if state == 'next' and cid not in sequenced), key=by_id)
+    parked = {cid for cid, card in data.items() if is_parked(card)}
     result = {
         'active': sorted((cid for cid in data if recent[cid]), key=by_id),
-        'next': [cid for cid in pending if data[cid]['todo'] == 'NEXT'],
+        'next': [cid for cid in pending if data[cid]['todo'] == 'NEXT' and cid not in parked],
         'started': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED'), key=by_id),
         'stale': sorted((cid for cid in data if data[cid]['todo'] == 'STARTED' and not recent[cid]), key=by_id),
-        'waiting': sorted((cid for cid in data if data[cid]['todo'] == 'WAITING'), key=by_id),
-        'todo': [cid for cid in pending if data[cid]['todo'] == 'TODO'],
+        'waiting': sorted((cid for cid in data if data[cid]['todo'] == 'WAITING' and cid not in parked), key=by_id),
+        'todo': [cid for cid in pending if data[cid]['todo'] == 'TODO' and cid not in parked],
         'done': sorted((cid for cid in data if data[cid]['todo'] == 'DONE'), key=by_id),
         'cancelled': sorted((cid for cid in data if data[cid]['todo'] == 'CANCELLED'), key=by_id),
     }
+    if parked:
+        result['parked'] = sorted(parked, key=by_id)
     if scheduled:
         annotated = annotate(all_cards)
         order = lambda cid: (data[cid]['priority'], int(cid[1:]))
         derived = {label: sorted((cid for cid in data if annotated[cid][label]), key=order)
                    for label in ('selected', 'ready', 'blocked')}
         result = {'active': result.pop('active'), **derived, **result}
+        for label in ('selected', 'ready', 'blocked'):
+            result[label] = [cid for cid in result[label] if cid not in parked]
         for label in result:
             result[label].sort(key=order)
     return result
@@ -787,7 +823,7 @@ def status(root: Path, all_cards: dict, selected_lane: str | None = None, shortl
             groups = overview_groups(groups)
         from card_scheduling import enabled
         scheduled = enabled(root, name)
-        sequenced = 0 if scheduled else len(sequence(lane))
+        sequenced = 0 if scheduled else len(sequence(lane, all_cards))
         visible_groups = {label: cards for label, cards in groups.items() if label not in ('done', 'cancelled') or not shortlist}
         ids = section_ids(root, name, 'status', visible_groups) if pretty and shortlist else {}
         sequence_path = lane / 'sequence.org'
@@ -987,7 +1023,7 @@ def run_command(args: SimpleNamespace) -> None:
     args.root = root
     with using(location):
         from card_store import mutation_lock
-        mutations = ('new', 'allocate', 'set', 'clock-in', 'clock-out', 'todo', 'stamp', 'repair')
+        mutations = ('new', 'allocate', 'set', 'park', 'unpark', 'clock-in', 'clock-out', 'todo', 'stamp', 'repair')
         mutating = args.command in mutations or (args.command == 'worktree' and args.action != 'list') or scheduling_mutation(args)
         if mutating:
             location.mutation_ready()
@@ -1014,9 +1050,9 @@ def dispatch_coherent(args):
             from card_coordination import guard
             ids = [normalize_card_id(args.card_id)] if args.command != 'migrate-scheduling' else []
             args.worktree_owner = guard(args.root, ids, shared=args.command == 'migrate-scheduling')
-        elif args.command in ('new', 'allocate', 'repair', 'set', 'clock-in', 'clock-out', 'todo', 'stamp'):
+        elif args.command in ('new', 'allocate', 'repair', 'set', 'park', 'unpark', 'clock-in', 'clock-out', 'todo', 'stamp'):
             from card_coordination import guard
-            ids = expand_card_ids(args.card_id) if args.command in ('clock-in', 'clock-out') else [normalize_card_id(args.card_id)] if args.command == 'set' else []
+            ids = expand_card_ids(args.card_id) if args.command in ('clock-in', 'clock-out') else [normalize_card_id(args.card_id)] if args.command in ('set', 'park', 'unpark') else []
             targets = args.files if args.command == 'stamp' else [args.file] if args.command == 'todo' else []
             targets = [args.root / path if args.explicit_root and not path.is_absolute() else path for path in targets]
             args.worktree_owner = guard(args.root, ids, targets, shared=args.command in ('new', 'allocate', 'repair'))
@@ -1088,7 +1124,7 @@ def dispatch(args: SimpleNamespace) -> None:
         if result is not None:
             print(json.dumps(result))
         return
-    if args.command in ("agent", "new", "set", "clock-in", "clock-out", "todo") or (scheduling_mutation(args) and not (args.command == 'migrate-scheduling' and args.recover)):
+    if args.command in ("agent", "new", "set", "park", "unpark", "clock-in", "clock-out", "todo") or (scheduling_mutation(args) and not (args.command == 'migrate-scheduling' and args.recover)):
         from agent_context import apply
         context = apply(args)
         if args.command == "new" and args.origin is None:
@@ -1358,7 +1394,7 @@ def dispatch(args: SimpleNamespace) -> None:
     if args.command == "check":
         print("* Check :: " + check(root, lane_name, lane, all_cards, states))
         return
-    if args.command in ("path", "route", "set", "clock-in", "clock-out"):
+    if args.command in ("path", "route", "set", "park", "unpark", "clock-in", "clock-out"):
         task_id = normalize_card_id(args.card_id)
         if task_id not in all_cards:
             raise SystemExit(f"unknown card: {task_id}")
@@ -1376,7 +1412,7 @@ def dispatch(args: SimpleNamespace) -> None:
             if routing:
                 print('\n'.join(route_lines(root, routing)))
             return
-        if args.command in ("set", "clock-in", "clock-out"):
+        if args.command in ("set", "park", "unpark", "clock-in", "clock-out"):
             if args.note and ("\n" in args.note or "\r" in args.note):
                 raise SystemExit("--note must be one line")
             from card_store import transaction
@@ -1417,6 +1453,13 @@ def dispatch(args: SimpleNamespace) -> None:
                     if args.state in ("done", "cancelled"):
                         append_archive(lane, task_id, ("CANCELLED: " if args.state == "cancelled" else "") + args.note)
                     print(f"- {task_id} → {args.state}")
+                elif args.command in ("park", "unpark"):
+                    from org_edit import card_tag
+                    adding = args.command == "park"
+                    if adding and data["todo"] in TERMINAL_STATES:
+                        raise SystemExit("cannot park a closed card")
+                    changed = card_tag(data["path"], data["org_id"], PARKED_TAG, adding, args)
+                    print(f"- {task_id} {args.command}ed" if changed else f"- {task_id} already {'parked' if adding else 'not parked'}")
                 else:
                     if data["todo"] in TERMINAL_STATES:
                         raise SystemExit("cannot clock a closed card")
@@ -1439,10 +1482,10 @@ def dispatch(args: SimpleNamespace) -> None:
     if args.state == 'sequenced':
         groups = {}
     elif args.state != 'all':
-        groups = {args.state: groups[args.state]}
+        groups = {args.state: groups.get(args.state, []) if args.state == 'parked' else groups[args.state]}
     else:
         groups = overview_groups(groups)
-    selected = set(sequence(lane)) if args.state == 'sequenced' else {cid for ids in groups.values() for cid in ids}
+    selected = set(sequence(lane, all_cards)) if args.state == 'sequenced' else {cid for ids in groups.values() for cid in ids}
     pretty = getattr(args, 'pretty_output', False)
     ids = section_ids(root, lane_name, 'list', groups) if pretty else {}
     ids.update(section_ids(root, lane_name, 'list', {'sequenced': [lane]}) if pretty else {})
@@ -1451,8 +1494,8 @@ def dispatch(args: SimpleNamespace) -> None:
         rendered_sequence = rendered_sequence.split('\n', 1)
         rendered_sequence = '** Context :: [[file:' + str(lane / 'sequence.org') + '][sequence.org]] (preserved sequence)' + ('\n' + rendered_sequence[1] if len(rendered_sequence) > 1 else '')
     counts = group_counts(groups, ids, omit_empty=True) if pretty else ''
-    if pretty and rendered_sequence and not enabled(root, lane_name) and sequence(lane):
-        counts += f" [[id:{ids['sequenced']}][sequenced:{len(sequence(lane))}]]"
+    if pretty and rendered_sequence and not enabled(root, lane_name) and sequence(lane, all_cards):
+        counts += f" [[id:{ids['sequenced']}][sequenced:{len(sequence(lane, all_cards))}]]"
     print(f"* {lane_name} :: cards:{len(selected)}" + (' ' + counts if counts else ''))
     for label in ('started', 'active'):
         if groups.get(label):

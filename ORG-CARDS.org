@@ -421,6 +421,12 @@ The backlog UI is labelled =todo=; =todo= and =TODO= are both accepted by
 =set= and =list --state=. =next= sets or selects the distinct NEXT keyword;
 =c next= remains the status alias. TODO, NEXT and WAITING cards still
 use the =next/= symlink directory.
+Parking is a file tag, not a state: =c park CID [--note ...]= adds =parked= to the card's
+=#+filetags:= line and =c unpark= removes it, each logging provenance in the meta =LOGBOOK=
+and leaving the TODO state unchanged. Open parked cards are listed in their own =parked=
+group (=c list --state parked=) and omitted from the todo, next, ready and sequenced
+views, so they are never offered as the next card. =c CID= shows a card's tags after its
+state. A =#+filetags:= line that is not colon-delimited fails =c check=.
 The CLI then moves the symlink, removes an activated or completed card from
 the forward sequence, and appends a one-line archive entry on completion. It
 serializes writes within a lane. Before the first write it checks the card

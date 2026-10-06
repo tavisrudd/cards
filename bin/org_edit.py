@@ -365,6 +365,67 @@ def clock(document, org_id, action, args):
         log(document, org_id, '- Clock-out', args)
 
 
+FILETAGS_LINE = re.compile(r'#\+filetags:', re.I)
+FILETAGS_OK = re.compile(r'#\+filetags:[ \t]*((?::[\w@#%]+)+:)[ \t]*', re.I)
+
+
+def filetag_lines(lines):
+    """Locate #+filetags: lines in the card header, before its first body heading."""
+    found = []
+    for index, line in enumerate(lines):
+        stripped = line.rstrip('\r\n')
+        if re.match(r'\* (?:COMMENT )?meta[ \t]*$', stripped):
+            continue
+        if stripped.startswith('* '):
+            break
+        if FILETAGS_LINE.match(stripped):
+            match = FILETAGS_OK.fullmatch(stripped)
+            if match is None:
+                raise ValueError(f'malformed #+filetags line {index + 1}: {stripped!r}; '
+                                 'use #+filetags: :tag1:tag2: (colon-delimited tags of letters, digits, _ @ # %)')
+            found.append((index, match[1].strip(':').split(':')))
+    return found
+
+
+def read_filetags(text):
+    tags = []
+    for _, line_tags in filetag_lines(text.splitlines(keepends=True)):
+        tags.extend(tag for tag in line_tags if tag not in tags)
+    return tags
+
+
+def card_tag(path, org_id, tag, add, args):
+    """Add or remove one file tag and log it in the meta LOGBOOK; TODO_STATE is untouched."""
+    def edit(document):
+        context_text(args)
+        lines = filetag_lines(document.lines)
+        present = any(tag in line_tags for _, line_tags in lines)
+        if present == add:
+            return False
+        eol = document.eol
+        if add:
+            if lines:
+                index, line_tags = lines[0]
+                document.lines[index] = '#+filetags: :' + ':'.join(line_tags + [tag]) + ':' + eol
+            else:
+                at = next((i + 1 for i, line in enumerate(document.lines) if re.match(r'#\+title:', line, re.I)), None)
+                if at is None:
+                    at = document.find(org_id).end
+                document.insert(at, f'#+filetags: :{tag}:')
+        else:
+            for index, line_tags in reversed(lines):
+                kept = [t for t in line_tags if t != tag]
+                if len(kept) == len(line_tags):
+                    continue
+                if kept:
+                    document.lines[index] = '#+filetags: :' + ':'.join(kept) + ':' + eol
+                else:
+                    del document.lines[index]
+        log(document, org_id, f'- Card tag {"+" if add else "-"}{tag}', args)
+        return True
+    return modify(path, edit)
+
+
 def edit_heading(path, org_id, action, args, todo='', card=False):
     def edit(document):
         if action == 'set':

@@ -448,7 +448,7 @@ class Packet:
         if len(path.read_text().splitlines()) < 50:
             lane = f" | {data['lane']}" if self.include_lane else ""
             recent = (' | active' if data['active'] else ' | inactive') if 'active' in data else ''
-            chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])}{recent} | {data['title']}"]
+            chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])}{''.join(' | ' + tag for tag in data.get('tags', ()))}{recent} | {data['title']}"]
             if data.get('routing'):
                 from card_coordination import route_lines
                 chunks.append('** Branch routing\n' + '\n'.join(route_lines(self.root, data['routing'])))
@@ -494,7 +494,7 @@ class Packet:
                     selected.append(child)
         lane = f" | {data['lane']}" if self.include_lane else ""
         recent = (' | active' if data['active'] else ' | inactive') if 'active' in data else ''
-        chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])}{recent} | {data['title']}"]
+        chunks = [f"* {data['id']}{lane} | {data.get('state', data['todo'])}{''.join(' | ' + tag for tag in data.get('tags', ()))}{recent} | {data['title']}"]
         if data.get('routing'):
             from card_coordination import route_lines
             chunks.append('** Branch routing\n' + '\n'.join(route_lines(self.root, data['routing'])))

@@ -117,6 +117,10 @@ an open clock. Packet and route activity labels follow the same rule.
 WAITING cards appear in their own section, excluded from active and todo
 even with recent work. `c list --state waiting` selects them; authored
 sequence entries remain visible independently of these groups.
+Park deferred work with `c park CID --note REASON` (it adds the Org file tag
+`parked`; `c unpark CID` removes it). The card keeps its TODO state, is listed
+under `parked` in `c next`, `c status` and `c list`, and is never offered as
+the next card.
 The backlog is labelled `todo`, matching the stored Org `TODO` state.
 Use `c set CID todo` to return a card to it and `c list --state todo` to
 select it; uppercase `TODO` is also accepted. The `next/` storage directory
