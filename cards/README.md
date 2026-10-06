@@ -46,6 +46,8 @@ c show-full 123 124           # one ov invocation for multiple files
 c new "Investigate a failure" # human origin defaults to User request
 c set 123 next
 c set 123 started
+c park 123 --note "Resume on a measured need"   # file tag :parked:, state unchanged
+c unpark 123
 c clock-in 123
 c clock-out 123
 c 123 priority A

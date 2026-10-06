@@ -478,6 +478,53 @@ pub fn set_state(
     })
 }
 
+/// Add or remove the `parked` file tag and log it in the card's meta
+/// LOGBOOK. The TODO state, status links and sequence are untouched.
+pub fn park(
+    project: &Project,
+    graph: &Graph,
+    id: CardId,
+    add: bool,
+    context: &AgentContext,
+    note: Option<&str>,
+) -> Result<bool> {
+    validate_inputs(note, context)?;
+    let card = graph.editable(id)?;
+    coordination::guard(project, &[id.to_string()], &[], false)?;
+    if add && card.todo.terminal() {
+        bail!("{id} is closed and cannot be parked");
+    }
+    let lane = project.notes.join(&card.lane);
+    let _lane = store::lane_lock(&lane)?;
+    let locks = lock_directory(project, &card.path)?;
+    let now = Local::now().naive_local();
+    org::modify(&card.path, &locks, |doc| {
+        if doc.text != card.document.text {
+            bail!(
+                "{}: card changed after preflight; retry",
+                card.path.display()
+            );
+        }
+        let changed = doc.set_file_tag(crate::model::PARKED_TAG, add)?;
+        if changed {
+            log(
+                doc,
+                &card.org_id,
+                &format!(
+                    "- Card tag {}{}",
+                    if add { '+' } else { '-' },
+                    crate::model::PARKED_TAG
+                ),
+                context,
+                note,
+                false,
+                now,
+            )?;
+        }
+        Ok(changed)
+    })
+}
+
 fn validate_state_change(
     project: &Project,
     graph: &Graph,

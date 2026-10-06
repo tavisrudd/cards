@@ -80,6 +80,24 @@ pub fn set(
     Ok(text_packet(format!("- {id} → {state}")))
 }
 
+pub fn park(context: &CommandContext, id: CardId, add: bool) -> Result<PacketOutput> {
+    context.editable_card(id)?;
+    let changed = lifecycle::park(
+        &context.project,
+        context.graph()?,
+        id,
+        add,
+        context.identity()?,
+        context.arguments.context.note.as_deref(),
+    )?;
+    Ok(text_packet(match (changed, add) {
+        (true, true) => format!("- {id} parked"),
+        (true, false) => format!("- {id} unparked"),
+        (false, true) => format!("- {id} already parked"),
+        (false, false) => format!("- {id} not parked"),
+    }))
+}
+
 pub fn clocks(context: &CommandContext, ids: &[CardId], action: &str) -> Result<PacketOutput> {
     lifecycle::clock_many(
         &context.project,

@@ -163,6 +163,7 @@ fn render_views(project: &Project, graph: &Graph, options: &OverviewOptions) -> 
         }
         let scheduled = scheduling::enabled_lane(&path)?;
         let mut sequence = capture_sequence(&path.join("sequence.org"), !scheduled)?;
+        drop_parked(&mut sequence, graph);
         prepare_sequence_links(
             &mut sequence,
             &path.join("sequence.org"),
@@ -259,6 +260,7 @@ pub fn stale_count(graph: &Graph, lane: Option<&str>, now: NaiveDateTime) -> usi
 fn lane_sections(graph: &Graph, lane: &LaneSnapshot, now: NaiveDateTime) -> Vec<Section> {
     let cards: Vec<_> = graph.cards.iter().filter(|c| c.lane == lane.name).collect();
     let active = |c: &&&Card| c.todo == Lifecycle::Started && c.activity.active(now);
+    let parked: HashSet<CardId> = cards.iter().filter(|c| c.parked()).map(|c| c.id).collect();
     let mut sections = vec![Section {
         label: "active",
         cards: cards.iter().filter(active).map(|c| c.id).collect(),
@@ -267,10 +269,13 @@ fn lane_sections(graph: &Graph, lane: &LaneSnapshot, now: NaiveDateTime) -> Vec<
         for label in ["selected", "ready", "blocked"] {
             let members = cards
                 .iter()
-                .filter(|c| match label {
-                    "selected" => c.selected,
-                    "ready" => c.ready,
-                    _ => c.blocked,
+                .filter(|c| {
+                    !parked.contains(&c.id)
+                        && match label {
+                            "selected" => c.selected,
+                            "ready" => c.ready,
+                            _ => c.blocked,
+                        }
                 })
                 .map(|c| c.id)
                 .collect();
@@ -286,13 +291,18 @@ fn lane_sections(graph: &Graph, lane: &LaneSnapshot, now: NaiveDateTime) -> Vec<
         ("stale", Lifecycle::Started),
         ("waiting", Lifecycle::Waiting),
         ("todo", Lifecycle::Todo),
+        ("parked", Lifecycle::Todo),
         ("done", Lifecycle::Done),
         ("cancelled", Lifecycle::Cancelled),
     ] {
         let members = cards
             .iter()
             .filter(|c| {
+                if label == "parked" {
+                    return c.parked();
+                }
                 c.todo == state
+                    && !(parked.contains(&c.id) && matches!(label, "next" | "waiting" | "todo"))
                     && (label != "stale" || !c.activity.active(now))
                     && (!matches!(label, "next" | "todo") || lane.pending.contains(&c.id))
             })
@@ -1061,6 +1071,43 @@ fn capture_pending(lane: &Path) -> Result<HashSet<CardId>> {
     Ok(pending)
 }
 
+/// Parked cards are not eligible work: their rows and indented continuation
+/// lines leave the sequence view and its count.
+fn drop_parked(sequence: &mut Sequence, graph: &Graph) {
+    let mut skip = HashSet::new();
+    for (row, id) in &sequence.entries {
+        if graph.get(*id).is_ok_and(Card::parked) {
+            skip.insert(*row);
+            let mut next = row + 1;
+            while sequence
+                .lines
+                .get(next)
+                .is_some_and(|l| l.starts_with([' ', '\t']))
+            {
+                skip.insert(next);
+                next += 1;
+            }
+        }
+    }
+    if skip.is_empty() {
+        return;
+    }
+    let mut remap = HashMap::new();
+    let mut lines = Vec::new();
+    for (index, line) in sequence.lines.drain(..).enumerate() {
+        if !skip.contains(&index) {
+            remap.insert(index, lines.len());
+            lines.push(line);
+        }
+    }
+    sequence.entries = sequence
+        .entries
+        .iter()
+        .filter_map(|(row, id)| remap.get(row).map(|row| (*row, *id)))
+        .collect();
+    sequence.lines = lines;
+}
+
 /// Resolve authored links once during capture, never from the row-rendering loop.
 fn prepare_sequence_links(
     sequence: &mut Sequence,
@@ -1098,7 +1145,10 @@ fn select_sections(
 ) -> Result<Vec<Section>> {
     let raw = lane_sections(graph, lane, now);
     let mut sections = if options.kind == OverviewKind::Lanes {
-        raw
+        // Counts omit the parked group while nothing is parked.
+        raw.into_iter()
+            .filter(|s| s.label != "parked" || !s.cards.is_empty())
+            .collect()
     } else if options.kind == OverviewKind::List && options.state != "all" {
         if options.state == "sequenced" {
             if lane.scheduled {

@@ -86,6 +86,8 @@ fn is_mutation(command: &Command) -> bool {
         Command::New { .. }
         | Command::Allocate { .. }
         | Command::Set { .. }
+        | Command::Park { .. }
+        | Command::Unpark { .. }
         | Command::ClockIn { .. }
         | Command::ClockOut { .. }
         | Command::Todo { .. }
@@ -230,6 +232,8 @@ fn execute(
             state,
             reopen,
         } => mutation::set(context, card_id.parse()?, state, *reopen)?,
+        Command::Park { card_id } => mutation::park(context, card_id.parse()?, true)?,
+        Command::Unpark { card_id } => mutation::park(context, card_id.parse()?, false)?,
         Command::Todo {
             file,
             org_id,

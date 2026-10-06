@@ -63,6 +63,7 @@ pub enum State {
     Stale,
     Waiting,
     Todo,
+    Parked,
     Done,
     Cancelled,
     Sequenced,
@@ -186,6 +187,10 @@ pub enum Command {
         #[arg(long)]
         reopen: bool,
     },
+    /// Park a card: add the `parked` Org file tag; its TODO state is unchanged.
+    Park { card_id: String },
+    /// Unpark a card: remove the `parked` Org file tag.
+    Unpark { card_id: String },
     /// Change an identified Org heading state.
     Todo {
         file: PathBuf,
@@ -327,6 +332,8 @@ impl Command {
             Self::Peek { .. } => "peek",
             Self::New { .. } => "new",
             Self::Set { .. } => "set",
+            Self::Park { .. } => "park",
+            Self::Unpark { .. } => "unpark",
             Self::Todo { .. } => "todo",
             Self::Stamp { .. } => "stamp",
             Self::ClockIn { .. } => "clock-in",

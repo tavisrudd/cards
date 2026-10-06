@@ -1155,8 +1155,9 @@ fn card_header(project: &Project, card: &Card, options: BriefOptions) -> Result<
     } else {
         "inactive"
     };
+    let tags: String = card.tags.iter().map(|tag| format!(" | {tag}")).collect();
     let mut parts = vec![format!(
-        "* {}{lane} | {} | {activity} | {}",
+        "* {}{lane} | {}{tags} | {activity} | {}",
         card.id,
         lifecycle_label(project, card)?,
         card.title

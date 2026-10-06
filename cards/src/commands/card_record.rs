@@ -20,6 +20,7 @@ pub struct CardRecord<'a> {
     deps: &'a [CardId],
     groups: &'a [CardId],
     waiting_reason: Option<&'a str>,
+    tags: &'a [String],
 }
 
 impl<'a> From<&'a Card> for CardRecord<'a> {
@@ -38,6 +39,7 @@ impl<'a> From<&'a Card> for CardRecord<'a> {
             deps: &card.deps,
             groups: &card.groups,
             waiting_reason: card.waiting_reason.as_deref(),
+            tags: &card.tags,
         }
     }
 }

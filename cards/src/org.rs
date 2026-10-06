@@ -185,6 +185,81 @@ impl OrgDocument {
     pub fn heading_id(&self, h: &Heading) -> Result<Option<String>> {
         Ok(self.properties(h)?.get("ID").cloned())
     }
+    /// `#+filetags:` lines of the card header, which ends at the first
+    /// top-level heading other than the metadata heading. Each entry is the
+    /// line index and its tags; a line that is not `:tag1:tag2:` is an error.
+    pub fn file_tags(&self) -> Result<Vec<(usize, Vec<String>)>> {
+        let mut found = Vec::new();
+        for i in 0..self.lines.len() {
+            let line = self.line(i).trim_end_matches(['\r', '\n']);
+            if line.starts_with("* ") && !matches!(line, "* meta" | "* COMMENT meta") {
+                break;
+            }
+            let Some(rest) = ascii_prefix(line, "#+filetags:") else {
+                continue;
+            };
+            let value = rest.trim();
+            let valid = value.len() > 2
+                && value.starts_with(':')
+                && value.ends_with(':')
+                && value[1..value.len() - 1].split(':').all(|tag| {
+                    !tag.is_empty()
+                        && tag
+                            .chars()
+                            .all(|c| c.is_alphanumeric() || matches!(c, '_' | '@' | '#' | '%'))
+                });
+            if !valid {
+                bail!(
+                    "malformed #+filetags line {}: {line:?}; use #+filetags: :tag1:tag2: \
+                     (colon-delimited tags of letters, digits, _ @ # %)",
+                    i + 1
+                );
+            }
+            found.push((
+                i,
+                value[1..value.len() - 1]
+                    .split(':')
+                    .map(str::to_owned)
+                    .collect(),
+            ));
+        }
+        Ok(found)
+    }
+    /// Add or remove one file tag. Returns whether the document changed.
+    pub fn set_file_tag(&mut self, tag: &str, add: bool) -> Result<bool> {
+        let lines = self.file_tags()?;
+        if lines.iter().any(|(_, tags)| tags.iter().any(|t| t == tag)) == add {
+            return Ok(false);
+        }
+        let eol = self.eol;
+        if add {
+            if let Some((i, tags)) = lines.first() {
+                let line = format!("#+filetags: :{}:{tag}:{eol}", tags.join(":"));
+                self.replace(self.lines[*i].clone(), &line)?;
+            } else {
+                let at = (0..self.lines.len())
+                    .find(|i| ascii_prefix(self.line(*i), "#+title:").is_some())
+                    .map(|i| i + 1)
+                    .or_else(|| self.headings.first().map(|h| h.end))
+                    .unwrap_or(self.lines.len());
+                self.insert_lines(at, &format!("#+filetags: :{tag}:"))?;
+            }
+        } else {
+            for (i, tags) in lines.iter().rev() {
+                if !tags.iter().any(|t| t == tag) {
+                    continue;
+                }
+                let kept: Vec<_> = tags.iter().filter(|t| *t != tag).cloned().collect();
+                let line = if kept.is_empty() {
+                    String::new()
+                } else {
+                    format!("#+filetags: :{}:{eol}", kept.join(":"))
+                };
+                self.replace(self.lines[*i].clone(), &line)?;
+            }
+        }
+        Ok(true)
+    }
     pub fn replace(&mut self, range: Range<usize>, value: &str) -> Result<()> {
         let mut text = self.text.clone();
         text.replace_range(range, value);

@@ -136,6 +136,8 @@ pub struct Card {
     pub deps: Vec<CardId>,
     pub groups: Vec<CardId>,
     pub waiting_reason: Option<String>,
+    /// Org file tags from `#+filetags:`.
+    pub tags: Vec<String>,
     #[serde(skip)]
     pub document: OrgDocument,
     pub activity: Activity,
@@ -157,6 +159,17 @@ pub struct Card {
     pub blocked: bool,
     pub scheduling: bool,
     pub routing: Option<serde_json::Value>,
+}
+pub const PARKED_TAG: &str = "parked";
+impl Card {
+    /// Parked cards keep their TODO state; open ones are listed apart from
+    /// eligible work and never offered as the next card.
+    pub fn parked(&self) -> bool {
+        matches!(
+            self.todo,
+            Lifecycle::Todo | Lifecycle::Next | Lifecycle::Waiting
+        ) && self.tags.iter().any(|t| t == PARKED_TAG)
+    }
 }
 /// A DEPENDS_ON or GROUPS value that is not a unique canonical ID list. The
 /// card keeps the IDs that could be read; the graph reports this as a
@@ -279,6 +292,16 @@ fn parse_card_lenient(path: &Path, text: String) -> Result<(Card, Vec<String>)> 
             deps,
             groups,
             waiting_reason,
+            tags: document
+                .file_tags()?
+                .into_iter()
+                .flat_map(|(_, tags)| tags)
+                .fold(Vec::new(), |mut all, tag| {
+                    if !all.contains(&tag) {
+                        all.push(tag);
+                    }
+                    all
+                }),
             document,
             activity,
             selected: false,
