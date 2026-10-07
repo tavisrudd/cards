@@ -1,0 +1,466 @@
+#+title: Logbook 2026-W40 (Sep 28–Oct 04)
+#+startup: content
+#+ov_link: prev cards:calendar/week/2026-W39.org
+#+ov_link: next cards:calendar/week/2026-W41.org
+#+ov_link: up cards:calendar/month/2026-09.org
+#+ov_goto: date "Go to date: "
+
+[[cards:calendar/week/2026-W39.org][< 2026-W39]]  ·  [[cards:calendar/month/2026-09.org][month September]]  ·  [[cards:calendar/week/2026-W41.org][2026-W41 >]]  ·  span: week
+
+| [[cards:calendar/day/2026-09-28.org][Mon 28]] | [[cards:calendar/day/2026-09-29.org][Tue 29]] | [[cards:calendar/day/2026-09-30.org][Wed 30]] | [[cards:calendar/day/2026-10-01.org][Thu 01]] | [[cards:calendar/day/2026-10-02.org][Fri 02]] | [[cards:calendar/day/2026-10-03.org][Sat 03]] | [[cards:calendar/day/2026-10-04.org][Sun 04]] |
+| 21 cards | 185 cards | 71 cards | 30 cards | 45 cards | 21 cards | 49 cards |
+| ≈6:54 | ≈50:50 | ≈21:42 | ≈11:23 | ≈11:08 | ≈8:59 | ≈25:59 |
+
+* Busiest cards (20 of 338)
+| card | Mo Tu We Th Fr Sa Su | events | title |
+|-
+| [[file:~/src/org-view/notes/C1/index.org][C1]] | =██ ██ ·· ·· ·· ·· ░░= | 75 | Code review 2026-09-28 |
+| [[file:~/src/org-view/notes/C98/index.org][C98]] | =·· ██ ·· ·· ·· ·· ··= | 36 | Major mode in the object model |
+| [[file:~/src/org-view/notes/C278/index.org][C278]] | =·· ·· ·· ▒▒ ░░ ░░ ▒▒= | 34 | Support live Org query blocks for tables, l… |
+| [[file:~/src/org-view/notes/C307/index.org][C307]] | =·· ·· ·· ·· ·· ·· ██= | 33 | Complete source positions and visible cell … |
+| [[file:~/src/org-view/notes/C8/index.org][C8]] | =▓▓ ▒▒ ·· ·· ·· ·· ··= | 33 | Rendering fixes |
+| [[file:~/src/org-view/notes/C10/index.org][C10]] | =·· ██ ·· ·· ·· ·· ··= | 32 | Structural drift |
+| [[file:~/src/org-view/notes/C5/index.org][C5]] | =·· ██ ·· ·· ·· ·· ··= | 29 | Navigation state |
+| [[file:~/src/org-view/notes/C6/index.org][C6]] | =·· ██ ·· ·· ·· ·· ··= | 28 | Cancellable jobs |
+| [[file:~/src/org-view/notes/C25/index.org][C25]] | =░░ ░░ ▒▒ ░░ ·· ·· ··= | 23 | Side-by-side tree and contents |
+| [[file:~/src/org-view/notes/C296/index.org][C296]] | =·· ·· ·· ·· ░░ ░░ ▒▒= | 23 | Separate mode runtime and generic document … |
+| [[file:~/src/org-view/notes/C41/index.org][C41]] | =·· ▓▓ ·· ·· ·· ·· ··= | 23 | History and quit edge cases |
+| [[file:~/src/org-view/notes/C299/index.org][C299]] | =·· ·· ·· ·· ▒▒ ░░ ··= | 22 | Architectural review and planning |
+| [[file:~/src/org-view/notes/C4/index.org][C4]] | =▒▒ ░░ ·· ·· ·· ·· ··= | 22 | Crashes and core input |
+| [[file:~/src/org-view/notes/C9/index.org][C9]] | =░░ ▒▒ ·· ·· ·· ·· ··= | 21 | Source view fixes |
+| [[file:~/src/org-view/notes/C220/index.org][C220]] | =·· ·· ░░ ·· ·· ▒▒ ░░= | 20 | Complete fused Org renderer coverage |
+| [[file:~/src/org-view/notes/C252/index.org][C252]] | =·· ·· ░░ ·· ·· ·· ▒▒= | 20 | Duplex frontend with controller-backed virt… |
+| [[file:~/src/org-view/notes/C46/index.org][C46]] | =·· ▓▓ ·· ·· ·· ·· ··= | 20 | Retire the ANSI row path |
+| [[file:~/src/org-view/notes/C15/index.org][C15]] | =▓▓ ·· ·· ·· ·· ·· ··= | 19 | Performance method tooling |
+| [[file:~/src/org-view/notes/C305/index.org][C305]] | =·· ·· ·· ·· ▒▒ ░░ ··= | 19 | Centralize responsive screen policy and res… |
+| [[file:~/src/org-view/notes/C306/index.org][C306]] | =·· ·· ·· ·· ·· ▓▓ ··= | 19 | Separate buffer and window state owners |
+
+* [[cards:calendar/day/2026-09-28.org][Mon 28 Sep]]  21 cards, 4 closed
+- DONE [[file:~/src/org-view/notes/C1/index.org][C1]] Code review 2026-09-28 :: 22:15–23:53
+- DONE [[file:~/src/org-view/notes/C2/index.org][C2]] Green build :: 22:29–23:10
+- [[file:~/src/org-view/notes/C14/index.org][C14]] Render Mermaid blocks :: 22:41–22:42
+- DONE [[file:~/src/org-view/notes/C12/index.org][C12]] Tooling and build :: 22:50–23:34
+- [[file:~/src/org-view/notes/C3/index.org][C3]] Escape injection :: 22:50–23:54
+- [[file:~/src/org-view/notes/C8/index.org][C8]] Rendering fixes :: 22:50–23:39
+- DONE [[file:~/src/org-view/notes/C15/index.org][C15]] Performance method tooling :: 22:56–23:31
+- [[file:~/src/org-view/notes/C16/index.org][C16]] Point movement before scrolling :: 22:58–23:00
+- [[file:~/src/org-view/notes/C25/index.org][C25]] Side-by-side tree and contents :: 22:58
+- [[file:~/src/org-view/notes/C24/index.org][C24]] Fundamental-mode toggle :: 22:58
+- [[file:~/src/org-view/notes/C23/index.org][C23]] Anchor backlinks :: 22:58
+- [[file:~/src/org-view/notes/C22/index.org][C22]] Buffer-local fill column :: 22:58
+- [[file:~/src/org-view/notes/C21/index.org][C21]] YAML block scalar highlighting :: 22:58
+- [[file:~/src/org-view/notes/C20/index.org][C20]] Syntax colors for source tree nodes :: 22:58
+- [[file:~/src/org-view/notes/C19/index.org][C19]] Source outline parents in header :: 22:58
+- [[file:~/src/org-view/notes/C18/index.org][C18]] Inline link-target display toggle :: 22:58
+- [[file:~/src/org-view/notes/C17/index.org][C17]] Markdown inline code face :: 22:58
+- [[file:~/src/org-view/notes/C316/index.org][C316]] Retire legacy feature list in favor of cards :: 23:04–23:21
+- [[file:~/src/org-view/notes/C4/index.org][C4]] Crashes and core input :: 23:10–23:53
+- [[file:~/src/org-view/notes/C9/index.org][C9]] Source view fixes :: 23:10–23:30
+- [[file:~/src/org-view/notes/C26/index.org][C26]] Fold and unfold children with Alt arrows :: 23:29
+* [[cards:calendar/day/2026-09-29.org][Tue 29 Sep]]  185 cards, 109 closed
+- [[file:~/src/org-view/notes/C1/index.org][C1]] Code review 2026-09-28 :: 00:02–00:10, 01:03–01:58, 05:03–05:19, 07:58–08:27
+- DONE [[file:~/src/org-view/notes/C9/index.org][C9]] Source view fixes :: 00:02–01:01
+- DONE [[file:~/src/org-view/notes/C3/index.org][C3]] Escape injection :: 00:09–00:11
+- DONE [[file:~/src/org-view/notes/C8/index.org][C8]] Rendering fixes :: 00:21–00:35
+- DONE [[file:~/src/org-view/notes/C4/index.org][C4]] Crashes and core input :: 00:32–00:50
+- DONE [[file:~/src/org-view/notes/C27/index.org][C27]] Mouse link clicks in tmux :: 00:35–00:37, 05:15–05:22
+- DONE [[file:~/src/org-view/notes/C28/index.org][C28]] Echo area truncation :: 00:35, 15:39–15:54
+- DONE [[file:~/src/org-view/notes/C29/index.org][C29]] Log buffer rendering :: 00:35, 11:18–12:06
+- DONE [[file:~/src/org-view/notes/C30/index.org][C30]] Bare URLs in source comments :: 00:35, 16:21–16:33
+- DONE [[file:~/src/org-view/notes/C31/index.org][C31]] Heading jumps with custom TODO keywords :: 00:35, 08:37–08:42
+- [[file:~/src/org-view/notes/C32/index.org][C32]] Markdown emphasis styles :: 00:35, 16:21, 17:31–17:33
+- DONE [[file:~/src/org-view/notes/C33/index.org][C33]] Warm redraw allocations :: 00:35, 01:27, 22:36–23:00
+- DONE [[file:~/src/org-view/notes/C35/index.org][C35]] Markdown print determinism :: 00:35, 04:52–05:09, 07:12
+- [[file:~/src/org-view/notes/C34/index.org][C34]] Large print benchmark and residual cost :: 00:35
+- DONE [[file:~/src/org-view/notes/C5/index.org][C5]] Navigation state :: 00:50–02:20, 04:54–05:03
+- DONE [[file:~/src/org-view/notes/C7/index.org][C7]] Editor and external tools :: 00:50–01:27
+- DONE [[file:~/src/org-view/notes/C36/index.org][C36]] Heading and link navigation :: 01:19–01:21, 21:50–22:08
+- DONE [[file:~/src/org-view/notes/C37/index.org][C37]] Source view header and outline pickers :: 01:19, 23:00–23:08
+- DONE [[file:~/src/org-view/notes/C38/index.org][C38]] Which-key and file info layout :: 01:19, 23:09–23:13
+- DONE [[file:~/src/org-view/notes/C40/index.org][C40]] Binary detection threshold :: 01:19, 04:52–04:56
+- [[file:~/src/org-view/notes/C39/index.org][C39]] Paging and resize polish :: 01:19
+- DONE [[file:~/src/org-view/notes/C6/index.org][C6]] Cancellable jobs :: 01:27–02:26, 05:18–05:19
+- [[file:~/src/org-view/notes/C316/index.org][C316]] Retire legacy feature list in favor of cards :: 01:41, 11:31
+- DONE [[file:~/src/org-view/notes/C26/index.org][C26]] Fold and unfold children with Alt arrows :: 05:03–05:15
+- DONE [[file:~/src/org-view/notes/C41/index.org][C41]] History and quit edge cases :: 05:19–05:21, 08:42–09:21
+- DONE [[file:~/src/org-view/notes/C45/index.org][C45]] Tests tied to the build location :: 05:19, 08:37–09:16
+- [[file:~/src/org-view/notes/C44/index.org][C44]] Outline memory :: 05:19
+- [[file:~/src/org-view/notes/C43/index.org][C43]] UI-thread loads on link follow :: 05:19
+- [[file:~/src/org-view/notes/C42/index.org][C42]] Signal and terminal edge cases :: 05:19
+- DONE [[file:~/src/org-view/notes/C10/index.org][C10]] Structural drift :: 07:12–08:27
+- DONE [[file:~/src/org-view/notes/C46/index.org][C46]] Retire the ANSI row path :: 07:20–07:21, 08:37, 09:50–11:06
+- DONE [[file:~/src/org-view/notes/C47/index.org][C47]] Modal confirmation for opening links :: 07:42–07:57, 21:42–22:22
+- [[file:~/src/org-view/notes/C49/index.org][C49]] Full review and architecture plan :: 08:27, 11:38
+- [[file:~/src/org-view/notes/C48/index.org][C48]] Org render and test gaps :: 08:27–08:28
+- [[file:~/src/org-view/notes/C50/index.org][C50]] Zoomed sections lose custom TODO keywords :: 08:41–08:42
+- DONE [[file:~/src/org-view/notes/C51/index.org][C51]] Org list items do not reflow :: 08:56–09:34
+- [[file:~/src/org-view/notes/C52/index.org][C52]] Mark menu alignment and preview edge cases :: 09:26
+- [[file:~/src/org-view/notes/C53/index.org][C53]] Mark preview misses text above the heading :: 09:26
+- [[file:~/src/org-view/notes/C54/index.org][C54]] Org list reflow gaps :: 09:33
+- [[file:~/src/org-view/notes/C56/index.org][C56]] Binary exits on first tmux launch :: 09:33
+- [[file:~/src/org-view/notes/C55/index.org][C55]] Wrapped rows that look like list items :: 09:33
+- DONE [[file:~/src/org-view/notes/C57/index.org][C57]] Unstyled flash on Org to Rust link :: 09:45–10:07
+- DONE [[file:~/src/org-view/notes/C60/index.org][C60]] One current-line face while searching :: 09:56, 19:30
+- [[file:~/src/org-view/notes/C58/index.org][C58]] Heading search cuts TODO keywords :: 09:56–09:57
+- [[file:~/src/org-view/notes/C61/index.org][C61]] Link hover in tmux checks :: 09:56
+- [[file:~/src/org-view/notes/C59/index.org][C59]] Typed style runs for document code blocks :: 09:56
+- [[file:~/src/org-view/notes/C62/index.org][C62]] Pulse frames delay background results :: 10:07
+- [[file:~/src/org-view/notes/C63/index.org][C63]] Cancelled source revisit loses retained sta… :: 10:07
+- DONE [[file:~/src/org-view/notes/C64/index.org][C64]] Unstyled flash in Babel blocks on first ren… :: 10:15–10:51
+- DONE [[file:~/src/org-view/notes/C65/index.org][C65]] Find-file preview lags a key run :: 10:15–10:36
+- DONE [[file:~/src/org-view/notes/C66/index.org][C66]] Link labels in source comments :: 10:16, 21:20–21:42
+- DONE [[file:~/src/org-view/notes/C67/index.org][C67]] Emoji width in Org source blocks :: 10:18–10:28, 18:25–18:57
+- DONE [[file:~/src/org-view/notes/C68/index.org][C68]] Help list alignment :: 10:18, 15:04–15:11
+- DONE [[file:~/src/org-view/notes/C69/index.org][C69]] Org markup follows the user's Emacs settings :: 10:23–11:01
+- DONE [[file:~/src/org-view/notes/C70/index.org][C70]] Echo area without a background :: 10:31–11:16
+- DONE [[file:~/src/org-view/notes/C71/index.org][C71]] Consistent frames while scrolling :: 10:35, 13:00–13:14
+- [[file:~/src/org-view/notes/C72/index.org][C72]] Emacs paging keys :: 10:35
+- [[file:~/src/org-view/notes/C73/index.org][C73]] Picker latency in bench_ab :: 10:35
+- DONE [[file:~/src/org-view/notes/C74/index.org][C74]] Dot paths are not Markdown links :: 10:38–10:42
+- DONE [[file:~/src/org-view/notes/C75/index.org][C75]] Duplicate Org IDs open the first match :: 10:40–11:00
+- DONE [[file:~/src/org-view/notes/C76/index.org][C76]] Directory links say why they do nothing :: 10:42, 15:11–15:16
+- [[file:~/src/org-view/notes/C77/index.org][C77]] Bare relative paths in Markdown prose :: 10:42
+- DONE [[file:~/src/org-view/notes/C78/index.org][C78]] M-- quits from anywhere :: 10:43–10:50
+- DONE [[file:~/src/org-view/notes/C79/index.org][C79]] Buried worker test race :: 10:47
+- DONE [[file:~/src/org-view/notes/C81/index.org][C81]] Source link messages :: 10:51–11:21
+- [[file:~/src/org-view/notes/C80/index.org][C80]] Silent link failures :: 10:51
+- [[file:~/src/org-view/notes/C84/index.org][C84]] retain-bin for older revisions :: 10:51
+- [[file:~/src/org-view/notes/C83/index.org][C83]] Viewport preview splits long blocks :: 10:51
+- [[file:~/src/org-view/notes/C82/index.org][C82]] Visible-first Babel highlighting :: 10:51
+- [[file:~/src/org-view/notes/C85/index.org][C85]] Header anchor during scroll bursts :: 10:55–11:04
+- DONE [[file:~/src/org-view/notes/C86/index.org][C86]] Duplicate ID warning with --jump :: 11:00, 15:22–15:28
+- DONE [[file:~/src/org-view/notes/C87/index.org][C87]] Screenshot recipe keeps default colours :: 11:01, 15:22–15:28
+- DONE [[file:~/src/org-view/notes/C88/index.org][C88]] Slashes swallow overlapping emphasis :: 11:01, 18:25–18:57
+- DONE [[file:~/src/org-view/notes/C16/index.org][C16]] Point movement before scrolling :: 11:09–11:32
+- DONE [[file:~/src/org-view/notes/C89/index.org][C89]] Echo pulse covers the timestamp :: 11:15–11:16, 15:30–15:37
+- DONE [[file:~/src/org-view/notes/C90/index.org][C90]] Log frame budget outliers :: 11:18–12:06
+- DONE [[file:~/src/org-view/notes/C91/index.org][C91]] Landing pulse test timing :: 11:20–11:21, 15:04–15:11
+- [[file:~/src/org-view/notes/C92/index.org][C92]] Buried symbol link disagrees :: 11:20
+- DONE [[file:~/src/org-view/notes/C93/index.org][C93]] Previous and next buffer :: 11:32–11:42
+- DONE [[file:~/src/org-view/notes/C94/index.org][C94]] Plain source rows after a jump :: 11:32, 21:08–21:36
+- DONE [[file:~/src/org-view/notes/C95/index.org][C95]] One preview pipeline :: 11:35–12:28
+- DONE [[file:~/src/org-view/notes/C96/index.org][C96]] One current-line highlight :: 11:38, 17:27–17:48, 19:30
+- DONE [[file:~/src/org-view/notes/C97/index.org][C97]] One set of movement primitives :: 11:41, 17:50–18:45
+- DONE [[file:~/src/org-view/notes/C98/index.org][C98]] Major mode in the object model :: 11:45–11:48, 13:52–14:58
+- [[file:~/src/org-view/notes/C24/index.org][C24]] Fundamental-mode toggle :: 11:49
+- [[file:~/src/org-view/notes/C25/index.org][C25]] Side-by-side tree and contents :: 11:55–11:57
+- DONE [[file:~/src/org-view/notes/C100/index.org][C100]] Notice text parsed as Org links :: 12:06, 15:04–15:20
+- DONE [[file:~/src/org-view/notes/C101/index.org][C101]] Scroll harness budget constant :: 12:06, 15:04–15:11
+- DONE [[file:~/src/org-view/notes/C99/index.org][C99]] Long headings at narrow widths :: 12:06, 15:39–16:04
+- [[file:~/src/org-view/notes/C102/index.org][C102]] Startup over budget on large files :: 12:06
+- DONE [[file:~/src/org-view/notes/C103/index.org][C103]] Size check on focus :: 12:10–12:34
+- DONE [[file:~/src/org-view/notes/C104/index.org][C104]] Find-file menu jumps at the top :: 12:12–12:28
+- DONE [[file:~/src/org-view/notes/C107/index.org][C107]] Colour in the g m list :: 12:28, 15:50
+- [[file:~/src/org-view/notes/C105/index.org][C105]] Definition menu uses frame panel geometry :: 12:28
+- [[file:~/src/org-view/notes/C108/index.org][C108]] Mark previews of generated buffers :: 12:28
+- [[file:~/src/org-view/notes/C106/index.org][C106]] Cancellable document renders :: 12:28
+- [[file:~/src/org-view/notes/C109/index.org][C109]] Deferred event overwrite in resize coalesci… :: 12:34
+- [[file:~/src/org-view/notes/C110/index.org][C110]] Report crossterm dropped SIGWINCH :: 12:34
+- [[file:~/src/org-view/notes/C111/index.org][C111]] Large file listing memory :: 12:57–13:33
+- [[file:~/src/org-view/notes/C112/index.org][C112]] Org timestamps wrap whole :: 13:00
+- DONE [[file:~/src/org-view/notes/C113/index.org][C113]] Current line lost after drawer or fold chan… :: 13:01–13:42
+- [[file:~/src/org-view/notes/C114/index.org][C114]] C-left and C-right move by word :: 13:05–13:06
+- [[file:~/src/org-view/notes/C115/index.org][C115]] TeX mode with a tree-sitter outline :: 13:07
+- [[file:~/src/org-view/notes/C116/index.org][C116]] Fold all from outside any entry :: 13:09
+- DONE [[file:~/src/org-view/notes/C117/index.org][C117]] Header minor mode and one input pace :: 13:18–13:21, 15:04–16:12
+- [[file:~/src/org-view/notes/C118/index.org][C118]] Hidden folders in x f outside projects :: 13:23–13:29
+- DONE [[file:~/src/org-view/notes/C119/index.org][C119]] Build guard counts the ZFS cache :: 13:36
+- [[file:~/src/org-view/notes/C120/index.org][C120]] Picker root down several levels :: 13:53
+- [[file:~/src/org-view/notes/C121/index.org][C121]] Directory history in pickers :: 13:55–13:56
+- [[file:~/src/org-view/notes/C122/index.org][C122]] Home and End in pickers :: 14:37–14:38
+- DONE [[file:~/src/org-view/notes/C125/index.org][C125]] Special buffers through their mode :: 14:45–14:54, 15:45–16:29
+- [[file:~/src/org-view/notes/C123/index.org][C123]] Echo messages vanish on the log :: 14:45
+- [[file:~/src/org-view/notes/C124/index.org][C124]] Chosen major mode sticks to the buffer :: 14:45
+- DONE [[file:~/src/org-view/notes/C126/index.org][C126]] Revision missing from the Org modeline :: 14:54–15:20
+- DONE [[file:~/src/org-view/notes/C127/index.org][C127]] Makefile for build, test and deploy :: 15:05–15:09
+- DONE [[file:~/src/org-view/notes/C128/index.org][C128]] Help list at phone width :: 15:11–15:16
+- DONE [[file:~/src/org-view/notes/C129/index.org][C129]] Help list scrolls :: 15:16–15:45
+- DONE [[file:~/src/org-view/notes/C130/index.org][C130]] Commit view outline :: 15:26–15:36
+- DONE [[file:~/src/org-view/notes/C131/index.org][C131]] Echo notices logged twice :: 15:28–15:37
+- DONE [[file:~/src/org-view/notes/C132/index.org][C132]] Help as a buffer :: 15:44–16:52
+- DONE [[file:~/src/org-view/notes/C133/index.org][C133]] Readable hunk numbers in commit views :: 15:47–16:18
+- DONE [[file:~/src/org-view/notes/C134/index.org][C134]] Buffer marks in every buffer :: 15:50, 16:54–17:23
+- DONE [[file:~/src/org-view/notes/C135/index.org][C135]] Shorter git failure messages :: 15:54–16:18
+- DONE [[file:~/src/org-view/notes/C136/index.org][C136]] Buffer picker previews with no match :: 15:59–16:15
+- DONE [[file:~/src/org-view/notes/C137/index.org][C137]] Held key worker test timing :: 16:16–16:33
+- DONE [[file:~/src/org-view/notes/C138/index.org][C138]] Log PERF entry rendering :: 16:29, 17:27–17:44
+- DONE [[file:~/src/org-view/notes/C139/index.org][C139]] Bare URLs in Org and Markdown :: 16:33, 17:58–18:22
+- DONE [[file:~/src/org-view/notes/C140/index.org][C140]] Hover stays after a click :: 16:33–17:13
+- DONE [[file:~/src/org-view/notes/C142/index.org][C142]] M-x from command docs :: 16:52–17:44
+- DONE [[file:~/src/org-view/notes/C143/index.org][C143]] Startup visibility :: 16:52, 17:46–17:55
+- DONE [[file:~/src/org-view/notes/C144/index.org][C144]] Narrow table columns :: 16:52–17:12
+- [[file:~/src/org-view/notes/C141/index.org][C141]] Keys outside the keymap :: 16:52, 19:01
+- [[file:~/src/org-view/notes/C145/index.org][C145]] One hover state :: 17:12
+- DONE [[file:~/src/org-view/notes/C146/index.org][C146]] Spacing in the help buffer :: 17:13–17:17
+- [[file:~/src/org-view/notes/C147/index.org][C147]] Literal spans beyond the body :: 17:33
+- DONE [[file:~/src/org-view/notes/C148/index.org][C148]] Generated buffers out of r :: 17:39
+- DONE [[file:~/src/org-view/notes/C149/index.org][C149]] Picker rows cut without an ellipsis :: 17:44–17:55
+- DONE [[file:~/src/org-view/notes/C150/index.org][C150]] README link in the installed help :: 17:48–18:22
+- DONE [[file:~/src/org-view/notes/C151/index.org][C151]] Content visibility :: 17:55, 19:31–19:57
+- [[file:~/src/org-view/notes/C152/index.org][C152]] One picker row drawing :: 17:55
+- DONE [[file:~/src/org-view/notes/C153/index.org][C153]] Link face in headings :: 18:22–18:57
+- DONE [[file:~/src/org-view/notes/C154/index.org][C154]] Readable README :: 18:34–18:37
+- DONE [[file:~/src/org-view/notes/C155/index.org][C155]] Movement decisions :: 18:45, 20:57–21:50
+- DONE [[file:~/src/org-view/notes/C156/index.org][C156]] Themeable faces :: 18:45–19:23
+- DONE [[file:~/src/org-view/notes/C157/index.org][C157]] Theme picker and overlays :: 18:50–19:52
+- [[file:~/src/org-view/notes/C158/index.org][C158]] Markdown links in headings :: 18:57
+- DONE [[file:~/src/org-view/notes/C159/index.org][C159]] Picker mode names and M-. root toggle :: 19:00–19:11
+- [[file:~/src/org-view/notes/C160/index.org][C160]] Command groups for help :: 19:06
+- DONE [[file:~/src/org-view/notes/C161/index.org][C161]] Every command named :: 19:11–19:31
+- [[file:~/src/org-view/notes/C162/index.org][C162]] Echo hidden under pickers :: 19:11
+- DONE [[file:~/src/org-view/notes/C163/index.org][C163]] The core namespace :: 19:16–19:31
+- [[file:~/src/org-view/notes/C164/index.org][C164]] Remaining command dispatch and help gaps :: 19:31
+- [[file:~/src/org-view/notes/C166/index.org][C166]] One narrowing list for pickers :: 19:52
+- [[file:~/src/org-view/notes/C165/index.org][C165]] Fast theme preview on large files :: 19:52
+- DONE [[file:~/src/org-view/notes/C167/index.org][C167]] Orderless searches :: 19:55, 20:41–20:43
+- DONE [[file:~/src/org-view/notes/C168/index.org][C168]] Fold depth commands :: 19:57, 21:01–21:34
+- [[file:~/src/org-view/notes/C169/index.org][C169]] One fold state for source views :: 19:57
+- DONE [[file:~/src/org-view/notes/C170/index.org][C170]] Feature examples :: 20:03, 20:58–21:16
+- DONE [[file:~/src/org-view/notes/C171/index.org][C171]] Emoji width in example blocks :: 20:08, 21:01–21:08
+- [[file:~/src/org-view/notes/C172/index.org][C172]] Cache isearch matchers by query :: 20:43
+- [[file:~/src/org-view/notes/C173/index.org][C173]] Escaped pipe in a Markdown table code span :: 21:06–21:07
+- [[file:~/src/org-view/notes/C174/index.org][C174]] Wrapped Markdown quote lines lose their pre… :: 21:06
+- [[file:~/src/org-view/notes/C175/index.org][C175]] pane-shot draws emoji rows too wide :: 21:08
+- [[file:~/src/org-view/notes/C176/index.org][C176]] Source fold-depth dispatch and validation :: 21:16
+- DONE [[file:~/src/org-view/notes/C177/index.org][C177]] Fold depth refused while a large buffer res… :: 21:18, 22:54–23:42
+- DONE [[file:~/src/org-view/notes/C178/index.org][C178]] Fold depth shows contents :: 21:35–22:01
+- [[file:~/src/org-view/notes/C179/index.org][C179]] Shared hover state and link activation :: 21:41–22:23
+- [[file:~/src/org-view/notes/C180/index.org][C180]] Linked source rows skip typed syntax :: 21:41
+- DONE [[file:~/src/org-view/notes/C181/index.org][C181]] TAB is org-cycle :: 21:53–22:15
+- DONE [[file:~/src/org-view/notes/C182/index.org][C182]] z toggles narrowing :: 22:05–22:36
+- DONE [[file:~/src/org-view/notes/C183/index.org][C183]] Drawer toggle flashes past the narrowing :: 22:07–22:22
+- DONE [[file:~/src/org-view/notes/C184/index.org][C184]] ? opens a buffer picker instead of help :: 22:22–22:35
+- DONE [[file:~/src/org-view/notes/C185/index.org][C185]] Hover echoes fill the message log :: 22:22–22:46
+- DONE [[file:~/src/org-view/notes/C186/index.org][C186]] f 1 preview keeps point on a hidden heading :: 22:22–22:53
+- DONE [[file:~/src/org-view/notes/C187/index.org][C187]] Flaky buried source view highlight test :: 22:36–22:53
+- [[file:~/src/org-view/notes/C188/index.org][C188]] Study Emacs interactive options :: 22:50–22:51
+- DONE [[file:~/src/org-view/notes/C189/index.org][C189]] Fold plain list items :: 22:53–23:21
+- [[file:~/src/org-view/notes/C190/index.org][C190]] Fold blocks and drawers one at a time :: 22:53–23:28
+- [[file:~/src/org-view/notes/C192/index.org][C192]] Far mark preview load validation :: 22:53
+- [[file:~/src/org-view/notes/C191/index.org][C191]] Staged preview shows one frame of the old l… :: 22:53
+- [[file:~/src/org-view/notes/C193/index.org][C193]] Find-file preview lags again :: 23:09–23:28
+- [[file:~/src/org-view/notes/C194/index.org][C194]] Markdown lazy continuation lines in folded … :: 23:21
+- [[file:~/src/org-view/notes/C195/index.org][C195]] b on a folded heading bypasses the stage wa… :: 23:42
+- [[file:~/src/org-view/notes/C196/index.org][C196]] Themes choose a syntax theme :: 23:57–23:58
+- [[file:~/src/org-view/notes/C197/index.org][C197]] Syntax colours as faces :: 23:58
+* [[cards:calendar/day/2026-09-30.org][Wed 30 Sep]]  71 cards, 48 closed
+- DONE [[file:~/src/org-view/notes/C190/index.org][C190]] Fold blocks and drawers one at a time :: 00:01–00:03
+- DONE [[file:~/src/org-view/notes/C193/index.org][C193]] Find-file preview lags again :: 00:01–00:03
+- [[file:~/src/org-view/notes/C198/index.org][C198]] Nondeterministic --print of source-heavy do… :: 00:03
+- [[file:~/src/org-view/notes/C199/index.org][C199]] Themes set display settings :: 00:06
+- DONE [[file:~/src/org-view/notes/C200/index.org][C200]] TAB on a list item with body text says EMPT… :: 00:07–00:28
+- DONE [[file:~/src/org-view/notes/C201/index.org][C201]] Runtime toggles for level numbers and keywo… :: 00:28–00:57
+- DONE [[file:~/src/org-view/notes/C196/index.org][C196]] Themes choose a syntax theme :: 00:30–00:34
+- [[file:~/src/org-view/notes/C202/index.org][C202]] Tests pin the default palette :: 00:50
+- DONE [[file:~/src/org-view/notes/C203/index.org][C203]] Picker panel shows the document through its… :: 00:57–01:26
+- DONE [[file:~/src/org-view/notes/C204/index.org][C204]] Tree view hides Org IDs by default :: 01:02–01:06
+- DONE [[file:~/src/org-view/notes/C205/index.org][C205]] Hide emphasis markers by default as a theme… :: 01:05–01:59
+- DONE [[file:~/src/org-view/notes/C206/index.org][C206]] Pickers hide binary files :: 01:11–01:20
+- [[file:~/src/org-view/notes/C207/index.org][C207]] One binary-file rule for the rg listing :: 01:21
+- DONE [[file:~/src/org-view/notes/C208/index.org][C208]] Markdown code span colouring cost :: 07:25–07:46
+- [[file:~/src/org-view/notes/C209/index.org][C209]] Remaining render scans and copies :: 07:44–07:45
+- DONE [[file:~/src/org-view/notes/C17/index.org][C17]] Markdown inline code face :: 07:49
+- DONE [[file:~/src/org-view/notes/C210/index.org][C210]] Fused single-pass Org render spike :: 07:49, 08:59, 10:16–10:26
+- DONE [[file:~/src/org-view/notes/C211/index.org][C211]] Performance and bug review :: 08:11–08:46
+- DONE [[file:~/src/org-view/notes/C212/index.org][C212]] Quadratic time on unclosed emphasis :: 10:17–11:14, 12:18
+- DONE [[file:~/src/org-view/notes/C213/index.org][C213]] Wrapped table row link hits :: 10:18–10:29
+- DONE [[file:~/src/org-view/notes/C214/index.org][C214]] Outline ID from a hidden heading :: 10:18–10:29
+- DONE [[file:~/src/org-view/notes/C215/index.org][C215]] Fenced block highlighted on the UI thread :: 10:18–10:54
+- DONE [[file:~/src/org-view/notes/C216/index.org][C216]] Fused render with fallback :: 10:18–12:06
+- DONE [[file:~/src/org-view/notes/C217/index.org][C217]] Rows and link hits from the pass :: 10:18, 14:51–16:09
+- [[file:~/src/org-view/notes/C221/index.org][C221]] Fused Markdown rendering and reference reti… :: 10:18, 12:18
+- [[file:~/src/org-view/notes/C223/index.org][C223]] SIMD source structural index :: 10:18
+- [[file:~/src/org-view/notes/C222/index.org][C222]] Stream words into renderer reflow :: 10:18
+- [[file:~/src/org-view/notes/C220/index.org][C220]] Complete fused Org renderer coverage :: 10:18
+- [[file:~/src/org-view/notes/C219/index.org][C219]] Cache parsed facts by source revision :: 10:18
+- [[file:~/src/org-view/notes/C218/index.org][C218]] Outline from the fused Org renderer :: 10:18
+- DONE [[file:~/src/org-view/notes/C224/index.org][C224]] Anchors in wrapped table rows :: 10:28, 16:09
+- [[file:~/src/org-view/notes/C225/index.org][C225]] Tree IDs toggle shows nothing :: 10:28
+- DONE [[file:~/src/org-view/notes/C39/index.org][C39]] Paging and resize polish :: 10:59–11:35
+- DONE [[file:~/src/org-view/notes/C42/index.org][C42]] Signal and terminal edge cases :: 11:14–11:26
+- DONE [[file:~/src/org-view/notes/C43/index.org][C43]] UI-thread loads on link follow :: 11:30, 12:16–12:27, 13:20, 14:15–14:19
+- [[file:~/src/org-view/notes/C226/index.org][C226]] One search prompt for Org and source views :: 11:35
+- DONE [[file:~/src/org-view/notes/C44/index.org][C44]] Outline memory :: 11:39–12:25
+- DONE [[file:~/src/org-view/notes/C227/index.org][C227]] Fallback logging cleanup :: 12:06–12:41
+- DONE [[file:~/src/org-view/notes/C228/index.org][C228]] Orphaned viewer spins after its terminal cl… :: 12:06–12:27
+- DONE [[file:~/src/org-view/notes/C229/index.org][C229]] Global rules and routed context docs :: 12:06–12:56
+- DONE [[file:~/src/org-view/notes/C230/index.org][C230]] Token-lean --plain output for agents :: 12:10–12:56, 14:56
+- DONE [[file:~/src/org-view/notes/C231/index.org][C231]] Structured error and perf log on disk :: 12:21–12:51
+- [[file:~/src/org-view/notes/C232/index.org][C232]] Outline symbols without repeated qualified … :: 12:24
+- DONE [[file:~/src/org-view/notes/C233/index.org][C233]] Flaky background-cache tests :: 12:35–13:00, 14:10–14:24
+- DONE [[file:~/src/org-view/notes/C234/index.org][C234]] Render from standard input :: 12:45–13:06
+- DONE [[file:~/src/org-view/notes/C235/index.org][C235]] Leaner --plain: no wrapping or depth indent :: 13:06–13:47
+- DONE [[file:~/src/org-view/notes/C236/index.org][C236]] Plain output when there is no terminal :: 13:14–13:19, 14:05–14:15
+- [[file:~/src/org-view/notes/C237/index.org][C237]] Relayout only the folds that changed :: 13:21
+- DONE [[file:~/src/org-view/notes/C238/index.org][C238]] Plain list bullets and tree stars :: 13:46–14:11
+- DONE [[file:~/src/org-view/notes/C239/index.org][C239]] Directory argument opens the file picker :: 13:47, 14:37–14:45
+- DONE [[file:~/src/org-view/notes/C240/index.org][C240]] Plain keeps emphasis markers :: 14:13–14:24
+- [[file:~/src/org-view/notes/C241/index.org][C241]] Isearch leaves non-matching headings unfold… :: 14:19
+- DONE [[file:~/src/org-view/notes/C242/index.org][C242]] Plain keeps Markdown escapes :: 14:33–14:57
+- DONE [[file:~/src/org-view/notes/C243/index.org][C243]] Header breadcrumb shows raw link syntax :: 14:37–14:43
+- DONE [[file:~/src/org-view/notes/C244/index.org][C244]] More standard input options :: 14:49–15:05
+- [[file:~/src/org-view/notes/C245/index.org][C245]] Escaped pipe in Markdown table cells :: 14:56
+- [[file:~/src/org-view/notes/C25/index.org][C25]] Side-by-side tree and contents :: 15:07–15:24, 22:23–22:38
+- DONE [[file:~/src/org-view/notes/C246/index.org][C246]] One outline tree :: 15:23, 16:12–16:30
+- DONE [[file:~/src/org-view/notes/C247/index.org][C247]] Tree as a buffer companion :: 15:23, 16:30–17:02
+- DONE [[file:~/src/org-view/notes/C248/index.org][C248]] Canvas regions :: 15:23, 17:05–17:27
+- DONE [[file:~/src/org-view/notes/C249/index.org][C249]] Frame layout pass :: 15:23, 19:01–19:30
+- DONE [[file:~/src/org-view/notes/C250/index.org][C250]] Window-local mouse coordinates :: 15:23, 19:36–20:05
+- DONE [[file:~/src/org-view/notes/C251/index.org][C251]] Frame focus target :: 15:23, 20:43–20:56
+- [[file:~/src/org-view/notes/C252/index.org][C252]] Duplex frontend with controller-backed virt… :: 15:52–16:03
+- [[file:~/src/org-view/notes/C253/index.org][C253]] Hidden metadata heading appears in marks me… :: 17:07
+- DONE [[file:~/src/org-view/notes/C254/index.org][C254]] Unified viewport previews :: 17:15–18:17
+- [[file:~/src/org-view/notes/C255/index.org][C255]] Completion and selection multitool design :: 17:53
+- [[file:~/src/org-view/notes/C256/index.org][C256]] Adaptive selection menu windows :: 19:10
+- DONE [[file:~/src/org-view/notes/C257/index.org][C257]] Native c Org workflow and contextual peek :: 19:25–19:51
+- [[file:~/src/org-view/notes/C258/index.org][C258]] Enter follows the first link on the line :: 19:47–19:51
+- DONE [[file:~/src/org-view/notes/C259/index.org][C259]] Sequence document in card listings :: 20:47–20:52
+* [[cards:calendar/day/2026-10-01.org][Thu 01 Oct]]  30 cards, 25 closed
+- DONE [[file:~/src/org-view/notes/C25/index.org][C25]] Side-by-side tree and contents :: 00:01–00:08
+- DONE [[file:~/src/org-view/notes/C260/index.org][C260]] Companion focus and tree isearch :: 09:11–09:59
+- DONE [[file:~/src/org-view/notes/C261/index.org][C261]] Contents-only picker previews :: 09:59–10:13
+- DONE [[file:~/src/org-view/notes/C262/index.org][C262]] Companion header focus cue :: 10:10–10:26
+- DONE [[file:~/src/org-view/notes/C263/index.org][C263]] Front matter and source outline gaps :: 10:17–11:16
+- DONE [[file:~/src/org-view/notes/C264/index.org][C264]] Preserve contents point on companion focus :: 10:21–10:41
+- DONE [[file:~/src/org-view/notes/C265/index.org][C265]] Preserve companions under minibuffer panels :: 10:39–10:58
+- DONE [[file:~/src/org-view/notes/C266/index.org][C266]] Companion focus text cues :: 11:02–11:27
+- DONE [[file:~/src/org-view/notes/C267/index.org][C267]] Companion selection styling and preamble cl… :: 11:32–11:41
+- DONE [[file:~/src/org-view/notes/C268/index.org][C268]] Inactive companion mouse actions :: 11:38–11:52
+- DONE [[file:~/src/org-view/notes/C269/index.org][C269]] Retain buried source syntax checkpoints :: 12:22–12:38
+- DONE [[file:~/src/org-view/notes/C270/index.org][C270]] Kill buffers through a named command :: 12:22–12:53
+- DONE [[file:~/src/org-view/notes/C271/index.org][C271]] Share TODO keyword marker visibility with t… :: 12:28–13:10
+- DONE [[file:~/src/org-view/notes/C272/index.org][C272]] Tree companion folding and focus keys :: 13:39–14:25, 15:16–15:17
+- DONE [[file:~/src/org-view/notes/C273/index.org][C273]] Reveal Org metadata with drawers :: 14:25–14:36
+- DONE [[file:~/src/org-view/notes/C274/index.org][C274]] Wrap fundamental-mode TUI lines :: 14:47–14:48, 16:27–17:06
+- DONE [[file:~/src/org-view/notes/C275/index.org][C275]] Resolve file-rev links through current file… :: 14:53–15:34
+- DONE [[file:~/src/org-view/notes/C258/index.org][C258]] Enter follows the first link on the line :: 17:06–17:29
+- DONE [[file:~/src/org-view/notes/C276/index.org][C276]] Make Front Matter a navigable outline entry :: 19:14–19:34
+- DONE [[file:~/src/org-view/notes/C277/index.org][C277]] Share Front Matter styling with outline men… :: 19:51–20:01
+- DONE [[file:~/src/org-view/notes/C24/index.org][C24]] Fundamental-mode toggle :: 20:00, 22:16–22:33
+- DONE [[file:~/src/org-view/notes/C20/index.org][C20]] Syntax colors for source tree nodes :: 20:01, 21:40–22:03
+- [[file:~/src/org-view/notes/C278/index.org][C278]] Support live Org query blocks for tables, l… :: 21:39–22:01, 22:59–23:24
+- [[file:~/src/org-view/notes/C316/index.org][C316]] Retire legacy feature list in favor of cards :: 22:03–22:31
+- DONE [[file:~/src/org-view/notes/C279/index.org][C279]] Focus summoned tree on narrow screens :: 22:23–22:55
+- DONE [[file:~/src/org-view/notes/C280/index.org][C280]] Queued work architecture audit :: 23:07–23:31
+- [[file:~/src/org-view/notes/C281/index.org][C281]] Reconcile open performance and bug review f… :: 23:26
+- [[file:~/src/org-view/notes/C145/index.org][C145]] One hover state :: 23:27
+- [[file:~/src/org-view/notes/C173/index.org][C173]] Escaped pipe in a Markdown table code span :: 23:27
+- DONE [[file:~/src/org-view/notes/C56/index.org][C56]] Binary exits on first tmux launch :: 23:27
+* [[cards:calendar/day/2026-10-02.org][Fri 02 Oct]]  45 cards, 18 closed
+- DONE [[file:~/src/org-view/notes/C278/index.org][C278]] Support live Org query blocks for tables, l… :: 01:25–01:37, 09:50–10:30
+- DONE [[file:~/src/org-view/notes/C281/index.org][C281]] Reconcile open performance and bug review f… :: 07:30–07:39
+- [[file:~/src/org-view/notes/C292/index.org][C292]] Track active Babel highlight workers for po… :: 07:34
+- [[file:~/src/org-view/notes/C291/index.org][C291]] Cancel source outline parsing and preparati… :: 07:34
+- [[file:~/src/org-view/notes/C290/index.org][C290]] Compact data and document outline ancestry :: 07:34
+- [[file:~/src/org-view/notes/C289/index.org][C289]] Index TOML outline table parents :: 07:34
+- [[file:~/src/org-view/notes/C288/index.org][C288]] Bound regex highlight range work and alloca… :: 07:34
+- [[file:~/src/org-view/notes/C287/index.org][C287]] Bound malformed Org block lookahead :: 07:34
+- [[file:~/src/org-view/notes/C286/index.org][C286]] Decode byte-encoded definition snippets :: 07:34
+- [[file:~/src/org-view/notes/C285/index.org][C285]] Share source symbol selection and CLI narro… :: 07:34
+- [[file:~/src/org-view/notes/C284/index.org][C284]] Preserve full data outline navigation names :: 07:34
+- [[file:~/src/org-view/notes/C283/index.org][C283]] Apply definition exclusions after inclusion… :: 07:34
+- [[file:~/src/org-view/notes/C282/index.org][C282]] Bound JSON outline traversal on worker stac… :: 07:34
+- [[file:~/src/org-view/notes/C211/index.org][C211]] Performance and bug review :: 07:38
+- DONE [[file:~/src/org-view/notes/C73/index.org][C73]] Picker latency in bench_ab :: 08:01–08:13
+- [[file:~/src/org-view/notes/C293/index.org][C293]] (no card) :: 08:07
+- DONE [[file:~/src/org-view/notes/C198/index.org][C198]] Nondeterministic --print of source-heavy do… :: 08:29–08:46
+- DONE [[file:~/src/org-view/notes/C294/index.org][C294]] Benchmark coloured print uses explicit pret… :: 08:37, 15:01–15:07
+- [[file:~/src/org-view/notes/C295/index.org][C295]] (no card) :: 09:20
+- [[file:~/src/org-view/notes/C280/index.org][C280]] Queued work architecture audit :: 09:45
+- DONE [[file:~/src/org-view/notes/C109/index.org][C109]] Deferred event overwrite in resize coalesci… :: 09:50–10:02
+- [[file:~/src/org-view/notes/C296/index.org][C296]] Separate mode runtime and generic document … :: 10:11–10:14
+- DONE [[file:~/src/org-view/notes/C297/index.org][C297]] Open multiple CLI files as ordered buffers :: 12:07–12:46
+- [[file:~/src/org-view/notes/C298/index.org][C298]] Deploy committed main explicitly :: 12:55
+- DONE [[file:~/src/org-view/notes/C299/index.org][C299]] Architectural review and planning :: 13:28–14:59, 15:56
+- DONE [[file:~/src/org-view/notes/C302/index.org][C302]] Extract window chrome helpers without chang… :: 15:02–15:47
+- DONE [[file:~/src/org-view/notes/C245/index.org][C245]] Escaped pipe in Markdown table cells :: 15:08–15:56
+- DONE [[file:~/src/org-view/notes/C308/index.org][C308]] Frame checker uses decorated print referenc… :: 15:23–15:39
+- [[file:~/src/org-view/notes/C310/index.org][C310]] Classify Markdown mixed-offset frame findin… :: 15:39
+- [[file:~/src/org-view/notes/C309/index.org][C309]] Classify staged title-row burst divergence :: 15:39
+- [[file:~/src/org-view/notes/C311/index.org][C311]] Preserve point through staged key bursts :: 15:44–15:59
+- [[file:~/src/org-view/notes/C312/index.org][C312]] Protect Markdown table link destinations fr… :: 15:51
+- DONE [[file:~/src/org-view/notes/C173/index.org][C173]] Escaped pipe in a Markdown table code span :: 15:52
+- DONE [[file:~/src/org-view/notes/C303/index.org][C303]] Extract document view methods without chang… :: 15:52–16:50
+- DONE [[file:~/src/org-view/notes/C313/index.org][C313]] Align frame replay actions with current key… :: 15:58–16:05
+- DONE [[file:~/src/org-view/notes/C304/index.org][C304]] Extract input and preparation orchestration… :: 16:09, 16:59–18:09
+- [[file:~/src/org-view/notes/C305/index.org][C305]] Centralize responsive screen policy and res… :: 18:16, 19:26–19:34, 20:59–21:07, 22:39–23:57
+- DONE [[file:~/src/org-view/notes/C315/index.org][C315]] ov peek shorthand with automatic output des… :: 19:07–19:54
+- DONE [[file:~/src/org-view/notes/C316/index.org][C316]] Retire legacy feature list in favor of cards :: 19:14–19:36
+- [[file:~/src/org-view/notes/C314/index.org][C314]] Classify intermittent renderer header prefi… :: 19:37
+- [[file:~/src/org-view/notes/C319/index.org][C319]] Org link-preview companion beside or below … :: 19:37
+- [[file:~/src/org-view/notes/C318/index.org][C318]] Restore deleted-file buffers or report navi… :: 19:37
+- DONE [[file:~/src/org-view/notes/C320/index.org][C320]] Refresh live lane guidance links :: 20:07–20:10
+- [[file:~/src/org-view/notes/C321/index.org][C321]] Define reproducible Rust check toolchain :: 20:13
+- [[file:~/src/org-view/notes/C322/index.org][C322]] Classify adverse picker frame-arrival tails :: 23:12–23:14
+* [[cards:calendar/day/2026-10-03.org][Sat 03 Oct]]  21 cards, 8 closed
+- DONE [[file:~/src/org-view/notes/C305/index.org][C305]] Centralize responsive screen policy and res… :: 00:03–00:36, 08:56
+- DONE [[file:~/src/org-view/notes/C306/index.org][C306]] Separate buffer and window state owners :: 00:38, 01:43, 02:33, 03:33, 08:33–09:13, 20:39–20:41, 21:30–21:51
+- DONE [[file:~/src/org-view/notes/C317/index.org][C317]] Keep empty Org properties on the property f… :: 00:45–01:06
+- [[file:~/src/org-view/notes/C220/index.org][C220]] Complete fused Org renderer coverage :: 01:03–03:29, 09:13
+- [[file:~/src/org-view/notes/C323/index.org][C323]] Keep generated Cargo fixtures tied to their… :: 01:22–01:35
+- [[file:~/src/org-view/notes/C299/index.org][C299]] Architectural review and planning :: 02:08–02:36, 19:10, 20:36
+- [[file:~/src/org-view/notes/C296/index.org][C296]] Separate mode runtime and generic document … :: 03:12, 22:06–22:28, 23:51–23:56
+- [[file:~/src/org-view/notes/C218/index.org][C218]] Outline from the fused Org renderer :: 03:15
+- [[file:~/src/org-view/notes/C219/index.org][C219]] Cache parsed facts by source revision :: 03:15
+- DONE [[file:~/src/org-view/notes/C324/index.org][C324]] Restore line scrolling after closing the tr… :: 08:39–08:51
+- DONE [[file:~/src/org-view/notes/C325/index.org][C325]] Trace and clean up unreadable Org reports :: 09:13–09:52, 20:23
+- DONE [[file:~/src/org-view/notes/C326/index.org][C326]] Remove disposable artifact references from … :: 10:01–10:17
+- DONE [[file:~/src/org-view/notes/C327/index.org][C327]] Render multiline Org links as links :: 10:44–11:12, 12:03–12:46
+- [[file:~/src/org-view/notes/C298/index.org][C298]] Deploy committed main explicitly :: 11:01
+- DONE [[file:~/src/org-view/notes/C328/index.org][C328]] Reload visible file buffers and signal stal… :: 13:18–13:19, 14:09–14:59
+- [[file:~/src/org-view/notes/C331/index.org][C331]] Support --zoom and ov peek for source-file … :: 22:17
+- [[file:~/src/org-view/notes/C278/index.org][C278]] Support live Org query blocks for tables, l… :: 22:28
+- [[file:~/src/org-view/notes/C195/index.org][C195]] b on a folded heading bypasses the stage wa… :: 23:38–23:57
+- [[file:~/src/org-view/notes/C253/index.org][C253]] Hidden metadata heading appears in marks me… :: 23:38
+- [[file:~/src/org-view/notes/C332/index.org][C332]] Run scheduled duplication and renderer clea… :: 23:56
+- [[file:~/src/org-view/notes/C72/index.org][C72]] Emacs paging keys :: 23:59
+* [[cards:calendar/day/2026-10-04.org][Sun 04 Oct]]  49 cards, 26 closed
+- DONE [[file:~/src/org-view/notes/C296/index.org][C296]] Separate mode runtime and generic document … :: 00:02–02:26, 03:23, 04:31–04:32
+- DONE [[file:~/src/org-view/notes/C195/index.org][C195]] b on a folded heading bypasses the stage wa… :: 00:08–00:48
+- DONE [[file:~/src/org-view/notes/C114/index.org][C114]] C-left and C-right move by word :: 00:14, 01:01–01:23
+- DONE [[file:~/src/org-view/notes/C253/index.org][C253]] Hidden metadata heading appears in marks me… :: 00:50–00:59
+- DONE [[file:~/src/org-view/notes/C332/index.org][C332]] Run scheduled duplication and renderer clea… :: 01:00–01:22, 03:13–03:30, 05:05–05:24
+- DONE [[file:~/src/org-view/notes/C333/index.org][C333]] Keep minibuffer query cursor visible at nar… :: 01:13–01:29, 02:21–03:42
+- DONE [[file:~/src/org-view/notes/C84/index.org][C84]] retain-bin for older revisions :: 01:19, 08:27–09:13
+- DONE [[file:~/src/org-view/notes/C72/index.org][C72]] Emacs paging keys :: 01:24, 02:17–02:20
+- DONE [[file:~/src/org-view/notes/C278/index.org][C278]] Support live Org query blocks for tables, l… :: 01:32, 04:27–04:37, 06:05–06:07, 07:51–07:57, 09:11–09:12
+- [[file:~/src/org-view/notes/C309/index.org][C309]] Classify staged title-row burst divergence :: 02:28, 13:57
+- DONE [[file:~/src/org-view/notes/C122/index.org][C122]] Home and End in pickers :: 02:29, 03:43–03:45, 04:46–04:47
+- DONE [[file:~/src/org-view/notes/C80/index.org][C80]] Silent link failures :: 04:09–05:32
+- [[file:~/src/org-view/notes/C63/index.org][C63]] Cancelled source revisit loses retained sta… :: 04:14
+- [[file:~/src/org-view/notes/C50/index.org][C50]] Zoomed sections lose custom TODO keywords :: 04:45, 07:02
+- DONE [[file:~/src/org-view/notes/C52/index.org][C52]] Mark menu alignment and preview edge cases :: 04:46–05:27, 07:00–07:01
+- [[file:~/src/org-view/notes/C252/index.org][C252]] Duplex frontend with controller-backed virt… :: 05:30, 06:27, 09:36–11:19, 13:13–13:20
+- DONE [[file:~/src/org-view/notes/C55/index.org][C55]] Wrapped rows that look like list items :: 07:03–07:52
+- DONE [[file:~/src/org-view/notes/C335/index.org][C335]] Repair revision-pinned links after rebasing :: 08:04–08:17
+- [[file:~/src/org-view/notes/C337/index.org][C337]] Open directory links in Find File :: 08:17
+- [[file:~/src/org-view/notes/C336/index.org][C336]] Repair Org revision links with ov fix-org-l… :: 08:17
+- [[file:~/src/org-view/notes/C220/index.org][C220]] Complete fused Org renderer coverage :: 08:29–09:15, 10:26–10:27, 14:44
+- [[file:~/src/org-view/notes/C145/index.org][C145]] One hover state :: 08:30–09:07
+- DONE [[file:~/src/org-view/notes/C105/index.org][C105]] Definition menu uses frame panel geometry :: 08:48, 09:49
+- DONE [[file:~/src/org-view/notes/C318/index.org][C318]] Restore deleted-file buffers or report navi… :: 09:34–10:53
+- [[file:~/src/org-view/notes/C49/index.org][C49]] Full review and architecture plan :: 13:13
+- [[file:~/src/org-view/notes/C307/index.org][C307]] Complete source positions and visible cell … :: 13:32–17:38, 18:57–19:33, 20:27–20:32, 21:25, 22:33–23:51
+- DONE [[file:~/src/org-view/notes/C58/index.org][C58]] Heading search cuts TODO keywords :: 13:36, 14:46–14:47
+- [[file:~/src/org-view/notes/C241/index.org][C241]] Isearch leaves non-matching headings unfold… :: 13:44–13:56
+- DONE [[file:~/src/org-view/notes/C61/index.org][C61]] Link hover in tmux checks :: 13:56–14:06
+- [[file:~/src/org-view/notes/C218/index.org][C218]] Outline from the fused Org renderer :: 14:09–14:11, 17:31–17:43, 19:12–19:16
+- [[file:~/src/org-view/notes/C53/index.org][C53]] Mark preview misses text above the heading :: 14:49
+- DONE [[file:~/src/org-view/notes/C330/index.org][C330]] Capture coherent file generations during in… :: 14:52, 15:39–15:41
+- [[file:~/src/org-view/notes/C311/index.org][C311]] Preserve point through staged key bursts :: 15:36
+- DONE [[file:~/src/org-view/notes/C19/index.org][C19]] Source outline parents in header :: 16:11–16:26
+- DONE [[file:~/src/org-view/notes/C62/index.org][C62]] Pulse frames delay background results :: 16:11–16:50
+- DONE [[file:~/src/org-view/notes/C283/index.org][C283]] Apply definition exclusions after inclusion… :: 16:27–16:39
+- [[file:~/src/org-view/notes/C338/index.org][C338]] Resolve definition paths from relative sear… :: 16:31
+- [[file:~/src/org-view/notes/C211/index.org][C211]] Performance and bug review :: 16:39–16:55
+- DONE [[file:~/src/org-view/notes/C286/index.org][C286]] Decode byte-encoded definition snippets :: 16:40–17:00
+- DONE [[file:~/src/org-view/notes/C310/index.org][C310]] Classify Markdown mixed-offset frame findin… :: 16:58–17:05
+- DONE [[file:~/src/org-view/notes/C13/index.org][C13]] Reconcile user and design documentation :: 17:05–17:46, 18:55
+- [[file:~/src/org-view/notes/C11/index.org][C11]] Incorrect tests and core event coverage :: 17:09–17:45
+- [[file:~/src/org-view/notes/C339/index.org][C339]] Shared Orderless search syntax :: 17:12–17:13
+- [[file:~/src/org-view/notes/C1/index.org][C1]] Code review 2026-09-28 :: 17:15–17:46, 18:55
+- [[file:~/src/org-view/notes/C319/index.org][C319]] Org link-preview companion beside or below … :: 17:57–18:01
+- [[file:~/src/org-view/notes/C92/index.org][C92]] Buried symbol link disagrees :: 18:15
+- [[file:~/src/org-view/notes/C340/index.org][C340]] Hide empty header lines :: 20:07
+- DONE [[file:~/src/org-view/notes/C341/index.org][C341]] Review the entire codebase for correctness … :: 20:59–21:26
+- [[file:~/src/org-view/notes/C346/index.org][C346]] Preserve unterminated final lines in source… :: 21:29

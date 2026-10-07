@@ -1,0 +1,103 @@
+#+title: Logbook 2026-10-06 Tue
+#+startup: content
+#+ov_link: prev cards:calendar/day/2026-10-05.org
+#+ov_link: next cards:calendar/day/2026-10-07.org
+#+ov_link: up cards:calendar/week/2026-W41.org
+#+ov_goto: date "Go to date: "
+
+[[cards:calendar/day/2026-10-05.org][< Mon 05]]  ·  [[cards:calendar/week/2026-W41.org][week 2026-W41]]  ·  [[cards:calendar/day/2026-10-07.org][Wed 07 >]]  ·  span: day  ·  view: timeline
+
+26 cards, 116 commits, ≈14:04 inferred work; 19 cards filed.
+
+Timeline 06:00–24:00, one cell per hour:
+
+| card | 06 09 12 15 18 21 | ≈work | commits | title (▶ started, ✓ closed) |
+|-
+| [[file:~/src/org-view/notes/C22/index.org][C22]] | =··················= | 0:00 | 1 | Buffer-local fill column |
+| [[file:~/src/org-view/notes/C120/index.org][C120]] | =·█················= | 0:23 | 3 | ▶✓ Picker root down several levels |
+| [[file:~/src/org-view/notes/C331/index.org][C331]] | =·█················= | 0:25 | 2 | ▶✓ Support --zoom and ov peek for source-f… |
+| [[file:~/src/org-view/notes/C18/index.org][C18]] | =·█················= | 0:00 | 1 | Inline link-target display toggle |
+| [[file:~/src/org-view/notes/C175/index.org][C175]] | =·█················= | 0:04 | 4 | ▶✓ pane-shot draws emoji rows too wide |
+| [[file:~/src/org-view/notes/C50/index.org][C50]] | =·██···············= | 0:02 | 3 | ▶✓ Zoomed sections lose custom TODO keywor… |
+| [[file:~/src/org-view/notes/C121/index.org][C121]] | =·█················= | 0:03 | 1 | ✓ Directory history in pickers |
+| [[file:~/src/org-view/notes/C211/index.org][C211]] | =·█················= | 0:00 | 0 | Performance and bug review |
+| [[file:~/src/org-view/notes/C53/index.org][C53]] | =·██···············= | 0:29 | 3 | ▶✓ Mark preview misses text above the head… |
+| [[file:~/src/org-view/notes/C180/index.org][C180]] | =·██···············= | 0:31 | 3 | ▶✓ Linked source rows skip typed syntax |
+| [[file:~/src/org-view/notes/C380/index.org][C380]] | =···███············= | 2:22 | 18 | ▶✓ Two live side-by-side windows |
+| [[file:~/src/org-view/notes/C382/index.org][C382]] | =···█··············= | 0:00 | 1 | Per-window fallback buffer when a shown… |
+| [[file:~/src/org-view/notes/C390/index.org][C390]] | =·····██···········= | 1:26 | 12 | ▶✓ Store link to the clipboard on c |
+| [[file:~/src/org-view/notes/C391/index.org][C391]] | =·····█·█··········= | 0:00 | 2 | Persistent kill ring and ov clips |
+| [[file:~/src/org-view/notes/C393/index.org][C393]] | =······███·········= | 2:16 | 17 | ▶✓ Resize the window split by dragging the… |
+| [[file:~/src/org-view/notes/C395/index.org][C395]] | =········██········= | 1:44 | 10 | ▶✓ Modeline background reaches the window … |
+| [[file:~/src/org-view/notes/C397/index.org][C397]] | =········██········= | 1:00 | 11 | ▶✓ Configurable window minimum width, defa… |
+| [[file:~/src/org-view/notes/C398/index.org][C398]] | =·········█········= | 0:15 | 5 | ▶✓ C-l reloads and recenters |
+| [[file:~/src/org-view/notes/C49/index.org][C49]] | =·········█········= | 0:00 | 1 | Full review and architecture plan |
+| [[file:~/src/org-view/notes/C386/index.org][C386]] | =·········██·······= | 0:39 | 3 | ▶✓ Dim the tree selection in an unselected… |
+| [[file:~/src/org-view/notes/C399/index.org][C399]] | =·········██·······= | 0:39 | 1 | ▶✓ Ghost frame modeline at the new window … |
+| [[file:~/src/org-view/notes/C401/index.org][C401]] | =·········██·······= | 0:39 | 1 | ▶✓ Link hover across windows |
+| [[file:~/src/org-view/notes/C403/index.org][C403]] | =··········█·······= | 0:23 | 7 | ▶✓ Link hover stays lit in edge cases |
+| [[file:~/src/org-view/notes/C400/index.org][C400]] | =············█·█···= | 0:02 | 2 | ▶✓ Isearch steps through matches and lands… |
+| [[file:~/src/org-view/notes/C337/index.org][C337]] | =···············█··= | 0:37 | 2 | ▶✓ Open directory links in Find File |
+| [[file:~/src/org-view/notes/C404/index.org][C404]] | =················██= | 0:05 | 2 | ▶✓ Spike broot-style directory-tree major … |
+
+* Log by hour
+** 01:00  (1 card)
+- [[file:~/src/org-view/notes/C22/index.org][C22]] Buffer-local fill column — 01:05–01:05 1 commits
+** 07:00  (9 cards)
+- [[file:~/src/org-view/notes/C120/index.org][C120]] Picker root down several levels — 07:26 State: TODO → STARTED; 07:49 State: STARTED → DONE; 07:26–07:49 3 commits; 1 task closes
+- [[file:~/src/org-view/notes/C331/index.org][C331]] Support --zoom and ov peek for source-f… — 07:26 State: TODO → STARTED; 07:51 State: STARTED → DONE; 07:46–07:51 2 commits; 1 task closes
+- [[file:~/src/org-view/notes/C18/index.org][C18]] Inline link-target display toggle — 07:26–07:26 1 commits
+- [[file:~/src/org-view/notes/C175/index.org][C175]] pane-shot draws emoji rows too wide — 07:30 State: TODO → STARTED; 07:34 State: STARTED → DONE; 07:30–07:34 4 commits; 1 task closes
+- [[file:~/src/org-view/notes/C50/index.org][C50]] Zoomed sections lose custom TODO keywor… — 07:32 State: TODO → STARTED; 07:32–07:32 1 commits
+- [[file:~/src/org-view/notes/C121/index.org][C121]] Directory history in pickers — 07:49 State: TODO → DONE; 07:46–07:46 1 commits; 1 task closes
+- [[file:~/src/org-view/notes/C211/index.org][C211]] Performance and bug review — 1 task closes
+- [[file:~/src/org-view/notes/C53/index.org][C53]] Mark preview misses text above the head… — 07:51 State: TODO → STARTED; 07:51–07:51 1 commits
+- [[file:~/src/org-view/notes/C180/index.org][C180]] Linked source rows skip typed syntax — 07:57 State: TODO → STARTED; 07:57–07:57 1 commits
+** 08:00  (3 cards)
+- [[file:~/src/org-view/notes/C53/index.org][C53]] Mark preview misses text above the head… — 08:20 State: STARTED → DONE; 08:09–08:17 2 commits; 1 task closes
+- [[file:~/src/org-view/notes/C50/index.org][C50]] Zoomed sections lose custom TODO keywor… — 08:20 State: STARTED → DONE; 08:18–08:20 2 commits; 1 task closes
+- [[file:~/src/org-view/notes/C180/index.org][C180]] Linked source rows skip typed syntax — 08:28 State: STARTED → DONE; 08:27–08:28 2 commits; 1 task closes
+** 09:00  (2 cards)
+- [[file:~/src/org-view/notes/C380/index.org][C380]] Two live side-by-side windows — 09:22 State: TODO → STARTED; 09:22–09:57 4 commits
+- [[file:~/src/org-view/notes/C382/index.org][C382]] Per-window fallback buffer when a shown… — 09:48–09:48 1 commits
+** 10:00  (1 card)
+- [[file:~/src/org-view/notes/C380/index.org][C380]] Two live side-by-side windows — 10:02–10:57 7 commits
+** 11:00  (3 cards)
+- [[file:~/src/org-view/notes/C380/index.org][C380]] Two live side-by-side windows — 11:44 State: STARTED → DONE; 11:02–11:44 7 commits; 6 task closes
+- [[file:~/src/org-view/notes/C390/index.org][C390]] Store link to the clipboard on c — 11:07 State: TODO → STARTED; 11:54 State: STARTED → DONE; 11:05–11:54 10 commits; 1 task closes
+- [[file:~/src/org-view/notes/C391/index.org][C391]] Persistent kill ring and ov clips — 11:14–11:14 1 commits
+** 12:00  (2 cards)
+- [[file:~/src/org-view/notes/C390/index.org][C390]] Store link to the clipboard on c — 12:29–12:31 2 commits
+- [[file:~/src/org-view/notes/C393/index.org][C393]] Resize the window split by dragging the… — 12:31 State: TODO → STARTED; 12:31–12:54 3 commits
+** 13:00  (2 cards)
+- [[file:~/src/org-view/notes/C393/index.org][C393]] Resize the window split by dragging the… — 13:01–13:54 8 commits
+- [[file:~/src/org-view/notes/C391/index.org][C391]] Persistent kill ring and ov clips — 13:54–13:54 1 commits
+** 14:00  (3 cards)
+- [[file:~/src/org-view/notes/C393/index.org][C393]] Resize the window split by dragging the… — 14:27 State: STARTED → DONE; 14:05–14:47 6 commits; 1 task closes
+- [[file:~/src/org-view/notes/C395/index.org][C395]] Modeline background reaches the window … — 14:30 State: TODO → STARTED; 14:05–14:59 6 commits
+- [[file:~/src/org-view/notes/C397/index.org][C397]] Configurable window minimum width, defa… — 14:56 State: TODO → STARTED; 14:56–14:56 2 commits
+** 15:00  (7 cards)
+- [[file:~/src/org-view/notes/C395/index.org][C395]] Modeline background reaches the window … — 15:16 State: STARTED → DONE; 15:10–15:49 4 commits; 1 task closes
+- [[file:~/src/org-view/notes/C397/index.org][C397]] Configurable window minimum width, defa… — 15:56 State: STARTED → DONE; 15:12–15:56 9 commits; 2 task closes
+- [[file:~/src/org-view/notes/C398/index.org][C398]] C-l reloads and recenters — 15:39 State: TODO → STARTED; 15:54 State: STARTED → DONE; 15:39–15:54 5 commits; 1 task closes
+- [[file:~/src/org-view/notes/C49/index.org][C49]] Full review and architecture plan — 15:41–15:41 1 commits
+- [[file:~/src/org-view/notes/C386/index.org][C386]] Dim the tree selection in an unselected… — 15:42 State: TODO → STARTED; 15:42–15:42 1 commits
+- [[file:~/src/org-view/notes/C399/index.org][C399]] Ghost frame modeline at the new window … — 15:42 State: TODO → STARTED
+- [[file:~/src/org-view/notes/C401/index.org][C401]] Link hover across windows — 15:42 State: TODO → STARTED
+** 16:00  (4 cards)
+- [[file:~/src/org-view/notes/C401/index.org][C401]] Link hover across windows — 16:21 State: STARTED → DONE; 16:02–16:02 1 commits; 1 task closes
+- [[file:~/src/org-view/notes/C386/index.org][C386]] Dim the tree selection in an unselected… — 16:21 State: STARTED → DONE; 16:06–16:21 2 commits; 1 task closes
+- [[file:~/src/org-view/notes/C399/index.org][C399]] Ghost frame modeline at the new window … — 16:21 State: STARTED → DONE; 16:08–16:08 1 commits; 1 task closes
+- [[file:~/src/org-view/notes/C403/index.org][C403]] Link hover stays lit in edge cases — 16:21 State: TODO → STARTED; 16:44 State: STARTED → DONE; 16:21–16:44 7 commits; 1 task closes
+** 18:00  (1 card)
+- [[file:~/src/org-view/notes/C400/index.org][C400]] Isearch steps through matches and lands… — 18:16 State: TODO → STARTED
+** 20:00  (1 card)
+- [[file:~/src/org-view/notes/C400/index.org][C400]] Isearch steps through matches and lands… — 20:51 State: STARTED → DONE; 20:50–20:52 2 commits; 1 task closes
+** 21:00  (1 card)
+- [[file:~/src/org-view/notes/C337/index.org][C337]] Open directory links in Find File — 21:14 State: TODO → STARTED; 21:51 State: STARTED → DONE; 21:51–21:51 2 commits; 1 task closes
+** 22:00  (1 card)
+- [[file:~/src/org-view/notes/C404/index.org][C404]] Spike broot-style directory-tree major … — 22:19 State: TODO → STARTED; 1 task closes
+** 23:00  (1 card)
+- [[file:~/src/org-view/notes/C404/index.org][C404]] Spike broot-style directory-tree major … — 23:15 State: STARTED → DONE; 23:15–23:16 2 commits; 1 task closes
+* Filed this day
+[[file:~/src/org-view/notes/C377/index.org][C377]], [[file:~/src/org-view/notes/C378/index.org][C378]], [[file:~/src/org-view/notes/C379/index.org][C379]], [[file:~/src/org-view/notes/C380/index.org][C380]], [[file:~/src/org-view/notes/C381/index.org][C381]], [[file:~/src/org-view/notes/C384/index.org][C384]], [[file:~/src/org-view/notes/C389/index.org][C389]], [[file:~/src/org-view/notes/C390/index.org][C390]], [[file:~/src/org-view/notes/C393/index.org][C393]], [[file:~/src/org-view/notes/C394/index.org][C394]], [[file:~/src/org-view/notes/C395/index.org][C395]], [[file:~/src/org-view/notes/C396/index.org][C396]], [[file:~/src/org-view/notes/C397/index.org][C397]], [[file:~/src/org-view/notes/C398/index.org][C398]], [[file:~/src/org-view/notes/C399/index.org][C399]], [[file:~/src/org-view/notes/C400/index.org][C400]], [[file:~/src/org-view/notes/C401/index.org][C401]], [[file:~/src/org-view/notes/C402/index.org][C402]], [[file:~/src/org-view/notes/C403/index.org][C403]]

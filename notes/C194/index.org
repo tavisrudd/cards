@@ -1,0 +1,109 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C194
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: org-calendar-like logbook view of when cards were worked on, with date navigation, jump-to-date and adjustable time granularity, shown in ov as an Org minor mode or an Org-derived major mode
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: e3f3d491-8f3b-4f1c-9804-fec47eec8816
+:ID: org:01a11889-26b8-755d-b690-001a48efeafa
+:ADDED: [2026-10-07 Wed 15:43]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-07 Wed 15:44]
+  Agent: opus-5.5-medium
+  Session-ID: e3f3d491-8f3b-4f1c-9804-fec47eec8816
+:END:
+#+title: C194 — Logbook calendar view: research, navigation design and UI mockups
+#+date: 2026-10-07
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a11889-26b8-755d-b690-0019bf79782b
+:ADDED: [2026-10-07 Wed 15:43]
+:END:
+
+The user wants an org-calendar / org-agenda-log-like view of card work over
+time: which cards were worked on when, with forward/backward navigation,
+jump-to-date as in the Org calendar, and an adjustable time granularity
+(e.g. day, week, month, possibly hour within a day).
+
+It should render in ov (org-view, separate repo at =~/src/org-view=) either as
+Org with a dedicated minor mode or as a custom major mode derived from Org
+that still supports Org syntax and, in particular, Org links back to cards
+and task headings.
+
+Existing building blocks to study:
+- =card_activity.py= / Rust =activity= already parse CLOCK entries and
+  state/clock LOGBOOK events across cards and task-owned reports.
+- The Rust =provider*= / socket viewer serves live generated views (status,
+  list, stale) that re-render on change; a calendar view would likely be
+  another provider-backed view.
+- Emacs prior art: =org-agenda-log-mode=, clock reports (=org-clock-report=),
+  =calendar= navigation keys, and the agenda's day/week/month spans.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a11889-26b8-755d-b690-0018f012de4f
+:ADDED: [2026-10-07 Wed 15:43]
+:END:
+
+Research and design only; no implementation in =c= or ov.
+
+Allowed paths: =notes/C194/= (card plus =report--*.org= and mockup files).
+
+Gate: a report in the card directory that covers
+1. what data to show (clock spans, state transitions, task-level vs card-level
+   rollups, agent vs human work, open clocks) and where it comes from today;
+2. navigation and granularity design: keybindings modelled on org-calendar /
+   org-agenda, jump-to-date input, period stepping, granularity switching, and
+   how the view stays live via the provider/socket path;
+3. the delivery choice in ov — Org buffer plus minor mode versus an
+   Org-derived major mode — with trade-offs and a recommendation, checked
+   against what ov actually supports today;
+4. at least three concrete mockups (plain-text Org renderings at different
+   granularities, e.g. day timeline, week grid, month heatmap/summary) that
+   show the Org links back to cards and tasks;
+5. follow-up implementation cards proposed (not created) with rough scope.
+
+* DONE Logbook calendar view: research, navigation design and UI mockups
+:PROPERTIES:
+:ID: org:01a11889-26b8-755d-b690-0017a8c3a93d
+:ADDED: [2026-10-07 Wed 15:43]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-07 Wed 15:54] \\
+  Agent: opus-5.5-medium
+  Session-ID: e3f3d491-8f3b-4f1c-9804-fec47eec8816
+:END:
+
+Steps:
+1. Survey the existing activity data model (Python =card_activity.py=, Rust
+   =activity=) and real LOGBOOK content across =notes/= to see what time
+   information is actually recorded and how dense it is.
+2. Survey Emacs prior art (org-agenda log mode, clock reports, calendar
+   navigation) and ov's current mode, keymap and live-view capabilities.
+3. Design navigation and granularity behaviour and the minor-mode versus
+   derived-major-mode delivery choice.
+4. Produce the mockups from real card data where possible.
+5. Write the report and list proposed follow-up cards.
+
+Stop when the gate's report exists and the user can choose a direction.
+
+Result: [[file:report--logbook-calendar.org][report--logbook-calendar.org]]. It recommends
+that c serve each period as live Org text (=cards:calendar/<span>/<anchor>.org=)
+with prev/next/up links, and that ov add a generic link-relation minor mode
+(=#+ov_link:= / =#+ov_goto:= keywords, =<= =>= =.= =g d= =v d/w/m/y= keys)
+rather than a calendar-specific derived major mode. Work time is inferred
+(≈), because neither repo has CLOCK data.
+
+Mockups generated from real org-view history by [[file:mockgen.py][mockgen.py]]:
+[[file:mockup--day.org][day]], [[file:mockup--sessions.org][day by session]],
+[[file:mockup--week.org][week]], [[file:mockup--month.org][month]]. They were checked
+in ov at 120 and 80 columns: the 30-minute timeline wrapped at 80 columns, so
+the mockups use hourly cells, and summary tables sit in the preamble so
+=#+startup: content= does not fold them.
+
+Six follow-up cards are proposed in the report, not created.

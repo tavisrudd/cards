@@ -1,0 +1,23 @@
+#+title: Logbook 2026-10-06 Tue by session
+#+startup: content
+
+[[cards:calendar/day/2026-10-06.org][timeline]]  ·  view: sessions
+
+| session | who | 06 09 12 15 18 21 | cards |
+|-
+| =9c0c922a= | opus-5.5-medium | =·██···············= | 8 |
+| =26e47d37= | opus-5.5-medium | =···█·██·███·······= | 10 |
+| =01a113ee= | gpt-6.1-sol-medium | =············█·█···= | 1 |
+| =01a1148d= | gpt-6.1-sol-medium | =···············█··= | 1 |
+| =01a114b7= | gpt-6.1-sol-medium | =················██= | 1 |
+
+* =9c0c922a= opus-5.5-medium  07:26–08:28
+[[file:~/src/org-view/notes/C120/index.org][C120]], [[file:~/src/org-view/notes/C121/index.org][C121]], [[file:~/src/org-view/notes/C175/index.org][C175]], [[file:~/src/org-view/notes/C180/index.org][C180]], [[file:~/src/org-view/notes/C211/index.org][C211]], [[file:~/src/org-view/notes/C331/index.org][C331]], [[file:~/src/org-view/notes/C50/index.org][C50]], [[file:~/src/org-view/notes/C53/index.org][C53]]
+* =26e47d37= opus-5.5-medium  09:22–16:44
+[[file:~/src/org-view/notes/C380/index.org][C380]], [[file:~/src/org-view/notes/C386/index.org][C386]], [[file:~/src/org-view/notes/C390/index.org][C390]], [[file:~/src/org-view/notes/C393/index.org][C393]], [[file:~/src/org-view/notes/C395/index.org][C395]], [[file:~/src/org-view/notes/C397/index.org][C397]], [[file:~/src/org-view/notes/C398/index.org][C398]], [[file:~/src/org-view/notes/C399/index.org][C399]], [[file:~/src/org-view/notes/C401/index.org][C401]], [[file:~/src/org-view/notes/C403/index.org][C403]]
+* =01a113ee= gpt-6.1-sol-medium  18:16–20:51
+[[file:~/src/org-view/notes/C400/index.org][C400]]
+* =01a1148d= gpt-6.1-sol-medium  21:14–21:51
+[[file:~/src/org-view/notes/C337/index.org][C337]]
+* =01a114b7= gpt-6.1-sol-medium  22:19–23:15
+[[file:~/src/org-view/notes/C404/index.org][C404]]

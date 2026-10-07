@@ -1,0 +1,262 @@
+#+title: C194 report — Logbook calendar view
+#+date: 2026-10-07
+
+Research, navigation design and mockups for a calendar-like view of when cards
+were worked on. Nothing here is implemented; follow-up cards are proposed at
+the end.
+
+* Recommendation in brief
+
+1. c generates the calendar as ordinary Org text, one live provider resource
+   per period: =cards:calendar/<span>/<anchor>.org=. Previous, next, up
+   (coarser span) and drill-down (finer span) are plain Org links in the text.
+   That works in ov today with no ov change, and re-renders live through the
+   existing =fs.changed= path.
+2. ov adds one *generic* buffer minor mode, enabled by in-text keywords
+   (=#+ov_link: prev|next|up URI= and =#+ov_goto: date "Prompt: "=), that binds
+   keys to "follow the declared link" and "prompt, then resolve". ov learns
+   nothing about calendars; c owns every date rule. This is the minor-mode
+   option, not the derived major mode.
+3. Work time is /inferred/, because no repo records clocks. The view says so
+   (≈ prefix) and keeps the raw events one fold away.
+
+* What to show and where it comes from
+
+** Sources, as they exist today
+| Source                        | Gives                                                  | Notes                                               |
+|-------------------------------+--------------------------------------------------------+-----------------------------------------------------|
+| Card-state LOGBOOK entries    | =Card state OLD → NEW [ts]=, Agent or User, Session-ID | In card meta drawer; minute resolution, local time  |
+| Task-state LOGBOOK entries    | =State "NEW" from "OLD" [ts]=, attribution, note       | Under task or finding headings, incl. =report--*=   |
+| CLOCK lines                   | Real durations                                         | Supported by =c clock-in/out= but never used        |
+| Git commits naming a C ID     | Time, sha, subject                                     | Fills the middle of a STARTED→DONE span             |
+| =archive-log.org= closeouts   | One-line result per closed card                        | Good label for a "closed" entry                     |
+| Session-ID (+ =asg= indexing) | Which agent session did what                           | =asg= could supply real session start and end       |
+
+Both repos' notes contain no CLOCK data. org-view (the richer history) has
+about 1.2k LOGBOOK events across 400+ cards and about 2k commits naming a card,
+all since 2026-09-25. Busy days touch 25–190 cards. Nearly every event carries
+an agent signature and session; human-attributed work is rare.
+
+** Event model the view needs
+Today =card_activity.py= and the Rust =activity= module reduce everything to
+=last_work= and =clocked_in=; they keep no event list and drop the attribution
+lines. The calendar needs a =WorkEvent= stream:
+- timestamp, card, owning heading (card meta or task), file;
+- kind: card state, task state, clock span, commit, filed, mentioned;
+- old/new state, note, agent or user, session id, commit sha.
+=activity()= then becomes a fold over the same stream, so =stale= and
+=active= keep one parser.
+
+** Classifying commits
+A commit subject that names several cards is not work on all of them. The
+mockup generator uses a simple rule that held up on real data:
+- the first C ID in the subject is the card worked on (=commit=);
+- an ID after "File"/"file" is a card created (=filed=), shown in a separate
+  "Filed this day" line rather than on the timeline;
+- any other ID is a =mention= and is not shown as work.
+
+** Inferring work spans
+Without clocks, a card's work on a day is the union of event clusters: events
+for the same card closer than 45 minutes join one span. STARTED→DONE spans
+are kept separately, because long tails (6 days in one case) are wall time,
+not effort. Displays label inferred time with ≈ and never call it "clocked".
+Real CLOCK spans, if a card has them, replace inference for that card.
+
+** Granularity and day boundary
+Work in org-view runs around the clock, so a midnight boundary splits
+sessions. Keep calendar days (Org users expect them) but let a span that
+crosses midnight show on both days, as =clocktable= clips intervals at block
+edges. A configurable day start (e.g. 04:00) is a later option.
+
+* Navigation and granularity
+
+** Two axes
+- *Span* is the period shown: day, week, month, year.
+- *Resolution* follows the span: a day shows hour cells and an hourly log, a
+  week shows day columns, a month shows a day grid, and a year shows a week
+  heatmap. Each span is one URI family, so changing granularity is following
+  a link to the same anchor date at another span.
+An extra "hour" span is unnecessary: the day view's hourly log already gives
+that resolution, and a 30-minute timeline is a day-view variant (see the
+width constraint below).
+
+** URIs
+| Span  | URI                               | Anchor rule                       |
+|-------+-----------------------------------+-----------------------------------|
+| day   | =cards:calendar/day/2026-10-06.org=   | ISO date                          |
+| week  | =cards:calendar/week/2026-W41.org=    | ISO week, Monday start            |
+| month | =cards:calendar/month/2026-10.org=    | year-month                        |
+| year  | =cards:calendar/year/2026.org=        | year                              |
+Query strings are rejected by both sides of the provider protocol, so
+parameters are path segments. Each period is its own buffer, so ov's buffer
+history and =q= work without extra state. View variants (timeline, by
+session) add a segment: =cards:calendar/day/2026-10-06/sessions.org=.
+
+** Keys (in the proposed minor mode)
+Chosen from keys that ov's Org mode leaves free. Org agenda's =f=/=b= cannot
+be reused: =f= is ov's fold-level prefix and =b= is taken; =[=, =]=, =n=,
+=p=, =j= and =d= are taken too.
+| Key           | Action                           | Prior art                                  |
+|---------------+----------------------------------+--------------------------------------------|
+| =<= / =>=     | previous / next period           | Emacs calendar scrolls with =<= =>=        |
+| =.=           | today at the current span        | calendar and agenda =.=                    |
+| =g d=         | go to date (prompt)              | Emacs calendar =g d=                       |
+| =v d/w/m/y=   | switch span, same anchor date    | org-agenda =v d=, =v w=, =v m=, =v y=      |
+| =^=           | up to the coarser span           | follows the =up= link                      |
+| =RET=         | on a day/week cell: drill down   | ordinary link following                    |
+| =RET=         | on a card: open the card         | ordinary link following                    |
+| =v s=         | toggle timeline / by-session     | follows a declared =alt= link              |
+| =C-l=         | force refresh                    | existing ov key                            |
+All of the span and view keys are just "follow declared link NAME"; =g d= is
+the only one with input.
+
+** Jump to date
+=g d= opens ov's existing one-line text prompt. ov sends the typed text to c
+as =fs.resolve(current-uri, "date:<text>")=, an existing request that takes
+any string. c parses it with the Org date-prompt grammar and answers with a
+calendar URI at the current span. Accepted forms, as in =org-read-date=:
+#+begin_example
+Go to date: 2026-09-29      absolute ISO date
+Go to date: 9/29            month/day, current year
+Go to date: -1w             relative to the shown period's anchor
+Go to date: +3d
+Go to date: fri             next Friday (Org rule: forward from today)
+Go to date: w39             ISO week 39 → opens the week span
+Go to date: 2026-09         a month → opens the month span
+#+end_example
+Org shows the interpreted date while typing. That needs a live round trip per
+keystroke, which ov's prompt cannot do yet; accept-then-resolve is enough for
+a first version, and an invalid date is reported in the echo area.
+
+** Staying live
+=CardFilesystem::changes= re-reads each watched URI every 500 ms and diffs
+its hash. That is fine for LOGBOOK parsing but would run =git log= twice a
+second, so the calendar renderer must cache the commit scan keyed by HEAD
+(and the set of related roots). Past periods change rarely; the provider can
+skip re-rendering any period entirely before the last modification time of
+=notes/=.
+
+* Delivering it in ov
+
+** Options compared
+| Option                         | ov change                           | What it gives                            | Cost        |
+|--------------------------------+-------------------------------------+------------------------------------------+-------------|
+| 0. Plain Org from c            | none                                | links, folding, live refresh             | c only      |
+| a. Generic link-relation minor | keyword scan, commands, prompt      | keys for prev/next/span, =g d= prompt     | ≈1–3 days   |
+| b. Org-derived major mode      | as (a) + mode, MIME, keyword faces  | modeline label, mode-specific faces      | (a) + ½ day |
+| c. Custom calendar renderer    | new render capability               | real grid widget, true colour heatmap    | weeks       |
+
+** Why the minor mode
+- ov already has both shapes: Org-derived major modes for its own special
+  buffers (=*log*=, =*help*=, =*files*=) and a buffer minor mode turned on by
+  an in-text keyword (survey mode, =#+ov_survey: t=). The minor-mode route
+  follows the survey precedent exactly.
+- ov's rule is that a mode answers questions about its text while shared code
+  does the work, and that cards belong to c. A calendar major mode would put
+  date and period semantics into ov; the generic minor mode keeps them in c.
+- The minor mode is reusable: any generated or hand-written Org document can
+  declare prev/next/up links (paged reports, review series, lane archives).
+- The provider cannot declare keys or commands over the socket; that was
+  deliberately deferred to ov's extension design (WASM, in-process). Text
+  keywords sidestep that without a protocol change.
+- Everything Org-specific keeps working because the buffer stays Org: links
+  to cards and task headings, =id:= links, folding, search, tables.
+
+A derived major mode remains a cheap later addition if mode-specific faces
+are wanted (e.g. colouring ▶ and ✓), since ov's =KeywordFaces= hook only
+attaches to a mode. It does not replace the minor mode's commands.
+
+A custom renderer is not justified: ov already renders tables with box
+characters, conceals link markup and keeps block characters single-width, so
+plain Org gets close to a grid widget. ov requires explicit approval for
+non-Org renderers anyway.
+
+** Rendering constraints found in ov
+Checked by opening the mockups in ov at 120 and 80 columns.
+- Tables render with box drawing and hidden link markup; cells wrap instead
+  of scrolling horizontally. c does not know the viewer width, so every row
+  must fit about 80 columns. A 30-minute timeline (36 cells) wrapped at 80
+  columns; the hourly timeline (18 cells) fits. Long titles wrap, which is
+  acceptable.
+- Generated text cannot carry colour. Intensity uses shade characters
+  =· ░ ▒ ▓ █=, and state uses glyphs (▶ started, ✓ closed) or Org TODO
+  keywords on headings, which ov does colour.
+- =#+startup: content= folds every top-level heading, so anything that must be
+  visible on open (summary tables, the timeline) belongs in the preamble, not
+  under a heading.
+- Links inside literal blocks are dead, so grids must be tables, not example
+  blocks.
+- TODO keywords colour only on headings, not in list items.
+
+* Mockups
+
+Each mockup is a real Org file generated from org-view's card history by
+[[file:mockgen.py][mockgen.py]] (=python3 mockgen.py ~/src/org-view .=). Open
+them in ov; card links work, while =cards:calendar/...= links only resolve
+once c serves them.
+
+** [[file:mockup--day.org][Day: 2026-10-06, timeline and hourly log]]
+Header with prev/up/next links and a summary line, then an hour-cell
+timeline table (one row per card: span bar, ≈work, commits, ▶/✓ and title),
+then a folded "Log by hour" with one heading per hour listing state changes
+and commit ranges, and "Filed this day". Shows two agent sessions in sequence
+and three later single-card sessions.
+#+begin_example
+< Mon 05  ·  week 2026-W41  ·  Wed 07 >  ·  span: day  ·  view: timeline
+26 cards, 116 commits, ≈14:04 inferred work; 19 cards filed.
+
+│ card │ 06 09 12 15 18 21  │ ≈work │ commits │ title (▶ started, ✓ closed)  │
+│ C380 │ ···███············ │ 2:22  │      18 │ ▶✓ Two live side-by-side     │
+│ C390 │ ·····██··········· │ 1:26  │      12 │ ▶✓ Store link to the clipbo… │
+│ C393 │ ······███········· │ 2:16  │      17 │ ▶✓ Resize the window split…  │
+#+end_example
+
+** [[file:mockup--sessions.org][Day by session: 2026-10-06]]
+The same day grouped by Session-ID: one timeline row per agent session, then
+the cards each touched. It answers "what was running in parallel", which the
+card view hides.
+
+** [[file:mockup--week.org][Week: 2026-W40]]
+A seven-column summary table (day links, card count, ≈work), a folded
+"Busiest cards" matrix with shade cells per weekday, and one folded heading
+per day listing cards with their inferred spans. The 185-card Tuesday shows
+the scale problem: lists need folding by default and a "top N, then more"
+cut.
+
+** [[file:mockup--month.org][Month: October 2026]]
+A Monday-first calendar grid in a table: week links in the first column, day
+cells with a link, a shade glyph and card count, today marked, future days
+plain. Below it, the most active cards by days worked and a folded list of
+closed cards.
+
+** Year (not generated)
+History starts in late September, so a year view has two weeks of data. Its
+shape would follow the GitHub contribution graph: rows Mon–Sun, one column
+per ISO week, shade per day, months labelled above; each cell links to its
+week. At 53 columns it fits 80 columns.
+
+* Open questions for the user
+- Should the calendar span both repositories (org-view cards and this repo's
+  cards) when c knows the related roots, or one lane at a time?
+- Is inferred time (≈) acceptable, or should the view only show events and
+  real clocks, with an incentive to start using =c clock-in=?
+- Should human work be distinguished from agent work visually (it is rare
+  today)?
+
+* Proposed follow-up cards (not created)
+1. *Work event stream in c.* Add =WorkEvent= parsing (state, task, clock,
+   attribution) in Rust and Python; re-express =activity()= as a fold; add a
+   windowed collector over all cards with tests on fixture LOGBOOKs. c only.
+2. *Commit events per window.* One =git log --since/--until= per related root,
+   C-ID classification (work, filed, mentioned), cached by HEAD. c only.
+3. *Calendar provider views.* =cards:calendar/{day,week,month,year}/…= in
+   =canonical=, live re-render, =date:= resolution with the Org date grammar,
+   a =c calendar [DATE] [--span]= command that opens it, plain/--print output
+   for terminals and agents. Context docs updated. c only; works in ov today.
+4. *Link-relation minor mode in ov* (org-view card). =#+ov_link:= and
+   =#+ov_goto:= keywords, follow commands, =g d= prompt via =fs.resolve=, key
+   choices from the table above, help entry, UI check at 120 and 80 columns.
+5. *Optional: calendar keyword faces.* Only if the glyph-based state markers
+   prove too faint; a small Org-derived mode with =KeywordFaces=.
+6. *Optional: start clocking.* Decide whether agents should clock in on
+   =c set started= so the calendar gets real durations.
