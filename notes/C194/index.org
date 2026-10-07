@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C194
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: org-calendar-like logbook view of when cards were worked on, with date navigation, jump-to-date and adjustable time granularity, shown in ov as an Org minor mode or an Org-derived major mode
 :CREATED_BY: opus-5.5-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-07 Wed 15:44]
+  Agent: opus-5.5-medium
+  Session-ID: e3f3d491-8f3b-4f1c-9804-fec47eec8816
+- Card state STARTED → DONE [2026-10-07 Wed 15:54]
+  Note: 0122e63: report--logbook-calendar.org recommends c-served live Org calendar periods plus a generic ov link-relation minor mode; day, session, week and month mockups from real org-view history; follow-up cards proposed
   Agent: opus-5.5-medium
   Session-ID: e3f3d491-8f3b-4f1c-9804-fec47eec8816
 :END:
