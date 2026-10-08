@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C167
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   C161 Astra review found an inherited Python ownership-contract discrepancy in explicit cross-root go
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-08 Thu 13:00]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+- Card state STARTED → DONE [2026-10-08 Thu 13:08]
+  Note: Caller ownership enforced in 3c7ebe4; isolated viewer fixture in b4c236f. Python and Rust suites pass; installed Nix upgrade and all six dispatch fixtures verified.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
@@ -25,9 +29,8 @@
 :ADDED: [2026-10-04 Sun 21:29]
 :END:
 
-The caller-boundary fix is implemented in Python and Rust. Checkout write
-access has been restored, and final checks, commit and installed-command
-verification are in progress before closeout.
+The caller-boundary fix is implemented in Python and Rust, committed and
+installed. Source suites and installed-command fixtures satisfy the gate.
 
 An assigned task checkout must stay bound to its registered card, even when
 the caller supplies =--root=. The C161 review found that explicit cross-root
@@ -154,10 +157,15 @@ checks the caller before capturing the target graph. Completion messages reuse
 the existing stop-route construction, and inspection/mutation paths retain
 their existing rules. The routing contract and both context docs are updated.
 
-* TODO Verify route outcomes and preserve inspection
+* DONE Verify route outcomes and preserve inspection
 :PROPERTIES:
 :ID: org:01a11ce7-87a5-7036-828f-7099701c7086
 :ADDED: [2026-10-08 Thu 12:04]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-08 Thu 13:08] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Add integration coverage for the caller/target cases in the gate, including
@@ -188,6 +196,12 @@ The full Python suite passes: 246 tests, with six optional tests skipped.
 The known unusable optional =asg= directory is excluded from test PATH, as
 already tracked in C197.
 
-Normal =c check= now passes for all 73 main-lane cards. Task states have been
-reconciled through =c=, and =git diff --check= passes. Installed upgrade and
-fixture verification remain before the final task and card closeout.
+Normal =c check= passes for all 73 main-lane cards, and =git diff --check=
+passes. Implementation commit =3c7ebe4= enforces caller ownership. Commit
+=b4c236f= makes the native inspection fixture independent of the host viewer:
+the first Nix build exposed its missing viewer stub, which was then corrected.
+
+The bounded Nix upgrade to =b4c236f= succeeds, including its packaged checks.
+All six caller/target integration fixtures pass against installed =c=.
+Installed =c check= and =c status --print= pass, and bare =c go= remains a
+missing-card-ID argument error. The gate is met.
