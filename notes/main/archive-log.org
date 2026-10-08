@@ -59,6 +59,7 @@
 - [2026-10-05 Mon 16:57] [[file:../C192/index.org][C192]] — 080f3dc: cards:list serves the live c list document; links open real files; installed c verified
 - [2026-10-05 Mon 17:13] [[file:../C193/index.org][C193]] — d5016e9: id links to headings inside generated views resolve in place; c list headline links work; installed c verified
 - [2026-10-07 Wed 15:54] [[file:../C194/index.org][C194]] — 0122e63: report--logbook-calendar.org recommends c-served live Org calendar periods plus a generic ov link-relation minor mode; day, session, week and month mockups from real org-view history; follow-up cards proposed
+- [2026-10-07 Wed 22:25] [[file:../C195/index.org][C195]] — 6637a02: command-only socket listing implemented and installed; native contracts, Clippy and installed socket fixtures pass
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

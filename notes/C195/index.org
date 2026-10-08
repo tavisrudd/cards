@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C195
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: expose only the current commands buffer under cards: when launching socket-controlled ov
 :CREATED_BY: gpt-6.1-sol-medium
@@ -15,6 +15,10 @@
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a119f1-8e6e-7942-ac32-400f04c56100
 - Card state NEXT → STARTED [2026-10-07 Wed 22:20]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a119f1-8e6e-7942-ac32-400f04c56100
+- Card state STARTED → DONE [2026-10-07 Wed 22:25]
+  Note: 6637a02: command-only socket listing implemented and installed; native contracts, Clippy and installed socket fixtures pass
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a119f1-8e6e-7942-ac32-400f04c56100
 :END:
@@ -52,10 +56,15 @@ overview refresh remains available, and the standalone FUSE directory listing
 retains its existing behavior. Exercise socket listing requests in a fixture
 and run the relevant native contracts.
 
-* TODO List only the command buffer in socket-controlled ov
+* DONE List only the command buffer in socket-controlled ov
 :PROPERTIES:
 :ID: org:01a119f3-9f9a-7641-9d96-239398a52afa
 :ADDED: [2026-10-07 Wed 22:19]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-07 Wed 22:25] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a119f1-8e6e-7942-ac32-400f04c56100
 :END:
 
 Separate the command viewer's listing scope from the general filesystem
@@ -72,3 +81,12 @@ Validation: native all-feature contracts and strict Clippy pass. Socket fixtures
 exercise root and directory listings, recursive requests, source-context reads,
 link navigation and live refresh. Interactive CLI fixtures verify the real
 launch path for status, a single card and a combined card packet.
+
+Installed acceptance: upgraded =c= to implementation commit =6637a02= and
+verified status and single-card socket listings in a temporary project.
+=c check= and installed status pass.
+
+The Python suite ran 239 tests with six skips and one unrelated failure in
+session lookup: the local =asg= executable cannot execute because its required
+interpreter is unavailable. The coordination suite reproduces that failure.
+Native contracts and socket acceptance pass independently of that tool.
