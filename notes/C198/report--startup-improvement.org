@@ -102,9 +102,31 @@ The repository Python suite ran 246 tests with six skips. One session-query
 case failed because ~/bin/asg points to an ELF whose Nix interpreter no longer
 exists. The failing case passes with that unusable optional executable excluded
 from PATH; all other cases pass. No asg installation or unrelated code was
-changed. Allocator check and c check pass.
+changed. The host repair is recorded separately in C199. Allocator check
+and c check pass.
 
 ov implementation commit: fe6c261a (org-view).
 
-Installation and installed-command measurements follow after the implementation
-commits. Their results are recorded here before C198 closeout.
+Both tools are upgraded from committed main: c d0390ea and ov fe6c261a.
+Installed executables resolve to:
+- /nix/store/8v27hr4dkbvxbi6s9ln9g42rncqdj41d-c-0.1.0/bin/c
+- /nix/store/7q6r82vshv2lr5r2vvr4c47318bb9vd3-org-view-0.1.0/bin/org-view
+
+The installed A/B comparison uses the same complete-frame benchmark and
+12 rotating rounds against the previous Nix executables. At 120 columns,
+median startup improves from 106.291 to 26.848 ms; at 54 columns, from
+105.124 to 24.775 ms. Paired ratios are 0.251 and 0.236, with A/A ratios
+0.996 and 0.997. All first-frame text hashes agree. The Nix releases use
+rustc 1.98.1; their timing is distinct from the rustc 1.99.0 source releases.
+Receipt: ~/.cache/org-view/c198-startup-installed.json.
+
+Installed redirected c list has a 15.961 ms median over 12 warm runs on
+CPU 18, excluding one warmup. A selective installed trace shows one open
+of notes/C198/index.org and no startup fs.resolve/fs.read request. Trace
+instrumentation is used only for attribution, not accepted latency numbers.
+
+A private installed-tool tmux fixture passes automatic title refresh,
+explicit reload, card-link navigation and return at 120 and 54 columns.
+Both profile upgrades, installed c check, allocator check and final c check
+pass. C198 closes with approximately 75% lower installed first-frame latency,
+preserved live overview behavior, and all unrelated user changes retained.

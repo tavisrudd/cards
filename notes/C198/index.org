@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C198
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User requests startup profiling of interactive c list; redirected output takes about 0.02s
 :CREATED_BY: gpt-6.1-sol-medium
@@ -20,6 +20,10 @@
   Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 - Card state DONE → STARTED [2026-10-08 Thu 14:27]
   Note: User extends C198 to implement and verify lower startup latency.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+- Card state STARTED → DONE [2026-10-08 Thu 15:04]
+  Note: Committed c d0390ea and ov fe6c261a; both installed. First populated frame improves from 105–106ms to 25–27ms with parity and live refresh/navigation verified; evidence in report--startup-improvement.org.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
@@ -129,13 +133,26 @@ completion. Delegated review and regression checks cover ownership, fresh and
 pinned reads, aliased canonical changes during producer loading, metadata
 validation, output ordering, and interrupted wake I/O.
 
-* TODO Verify and install lower startup latency
+* DONE Verify and install lower startup latency
 :PROPERTIES:
 :ID: org:01a11d6c-2dcf-7205-844e-0250f465e063
 :ADDED: [2026-10-08 Thu 14:29]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-08 Thu 15:04] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Compare retained control and candidate releases with rotating A/B/A-A runs,
 check output and startup-frame parity, and verify phone and desktop interaction.
 Run relevant suites, commit explicit paths, deploy both tools and record the
 installed startup measurements and remaining costs.
+
+[[file:report--startup-improvement.org][Startup improvement]] records source first-frame medians of 19–20 ms
+versus 102 ms, and installed medians of 25–27 ms versus 105–106 ms.
+Complete first-frame parity, ordinary print/counter parity, installed
+navigation/reload/watch checks and relevant source suites pass. Both tools
+are committed and upgraded: c d0390ea, ov fe6c261a. The host asg test
+environment issue is recorded in C199; the pre-existing ov Markdown refresh
+issue is recorded separately in that repository's C452.
