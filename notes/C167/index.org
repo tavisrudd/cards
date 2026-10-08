@@ -20,10 +20,21 @@
 :ADDED: [2026-10-04 Sun 21:29]
 :END:
 
-The C161 review found that explicit =c --root OTHER go CID= can bypass the
-calling checkout's assigned-card dispatch boundary. Both Python and Rust share
-this behavior, while the documented ownership rules promise consistent root
-and caller checks. See [[file:../C161/report--astra-review.org][review evidence]].
+An assigned task checkout must stay bound to its registered card, even when
+the caller supplies =--root=. The C161 review found that explicit cross-root
+=go= can bypass that boundary. See
+[[file:../C161/report--astra-review.org][review evidence]].
+
+For example, from a checkout assigned C1, =c --root PRIMARY go C2= can resolve
+C2 using primary's ownership context instead of refusing the caller's escape.
+Current source inspection shows that Python =dispatch_target= and Rust
+=coordination::dispatch_target= check ownership of the resolved target
+project. The mutation guards also inspect the calling working directory.
+This card addresses that difference in dispatch, in both implementations.
+
+=go= is an explicit work route. Ordinary card reads remain available for
+inspection, including from assigned worktrees. The fix must distinguish
+dispatch from inspection without making =go= a mutation or changing ownership.
 
 * Scope and gate
 :PROPERTIES:
@@ -31,20 +42,90 @@ and caller checks. See [[file:../C161/report--astra-review.org][review evidence]
 :ADDED: [2026-10-04 Sun 21:29]
 :END:
 
-Allowed paths: Python and Rust coordination/dispatch modules, ownership
-acceptance fixtures, ORG-CARDS.org and routed CLI context.
+Allowed paths: =bin/card_coordination.py=, =bin/cards.py= and
+=bin/card_locations.py= if root identity needs correction; Rust coordination,
+command context, project discovery and dispatch modules under =cards/src/=;
+=tests/test_coordination.py=, =tests/test_shared_notes.py= and corresponding
+native contracts under =cards/tests/=; =ORG-CARDS.org=,
+=docs/context/cli.org=, =docs/context/cards.org= and this card.
 
-Gate: decide the explicit cross-root read/dispatch policy, enforce it consistently
-in Python and Rust, and test assigned, completed, unassigned and primary callers
-with shared and checkout-local notes. Preserve intentional read-only inspection
-and report actionable ownership failures without mutation or implicit reassignment.
+Required dispatch policy:
 
-* TODO Align explicit cross-root go with checkout ownership
+- An assigned task caller may dispatch only its registered unfinished card
+  through its own checkout. An explicit root resolving to the same checkout
+  remains valid. Selecting primary, another worktree or another project must
+  not let that caller dispatch either its own card elsewhere or another card.
+- A task caller with a terminal card, completed receipt or integrated receipt
+  gets the existing return-to-primary route. Explicit roots must not revive
+  dispatch or expose another queue.
+- An unassigned task caller gets the primary assignment route or an actionable
+  ownership error. Selecting primary with =--root= must not bypass that stop.
+- A primary caller may select another project explicitly. The target checkout
+  still enforces its own assignment, completion and unassigned-worktree rules.
+  A caller outside a Git checkout uses the explicit target's normal rules.
+- Ordinary =c CID=, =show-brief= and =show-full= inspection stays unrestricted
+  by assigned-card dispatch ownership, including explicit cross-root reads.
+  Existing mutation restrictions and =next/status= ownership behavior remain.
+
+Acceptance gate: Python and Rust implement this policy with equivalent route
+outcomes and exit behavior. Rejections name the relevant ownership boundary
+and the primary checkout to return to. They happen before a work packet or
+viewer is opened. Completion routes retain their established receipt behavior.
+Dispatch and rejected attempts leave cards, lanes, Git indexes, refs and
+coordination receipts unchanged; no implicit reassignment occurs.
+
+Use temporary real-Git projects with checkout-local and shared notes. Cover
+assigned, unassigned, locally terminal, completed and integrated callers;
+primary and outside-checkout callers; same-checkout roots, primary roots,
+sibling worktrees and another project. Include numeric IDs, canonical IDs,
+subdirectory callers and symlink aliases of an otherwise valid root.
+Shared fixtures must include distinct application identities in one notes
+store, so shared storage cannot erase the caller's checkout boundary.
+
+Run the relevant Python and native CLI contracts, the repository checks and
+=c check=. Update the documented routing contract. After implementation
+commits, upgrade installed =c= with the bounded Nix command and verify the
+affected routes against fixtures. Bare =c go= must remain an argument error.
+
+* TODO Specify caller and target dispatch policy
 :PROPERTIES:
 :ID: org:01a10a53-5ab8-7973-b353-df656ecd619e
 :ADDED: [2026-10-04 Sun 21:29]
 :END:
 
-Reproduce the cross-root assigned-checkout route, compare it with the documented
-mutation/dispatch guard, and define one consistent policy before implementation.
-This is a separate follow-up; C161 preserves existing CLI behavior.
+Reproduce the assigned C1 caller selecting C2 through primary's explicit root
+in temporary Python and Rust fixtures. Record the before/after route matrix
+for the required policy above, including same-card cross-root attempts and
+the distinction between dispatch and ordinary inspection. Resolve any conflict
+with the existing completion-route contract before changing dispatch.
+
+* TODO Enforce both checkout ownership boundaries
+:PROPERTIES:
+:ID: org:01a11ce7-87a5-7036-828f-709a9193cdc1
+:ADDED: [2026-10-08 Thu 12:04]
+:END:
+
+Capture the caller's checkout independently of the resolved target project.
+Apply caller and target ownership checks before building or presenting a
+dispatch packet. Use canonical checkout identity so subdirectories and path
+aliases do not create exceptions. Keep the guard read-only, reuse established
+ownership discovery and diagnostics, and implement the same policy in Python
+and Rust. Avoid routing =go= through mutation preflight when that would require
+write readiness or change otherwise valid read-only behavior.
+
+* TODO Verify route outcomes and preserve inspection
+:PROPERTIES:
+:ID: org:01a11ce7-87a5-7036-828f-7099701c7086
+:ADDED: [2026-10-08 Thu 12:04]
+:END:
+
+Add integration coverage for the caller/target cases in the gate, including
+shared application identity, completion receipts and unrelated-card reads.
+Assert both the route result and absence of viewer launches or state changes
+for denied dispatch. Compare the implementations' observable behavior rather
+than requiring identical internal structure.
+
+Update the contract and routed context, run the required checks, then verify
+the upgraded installed command against a temporary assigned checkout. Keep
+reproduction details, implementation results and meaningful validation
+evidence under the task that produced them.
