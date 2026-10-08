@@ -325,6 +325,15 @@ owns link/sequence/archive bookkeeping. Completed committed branches remain rout
 primary completion/integration receipt. Never dispatch another task from that
 checkout; return to primary for a fresh allocated branch/worktree.
 
+=c go CID= checks both the calling checkout and the explicit =--root= target.
+An assigned unfinished task caller can dispatch only its own card through
+its own canonical checkout. Selecting primary, a sibling checkout or another
+project cannot bypass that boundary. Unassigned callers return to primary
+for assignment; terminal/completed/integrated callers retain their stop route.
+Primary and outside-checkout callers may select another project subject to
+the target's ownership. Shared notes do not merge application ownership.
+Ordinary card inspection, including explicit cross-root reads, stays available.
+
 Shared notes attachments use the same card/lane layout beneath the canonical
 notes root. Explicit shared mode moves allocator/ownership storage to notes
 Git while task branches remain in application Git. Assigned shared-worktree

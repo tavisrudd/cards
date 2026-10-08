@@ -12,11 +12,12 @@ use crate::{
     scheduling::{self, Graph},
 };
 use anyhow::bail;
-use std::{cell::OnceCell, collections::BTreeMap};
+use std::{cell::OnceCell, collections::BTreeMap, path::PathBuf};
 
 pub struct CommandContext {
     pub arguments: Cli,
     pub project: Project,
+    pub caller_directory: PathBuf,
     environment: BTreeMap<String, String>,
     identity: OnceCell<AgentContext>,
     graph: OnceCell<Graph>,
@@ -47,6 +48,7 @@ impl CommandContext {
         Ok(Self {
             arguments,
             project,
+            caller_directory: current_directory,
             environment: std::env::vars().collect(),
             identity: OnceCell::new(),
             graph: OnceCell::new(),

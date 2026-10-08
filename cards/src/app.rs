@@ -6,7 +6,7 @@ use crate::{
     command_context::CommandContext,
     commands::{allocator_cli, mutation, query, utility},
     coordination, lifecycle,
-    model::{self, Card},
+    model::{self, Card, CardId},
     output::{self, OutputOptions},
     overview::{self, OverviewKind, OverviewOptions},
     packet::{BriefOptions, PacketOutput},
@@ -423,6 +423,15 @@ fn overview_packet(
 }
 
 fn dispatch_packet(context: &CommandContext, subject: &str, pretty: bool) -> Result<PacketOutput> {
+    let _: CardId = subject.parse()?;
+    if let Some(stopped) =
+        coordination::dispatch_caller(&context.project, &context.caller_directory)?
+    {
+        return Ok(query::text_packet(format!(
+            "* Dispatch :: {}",
+            stopped.message
+        )));
+    }
     let target = coordination::dispatch_target(
         &context.project,
         context.graph()?,

@@ -220,6 +220,58 @@ class SharedNotesTests(unittest.TestCase):
         self.run_cli('list', root=subdir, ok=False)
         self.init()
 
+    def test_cross_root_go_keeps_shared_application_and_caller_ownership(self):
+        self.assign()
+        self.assertEqual(coord.reserve(self.root, 1, 'main', 'other task')['first'], 2)
+        cards.create_card(self.root, 'main', 'C2', 'Other application task', 'fixture', 'test', 'fixture')
+        self.git(self.store, 'add', '.')
+        self.git(self.store, 'commit', '-qm', 'Other task')
+        other = self.base / 'other application'
+        other.mkdir()
+        self.git(other, 'init', '-q')
+        self.git(other, 'config', 'user.name', 'Test')
+        self.git(other, 'config', 'user.email', 'test@example.invalid')
+        self.git(other, 'config', 'commit.gpgsign', 'false')
+        (other / 'AGENTS.md').write_text('Fixture\n')
+        (other / '.c.toml').write_text(
+            '[project]\nid="other"\n[notes]\npath="' + str(self.store) + '"\nmode="shared"\n')
+        self.git(other, 'add', '.')
+        self.git(other, 'commit', '-qm', 'Other application')
+        coord.initialize(other)
+        other_task = self.base / 'other task'
+        self.git(other, 'worktree', 'add', '-qb', 'other-task', str(other_task))
+        coord.assign(other, 'C2', other_task)
+        subdir = self.wt / 'subdir'
+        subdir.mkdir()
+        before = (coord.snapshot(self.root), [(p, p.read_bytes()) for p in sorted(self.store.rglob('*.org'))])
+        for target, cid in ((self.root, '1'), (self.root, '2'), (other, 'C2'), (other_task, '2')):
+            result = self.run_cli('go', cid, root=target, cwd=subdir, ok=False)
+            self.assertIn('cross-root dispatch', result.stderr)
+            self.assertIn(str(self.root), result.stderr)
+            self.assertNotIn('Dispatch', result.stdout)
+        self.assertEqual(before, (coord.snapshot(self.root), [(p, p.read_bytes()) for p in sorted(self.store.rglob('*.org'))]))
+        self.assertIn('Continue C1', self.run_cli('go', '1', root=self.wt, cwd=subdir).stdout)
+        self.assertIn('Continue C2', self.run_cli('go', '2', root=other, cwd=self.root).stdout)
+        self.assertIn('C2', self.run_cli('show-full', '2', root=other, cwd=subdir).stdout)
+        self.run_cli('set', '1', 'done', '--note', 'Shared result', *self.context(), root=self.wt, cwd=self.wt)
+        for phase in ('terminal', 'completed', 'integrated'):
+            result = self.run_cli('go', '2', root=other, cwd=subdir)
+            self.assertIn('no next dispatch here', result.stdout)
+            self.assertNotIn('* C2', result.stdout)
+            if phase == 'terminal':
+                self.git(self.store, 'add', '.')
+                self.git(self.store, 'commit', '-qm', 'C1 shared result')
+                coord.receipt(self.root, 'C1', 'complete', notes_only=True)
+            elif phase == 'completed':
+                coord.receipt(self.root, 'C1', 'integrate', notes_only=True)
+
+    def test_unassigned_shared_caller_cannot_select_primary(self):
+        coord.initialize(self.root)
+        self.git(self.root, 'worktree', 'add', '-qb', 'unassigned', str(self.wt))
+        result = self.run_cli('go', '1', root=self.root, cwd=self.wt, ok=False)
+        self.assertIn('unassigned worktree', result.stderr)
+        self.assertIn(str(self.root), result.stderr)
+
     def test_pinned_notes_links_external_ids_and_alias_deduplication(self):
         report = self.store / 'report.org'
         report.write_text('* Original\n:PROPERTIES:\n:ID: org:external\n:END:\nPinned body.\n')

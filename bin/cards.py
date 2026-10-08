@@ -1015,6 +1015,7 @@ def main() -> None:
 
 def run_command(args: SimpleNamespace) -> None:
     from card_locations import using
+    args.caller_directory = Path.cwd()
     if args.command == 'agent' or (args.command in ('stamp', 'todo') and args.root is None and not any((p / 'AGENTS.md').is_file() for p in (Path.cwd(), *Path.cwd().parents))):
         return run_resolved_command(args)
     root = discover(args.root or Path.cwd(), explicit=args.root is not None, notes_dir=getattr(args, 'notes_dir', None))
@@ -1157,7 +1158,8 @@ def dispatch(args: SimpleNamespace) -> None:
     if args.command == 'go':
         from card_coordination import dispatch_target
         root = root_from((args.root or Path.cwd()).resolve())
-        cid, message = dispatch_target(root, args.card_id, args.lane)
+        cid, message = dispatch_target(root, args.card_id, args.lane,
+                                       caller=getattr(args, 'caller_directory', Path.cwd()))
         print('* Dispatch :: ' + message)
         if cid:
             from card_coordination import snapshot

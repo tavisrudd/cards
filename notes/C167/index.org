@@ -2,13 +2,18 @@
 :PROPERTIES:
 :CARD_ID:  C167
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   C161 Astra review found an inherited Python ownership-contract discrepancy in explicit cross-root go
 :CREATED_BY: gpt-6.1-sol-medium
 :SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :ID: org:01a10a53-5abe-77bb-89e2-afce0a9db645
 :ADDED: [2026-10-04 Sun 21:29]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-08 Thu 13:00]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 #+title: C167 — Align explicit cross-root go with checkout ownership
 #+date: 2026-10-04
@@ -20,16 +25,20 @@
 :ADDED: [2026-10-04 Sun 21:29]
 :END:
 
+The caller-boundary fix is implemented in Python and Rust. Checkout write
+access has been restored, and final checks, commit and installed-command
+verification are in progress before closeout.
+
 An assigned task checkout must stay bound to its registered card, even when
 the caller supplies =--root=. The C161 review found that explicit cross-root
 =go= can bypass that boundary. See
 [[file:../C161/report--astra-review.org][review evidence]].
 
-For example, from a checkout assigned C1, =c --root PRIMARY go C2= can resolve
-C2 using primary's ownership context instead of refusing the caller's escape.
-Current source inspection shows that Python =dispatch_target= and Rust
-=coordination::dispatch_target= check ownership of the resolved target
-project. The mutation guards also inspect the calling working directory.
+Before this change, from a checkout assigned C1, =c --root PRIMARY go C2=
+could resolve C2 using primary's ownership context instead of refusing the
+caller's escape. Python =dispatch_target= and Rust
+=coordination::dispatch_target= originally checked ownership of the resolved
+target project. Mutation guards also inspected the calling working directory.
 This card addresses that difference in dispatch, in both implementations.
 
 =go= is an explicit work route. Ordinary card reads remain available for
@@ -87,10 +96,15 @@ Run the relevant Python and native CLI contracts, the repository checks and
 commits, upgrade installed =c= with the bounded Nix command and verify the
 affected routes against fixtures. Bare =c go= must remain an argument error.
 
-* TODO Specify caller and target dispatch policy
+* DONE Specify caller and target dispatch policy
 :PROPERTIES:
 :ID: org:01a10a53-5ab8-7973-b353-df656ecd619e
 :ADDED: [2026-10-04 Sun 21:29]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-08 Thu 13:00] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Reproduce the assigned C1 caller selecting C2 through primary's explicit root
@@ -99,10 +113,29 @@ for the required policy above, including same-card cross-root attempts and
 the distinction between dispatch and ordinary inspection. Resolve any conflict
 with the existing completion-route contract before changing dispatch.
 
-* TODO Enforce both checkout ownership boundaries
+Temporary real-Git fixtures reproduced the original escape in both Python
+and the native CLI: from a checkout assigned C1, selecting primary with
+=go 2= exited successfully and returned C2's work packet. The caller/target
+policy above preserves existing completion receipts while closing that escape.
+
+| Caller | Explicit target | Implemented outcome |
+|--------+-----------------+---------------------|
+| Assigned, unfinished | Own checkout or its alias | Continue assigned card only |
+| Assigned, unfinished | Primary, sibling or another project | Ownership error with primary-return route |
+| Unassigned task | Primary | Assignment error with primary-return route |
+| Terminal, completed or integrated task | Another checkout/project | Stop route, no selected work packet |
+| Primary or outside Git | Another project | Apply target ownership rules |
+| Any task, ordinary card read | Own or another project | Inspection remains available |
+
+* DONE Enforce both checkout ownership boundaries
 :PROPERTIES:
 :ID: org:01a11ce7-87a5-7036-828f-709a9193cdc1
 :ADDED: [2026-10-08 Thu 12:04]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-08 Thu 13:00] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Capture the caller's checkout independently of the resolved target project.
@@ -112,6 +145,14 @@ aliases do not create exceptions. Keep the guard read-only, reuse established
 ownership discovery and diagnostics, and implement the same policy in Python
 and Rust. Avoid routing =go= through mutation preflight when that would require
 write readiness or change otherwise valid read-only behavior.
+
+Python captures =args.caller_directory= before resolving the target; Rust
+captures =CommandContext::caller_directory= during invocation discovery.
+Read-only caller guards compare canonical Git checkout identities and resolve
+the caller's own notes attachment independently of the target. Native dispatch
+checks the caller before capturing the target graph. Completion messages reuse
+the existing stop-route construction, and inspection/mutation paths retain
+their existing rules. The routing contract and both context docs are updated.
 
 * TODO Verify route outcomes and preserve inspection
 :PROPERTIES:
@@ -129,3 +170,24 @@ Update the contract and routed context, run the required checks, then verify
 the upgraded installed command against a temporary assigned checkout. Keep
 reproduction details, implementation results and meaningful validation
 evidence under the task that produced them.
+
+All 52 Python coordination/shared-notes tests passed. All six new caller/target
+integration tests also passed against the compiled Rust CLI. They cover
+numeric/canonical IDs, subdirectories, symlink aliases, sibling and independent
+projects, distinct shared applications, cancellation and completion/integration
+receipts. Denied pretty dispatch never launches the recording viewer. Fixtures
+verify that card bytes, coordination refs and Git indexes remain unchanged.
+
+The native contract additionally covers checkout-local relocated notes and
+shared notes through terminal, completed and integrated phases. The full
+Rust suite passes with unrestricted permissions, including the four
+terminal/socket tests previously blocked by the sandbox. Two optional control
+tests remain ignored. Formatting, strict Clippy and allocator validation pass.
+
+The full Python suite passes: 246 tests, with six optional tests skipped.
+The known unusable optional =asg= directory is excluded from test PATH, as
+already tracked in C197.
+
+Normal =c check= now passes for all 73 main-lane cards. Task states have been
+reconciled through =c=, and =git diff --check= passes. Installed upgrade and
+fixture verification remain before the final task and card closeout.

@@ -168,6 +168,20 @@ completion/integration, and returns unassigned checkouts to primary rather
 than exposing their branch-local queue. =c go CID= is explicit only; Click
 requires its argument and no automatic primary selection remains in the
 resolver. Explicit other-card selection stays forbidden in a task checkout.
+
+Rust =CommandContext::caller_directory= and Python =args.caller_directory=
+capture the invocation's working directory independently of the selected
+project. =coordination::dispatch_caller= and Python =dispatch_caller= compare
+canonical caller/target checkout identities before constructing a work packet.
+For a cross-root task caller they resolve the caller's own configured notes
+attachment and ownership, retaining terminal/completed/integrated stop routes
+and refusing unfinished or unassigned escapes with a primary-return diagnostic.
+The native caller guard runs before target graph capture. Both guards are
+read-only and independent of mutation preflight. Same-checkout aliases remain
+valid; primary and outside-checkout callers use the target's normal ownership
+rules. Cross-root card reads remain unrestricted. Real-Git fixtures cover
+both notes modes and distinct applications sharing a notes store.
+
 Owner registration is primary-only. Retained completion receipts support
 discovery even when primary lacks the card. Routing remains conditional on
 started/recent work or completion awaiting integration.

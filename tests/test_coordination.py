@@ -465,6 +465,124 @@ class CoordinationTests(unittest.TestCase):
         run = self.run_cli(self.wt, 'C2', cwd=self.wt)
         self.assertEqual(run.returncode, 0, run.stderr)
 
+    def test_cross_root_go_checks_caller_and_target_without_writing_or_viewing(self):
+        # Unassigned callers cannot select primary to evade assignment.
+        for target, cwd in ((self.root, self.wt), (self.wt, self.root)):
+            result = self.run_cli(target, 'go', '1', cwd=cwd)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('unassigned worktree', result.stderr)
+            self.assertIn(str(self.root), result.stderr)
+        self.assign()
+        subdir = self.wt / 'subdir'
+        subdir.mkdir()
+        alias = Path(self.temp.name) / 'task-alias'
+        alias.symlink_to(self.wt, target_is_directory=True)
+        sibling = Path(self.temp.name) / 'sibling'
+        self.git('worktree', 'add', '-qb', 'sibling', str(sibling))
+        for target, cwd in ((self.wt, subdir), (alias, alias), (self.wt, self.root)):
+            result = self.run_cli(target, 'go', '1', cwd=cwd)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('Continue C1', result.stdout)
+        before = self.dispatch_state(self.root, self.wt, sibling)
+        for cwd in (self.wt, subdir, alias):
+            for target in (self.root, sibling):
+                for cid in ('1', 'C2'):
+                    result = self.run_cli(target, 'go', cid, cwd=cwd)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('cross-root dispatch', result.stderr)
+                    self.assertIn('owns C1', result.stderr)
+                    self.assertIn(str(self.root), result.stderr)
+                    self.assertNotIn('Dispatch', result.stdout)
+        for target in (self.wt, self.root):
+            for arguments in (('2',), ('show-brief', 'C2'), ('show-full', '2')):
+                result = self.run_cli(target, *arguments, cwd=subdir)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('C2', result.stdout)
+        # A pretty rejection must happen before ov launches or a packet appears.
+        viewer_dir = Path(self.temp.name) / 'viewer'
+        viewer_dir.mkdir()
+        marker = viewer_dir / 'launched'
+        viewer = viewer_dir / 'ov'
+        viewer.write_text('#!/bin/sh\ntouch "' + str(marker) + '"\ncat\n')
+        viewer.chmod(0o755)
+        executable = os.environ.get('C_TEST_CLI')
+        command = [executable] if executable else [sys.executable, str(Path(cards.__file__))]
+        result = subprocess.run(command + ['--root', str(self.root), '--pretty', 'go', '2'],
+                                cwd=subdir, capture_output=True, text=True,
+                                env=dict(os.environ, PATH=str(viewer_dir) + os.pathsep + os.environ['PATH']))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(marker.exists())
+        self.assertNotIn('Dispatch', result.stdout)
+        self.assertEqual(before, self.dispatch_state(self.root, self.wt, sibling))
+
+    def dispatch_state(self, *roots):
+        """Persistent user state; read-command lock files are not state."""
+        result = []
+        for root in roots:
+            result.append([(str(path.relative_to(root)), path.read_bytes())
+                           for path in sorted((root / 'notes').rglob('*.org')) if path.is_file()])
+            result.append(coord.git(root, 'show-ref').stdout)
+            index = Path(coord.git(root, 'rev-parse', '--git-path', 'index').stdout.strip())
+            if not index.is_absolute():
+                index = root / index
+            result.append(index.read_bytes())
+        return result
+
+    def test_cross_root_go_stops_terminal_completed_and_integrated_callers(self):
+        self.assign()
+        done = self.run_cli(self.wt, 'set', '1', 'done', '--note', 'fixture result',
+                            '--agent', 'test', '--session-id', 'test', cwd=self.wt)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        def stopped():
+            before = self.dispatch_state(self.root, self.wt)
+            for target in (self.root, self.wt):
+                result = self.run_cli(target, 'go', '1' if target == self.wt else '2', cwd=self.wt)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('no next dispatch here', result.stdout)
+                self.assertIn(str(self.root), result.stdout)
+                self.assertNotIn('* C2', result.stdout)
+            self.assertEqual(before, self.dispatch_state(self.root, self.wt))
+        stopped()
+        coord.git(self.wt, 'add', 'notes/C1/index.org')
+        coord.git(self.wt, 'commit', '-qm', 'C1 result')
+        coord.receipt(self.root, 'C1', 'complete')
+        (self.wt / 'notes/C1/index.org').unlink()
+        stopped()
+        tip = coord.snapshot(self.root)['owners']['C1']['commit']
+        self.git('cherry-pick', tip)
+        coord.receipt(self.root, 'C1', 'integrate', self.git('rev-parse', 'HEAD'))
+        stopped()
+
+    def test_cross_root_go_preserves_cancelled_caller_route(self):
+        self.assign()
+        result = self.run_cli(self.wt, 'set', '1', 'cancelled', '--note', 'fixture cancelled',
+                              '--agent', 'test', '--session-id', 'test', cwd=self.wt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_cli(self.root, 'go', '2', cwd=self.wt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('C1 cancelled/awaiting integration', result.stdout)
+        self.assertNotIn('* C2', result.stdout)
+
+    def test_cross_project_go_allows_primary_and_outside_callers_only(self):
+        self.assign()
+        other = Path(self.temp.name) / 'other-project'
+        shutil.copytree(self.root, other, symlinks=True,
+                        ignore=shutil.ignore_patterns('.git', '__pycache__'))
+        coord.git(other, 'init', '-q')
+        coord.git(other, 'add', '.')
+        coord.git(other, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                  '-c', 'commit.gpgsign=false', 'commit', '-qm', 'Other project')
+        for cwd in (self.root, Path(self.temp.name)):
+            result = self.run_cli(other, 'go', '2', cwd=cwd)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('Selected C2', result.stdout)
+        for target in (other, self.root):
+            result = self.run_cli(target, 'go', '2', cwd=self.wt)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('cross-root dispatch', result.stderr)
+        result = self.run_cli(other, 'show-full', '2', cwd=self.wt)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_assignment_and_receipts_are_primary_only(self):
         self.assign()
         for action in ('init', 'assign', 'complete', 'integrate'):

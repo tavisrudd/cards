@@ -649,6 +649,18 @@ returns the primary assignment route without showing its branch-local queue.
 argument error. Selecting another CID from a task checkout fails with its
 primary route. Read-only card inspection remains unrestricted.
 
+=go= checks the calling checkout independently of the =--root= target. An
+unfinished assigned caller may dispatch only its card through its own
+checkout; selecting primary, a sibling worktree or another project fails
+before a packet or viewer opens. Roots naming the same canonical checkout
+remain valid. Unassigned callers must return to primary for assignment;
+terminal, completed and integrated callers retain the return-to-primary
+route even with an explicit different root. Primary and outside-checkout
+callers may select another project, subject to the target's ownership rules.
+These checks also apply to separate applications sharing a notes store.
+Ordinary card reads, including cross-root =show-brief= and =show-full=,
+remain available. Dispatch never changes an assignment or lifecycle state.
+
 Upgrade installed c and all source allocator entry points before migrating;
 pause allocation during the switch. Run =c worktree init= in primary to import
 the committed ledger onto orphan =_meta_c_state=. Updates create Git objects

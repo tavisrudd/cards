@@ -1115,6 +1115,65 @@ pub struct DispatchTarget {
     pub packet_root: PathBuf,
 }
 
+/// An explicit target must not erase a task caller's ownership boundary.
+/// This is read-only: inspection commands and mutation preflight are separate.
+pub fn dispatch_caller(
+    project: &Project,
+    caller_directory: &Path,
+) -> Result<Option<DispatchTarget>> {
+    let Some(caller) = GitRepo::discover(caller_directory)? else {
+        return Ok(None);
+    };
+    if caller.root == caller.primary
+        || project
+            .code_repo()?
+            .is_some_and(|target| target.root == caller.root)
+    {
+        return Ok(None);
+    }
+    // Resolve the caller's own attachment, never the target's notes override.
+    let caller_project = Project::discover(caller_directory, false, None).with_context(|| {
+        format!(
+            "cannot resolve task caller {}; return to {}",
+            caller.root.display(),
+            caller.primary.display()
+        )
+    })?;
+    let owner = ownership(&caller_project)?.context("task caller ownership")?;
+    let cid = owner_text(&owner, "card")?;
+    let card = if Phase::read(&owner)? == Phase::Assigned {
+        Some(crate::model::read_card(&caller_project.notes.join(cid).join("index.org"))?.0)
+    } else {
+        None
+    };
+    if Phase::read(&owner)? != Phase::Assigned || card.as_ref().is_some_and(|c| c.todo.terminal()) {
+        return Ok(Some(stopped_dispatch(
+            &caller_project,
+            cid,
+            card.as_ref()
+                .is_some_and(|c| c.todo == crate::model::Lifecycle::Cancelled),
+        )?));
+    }
+    bail!(
+        "cross-root dispatch from {} is forbidden; worktree owns {cid}; return to {}",
+        caller.root.display(),
+        caller.primary.display()
+    )
+}
+
+fn stopped_dispatch(project: &Project, cid: &str, cancelled: bool) -> Result<DispatchTarget> {
+    let primary = &project.code_repo()?.context("code Git")?.primary;
+    let label = if cancelled { "cancelled" } else { "complete" };
+    Ok(DispatchTarget {
+        card: None,
+        message: format!(
+            "{cid} {label}/awaiting integration; return to {}; no next dispatch here",
+            primary.display()
+        ),
+        packet_root: project.root.clone(),
+    })
+}
+
 pub fn dispatch_target(
     project: &Project,
     graph: &crate::scheduling::Graph,
@@ -1165,19 +1224,11 @@ fn dispatch_owned(
         None
     };
     if Phase::read(owner)? != Phase::Assigned || card.is_some_and(|card| card.todo.terminal()) {
-        let label = if card.is_some_and(|card| card.todo == crate::model::Lifecycle::Cancelled) {
-            "cancelled"
-        } else {
-            "complete"
-        };
-        return Ok(DispatchTarget {
-            card: None,
-            message: format!(
-                "{cid} {label}/awaiting integration; return to {}; no next dispatch here",
-                primary.display()
-            ),
-            packet_root: project.root.clone(),
-        });
+        return stopped_dispatch(
+            project,
+            cid,
+            card.is_some_and(|card| card.todo == crate::model::Lifecycle::Cancelled),
+        );
     }
     Ok(DispatchTarget {
         card: Some(cid.to_owned()),

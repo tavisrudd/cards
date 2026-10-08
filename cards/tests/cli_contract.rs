@@ -430,6 +430,133 @@ fn initialize_git(root: &Path) -> Result<()> {
 }
 
 #[test]
+fn cross_root_go_checks_caller_before_packets_and_preserves_completion_routes() -> Result<()> {
+    use cards::{coordination, git, project::Project};
+    for shared in [false, true] {
+        let fixture = Fixture::new("task-notes")?;
+        fixture.card(150, "Other card", "")?;
+        fs::write(
+            fixture.notes.join("main/archive-log.org"),
+            "* COMMENT meta\n:PROPERTIES:\n:ID: org:archive\n:ADDED: [2026-10-04 Sun]\n:END:\n* Archive\n:PROPERTIES:\n:ID: org:archive-body\n:ADDED: [2026-10-04 Sun]\n:END:\n",
+        )?;
+        fs::write(
+            fixture.notes.join("codex-task-id-allocations.json"),
+            serde_json::to_string(&serde_json::json!({
+                "schema": "codex-task-id-allocations-v1", "next_id": 151,
+                "allocations": [{"sequence":1,"kind":"legacy-bootstrap","first":1,
+                    "last":150,"count":150,"lane":"legacy","purpose":"fixture"}]
+            }))?,
+        )?;
+        let store = if shared {
+            let store = fixture.directory.path().join("notes store");
+            fs::rename(&fixture.notes, &store)?;
+            std::os::unix::fs::symlink(&store, &fixture.notes)?;
+            fs::write(
+                fixture.root.join(".c.toml"),
+                "[project]\nid=\"fixture\"\n[notes]\npath=\"task-notes\"\nmode=\"shared\"\n",
+            )?;
+            initialize_git(&store)?;
+            store
+        } else {
+            fixture.root.clone()
+        };
+        initialize_git(&fixture.root)?;
+        let project = Project::new(&fixture.root, None)?;
+        coordination::initialize(&project)?;
+        let task = fixture.directory.path().join("task");
+        git::run(
+            &fixture.root,
+            &[
+                "worktree",
+                "add",
+                "-qb",
+                "task-C149",
+                task.to_str().unwrap(),
+            ],
+        )?;
+        let route = |cwd: &Path, root: &Path, id: &str| -> Result<Output> {
+            Ok(native_command(cwd, fixture.directory.path())
+                .args(["--root", root.to_str().unwrap(), "--print", "go", id])
+                .output()?)
+        };
+        let unassigned = route(&task, &fixture.root, "149")?;
+        assert!(!unassigned.status.success());
+        assert!(String::from_utf8_lossy(&unassigned.stderr).contains("unassigned worktree"));
+        coordination::assign(&project, "C149", &task)?;
+        let subdir = task.join("subdir");
+        fs::create_dir(&subdir)?;
+        let alias = fixture.directory.path().join("alias");
+        std::os::unix::fs::symlink(&task, &alias)?;
+        let before_ref = git::run(&store, &["show-ref"])?;
+        let before_card = fs::read(fixture.notes.join("C149/index.org"))?;
+        for cwd in [&task, &subdir, &alias] {
+            for id in ["149", "C150"] {
+                let denied = route(cwd, &fixture.root, id)?;
+                assert!(!denied.status.success());
+                let error = String::from_utf8_lossy(&denied.stderr);
+                assert!(
+                    error.contains("cross-root dispatch") && error.contains("owns C149"),
+                    "{error}"
+                );
+                assert!(denied.stdout.is_empty());
+            }
+        }
+        assert_eq!(before_ref, git::run(&store, &["show-ref"])?);
+        assert_eq!(before_card, fs::read(fixture.notes.join("C149/index.org"))?);
+        assert!(successful(route(&subdir, &alias, "149")?)?.contains("Continue C149"));
+        assert!(successful(route(&fixture.root, &task, "149")?)?.contains("Continue C149"));
+        for command in ["show-brief", "show-full"] {
+            let text = successful(
+                native_command(&subdir, fixture.directory.path())
+                    .args([
+                        "--root",
+                        fixture.root.to_str().unwrap(),
+                        "--print",
+                        command,
+                        "150",
+                    ])
+                    .output()?,
+            )?;
+            assert!(text.contains("C150"));
+        }
+        // Terminal callers stop before reading the selected project's graph.
+        successful(
+            native_command(&task, fixture.directory.path())
+                .args(["--print", "set", "149", "done", "--note", "Fixture result"])
+                .output()?,
+        )?;
+        let stop = || -> Result<()> {
+            let text = successful(route(&subdir, &fixture.root, "150")?)?;
+            assert!(text.contains("no next dispatch here"), "{text}");
+            assert!(!text.contains("C150"));
+            Ok(())
+        };
+        stop()?;
+        if shared {
+            git::run(&store, &["add", "."])?;
+            git::run(&store, &["commit", "-qm", "Notes result"])?;
+        } else {
+            git::run(&task, &["add", "task-notes/C149/index.org"])?;
+            git::run(&task, &["commit", "-qm", "Card result"])?;
+        }
+        let receipt = coordination::receipt(&project, "C149", "complete", None, shared)?;
+        stop()?;
+        if shared {
+            coordination::receipt(&project, "C149", "integrate", None, true)?;
+        } else {
+            git::run(
+                &fixture.root,
+                &["cherry-pick", receipt["commit"].as_str().unwrap()],
+            )?;
+            let head = git::run(&fixture.root, &["rev-parse", "HEAD"])?;
+            coordination::receipt(&project, "C149", "integrate", Some(head.trim()), false)?;
+        }
+        stop()?;
+    }
+    Ok(())
+}
+
+#[test]
 fn explicit_go_reads_cards_from_a_separate_notes_repository() -> Result<()> {
     let fixture = Fixture::new("notes")?;
     let separate_notes = fixture.directory.path().join("notes store");

@@ -365,10 +365,39 @@ def routes(root, cards):
     return result
 
 
-def dispatch_target(root, requested, lane=None):
+def stopped_dispatch(root, owner, worktree_card):
+    label = 'cancelled' if worktree_card and worktree_card['todo'] == 'CANCELLED' else 'complete'
+    return None, f'{owner["card"]} {label}/awaiting integration; return to {repository(root)[1]}; no next dispatch here'
+
+
+def dispatch_caller(root, caller_directory):
+    """Keep a task caller bound even when --root selects another checkout."""
+    caller = repository(caller_directory)
+    target = repository(root)
+    if caller is None or caller[0] == caller[1] or (target and target[0] == caller[0]):
+        return None
+    # Use the caller's attachment rather than the active target's notes store.
+    from card_locations import discover
+    from cards import card
+    try:
+        caller_root = discover(caller_directory)
+    except ValueError as error:
+        raise ValueError(f'cannot resolve task caller {caller[0]}; return to {caller[1]}: {error}') from error
+    owner = ownership(caller_root)
+    worktree_card = card(notes_root(caller_root) / owner['card'] / 'index.org') if owner['phase'] == 'assigned' else None
+    if owner['phase'] != 'assigned' or worktree_card['todo'] in TERMINAL_STATES:
+        return stopped_dispatch(caller_root, owner, worktree_card)
+    raise ValueError(f'cross-root dispatch from {caller[0]} is forbidden; worktree owns {owner["card"]}; return to {caller[1]}')
+
+
+def dispatch_target(root, requested, lane=None, *, caller=None):
     from cards import cards, normalize_card_id
     if not requested:
         raise ValueError("c go requires a card ID; use c next to inspect work")
+    requested = normalize_card_id(requested)
+    stopped = dispatch_caller(root, caller if caller is not None else Path.cwd())
+    if stopped is not None:
+        return stopped
     owner = ownership(root)
     if owner:
         if requested and normalize_card_id(requested) != owner['card']:
@@ -377,8 +406,7 @@ def dispatch_target(root, requested, lane=None):
         from cards import card
         worktree_card = card(source) if owner['phase'] == 'assigned' else None
         if owner['phase'] != 'assigned' or worktree_card['todo'] in TERMINAL_STATES:
-            label = 'cancelled' if worktree_card and worktree_card['todo'] == 'CANCELLED' else 'complete'
-            return None, f'{owner["card"]} {label}/awaiting integration; return to {repository(root)[1]}; no next dispatch here'
+            return stopped_dispatch(root, owner, worktree_card)
         return owner['card'], f'Continue {owner["card"]} on {owner["branch"]} at {owner["worktree"]}'
     data = cards(Path(root))
     assignments = (snapshot(root) or {}).get('owners', {})
