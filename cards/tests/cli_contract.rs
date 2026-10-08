@@ -505,9 +505,16 @@ fn cross_root_go_checks_caller_before_packets_and_preserves_completion_routes() 
         assert_eq!(before_card, fs::read(fixture.notes.join("C149/index.org"))?);
         assert!(successful(route(&subdir, &alias, "149")?)?.contains("Continue C149"));
         assert!(successful(route(&fixture.root, &task, "149")?)?.contains("Continue C149"));
+        let bin = fixture.directory.path().join("viewer-bin");
+        fs::create_dir(&bin)?;
+        install_script(&bin.join("ov"), "#!/bin/sh\ncat \"$1\"\n")?;
         for command in ["show-brief", "show-full"] {
             let text = successful(
                 native_command(&subdir, fixture.directory.path())
+                    .env(
+                        "PATH",
+                        format!("{}:{}", bin.display(), std::env::var("PATH")?),
+                    )
                     .args([
                         "--root",
                         fixture.root.to_str().unwrap(),
