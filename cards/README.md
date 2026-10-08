@@ -68,7 +68,11 @@ support builds with `cargo build --release --features fuse`; mounting requires
 accessible `/dev/fuse` and `fusermount3`. Ordinary CLI and socket use need no FUSE.
 
 The default `socket-viewer` feature hands synthetic viewer documents to ov
-through an inherited socket for the interactive TUI only; the `c` and `c-fuse`
+with the initial immutable resource in socket initialization, avoiding initial
+resolution/read round trips. Published live overviews use their launch text
+once, then refresh from cards for watches and reloads. Synthetic URI resolution
+alone does not refresh a packet.
+The inherited socket is used for the interactive TUI only; the `c` and `c-fuse`
 Nix packages both include it. `--pretty` renders (including
 `show-full --pretty`) pipe to `ov -` on stdin, raw full-card viewing and plain
 full output keep ordinary file handoff, and receipts, `--print` packets and

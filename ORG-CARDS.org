@@ -946,8 +946,9 @@ project segment is the root's basename sanitized to =[A-Za-z0-9._-]=
 =-= plus a command suffix (=C170=, =C170-C171-full=, =C170-members=; more
 than four as =C125-to-C140-12-cards=) or =peek-<file>=, with =-2=, =-3=
 for repeats. These URIs are exact keys and are not listed. The =status=,
-=list= and =stale= views are live like =cards:list=: each read re-renders
-them with the command's options, so watchers and reloads see card changes
+=list= and =stale= views are live like =cards:list=: their first read serves
+the launch packet; subsequent reads re-render with the command's options,
+so watchers and reloads see card changes
 while earlier revisions stay retained. Generated packets
 omit physical origins, retain their original
 relative-link base and may reference one live original through =producer_context=.
@@ -965,7 +966,13 @@ fail explicitly; raw full files keep ordinary handoff.
 
 The provider registers its =cards= scheme using frontend version 1 JSON-RPC
 over a bounded JSONL socket. =fs.read= returns immutable content with an opaque
-SHA-256 revision and canonical URI; retained revisions remain available until
+SHA-256 revision and canonical URI. Interactive =session.initialize= includes
+the already-published launch packet as optional =initial_resource= with the
+same envelope as =fs.read=. The viewer admits it through normal resource
+loading without an initial resolution/read exchange; ordinary fresh reads and
+change notifications retain their existing behavior. Resolving a published
+generated URI alone does not refresh or read its contents.
+Retained revisions remain available until
 the bounded cache evicts them. Raw sources include =origin= path, cwd and owning
 repository; generated views omit origin. Optional =origin.link_repository=
 identifies configured project Git for link fallback independently of physical

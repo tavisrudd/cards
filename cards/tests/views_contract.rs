@@ -730,11 +730,26 @@ fn live_overview_packets_rerender_on_card_changes() -> anyhow::Result<()> {
     backend.make_live(&uri, options);
     backend.list_only_packet(&uri)?;
     assert_eq!(backend.entries("cards:", true)?, vec![uri.clone()]);
-    let first = backend.read(&uri, None, true)?;
+    // Resolution must not consume or refresh the already-rendered launch packet.
+    let renamed = std::fs::read_to_string(&card.path)?.replace(
+        "#+title: C149 — Fixture",
+        "#+title: C149 — Before first read",
+    );
+    std::fs::write(&card.path, renamed)?;
+    assert_eq!(backend.resolve(&uri, &uri)?["uri"], uri);
+    let first = backend.initial_resource(&uri)?.unwrap();
     assert!(first["text"].as_str().unwrap().contains("Fixture"));
+    assert!(
+        !first["text"]
+            .as_str()
+            .unwrap()
+            .contains("Before first read")
+    );
     // `c list` in the socket viewer follows card changes, not its launch text.
-    let text = std::fs::read_to_string(&card.path)?
-        .replace("#+title: C149 — Fixture", "#+title: C149 — Renamed");
+    let text = std::fs::read_to_string(&card.path)?.replace(
+        "#+title: C149 — Before first read",
+        "#+title: C149 — Renamed",
+    );
     std::fs::write(&card.path, text)?;
     let changes = backend.changes()?;
     assert!(changes.iter().any(|row| row["uri"] == uri), "{changes:?}");

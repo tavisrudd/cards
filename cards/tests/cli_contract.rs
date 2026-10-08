@@ -228,12 +228,17 @@ fn command_listing_driver() -> Result<()> {
     let mut line = String::new();
     reader.read_line(&mut line)?;
     let initialized: Value = serde_json::from_str(&line)?;
+    let uri = std::env::var("VIEWER_RESOURCE")?;
+    let initial = &initialized["params"]["initial_resource"];
+    assert_eq!(initial["uri"], uri);
+    assert!(initial["text"].as_str().unwrap().contains("Fixture"));
+    assert!(initial["revision"].as_str().unwrap().starts_with("sha256:"));
+    assert!(initial.get("origin").is_none());
     writeln!(
         socket,
         "{}",
         serde_json::json!({"jsonrpc":"2.0","id":initialized["id"],"result":{}})
     )?;
-    let uri = std::env::var("VIEWER_RESOURCE")?;
     for recursive in [false, true] {
         writeln!(
             socket,

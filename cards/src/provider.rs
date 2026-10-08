@@ -38,8 +38,10 @@ struct GeneratedResource {
     name: String,
     cwd: PathBuf,
     context_uri: Option<String>,
-    /// Overview options of a live view; each read re-renders from the cards.
+    /// Overview options of a live view; reads after bootstrap refresh from cards.
     live: Option<crate::overview::OverviewOptions>,
+    /// A published invocation already has a fresh overview for its first read.
+    launch_pending: bool,
 }
 
 #[derive(Clone)]
@@ -159,15 +161,24 @@ impl CardFilesystem {
                 cwd,
                 context_uri,
                 live: None,
+                launch_pending: true,
             },
         );
         Ok(uri)
     }
-    /// Make a published overview packet live: reads re-render it with the
-    /// command's options, so watches and reloads see card changes.
+    /// Make a published overview packet live. The first read uses its launch
+    /// text; later reads render with these options for watches and reloads.
     pub fn make_live(&mut self, uri: &str, options: crate::overview::OverviewOptions) {
         if let Some(resource) = self.generated.get_mut(uri) {
             resource.live = Some(options);
+        }
+    }
+    /// Bootstrap only already-published packets, without opening an unrelated source.
+    pub fn initial_resource(&mut self, uri: &str) -> Result<Option<Value>> {
+        if self.generated.contains_key(uri) {
+            self.read(uri, None, true).map(Some)
+        } else {
+            Ok(None)
         }
     }
     pub fn canonical(&self, uri: &str) -> Result<String> {
@@ -480,12 +491,19 @@ impl CardFilesystem {
                     pretty: true,
                     ..Default::default()
                 }),
+                launch_pending: false,
             },
         );
         self.rerender(canonical)
     }
     /// Re-render a live generated view from the current cards.
     fn rerender(&mut self, canonical: &str) -> Result<()> {
+        if let Some(resource) = self.generated.get_mut(canonical)
+            && resource.launch_pending
+        {
+            resource.launch_pending = false;
+            return Ok(());
+        }
         let Some(options) = self
             .generated
             .get(canonical)
@@ -735,10 +753,9 @@ impl CardFilesystem {
             let target = target.strip_prefix("file:").unwrap_or(target);
             if target.starts_with("cards:") {
                 let resolved = self.canonical(target)?;
-                if self.generated.contains_key(&resolved)
-                    || resolved == "cards:"
-                    || resolved.ends_with('/')
-                {
+                if self.generated.contains_key(&resolved) {
+                    json!({"uri":resolved})
+                } else if resolved == "cards:" || resolved.ends_with('/') {
                     // Only synthetic resources stay in the provider namespace.
                     self.read(&resolved, None, true)?;
                     json!({"uri":resolved})

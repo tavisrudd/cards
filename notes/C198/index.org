@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C198
 :LANE:     main
-:TODO_STATE: DONE
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   User requests startup profiling of interactive c list; redirected output takes about 0.02s
 :CREATED_BY: gpt-6.1-sol-medium
@@ -18,8 +18,12 @@
   Note: Profile recorded in report--startup-profile.org: 18ms redirected, 106ms interactive; duplicate renders and socket polling attributed with trace and timing evidence.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+- Card state DONE → STARTED [2026-10-08 Thu 14:27]
+  Note: User extends C198 to implement and verify lower startup latency.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
-#+title: C198 — Profile c list startup through ov socket handoff
+#+title: C198 — Improve c list startup through ov socket handoff
 #+date: 2026-10-08
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -29,8 +33,11 @@
 :ADDED: [2026-10-08 Thu 13:40]
 :END:
 
-The user observes about 0.02 seconds for =c list > /dev/null= and requests
-startup profiling of the interactive path connecting to =ov=.
+The user requests lower interactive startup latency after profiling found
+18 ms redirected versus 106 ms interactive. C198 is reopened to implement
+the measured improvements in c and the external ov resource transport.
+The initial snapshot should arrive with initialization, avoiding startup
+resolution/read requests while preserving live resource identity and updates.
 
 * Scope and gate
 :PROPERTIES:
@@ -38,13 +45,19 @@ startup profiling of the interactive path connecting to =ov=.
 :ADDED: [2026-10-08 Thu 13:40]
 :END:
 
-Scope: read-only profiling of installed =c= and =ov= in this checkout.
-Keep scripts and traces in temporary storage; retain reproducible findings
-and measurements in this card. No implementation or viewer changes.
+Allowed paths: cards/src/provider.rs, cards/src/provider_socket.rs and their
+contracts; CLI context and protocol documentation; a reproducible startup
+benchmark and this card. In ../org-view: src/frontend/protocol.rs,
+src/frontend/transport.rs, src/tui/async_open.rs, related contracts,
+resource-provider/background-work context and
+protocol documentation. Keep unrelated changes and other card scopes intact.
 
-Gate: compare repeated redirected and interactive startup measurements,
-identify the major startup phases from process/socket traces, and report
-the bottleneck with evidence and practical measurement limits.
+Gate: materially reduce repeated first-frame startup latency against retained
+controls at desktop and phone widths. Reuse the launch snapshot for bootstrap,
+preserve fresh reloads, watches, navigation and bounded transport behavior,
+and wake the viewer on queued socket output. Relevant source suites and
+repository checks pass; commit, upgrade both installed tools, and verify the
+installed first frame, navigation and live refresh.
 
 * DONE Measure startup and attribute the interactive overhead
 :PROPERTIES:
@@ -69,3 +82,60 @@ Redirected output takes 17.760 ms median; interactive startup takes
 timed socket/TUI waits dominate the remaining overhead. Capping only 20-ms
 polls to 1 ms experimentally reduces the interactive median to 75.513 ms.
 Installed binaries and implementation sources remain unchanged.
+
+* DONE Eliminate repeated launch rendering
+:PROPERTIES:
+:ID: org:01a11d6c-2dcf-7205-844e-0252e59a0970
+:ADDED: [2026-10-08 Thu 14:29]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-08 Thu 14:53] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+:END:
+
+Resolve published generated URIs without reading their text. Serve the launch
+overview once from its existing packet and retain fresh rendering thereafter.
+Cover launch edits, watched updates and immutable retained revisions.
+
+Implemented one launch packet read, generated URI resolution without rendering,
+and initial_resource publication from that same immutable revision. Native
+contracts verify edits before bootstrap do not consume its snapshot, while
+later reads refresh and old pinned revisions remain stable.
+
+* DONE Bootstrap and wake the viewer transport
+:PROPERTIES:
+:ID: org:01a11d6c-2dcf-7205-844e-0251058c527e
+:ADDED: [2026-10-08 Thu 14:29]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-08 Thu 14:53] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+:END:
+
+Include the initial resource envelope in session.initialize. The viewer validates
+and consumes it through ordinary resource loading, preserving connection
+authority and refresh semantics. Wake the socket worker on outgoing data rather
+than waiting for its timer. Shared opening jobs wake the UI on completion so
+ready resource resolution/loading does not wait for the next poll. Exercise
+bounded input, invalidation, cancellation
+and stale-result guards.
+
+Implemented optional bounded bootstrap through ordinary resource validation,
+canonical invalidation under the resource-generation lock, a nonblocking
+socket output wake, and existing WorkerJob::spawn_waking for shared OpenJob
+completion. Delegated review and regression checks cover ownership, fresh and
+pinned reads, aliased canonical changes during producer loading, metadata
+validation, output ordering, and interrupted wake I/O.
+
+* TODO Verify and install lower startup latency
+:PROPERTIES:
+:ID: org:01a11d6c-2dcf-7205-844e-0250f465e063
+:ADDED: [2026-10-08 Thu 14:29]
+:END:
+
+Compare retained control and candidate releases with rotating A/B/A-A runs,
+check output and startup-frame parity, and verify phone and desktop interaction.
+Run relevant suites, commit explicit paths, deploy both tools and record the
+installed startup measurements and remaining costs.

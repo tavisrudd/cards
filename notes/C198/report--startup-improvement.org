@@ -1,0 +1,110 @@
+#+title: C198 startup improvement
+#+date: 2026-10-08
+
+* Result and measurement
+:PROPERTIES:
+:ID: org:01a11d81-efb6-769b-bb39-c404b3284e93
+:ADDED: [2026-10-08 Thu 14:53]
+:END:
+
+The final source releases reach the first complete populated synchronized
+terminal frame in 19.325 ms at 120 columns and 19.774 ms at 54 columns.
+Retained controls take 101.915 and 102.159 ms respectively. Median paired
+candidate/control ratios are 0.190 and 0.191: approximately 81% lower latency.
+A/A ratios are 1.004 and 0.990. Every first frame has identical text after
+removing ANSI control sequences.
+
+The committed cards/bench/startup_ab.py runs 12 measured rounds at each width,
+rotating all six control/candidate/control-null orders, with one discarded
+warmup per arm. Each run uses a 40-row PTY and CPU 18. Timing ends at the first
+complete synchronized frame containing C154, before quit or viewer lifetime.
+Default faces, the same unchanged live checkout, and PATH-selected retained
+viewers are used for both arms. The receipt records binary hashes, samples
+and load averages. These are warm-cache launch measurements, not cold storage
+or terminal emulator paint timings.
+
+Receipt: ~/.cache/org-view/c198-startup-ab-final.json. Control c is the installed
+Nix snapshot /nix/store/5rzldq47ygnfli5vcvvc8azncyvjk05n-c-0.1.0/bin/c.
+Control ov is retained org-view-4e740eb1fbd7. Candidate c is cards/target/release/c;
+candidate ov is org-view-4e740eb1fbd7-dirty-b19fd7a6, SHA-256
+f8202be047a504ea4c0faa763e90023760419a46c8be621de1e02e3945d6111e.
+Both retained ov releases use rustc 1.99.0 and the same release recipe.
+The earlier baseline report measured about 18 ms redirected and 106 ms
+interactive; this paired measurement uses the complete-frame boundary.
+
+* Changes and attribution
+:PROPERTIES:
+:ID: org:01a11d81-efb6-769b-bb39-c4039be226af
+:ADDED: [2026-10-08 Thu 14:53]
+:END:
+
+c sends its already-rendered immutable initial resource envelope in
+session.initialize. The initial overview is rendered once; resolving an
+already-published URI does not perform another read. Later reads still render
+fresh card content, and the launch read registers the ordinary watch.
+
+ov validates the optional envelope's provider scope, URI, revision and bounds,
+then consumes it through the ordinary resource worker, metadata validation,
+authority and revision admission. This avoids initial fs.resolve and fs.read
+round trips while keeping navigation and live refresh attached to the socket.
+Canonical changes invalidate pending bootstrap under the same lock used to
+assign resource generations, including a change during producer loading.
+
+A nonblocking wake socket interrupts the frontend transport poll when output
+is queued. Its bounded queue, partial writes and cancellation timer remain.
+Shared OpenJob workers use the existing completion wake API, publishing the
+result before waking the input loop. Ordinary admission and input priority
+remain in force. No shorter busy polling interval is introduced.
+
+The intermediate bootstrap/output-wake candidate took about 52 ms. A selective
+trace then showed two completed opening jobs each waiting for a 16 ms UI poll.
+Using the shared completion wake reduced the final repeated median to 19–20 ms.
+
+* Verification
+:PROPERTIES:
+:ID: org:01a11d81-efb6-769b-bb39-c40251ae3901
+:ADDED: [2026-10-08 Thu 14:53]
+:END:
+
+c native all-feature tests, strict clippy and formatting pass. ov full workspace
+tests, strict clippy and formatting pass. New frontend contracts cover bootstrap
+one-shot ownership, URI/provider/revision/bounds errors, fresh and pinned reads,
+canonical invalidation races, common metadata validation and queued output
+ordering. Delegated review found no remaining admission or cancellation issue.
+
+The frontend startup checker passes immediate and delayed Org, Markdown and
+Rust resources at 100 and 54 columns, including input while pending, provider
+errors, disconnects, shutdown and timeouts. A bootstrap Org fixture at 120 and
+54 columns verifies no startup resolve/read request, explicit reload and
+fs.changed refresh. A private tmux fixture verifies actual c navigation to
+C125 and back, automatic title updates, explicit reload and desktop/phone
+screenshots. Existing originless Markdown automatic refresh failure was
+reproduced in the unchanged retained control and recorded separately as ov
+C452; it is outside this Org list startup change.
+
+The retained ov print/counter comparison passes output parity for all seven
+corpus documents at 100 and 54 columns, with six rotating rounds, N/2N copies
+and three path lengths on CPU 18. ASLR is disabled and counters are enabled
+100% of the time. Median per-copy instruction ratios range from 0.99821 to
+1.00314, consistent with ordinary layout spread; no material rendering
+regression is observed. Receipt:
+~/.cache/org-view/ab/20261008T145251-c198-final/receipt.json.
+These print counters do not measure socket startup or claim its CPU work
+improved by the same percentage as wall latency.
+
+* Installation and final checks
+:PROPERTIES:
+:ID: org:01a11d81-efb6-769b-bb39-c401e1e4841b
+:ADDED: [2026-10-08 Thu 14:53]
+:END:
+
+The repository Python suite ran 246 tests with six skips. One session-query
+case failed because ~/bin/asg points to an ELF whose Nix interpreter no longer
+exists. The failing case passes with that unusable optional executable excluded
+from PATH; all other cases pass. No asg installation or unrelated code was
+changed. Allocator check and c check pass.
+
+ov implementation commit: fe6c261a (org-view).
+
+Installation and installed-command measurements follow after the implementation
+commits. Their results are recorded here before C198 closeout.

@@ -303,7 +303,7 @@ pub fn launch(
 }
 
 fn launch_resources(
-    backend: CardFilesystem,
+    mut backend: CardFilesystem,
     mut uris: Vec<String>,
     binary: &Path,
     style: ViewerStyle,
@@ -329,6 +329,10 @@ fn launch_resources(
         return Err(std::io::Error::last_os_error().into());
     }
     let interactive = matches!(style, ViewerStyle::Interactive);
+    let mut initialization = initialize_params();
+    if interactive && let Some(resource) = backend.initial_resource(&uris[0])? {
+        initialization["initial_resource"] = resource;
+    }
     let mut capture = (!interactive).then(tempfile::tempfile).transpose()?;
     let mut command = Command::new(binary);
     command.args(["--frontend-fd", &descriptor.to_string(), &uris[0]]);
@@ -355,7 +359,7 @@ fn launch_resources(
     drop(viewer);
     let mut connection = ProviderConnection::new(controller, backend)?;
     let result = (|| {
-        let mut snapshot = connection.call("session.initialize", initialize_params())?;
+        let mut snapshot = connection.call("session.initialize", initialization)?;
         if !interactive && snapshot["mode"] != "print" {
             bail!("ov lacks socket printing support; upgrade org-view");
         }

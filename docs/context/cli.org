@@ -31,7 +31,13 @@ returns its exit status, as the stdin handoff does. Test viewer scripts are
 installed by a child =install= process: a writable descriptor in the threaded
 test process leaks into concurrent forks and makes exec fail with ETXTBSY.
 Synthetic documents are never piped to viewer stdin. Raw full-card reads keep
-ordinary file-path handoff, including multi-file interactive viewing. ov remains an external PATH program
+ordinary file-path handoff. Interactive initialization includes the published
+packet as =initial_resource=, an ordinary immutable =fs.read= envelope. Live
+overviews serve their launch text once, then re-render on subsequent reads.
+Resolving a published packet URI does not read or refresh it. The viewer
+consumes the bootstrap through its ordinary worker loading and authority
+checks, avoiding startup resolution/read round trips.
+Multi-file interactive full viewing keeps ordinary file handoff. ov remains an external PATH program
 and must support resource-only print registration, =producer_context= and
 generated-resource =navigation= metadata.
 The feature uses a 4 MiB resource ceiling and 32 MiB negotiated JSONL ceiling
