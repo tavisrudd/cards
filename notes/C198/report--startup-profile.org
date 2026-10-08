@@ -1,0 +1,134 @@
+#+title: C198 report — c list startup through ov
+#+date: 2026-10-08
+
+* Result
+:PROPERTIES:
+:ID: org:01a11d44-22d0-715c-8a24-862692cde155
+:ADDED: [2026-10-08 Thu 13:46]
+:END:
+
+Installed =c list= reaches its first populated interactive frame in about
+106 ms in this checkout, versus 18 ms for redirected output. Opening the
+identical saved rich document directly in installed =ov= takes about 8 ms.
+The overhead comes from repeated live-list rendering and the socket/TUI
+exchange, including a reproducible 20 ms delay between resolution and read.
+
+| Path | Samples | Median ms | Minimum ms | Maximum ms |
+|------+---------+-----------+------------+------------|
+| c list redirected to /dev/null | 20 | 17.760 | 15.372 | 19.305 |
+| Interactive c list | 15 | 105.833 | 103.200 | 109.172 |
+| ov opening identical saved rich document | 15 | 8.155 | 7.027 | 9.346 |
+| Interactive c list through recording proxy | 10 | 105.783 | 103.553 | 109.706 |
+| Interactive c list with experimental 20-to-1-ms poll cap | 15 | 75.513 | 72.039 | 77.299 |
+
+Measurements use warm filesystem caches and installed release binaries.
+The checkout contains 74 live cards. Interactive runs use a 120-column,
+40-row PTY with TERM=xterm-256color. Timing starts immediately before spawning
+=c= or =ov= and stops when the emitted frame contains both the main lane and
+C198. The harness then sends q. Viewer lifetime and exit latency are excluded;
+terminal-emulator painting is not measured. Plain output has different links
+and section limits; the direct-ov comparison uses the exact 9,107-byte rich
+provider response captured from an interactive run.
+
+* Startup phases
+:PROPERTIES:
+:ID: org:01a11d44-22d0-715c-8a24-86252d3c69fc
+:ADDED: [2026-10-08 Thu 13:46]
+:END:
+
+A small compiled socket-forwarding proxy records monotonic timestamps between
+=c= and the real =ov=. Its measured total matches the unproxied total, unlike
+strace, which substantially inflates startup time. The table gives medians of
+10 runs; independently computed medians need not sum exactly to the total.
+
+| Phase | Median ms | Range ms |
+|-------+-----------+----------|
+| c invocation to ov proxy entry | 18.723 | 16.214–22.371 |
+| session.initialize sent to initialization reply / fs.resolve request | 24.987 | 24.862–25.336 |
+| c handles fs.resolve | 9.949 | 8.769–12.118 |
+| Resolution reply to ov sending fs.read | 20.201 | 20.162–20.473 |
+| c handles fs.read | 9.786 | 8.331–11.282 |
+| Read reply to first populated terminal frame | 21.476 | 19.462–23.594 |
+| Total | 105.783 | 103.553–109.706 |
+
+The proxy creates a second Unix socket pair, forks the real installed ov with
+its inherited frontend descriptor, and forwards records immediately using
+select/read/send. It logs CLOCK_MONOTONIC timestamps and the first 512 bytes
+of each forwarded chunk. Resolution and initialization can share one chunk;
+the c-side resolution interval therefore includes only negligible forwarding
+and queuing overhead. Its c invocation-to-ov figure also includes proxy entry.
+
+* Attribution
+:PROPERTIES:
+:ID: org:01a11d44-22d0-715c-8a24-86246d2fab06
+:ADDED: [2026-10-08 Thu 13:46]
+:END:
+
+=c= renders the overview three times before the first populated frame:
+
+1. The ordinary command captures its graph and builds the launch packet.
+2. =provider::resolve= handles the synthetic cards: URI by calling =read=.
+   Because the packet is live, =read= calls =rerender=, which captures a fresh
+   scheduling snapshot and regenerates the overview.
+3. The actual =fs.read= request repeats that snapshot and rendering.
+
+The full syscall trace opens =notes/C198/index.org= three times before the
+first frame, alongside three sets of coordination-ref/JSON reads. No fs.list
+request is needed in this startup exchange. Relevant implementation:
+[[file:../../cards/src/output_socket.rs][live packet publication]],
+[[file:../../cards/src/provider.rs][resolve/read/rerender]] and
+[[file:../../cards/src/overview.rs][render_current]]. Each redundant provider
+render costs approximately 10 ms on this checkout.
+
+The viewer's socket worker takes outgoing records from a channel and then
+polls the socket with a 20-ms timeout. Enqueuing an outgoing record does not
+wake that poll. The trace shows the resolution response being received,
+followed by a 20-ms poll timeout before fs.read is sent. Initialization and
+final read delivery also interact with the worker and the TUI event loop.
+See [[file:../../../org-view/src/frontend/transport.rs][viewer transport pump]]
+and [[file:../../../org-view/src/tui.rs][viewer control and frame loop]].
+
+A temporary LD_PRELOAD library intercepts poll and substitutes 1 ms only
+when the requested timeout is exactly 20 ms. Other timeouts are unchanged.
+It lowers the median to 75.513 ms, a 30.320-ms improvement. This confirms
+polling contributes materially; it is not a proposed production fix and
+does not isolate every individual wait. Neither installed binary nor source
+was changed for this experiment. A production approach would wake the worker
+when its outgoing queue changes instead of making it poll more frequently.
+
+Likely optimization targets, without claiming unmeasured combined savings:
+
+- Avoid rendering the document merely to resolve its already-published URI.
+- Reuse the freshly generated invocation packet for the first resource read,
+  while retaining fresh snapshots for subsequent reloads and watches.
+- Wake the viewer socket worker on queued output, and check delivery-to-frame
+  scheduling after that change.
+
+* Reproduction and artifacts
+:PROPERTIES:
+:ID: org:01a11d44-22d0-715c-8a24-8623477ecf95
+:ADDED: [2026-10-08 Thu 13:46]
+:END:
+
+Temporary artifacts from this session:
+
+- =/tmp/c198_profile.py=: PTY runner, captures chunks and first populated frame.
+- =/tmp/c198-measure.py=: repeated redirected and interactive benchmarks.
+- =/tmp/c198-proxy.c= and =/tmp/c198-bin/ov=: recording forwarding proxy.
+- =/tmp/c198-measurements.json= and =/tmp/c198-phases.json=: sample results.
+- =/tmp/c198-list.strace=: full process/socket/file trace.
+- =/tmp/c198-light-{0..4}.strace=: selective traces; still materially perturb
+  the measured startup (about 200–224 ms), so their times are not the baseline.
+- =/tmp/c198-poll.c= and =/tmp/c198-poll.so=: temporary poll experiment.
+
+For a full trace, launch =strace -f -ttt -T -s 20000 -o TRACE c list= inside
+a PTY. Record reads from its master, respond to any cursor-position query,
+and send q only after the populated frame is observed. For baseline timing,
+use the same PTY procedure without strace. Measure redirected output separately
+with stdout set to /dev/null and monotonic elapsed time around process spawn
+and wait. Never use time until viewer exit as the interactive startup metric.
+
+Installed c was upgraded from implementation commit =b4c236f= during C167;
+this profile uses that unchanged binary. Its executable store is
+=/nix/store/5rzldq47ygnfli5vcvvc8azncyvjk05n-c-0.1.0=; installed ov is
+=/nix/store/hafwwqkv4lnh0qavaw19aywm5h5wyq1y-org-view-0.1.0=.

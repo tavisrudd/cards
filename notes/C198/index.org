@@ -1,0 +1,71 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C198
+:LANE:     main
+:TODO_STATE: DONE
+:MODE:     CONTRACT
+:ORIGIN:   User requests startup profiling of interactive c list; redirected output takes about 0.02s
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+:ID: org:01a11d3f-1cdc-7791-9cf9-57d0ecf88bd6
+:ADDED: [2026-10-08 Thu 13:40]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-08 Thu 13:41]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+- Card state STARTED → DONE [2026-10-08 Thu 13:46]
+  Note: Profile recorded in report--startup-profile.org: 18ms redirected, 106ms interactive; duplicate renders and socket polling attributed with trace and timing evidence.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+:END:
+#+title: C198 — Profile c list startup through ov socket handoff
+#+date: 2026-10-08
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a11d3f-1cdc-7791-9cf9-57cf1dc3a2b5
+:ADDED: [2026-10-08 Thu 13:40]
+:END:
+
+The user observes about 0.02 seconds for =c list > /dev/null= and requests
+startup profiling of the interactive path connecting to =ov=.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a11d3f-1cdc-7791-9cf9-57ce3d1af3f6
+:ADDED: [2026-10-08 Thu 13:40]
+:END:
+
+Scope: read-only profiling of installed =c= and =ov= in this checkout.
+Keep scripts and traces in temporary storage; retain reproducible findings
+and measurements in this card. No implementation or viewer changes.
+
+Gate: compare repeated redirected and interactive startup measurements,
+identify the major startup phases from process/socket traces, and report
+the bottleneck with evidence and practical measurement limits.
+
+* DONE Measure startup and attribute the interactive overhead
+:PROPERTIES:
+:ID: org:01a11d3f-1cdc-7791-9cf9-57cdaf806140
+:ADDED: [2026-10-08 Thu 13:40]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-08 Thu 13:46] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+:END:
+
+Measure time to the first populated terminal frame using a controlled PTY;
+separate startup from time the viewer remains open. Compare redirected output
+and direct viewer opening, and trace the socket protocol and child processes.
+
+[[file:report--startup-profile.org][Startup profile]] records repeated release-binary timings, socket phase
+measurements, syscall evidence and the temporary polling experiment.
+Redirected output takes 17.760 ms median; interactive startup takes
+105.833 ms. The identical saved rich document opens directly in ov in
+8.155 ms. Two extra live overview renders cost approximately 10 ms each;
+timed socket/TUI waits dominate the remaining overhead. Capping only 20-ms
+polls to 1 ms experimentally reduces the interactive median to 75.513 ms.
+Installed binaries and implementation sources remain unchanged.
