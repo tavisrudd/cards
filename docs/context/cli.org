@@ -506,6 +506,12 @@ of =status=, =list= and =stale= carry their =OverviewOptions= on
 =CardFilesystem::make_live=, and reads re-render it through
 =overview::render_current= from a fresh snapshot. Other generated packets stay
 frozen. The Python reference has no =cards:list=.
+Ordinary command socket launches call =CardFilesystem::list_only_packet=:
+=fs.list= at =cards:= returns only the current command packet, including for
+recursive requests. Its generated directory also lists only that packet; other
+valid directories list nothing. Reads, source context, link resolution and live
+refresh still use the full provider. Explicit =c fs view= and FUSE retain the
+general filesystem catalog.
 The optional =c-fuse= package enables native FUSE; ordinary =c= does not.
 The public resource contract and mount prerequisites are in =ORG-CARDS.org=.
 Source-ID discovery and recursive card listings share a streaming traversal

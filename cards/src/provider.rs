@@ -51,6 +51,7 @@ pub struct CardFilesystem {
     pub watched: BTreeMap<String, Option<String>>,
     generated: HashMap<String, GeneratedResource>,
     context_sources: HashMap<String, PathBuf>,
+    listed_packet: Option<String>,
 }
 impl CardFilesystem {
     pub fn new(project: Project) -> Self {
@@ -62,7 +63,17 @@ impl CardFilesystem {
             watched: BTreeMap::new(),
             generated: HashMap::new(),
             context_sources: HashMap::new(),
+            listed_packet: None,
         }
+    }
+    /// Command viewers list their packet alone; reads and link resolution keep
+    /// access to the complete provider. General filesystem adapters stay unscoped.
+    pub fn list_only_packet(&mut self, uri: &str) -> Result<()> {
+        if !self.generated.contains_key(uri) {
+            bail!("listing scope requires a published packet");
+        }
+        self.listed_packet = Some(uri.to_owned());
+        Ok(())
     }
     /// Admit only an explicit, already selected source for packet query context.
     pub fn publish_context_source(&mut self, path: &Path) -> Result<String> {
@@ -374,6 +385,15 @@ impl CardFilesystem {
             .collect())
     }
     pub fn entries(&self, uri: &str, recursive: bool) -> Result<Vec<String>> {
+        if let Some(packet) = &self.listed_packet {
+            // Return the complete resource URI at the root, without introducing
+            // directory buffers or traversing the filesystem catalog.
+            if uri == "cards:" || (uri.ends_with('/') && packet.starts_with(uri)) {
+                return Ok(vec![packet.clone()]);
+            }
+            self.canonical(uri)?;
+            return Ok(Vec::new());
+        }
         let canonical = self.canonical(uri)?;
         if canonical == "cards:" {
             let mut entries = vec![format!("cards:{LIST_VIEW}")];
@@ -499,8 +519,7 @@ impl CardFilesystem {
             }
             bail!("snapshot revision is not retained");
         }
-        if canonical == format!("cards:{LIST_VIEW}") && !self.generated.contains_key(&canonical)
-        {
+        if canonical == format!("cards:{LIST_VIEW}") && !self.generated.contains_key(&canonical) {
             self.render_list(&canonical)?;
         } else {
             self.rerender(&canonical)?;

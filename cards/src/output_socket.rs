@@ -46,6 +46,7 @@ pub fn packet(project: &Project, options: &OutputOptions, packet: PacketOutput) 
     if let Some(overview) = &options.overview {
         backend.make_live(&uri, overview.clone());
     }
+    backend.list_only_packet(&uri)?;
     let result = provider_socket::launch(backend, vec![uri], &viewer()?, ViewerStyle::Interactive)?;
     Ok(result.code)
 }

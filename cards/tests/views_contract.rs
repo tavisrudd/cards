@@ -58,6 +58,13 @@ fn generated_packets_keep_context_separate_and_resolve_their_original_base() -> 
         Some(source.clone()),
         "list",
     )?;
+    assert!(
+        backend
+            .entries("cards:", false)?
+            .contains(&"cards:C149/".to_owned())
+    );
+    backend.list_only_packet(&uri)?;
+    assert_eq!(backend.entries("cards:", false)?, vec![uri.clone()]);
     let first = backend.read(&uri, None, true)?;
     assert_eq!(first["name"], "*c list*");
     assert_eq!(first["text"], "* Packet\n");
@@ -150,6 +157,46 @@ fn socket_driver() -> anyhow::Result<()> {
         "{uri}"
     );
     assert!(!uri.contains("generated/"), "{uri}");
+    let source = response["result"]["producer_context"]["uri"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    writeln!(
+        socket,
+        "{}",
+        json!({"jsonrpc":"2.0","id":"ov:context","method":"fs.read","params":{"provider":"cards","uri":source}})
+    )?;
+    line.clear();
+    reader.read_line(&mut line)?;
+    let original: serde_json::Value = serde_json::from_str(&line)?;
+    assert!(
+        original["result"]["text"]
+            .as_str()
+            .unwrap()
+            .contains(":CARD_ID: C149")
+    );
+    let directory = format!("{}/", uri.rsplit_once('/').unwrap().0);
+    for (index, (scope, recursive, expected)) in [
+        ("cards:", false, json!([{"uri": uri}])),
+        ("cards:", true, json!([{"uri": uri}])),
+        (directory.as_str(), false, json!([{"uri": uri}])),
+        (directory.as_str(), true, json!([{"uri": uri}])),
+        ("cards:C149/", true, json!([])),
+        ("cards:waiting/", false, json!([])),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        writeln!(
+            socket,
+            "{}",
+            json!({"jsonrpc":"2.0","id":format!("ov:list-{index}"),"method":"fs.list","params":{"provider":"cards","uri":scope,"recursive":recursive}})
+        )?;
+        line.clear();
+        reader.read_line(&mut line)?;
+        let listed: serde_json::Value = serde_json::from_str(&line)?;
+        assert_eq!(listed["result"]["entries"], expected, "{line}");
+    }
     // Following links out of the synthetic packet must open real files from
     // disk, as ov does for the same packet on stdin with `--cwd` = root.
     for (index, target) in [
@@ -185,7 +232,7 @@ fn socket_driver() -> anyhow::Result<()> {
 
 #[test]
 fn socket_launch_delivers_packets_without_stdin_and_collects_print_output() -> anyhow::Result<()> {
-    let (_directory, project, _card) = fixture()?;
+    let (_directory, project, card) = fixture()?;
     let executable = project.root.join("mock-ov");
     install_script(
         &executable,
@@ -197,13 +244,15 @@ fn socket_launch_delivers_packets_without_stdin_and_collects_print_output() -> a
         ),
     )?;
     let mut backend = CardFilesystem::new(project.clone());
+    let source = backend.publish_context_source(&card.path)?;
     let uri = backend.publish_packet(
         "* Socket packet\n".into(),
         String::new(),
         project.root,
-        None,
+        Some(source),
         "C149",
     )?;
+    backend.list_only_packet(&uri)?;
     let output = cards::provider_socket::launch(
         backend,
         vec![uri],
@@ -571,6 +620,8 @@ fn live_overview_packets_rerender_on_card_changes() -> anyhow::Result<()> {
         "list",
     )?;
     backend.make_live(&uri, options);
+    backend.list_only_packet(&uri)?;
+    assert_eq!(backend.entries("cards:", true)?, vec![uri.clone()]);
     let first = backend.read(&uri, None, true)?;
     assert!(first["text"].as_str().unwrap().contains("Fixture"));
     // `c list` in the socket viewer follows card changes, not its launch text.

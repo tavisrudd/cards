@@ -214,17 +214,62 @@ fn human_mutation_receipts_never_launch_the_viewer() -> Result<()> {
 
 #[test]
 #[cfg(feature = "socket-viewer")]
+fn command_listing_driver() -> Result<()> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::fd::FromRawFd;
+    use std::os::unix::net::UnixStream;
+    let Some(fd) = std::env::var_os("VIEWER_FD") else {
+        return Ok(());
+    };
+    // SAFETY: the launcher explicitly transfers this socket to its child.
+    let mut socket = unsafe { UnixStream::from_raw_fd(fd.to_str().unwrap().parse()?) };
+    socket.set_read_timeout(Some(std::time::Duration::from_secs(5)))?;
+    let mut reader = BufReader::new(socket.try_clone()?);
+    let mut line = String::new();
+    reader.read_line(&mut line)?;
+    let initialized: Value = serde_json::from_str(&line)?;
+    writeln!(
+        socket,
+        "{}",
+        serde_json::json!({"jsonrpc":"2.0","id":initialized["id"],"result":{}})
+    )?;
+    let uri = std::env::var("VIEWER_RESOURCE")?;
+    for recursive in [false, true] {
+        writeln!(
+            socket,
+            "{}",
+            serde_json::json!({"jsonrpc":"2.0","id":"ov:list","method":"fs.list","params":{"provider":"cards","uri":"cards:","recursive":recursive}})
+        )?;
+        line.clear();
+        reader.read_line(&mut line)?;
+        let reply: Value = serde_json::from_str(&line)?;
+        assert_eq!(
+            reply["result"]["entries"],
+            serde_json::json!([{"uri":uri}]),
+            "{line}"
+        );
+    }
+    fs::write(std::env::var_os("VIEWER_URI").unwrap(), uri)?;
+    Ok(())
+}
+
+#[test]
+#[cfg(feature = "socket-viewer")]
 fn socket_viewer_receives_project_named_generated_uris() -> Result<()> {
     let fixture = Fixture::new("notes")?;
     fixture.card(150, "Second", "")?;
     let bin = fixture.directory.path().join("bin");
     fs::create_dir(&bin)?;
     let recorded = fixture.directory.path().join("viewer-uri");
-    // Record the initial resource and exit without reading: the exit status
-    // (0) is what c reports.
+    // The viewer child checks listings from the real interactive command path.
     install_script(
         &bin.join("ov"),
-        "#!/bin/sh\nprintf '%s\\n' \"$3\" >> \"$VIEWER_URI\"\n",
+        &format!(
+            "#!/bin/sh\nexport VIEWER_FD=\"$2\" VIEWER_RESOURCE=\"$3\"\nexec '{}' --exact command_listing_driver --nocapture\n",
+            std::env::current_exe()?
+                .to_string_lossy()
+                .replace('\'', "'\\''")
+        ),
     )?;
     // Only the interactive TUI (a terminal, no --pretty/--print) uses the
     // socket, so generated names are observed through a pseudo-terminal.

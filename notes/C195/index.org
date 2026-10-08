@@ -1,0 +1,74 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C195
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: expose only the current commands buffer under cards: when launching socket-controlled ov
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a119f1-8e6e-7942-ac32-400f04c56100
+:ID: org:01a119f3-9f9a-7641-9d96-2396e7b23056
+:ADDED: [2026-10-07 Wed 22:19]
+:END:
+:LOGBOOK:
+- Card state TODO → NEXT [2026-10-07 Wed 22:19]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a119f1-8e6e-7942-ac32-400f04c56100
+- Card state NEXT → STARTED [2026-10-07 Wed 22:20]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a119f1-8e6e-7942-ac32-400f04c56100
+:END:
+#+title: C195 — List only the command buffer in socket-controlled ov
+#+date: 2026-10-07
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a119f3-9f9a-7641-9d96-2395b1e03ed3
+:ADDED: [2026-10-07 Wed 22:19]
+:END:
+
+Socket-controlled ov launches currently use the card filesystem provider's
+full directory listing. The user wants only the current command buffer listed
+under the =cards:= VFS, without injecting the FUSE directory catalog.
+
+The native launch path is =cards/src/output_socket.rs= through
+=cards/src/provider_socket.rs=. Socket =fs.list= currently delegates to
+=CardFilesystem::entries=, which also supplies filesystem listings.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a119f3-9f9a-7641-9d96-23949af4783c
+:ADDED: [2026-10-07 Wed 22:19]
+:END:
+
+Allowed paths: native socket viewer launch and provider code, relevant contract
+tests, CLI context documentation, and this card. Keep viewer implementation
+delegated to ov on PATH.
+
+Gate: a socket-controlled command launch lists only its current command buffer
+under =cards:=. Source context and linked-resource reads still work, live
+overview refresh remains available, and the standalone FUSE directory listing
+retains its existing behavior. Exercise socket listing requests in a fixture
+and run the relevant native contracts.
+
+* TODO List only the command buffer in socket-controlled ov
+:PROPERTIES:
+:ID: org:01a119f3-9f9a-7641-9d96-239398a52afa
+:ADDED: [2026-10-07 Wed 22:19]
+:END:
+
+Separate the command viewer's listing scope from the general filesystem
+catalog. Keep resources needed for source context and navigation readable
+without listing them as command buffers. Verify the listing through the socket
+protocol, including recursive requests, and document the resulting contract.
+
+Implemented: ordinary command launches scope the provider listing to their
+published command packet. Root and generated-directory listings return only
+that packet; other directories return no entries. The general filesystem
+catalog remains available to explicit filesystem adapters.
+
+Validation: native all-feature contracts and strict Clippy pass. Socket fixtures
+exercise root and directory listings, recursive requests, source-context reads,
+link navigation and live refresh. Interactive CLI fixtures verify the real
+launch path for status, a single card and a combined card packet.
