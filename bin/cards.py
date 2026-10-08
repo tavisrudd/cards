@@ -757,7 +757,7 @@ def group_rows(groups: dict, all_cards: dict, name: str, pretty: bool, limit: in
                 summary_data = data if parent is None else dict(data,
                     selected_by=[group for group in data.get('selected_by', []) if group != parent],
                     groups=[group for group in data.get('groups', []) if group != parent])
-                summary = row_summary(summary_data, all_cards)
+                summary = row_summary(summary_data, all_cards, pretty)
             rows.append(indent + f"- {card_label(data, pretty)} {data['title']}" + summary)
             if cid in (routing or {}):
                 item = routing[cid]

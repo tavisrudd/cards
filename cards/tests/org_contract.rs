@@ -350,7 +350,7 @@ fn graph_rejects_nested_groups_and_completion_dependency_cycles() {
 fn scheduling_output_omits_defaults_and_retains_nondefaults() {
     let graph = Graph::new(vec![card(1, Lifecycle::Todo, "")]).unwrap();
     assert_eq!(graph.detail(CardId(1)).unwrap(), "");
-    assert_eq!(graph.row_summary(CardId(1), None).unwrap(), "");
+    assert_eq!(graph.row_summary(CardId(1), None, false).unwrap(), "");
     let graph = Graph::new(vec![
         card(1, Lifecycle::Todo, ":CARD_PRIORITY: A\n:GROUPS: C2\n"),
         card(2, Lifecycle::Next, ""),
@@ -361,11 +361,13 @@ fn scheduling_output_omits_defaults_and_retains_nondefaults() {
         "- Priority :: [#A]\n- Groups :: C2"
     );
     assert_eq!(
-        graph.row_summary(CardId(1), None).unwrap(),
+        graph.row_summary(CardId(1), None, false).unwrap(),
         " [#A] [via C2]"
     );
     assert_eq!(
-        graph.row_summary(CardId(1), Some(CardId(2))).unwrap(),
+        graph
+            .row_summary(CardId(1), Some(CardId(2)), false)
+            .unwrap(),
         " [#A]"
     );
 }

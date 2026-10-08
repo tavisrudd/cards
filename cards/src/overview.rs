@@ -607,7 +607,7 @@ fn render_card_row(
     let card = graph.get(id)?;
     let indent = if parent.is_some() { "  " } else { "" };
     let mut summary = if card.scheduling {
-        graph.row_summary(id, parent)?
+        graph.row_summary(id, parent, options.pretty)?
     } else {
         String::new()
     };

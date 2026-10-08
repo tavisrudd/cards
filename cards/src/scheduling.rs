@@ -618,7 +618,7 @@ impl Graph {
         }
         notes
     }
-    pub fn row_summary(&self, id: CardId, parent: Option<CardId>) -> Result<String> {
+    pub fn row_summary(&self, id: CardId, parent: Option<CardId>, pretty: bool) -> Result<String> {
         let c = self.get(id)?;
         let mut fields = Vec::new();
         let sources = c
@@ -628,7 +628,18 @@ impl Graph {
             .copied()
             .collect::<Vec<_>>();
         if !sources.is_empty() {
-            fields.push(format!("via {}", join(&sources)));
+            let labels = sources
+                .iter()
+                .map(|id| {
+                    if pretty {
+                        let group = self.get(*id)?;
+                        Ok(format!("[[file:{}][{id}]]", group.path.display()))
+                    } else {
+                        Ok(id.to_string())
+                    }
+                })
+                .collect::<Result<Vec<_>>>()?;
+            fields.push(format!("via {}", labels.join(", ")));
         }
         let other = c
             .groups

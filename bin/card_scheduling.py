@@ -247,13 +247,15 @@ def property_edit(root, data, cid, key, values, args):
     modify(item['path'], edit)
 
 
-def row_summary(item, data):
+def row_summary(item, data, pretty=False):
     """Only meaningful scheduling differences belong in a listing row."""
     fields = []
     priority = ' [#' + item['priority'] + ']' if item.get('priority', 'B') != 'B' else ''
     sources = item.get('selected_by', []) if item.get('selected') else []
     if sources:
-        fields.append('via ' + ', '.join(sources))
+        fields.append('via ' + ', '.join(
+            f"[[file:{data[group]['path']}][{group}]]" if pretty else group
+            for group in sources))
     other_groups = [group for group in item.get('groups', []) if group not in sources]
     if other_groups:
         fields.append('groups: ' + ', '.join(other_groups))

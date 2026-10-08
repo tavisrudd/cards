@@ -110,6 +110,62 @@ fn selected_group_members_nest_once_with_compact_metadata() {
 }
 
 #[test]
+fn via_suffix_links_each_group_and_preserves_nesting_and_plain_output() {
+    for group_state in ["NEXT", "STARTED"] {
+        let (_temp, project) = fixture();
+        let mut member = card(&project, 1, "TODO");
+        member.scheduling = true;
+        member.priority = model::Priority::A;
+        member.groups = vec![CardId(3), CardId(4)];
+        let mut first = card(&project, 3, group_state);
+        first.scheduling = true;
+        let mut second = card(&project, 4, "STARTED");
+        second.scheduling = true;
+        let graph = Graph::new(vec![member, first, second]).unwrap();
+        fs::write(
+            project.notes.join("main/index.org"),
+            "* COMMENT meta\n:PROPERTIES:\n:SCHEDULING_SCHEMA: 1\n:END:\n",
+        )
+        .unwrap();
+        let link = |id| {
+            format!(
+                "[[file:{}][C{id}]]",
+                project.notes.join(format!("C{id}/index.org")).display()
+            )
+        };
+        for kind in [OverviewKind::List, OverviewKind::Status] {
+            for limit in [None, Some(1)] {
+                let nested = group_state == "NEXT" && limit.is_none();
+                let mut opts = options(kind);
+                opts.limit = limit;
+                let plain = overview::render(&project, &graph, &opts).unwrap();
+                let sources = if nested { "C4" } else { "C3, C4" };
+                let indent = if nested { "  " } else { "" };
+                assert!(
+                    plain
+                        .lines()
+                        .any(|line| line == format!("{indent}- C1 Card 1 [#A] [via {sources}]")),
+                    "{plain}"
+                );
+                opts.pretty = true;
+                let rich = overview::render(&project, &graph, &opts).unwrap();
+                let sources = if nested {
+                    link(4)
+                } else {
+                    format!("{}, {}", link(3), link(4))
+                };
+                let row = format!("{indent}- {} Card 1 [#A] [via {sources}]", link(1));
+                assert!(rich.lines().any(|line| line == row), "{rich}");
+                assert_eq!(rich.matches(" Card 1 ").count(), 1);
+                for id in [3, 4] {
+                    assert!(project.notes.join(format!("C{id}/index.org")).is_file());
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn sequence_shortlist_preserves_group_context_and_literal_blocks() {
     let (_temp, project) = fixture();
     let graph = Graph::new(vec![card(&project, 1, "TODO"), card(&project, 2, "TODO")]).unwrap();

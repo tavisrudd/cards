@@ -396,6 +396,27 @@ class SchedulingTests(unittest.TestCase):
         self.assertIn('*** stale 1\n- C1 Task 1 [via C3, C4]', text)
         self.assertIn('*** active 2\n- C3 Task 3\n- C4 Task 4', text)
 
+    def test_rich_via_suffix_links_groups_across_subsections_and_limits(self):
+        self.activate()
+        self.cli('1', 'groups', 'add', '3', '4', *self.context)
+        self.state('3', 'next')
+        self.state('4', 'started')
+        graph = scheduling.annotate(cards.cards(self.root))
+        for item in graph.values():
+            item['scheduling'] = True
+        link = lambda cid: f"[[file:{graph[cid]['path']}][{cid}]]"
+        for limit in (20, 1):
+            text = '\n'.join(cards.group_rows({'next': ['C1', 'C3']}, graph,
+                                             'main', True, limit))
+            sources = link('C4') if limit == 20 else link('C3') + ', ' + link('C4')
+            indent = '  ' if limit == 20 else ''
+            self.assertIn(f"{indent}- {link('C1')} Task 1 [via {sources}]", text)
+            self.assertEqual(text.count(' Task 1 '), 1)
+        text = '\n'.join(cards.group_rows({'next': ['C1']}, graph, 'main', True, 20))
+        self.assertIn(f"[via {link('C3')}, {link('C4')}]", text)
+        plain = '\n'.join(cards.group_rows({'next': ['C1']}, graph, 'main', False, 20))
+        self.assertIn('[via C3, C4]', plain)
+
     def test_member_lists_omit_default_priority(self):
         self.activate()
         self.cli('1', 'groups', 'add', '3', *self.context)

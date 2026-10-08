@@ -1,0 +1,86 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C196
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: make the group/parent card ID clickable in the [via C...] suffix shown in card overviews.
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+:ID: org:01a11ccb-d2dc-7115-ab05-023a4819013c
+:ADDED: [2026-10-08 Thu 11:34]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-08 Thu 11:43]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+:END:
+#+title: C196 — Link group card IDs in via suffixes
+#+date: 2026-10-08
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a11ccb-d2dc-7115-ab05-023910736bc2
+:ADDED: [2026-10-08 Thu 11:34]
+:END:
+
+Card overviews show the selecting group in a suffix such as =[via C154]=.
+The member card ID is clickable in the viewer, but the group ID in that
+suffix is plain text. The user wants to open the group card from its ID.
+
+The reported example shows C158 and C160 under next, each selected through
+C154, which appears separately under started/stale.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a11ccb-d2dc-7115-ab05-023837e5bbf6
+:ADDED: [2026-10-08 Thu 11:34]
+:END:
+
+Allowed paths: =cards/src/= overview and scheduling rendering, equivalent
+=bin/= reference rendering, relevant =cards/tests/= and =tests/= fixtures,
+=ORG-CARDS.org=, =docs/context/cli.org=, =docs/context/cards.org=, and this card.
+
+Acceptance gate: in rich =c next=, =c status= and =c list= output, each group
+card ID displayed in a =via= suffix is an Org link to that group's card entry.
+Activating the link opens the corresponding group card. Plain output retains
+the readable =[via C154]= form. Multiple selecting groups each receive their
+own link. Existing nesting and omission of a redundant parent suffix remain
+intact, including when a group is in another subsection or outside the limit.
+
+Verify the generated links and unchanged plain output with temporary fixture
+cards, run relevant Rust and Python checks and =c check=, and update the
+documented contract where needed. After implementation commits, upgrade and
+verify the installed =c= using the repository's bounded Nix upgrade command.
+
+* TODO Link group card IDs in via suffixes
+:PROPERTIES:
+:ID: org:01a11ccb-d2dc-7115-ab05-0237076a7731
+:ADDED: [2026-10-08 Thu 11:34]
+:END:
+
+Render group IDs in inline selection sources using the same card-entry link
+conventions as the clickable member IDs. Keep the brackets and =via= label
+readable, and resolve links correctly for the configured notes root.
+
+Cover a group displayed in another subsection, a group omitted by the view
+limit, and multiple selecting groups. Confirm that nested members still omit
+the redundant source for their displayed parent. Record implementation and
+validation evidence here.
+
+Rich overview suffixes now link each selecting group ID to its captured card
+path in both implementations. Plain output and redundant parent-source
+suppression remain unchanged. Fixture coverage includes multiple groups,
+groups in another subsection, groups outside the limit and nested members.
+
+The Rust suite, formatting and strict Clippy checks passed. All 21 Python
+scheduling tests passed. The full Python suite ran 240 tests with six optional
+viewer checks skipped and one unrelated failure: =asg= exists on PATH but
+its ELF interpreter is missing. Follow-up [[file:../C197/index.org][C197]]
+captures that optional-tool issue. Both native and Python =check= and the
+allocator check passed.
+
+An interactive =ov= acceptance check activated the generated =via C154= link
+and opened the group card. The native provider also resolved the generated
+target to C154's real card file.
