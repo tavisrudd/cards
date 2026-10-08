@@ -1,0 +1,54 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C199
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   C198 verification found ~/bin/asg cannot execute because its Nix ELF interpreter no longer exists; the unrelated Python session-query check fails with ENOENT.
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+:ID: org:01a11d8b-46cb-75d9-8543-44bbe00e4be3
+:ADDED: [2026-10-08 Thu 15:03]
+:END:
+#+title: C199 — Repair stale asg installation on this host
+#+date: 2026-10-08
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a11d8b-46cb-75d9-8543-44bacd1f699b
+:ADDED: [2026-10-08 Thu 15:03]
+:END:
+
+C198 verification found ~/bin/asg exists, but executing it fails with
+"cannot execute: required file not found". Its ELF interpreter points to
+/nix/store/pdwlyjkmc6icc0wb5gaw08m9ynqrg683-glibc-2.40-218/lib/ld-linux-x86-64.so.2,
+which no longer exists. The legacy Python numeric-card session query fails
+with ENOENT. Excluding that unusable optional executable from PATH makes
+that test pass; c startup changes are independent.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a11d8b-46cb-75d9-8543-44b927eacff5
+:ADDED: [2026-10-08 Thu 15:03]
+:END:
+
+Investigate the host asg install route and its owning sessions repository
+before modifying anything. Choose the supported persistent installation,
+read that project's instructions and refine allowed paths before repair.
+Keep c startup implementation and unrelated host programs outside this task.
+
+Gate: asg executes through the ordinary host PATH after installation, its
+required runtime paths remain rooted, and the numeric-card session-query
+Python regression passes without excluding the executable.
+
+* TODO Repair stale asg installation on this host
+:PROPERTIES:
+:ID: org:01a11d8b-46cb-75d9-8543-44b8cf2078d8
+:ADDED: [2026-10-08 Thu 15:03]
+:END:
+
+Determine how ~/bin/asg was installed and why its runtime was not retained.
+Repair through the supported installer or profile, then verify executable
+startup, session querying and the affected Python test. Record the result and
+any required host configuration so garbage collection cannot repeat it.
