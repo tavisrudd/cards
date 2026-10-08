@@ -375,25 +375,25 @@ class SchedulingTests(unittest.TestCase):
         self.state('1', 'started')
         for command in ('list', 'next', 'status'):
             text = self.cli(command).stdout
-            self.assertIn('- C3 Task 3\n  - C1 Task 1 [via C4]\n- C4 Task 4', text)
+            self.assertIn('- C3 Task 3\n  - C1 Task 1 (via C4)\n- C4 Task 4', text)
             self.assertEqual(text.count('- C1 Task 1'), 1)
-            self.assertNotIn('[via C3', text)
+            self.assertNotIn('(via C3', text)
             self.assertIn('*** active 3', text)
         graph = scheduling.annotate(cards.cards(self.root))
         for item in graph.values():
             item['scheduling'] = True
         nested = '\n'.join(cards.group_rows({'active': ['C1', 'C3', 'C4']}, graph,
             'main', False, 20, {'C1': {'worktree': '/tmp/member', 'branch': 'member'}}))
-        self.assertIn('  - C1 Task 1 [via C4]\n    - Worktree :: member at /tmp/member', nested)
+        self.assertIn('  - C1 Task 1 (via C4)\n    - Worktree :: member at /tmp/member', nested)
         limited = self.cli('list', '--limit', '1').stdout
-        self.assertIn('- C1 Task 1 [via C3, C4]', limited)
+        self.assertIn('- C1 Task 1 (via C3, C4)', limited)
         self.assertNotIn('  - C1', limited)
         path = self.notes / 'C1/index.org'
         # Keep lifecycle STARTED and age only its recorded activity.
         path.write_text(re.sub(r'\[\d{4}-\d\d-\d\d [^]\n]+\]',
                                '[2020-01-01 Wed 12:00]', path.read_text()))
         text = self.cli('next').stdout
-        self.assertIn('*** stale 1\n- C1 Task 1 [via C3, C4]', text)
+        self.assertIn('*** stale 1\n- C1 Task 1 (via C3, C4)', text)
         self.assertIn('*** active 2\n- C3 Task 3\n- C4 Task 4', text)
 
     def test_rich_via_suffix_links_groups_across_subsections_and_limits(self):
@@ -410,12 +410,12 @@ class SchedulingTests(unittest.TestCase):
                                              'main', True, limit))
             sources = link('C4') if limit == 20 else link('C3') + ', ' + link('C4')
             indent = '  ' if limit == 20 else ''
-            self.assertIn(f"{indent}- {link('C1')} Task 1 [via {sources}]", text)
+            self.assertIn(f"{indent}- {link('C1')} Task 1 (via {sources})", text)
             self.assertEqual(text.count(' Task 1 '), 1)
         text = '\n'.join(cards.group_rows({'next': ['C1']}, graph, 'main', True, 20))
-        self.assertIn(f"[via {link('C3')}, {link('C4')}]", text)
+        self.assertIn(f"(via {link('C3')}, {link('C4')})", text)
         plain = '\n'.join(cards.group_rows({'next': ['C1']}, graph, 'main', False, 20))
-        self.assertIn('[via C3, C4]', plain)
+        self.assertIn('(via C3, C4)', plain)
 
     def test_member_lists_omit_default_priority(self):
         self.activate()
@@ -490,7 +490,7 @@ class SchedulingTests(unittest.TestCase):
         for command in ('list', 'status', 'next'):
             text = self.cli(command).stdout
             row = next(line for line in text.splitlines() if line.lstrip().startswith('- C1 '))
-            self.assertEqual(row, '  - C1 Task 1 [#A] [blocked: C2 (TODO)]')
+            self.assertEqual(row, '  - C1 Task 1 [#A] (blocked: C2 (TODO))')
             self.assertIn('- C3 Task 3 [#C]', text)
             self.assertNotIn('[#B]', text)
         self.state('1', 'waiting')

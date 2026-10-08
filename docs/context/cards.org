@@ -451,8 +451,9 @@ once. Groups in another subsection or outside the limit remain an inline
 selection source. Nested rows omit the redundant inline source for their
 parent; priority, other memberships, dependencies and blockers remain.
 
-In rich list/status/next output, each group ID in a =[via C…]= suffix links
-to that group's card entry. Plain output keeps the group IDs as text.
+Scheduling suffixes use parentheses, such as =(via C154)=, keeping their
+delimiters separate from Org link syntax. In rich list/status/next output,
+each group ID links to that group's card entry. Plain output keeps text IDs.
 
 Pretty command output starts at its first visible line, without empty-banner
 padding. Member list rows omit default priority B; A/C appear as [#A]/[#C].

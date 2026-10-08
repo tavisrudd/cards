@@ -362,7 +362,7 @@ fn scheduling_output_omits_defaults_and_retains_nondefaults() {
     );
     assert_eq!(
         graph.row_summary(CardId(1), None, false).unwrap(),
-        " [#A] [via C2]"
+        " [#A] (via C2)"
     );
     assert_eq!(
         graph

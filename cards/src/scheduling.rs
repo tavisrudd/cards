@@ -682,7 +682,7 @@ impl Graph {
             + &if fields.is_empty() {
                 String::new()
             } else {
-                format!(" [{}]", fields.join("; "))
+                format!(" ({})", fields.join("; "))
             })
     }
 }

@@ -104,7 +104,7 @@ fn selected_group_members_nest_once_with_compact_metadata() {
         "{text}"
     );
     assert_eq!(text.matches("C2 Card 2").count(), 1);
-    assert!(!text.contains("[via"));
+    assert!(!text.contains("(via"));
     assert!(!text.contains("** selected"));
     assert!(!text.contains("** ready"));
 }
@@ -144,7 +144,7 @@ fn via_suffix_links_each_group_and_preserves_nesting_and_plain_output() {
                 assert!(
                     plain
                         .lines()
-                        .any(|line| line == format!("{indent}- C1 Card 1 [#A] [via {sources}]")),
+                        .any(|line| line == format!("{indent}- C1 Card 1 [#A] (via {sources})")),
                     "{plain}"
                 );
                 opts.pretty = true;
@@ -154,7 +154,7 @@ fn via_suffix_links_each_group_and_preserves_nesting_and_plain_output() {
                 } else {
                     format!("{}, {}", link(3), link(4))
                 };
-                let row = format!("{indent}- {} Card 1 [#A] [via {sources}]", link(1));
+                let row = format!("{indent}- {} Card 1 [#A] (via {sources})", link(1));
                 assert!(rich.lines().any(|line| line == row), "{rich}");
                 assert_eq!(rich.matches(" Card 1 ").count(), 1);
                 for id in [3, 4] {

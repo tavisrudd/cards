@@ -672,8 +672,10 @@ parent; priority, other memberships, dependencies and blockers remain.
 Native =Graph::row_summary= and Python =card_scheduling.row_summary= receive
 the overview's pretty flag. In rich list/status/next output, each selecting
 group ID in a =via= suffix links to the captured group's card path. Plain
-output retains text IDs. Overview fixtures cover multiple groups, subsection
-boundaries, limited views and redundant parent-source suppression.
+output retains text IDs. Scheduling suffixes use parentheses so their closing
+delimiter stays separate from Org link descriptions. Overview fixtures cover
+multiple groups, subsection boundaries, limited views and redundant
+parent-source suppression.
 
 Pretty command output starts at its first visible line, without empty-banner
 padding. Member list rows omit default priority B; A/C appear as [#A]/[#C].

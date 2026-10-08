@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C196
 :LANE:     main
-:TODO_STATE: DONE
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   User request: make the group/parent card ID clickable in the [via C...] suffix shown in card overviews.
 :CREATED_BY: gpt-6.1-sol-medium
@@ -16,6 +16,10 @@
   Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 - Card state STARTED → DONE [2026-10-08 Thu 11:51]
   Note: Implemented in 9845d17: group IDs in rich via suffixes link to their cards. Rust and Python scheduling checks, real ov navigation and upgraded installed command checks passed.
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+- Card state DONE → STARTED [2026-10-08 Thu 11:55]
+  Note: User correction: use parentheses around scheduling suffixes so the closing delimiter cannot become part of a group link description.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
@@ -49,7 +53,7 @@ Allowed paths: =cards/src/= overview and scheduling rendering, equivalent
 Acceptance gate: in rich =c next=, =c status= and =c list= output, each group
 card ID displayed in a =via= suffix is an Org link to that group's card entry.
 Activating the link opens the corresponding group card. Plain output retains
-the readable =[via C154]= form. Multiple selecting groups each receive their
+the readable =(via C154)= form. Multiple selecting groups each receive their
 own link. Existing nesting and omission of a redundant parent suffix remain
 intact, including when a group is in another subsection or outside the limit.
 
@@ -58,7 +62,7 @@ cards, run relevant Rust and Python checks and =c check=, and update the
 documented contract where needed. After implementation commits, upgrade and
 verify the installed =c= using the repository's bounded Nix upgrade command.
 
-* DONE Link group card IDs in via suffixes
+* TODO Link group card IDs in via suffixes
 :PROPERTIES:
 :ID: org:01a11ccb-d2dc-7115-ab05-0237076a7731
 :ADDED: [2026-10-08 Thu 11:34]
@@ -67,10 +71,13 @@ verify the installed =c= using the repository's bounded Nix upgrade command.
 - State "DONE"       from "TODO" [2026-10-08 Thu 11:51] \\
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+- State "TODO"       from "DONE" [2026-10-08 Thu 11:56] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Render group IDs in inline selection sources using the same card-entry link
-conventions as the clickable member IDs. Keep the brackets and =via= label
+conventions as the clickable member IDs. Keep the parentheses and =via= label
 readable, and resolve links correctly for the configured notes root.
 
 Cover a group displayed in another subsection, a group omitted by the view
@@ -103,3 +110,13 @@ including the package's release checks. Installed =c next=, =c status= and
 =c list= emit links for the reported C154 suffixes and retain the original
 plain text. The installed live provider emits the same group links, and
 =c check= passes. The acceptance gate is met.
+
+The user reported that the square-bracket suffix delimiter was included in
+the rendered link description. The reopened correction changes scheduling
+suffixes to parentheses in both plain and rich output, keeping link labels
+limited to the card ID. Priority cookies retain their Org syntax.
+
+Correction checks passed: 27 Rust Org/overview contract tests, all 21 Python
+scheduling tests, formatting, allocator validation and =c check=. The real
+=ov= renderer displays exactly =(via C154)= without a stray bracket in the
+group label.

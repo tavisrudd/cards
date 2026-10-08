@@ -267,7 +267,7 @@ def row_summary(item, data, pretty=False):
     if item['todo'] == 'WAITING':
         reason = item.get('waiting_reason') or 'reason not recorded'
         fields.append('waiting: ' + ' '.join(reason.splitlines()))
-    return priority + (' [' + '; '.join(fields) + ']' if fields else '')
+    return priority + (' (' + '; '.join(fields) + ')' if fields else '')
 
 
 def detail(item, data):
