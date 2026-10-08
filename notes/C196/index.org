@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C196
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: make the group/parent card ID clickable in the [via C...] suffix shown in card overviews.
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-08 Thu 11:43]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+- Card state STARTED → DONE [2026-10-08 Thu 11:51]
+  Note: Implemented in 9845d17: group IDs in rich via suffixes link to their cards. Rust and Python scheduling checks, real ov navigation and upgraded installed command checks passed.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
@@ -54,10 +58,15 @@ cards, run relevant Rust and Python checks and =c check=, and update the
 documented contract where needed. After implementation commits, upgrade and
 verify the installed =c= using the repository's bounded Nix upgrade command.
 
-* TODO Link group card IDs in via suffixes
+* DONE Link group card IDs in via suffixes
 :PROPERTIES:
 :ID: org:01a11ccb-d2dc-7115-ab05-0237076a7731
 :ADDED: [2026-10-08 Thu 11:34]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-08 Thu 11:51] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Render group IDs in inline selection sources using the same card-entry link
@@ -81,6 +90,16 @@ its ELF interpreter is missing. Follow-up [[file:../C197/index.org][C197]]
 captures that optional-tool issue. Both native and Python =check= and the
 allocator check passed.
 
+The unrelated numeric-card command test also passed when the broken external
+=asg= directory was excluded from PATH, exercising the supported optional-tool
+fallback. No session-lookup code was changed for C196.
+
 An interactive =ov= acceptance check activated the generated =via C154= link
 and opened the group card. The native provider also resolved the generated
 target to C154's real card file.
+
+Implementation commit: =9845d17=. The bounded Nix profile upgrade succeeded,
+including the package's release checks. Installed =c next=, =c status= and
+=c list= emit links for the reported C154 suffixes and retain the original
+plain text. The installed live provider emits the same group links, and
+=c check= passes. The acceptance gate is met.
