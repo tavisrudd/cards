@@ -939,6 +939,11 @@ them with the command's options, so watchers and reloads see card changes
 while earlier revisions stay retained. Generated packets
 omit physical origins, retain their original
 relative-link base and may reference one live original through =producer_context=.
+Originless generated =fs.read= rows, including packets and synthesized provider
+directory rows, include optional generic =navigation= metadata with absolute
+=directory= and =project_root= values set to the application project root. This
+is independent of packet =cwd=, which remains the relative-link base; it does
+not create a physical =origin= or change explicit provider browsing.
 Static rendering uses resource-only initialization, with no window registry;
 raw interactive full batches keep ordinary ov file arguments.
 It requires ov socket print/context support. This feature raises the resource

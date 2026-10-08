@@ -77,7 +77,8 @@ viewer that exits before reading reports its own exit status. Generated
 documents appear in ov as `cards:<project>/<label>.org` (for example
 `cards:agentic-workflow/next.org` or `cards:agentic-workflow/C170-C171-full.org`);
 links followed out of them open the real file from disk, as with stdin packets.
-This requires ov with socket print initialization and `producer_context` support.
+This requires ov with socket print initialization, `producer_context` support,
+and originless generated-resource `navigation` metadata support.
 Synthetic packets and their query originals have a 4 MiB limit; larger ones
 fail explicitly. Raw full-card file handoff keeps its ordinary input limits. Retained content remains bounded to 16 MiB/128 snapshots.
 `cargo build --release --no-default-features` builds the older stdin handoff,

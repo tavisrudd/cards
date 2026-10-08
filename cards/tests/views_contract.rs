@@ -69,8 +69,16 @@ fn generated_packets_keep_context_separate_and_resolve_their_original_base() -> 
     assert_eq!(first["name"], "*c list*");
     assert_eq!(first["text"], "* Packet\n");
     assert!(first.get("origin").is_none());
+    assert_eq!(
+        first["navigation"],
+        json!({
+            "directory": project.root.to_string_lossy(),
+            "project_root": project.root.to_string_lossy(),
+        })
+    );
     assert_eq!(first["producer_context"]["uri"], source);
     let original = backend.read(&source, None, true)?;
+    assert!(original.get("navigation").is_none());
     assert_eq!(
         original["origin"]["path"],
         card.path.to_string_lossy().as_ref()
@@ -101,6 +109,92 @@ fn generated_packets_keep_context_separate_and_resolve_their_original_base() -> 
         original["text"]
     );
     assert!(backend.canonical("cards:generated/unknown.org").is_err());
+    Ok(())
+}
+
+#[test]
+fn generated_packet_navigation_uses_project_root_not_packet_cwd() -> anyhow::Result<()> {
+    let (directory, project, card) = fixture()?;
+    let nested = directory.path().join("tools/subdir");
+    std::fs::create_dir_all(&nested)?;
+    let discovered = Project::discover(&nested, false, None)?;
+    assert_eq!(discovered.root, project.root);
+
+    let mut backend = CardFilesystem::new(discovered.clone());
+    let cases = [
+        ("overview", discovered.root.clone()),
+        ("C149", card.path.parent().unwrap().to_owned()),
+        ("C149-C150", nested),
+    ];
+    for (label, cwd) in cases {
+        let uri =
+            backend.publish_packet(format!("* {label}\n"), String::new(), cwd, None, label)?;
+        let row = backend.read(&uri, None, false)?;
+        assert_eq!(
+            row["navigation"],
+            json!({
+                "directory": discovered.root.to_string_lossy(),
+                "project_root": discovered.root.to_string_lossy(),
+            }),
+            "{label}"
+        );
+        assert!(row.get("origin").is_none());
+    }
+    assert!(
+        backend
+            .entries("cards:", false)?
+            .iter()
+            .any(|uri| uri == "cards:C149/")
+    );
+    Ok(())
+}
+
+#[test]
+fn generated_packet_navigation_uses_application_root_with_shared_notes() -> anyhow::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let root = directory.path().join("application");
+    let notes = directory.path().join("shared-notes");
+    std::fs::create_dir_all(&root)?;
+    std::fs::create_dir_all(notes.join("C149"))?;
+    std::fs::write(root.join("AGENTS.md"), "fixture")?;
+    std::fs::write(
+        root.join(".c.toml"),
+        format!(
+            "[project]\nid = \"fixture\"\n[notes]\npath = \"{}\"\nmode = \"shared\"\n",
+            notes.display()
+        ),
+    )?;
+    let card_path = notes.join("C149/index.org");
+    std::fs::write(&card_path, "* Shared card\n")?;
+
+    // This is the Project chosen by an explicit --root, with an external
+    // shared notes attachment. The packet cwd remains its link base.
+    let project = Project::discover(&root, true, None)?;
+    assert_eq!(project.root, root.canonicalize()?);
+    assert_eq!(project.notes, notes.canonicalize()?);
+    let mut backend = CardFilesystem::new(project.clone());
+    let source = backend.publish_context_source(&card_path)?;
+    let uri = backend.publish_packet(
+        "* Shared packet\n".into(),
+        String::new(),
+        card_path.parent().unwrap().to_owned(),
+        Some(source.clone()),
+        "C149",
+    )?;
+    let packet = backend.read(&uri, None, false)?;
+    assert_eq!(
+        packet["navigation"],
+        json!({
+            "directory": project.root.to_string_lossy(),
+            "project_root": project.root.to_string_lossy(),
+        })
+    );
+    assert!(packet.get("origin").is_none());
+    assert_eq!(packet["producer_context"]["uri"], source);
+    assert_eq!(
+        backend.resolve(&uri, "index.org")?["uri"],
+        format!("file:{}", card_path.canonicalize()?.display())
+    );
     Ok(())
 }
 
@@ -151,6 +245,11 @@ fn socket_driver() -> anyhow::Result<()> {
     let response: serde_json::Value = serde_json::from_str(&line)?;
     assert_eq!(response["result"]["text"], "* Socket packet\n");
     assert!(response["result"].get("origin").is_none());
+    let project_root = std::env::var("CARDS_TEST_SOCKET_ROOT")?;
+    assert_eq!(
+        response["result"]["navigation"],
+        json!({"directory": project_root, "project_root": project_root})
+    );
     // Generated packets are named by project and label, never by counter.
     assert!(
         uri.starts_with("cards:") && uri.ends_with("/C149.org"),
@@ -234,10 +333,12 @@ fn socket_driver() -> anyhow::Result<()> {
 fn socket_launch_delivers_packets_without_stdin_and_collects_print_output() -> anyhow::Result<()> {
     let (_directory, project, card) = fixture()?;
     let executable = project.root.join("mock-ov");
+    let root = project.root.to_string_lossy().replace('\'', "'\\''");
     install_script(
         &executable,
         &format!(
-            "#!/bin/sh\nexport CARDS_TEST_SOCKET_FD=\"$2\" CARDS_TEST_SOCKET_URI=\"$3\"\nexec '{}' --exact socket_driver --nocapture\n",
+            "#!/bin/sh\nexport CARDS_TEST_SOCKET_FD=\"$2\" CARDS_TEST_SOCKET_URI=\"$3\" CARDS_TEST_SOCKET_ROOT='{}'\nexec '{}' --exact socket_driver --nocapture\n",
+            root,
             std::env::current_exe()?
                 .to_string_lossy()
                 .replace('\'', "'\\''")
@@ -555,6 +656,13 @@ fn list_view_renders_c_list_live_and_links_open_real_files() -> anyhow::Result<(
     let first = backend.read("cards:list", None, true)?;
     assert_eq!(first["text"], expected(&project)?);
     assert_eq!(first["name"], "*c list*");
+    assert_eq!(
+        first["navigation"],
+        json!({
+            "directory": project.root.to_string_lossy(),
+            "project_root": project.root.to_string_lossy(),
+        })
+    );
     assert!(first["text"].as_str().unwrap().contains("C149"));
     // A card change re-renders the view and is reported to watchers.
     let text = std::fs::read_to_string(&card.path)?
@@ -641,9 +749,19 @@ fn live_overview_packets_rerender_on_card_changes() -> anyhow::Result<()> {
 #[test]
 fn generated_views_have_no_fabricated_origin() -> anyhow::Result<()> {
     let (_directory, project, _card) = fixture()?;
-    let mut backend = CardFilesystem::new(project);
+    let mut backend = CardFilesystem::new(project.clone());
     let waiting = backend.read("cards:waiting/", None, true)?;
     assert!(waiting.get("origin").is_none());
+    assert_eq!(
+        waiting["navigation"],
+        json!({
+            "directory": project.root.to_string_lossy(),
+            "project_root": project.root.to_string_lossy(),
+        })
+    );
+    let root = backend.read("cards:", None, false)?;
+    assert!(root.get("origin").is_none());
+    assert_eq!(root["navigation"], waiting["navigation"]);
     assert!(
         waiting["text"]
             .as_str()

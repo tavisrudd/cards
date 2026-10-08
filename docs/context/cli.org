@@ -32,7 +32,8 @@ installed by a child =install= process: a writable descriptor in the threaded
 test process leaks into concurrent forks and makes exec fail with ETXTBSY.
 Synthetic documents are never piped to viewer stdin. Raw full-card reads keep
 ordinary file-path handoff, including multi-file interactive viewing. ov remains an external PATH program
-and must support resource-only print registration and =producer_context=.
+and must support resource-only print registration, =producer_context= and
+generated-resource =navigation= metadata.
 The feature uses a 4 MiB resource ceiling and 32 MiB negotiated JSONL ceiling
 for worst-case escaping; retained content stays 16 MiB. Larger synthetic packets fail explicitly; raw full files keep ordinary handoff.
 Python remains source/reference tooling.
@@ -544,7 +545,13 @@ Generated packets are named by =provider::packet_label= (subject IDs from the
 packet's top-level headings, since sources include linked excerpts) under
 =provider::project_segment=; =c fs view=, ov's file picker and
 =producer_context= still address real files through =cards:= URIs because ov
-requires a provider URI there.
+requires a provider URI there. Originless generated =fs.read= rows, including
+packets and synthesized provider directories such as =cards:= and =cards:waiting/=,
+carry optional generic =navigation= metadata with absolute =directory= and
+=project_root= values set to the captured application =Project.root=. This
+navigation context is independent of packet =cwd=, which remains the base for
+relative-link resolution. Physical provider sources retain their existing
+=origin= and receive no navigation metadata.
 Revision fallback reuses captured project/notes repository roots. Additional
 declared-root discovery and object-existence probes share one five-second
 operation deadline; each subprocess receives only the remaining time.

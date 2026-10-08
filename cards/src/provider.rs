@@ -576,6 +576,17 @@ impl CardFilesystem {
             if origin.is_none() || canonical.ends_with(".org") {
                 row["mime"] = json!("text/org");
             }
+            if origin.is_none() {
+                let project_root = self
+                    .project
+                    .root
+                    .to_str()
+                    .context("project root navigation requires UTF-8")?;
+                row["navigation"] = json!({
+                    "directory": project_root,
+                    "project_root": project_root,
+                });
+            }
             if let Some(origin) = origin {
                 row["origin"] = origin;
             }
