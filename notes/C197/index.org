@@ -1,0 +1,56 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C197
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   Discovered during C196 validation: the Python numeric-card command test fails in related sessions when asg is on PATH but its ELF interpreter has been garbage-collected.
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+:ID: org:01a11cd7-e995-7498-9520-06e829413059
+:ADDED: [2026-10-08 Thu 11:47]
+:END:
+#+title: C197 — Handle unusable optional asg executables in session lookup
+#+date: 2026-10-08
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a11cd7-e995-7498-9520-06e764362c48
+:ADDED: [2026-10-08 Thu 11:47]
+:END:
+
+During C196 validation, =related 1 sessions --json= failed with ENOENT even
+though =shutil.which("asg")= found an executable. The installed =asg= binary
+names a Nix ELF interpreter that no longer exists. Python's optional session
+lookup checks PATH availability but does not handle this launch failure.
+
+The failure affects the numeric-card command integration test and is separate
+from overview link rendering. A missing optional =asg= already returns no
+sessions; an unusable executable should receive deliberate handling too.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a11cd7-e995-7498-9520-06e6a56305e0
+:ADDED: [2026-10-08 Thu 11:47]
+:END:
+
+Allowed paths: =bin/card_related.py=, corresponding native related-session
+code if affected, relevant Python and Rust tests, CLI documentation and this
+card. Repairing the external sessions installation is outside this card.
+
+Gate: session lookup handles an executable whose interpreter is missing
+without exposing an unexplained operating-system exception. Define and
+document whether this case uses the existing optional-tool fallback or a
+clear actionable diagnostic, and test the launch failure with a controlled
+fixture. Preserve successful lookup and existing nonzero-exit diagnostics.
+
+* TODO Handle unusable optional asg executables in session lookup
+:PROPERTIES:
+:ID: org:01a11cd7-e995-7498-9520-06e5e878ddf9
+:ADDED: [2026-10-08 Thu 11:47]
+:END:
+
+Review optional session-tool handling in both implementations. Reproduce the
+missing-interpreter launch error using a temporary executable fixture, choose
+consistent handling, and verify the numeric-card command integration test.
