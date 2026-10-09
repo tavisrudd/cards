@@ -30,7 +30,8 @@ A broken pipe, reset or end of stream on the socket waits for the viewer and
 returns its exit status, as the stdin handoff does. Test viewer scripts are
 installed by a child =install= process: a writable descriptor in the threaded
 test process leaks into concurrent forks and makes exec fail with ETXTBSY.
-Synthetic documents are never piped to viewer stdin. Raw full-card reads keep
+Default interactive synthetic documents use the socket; explicit =--pretty=
+and no-default-features builds retain stdin handoff. Raw full-card reads keep
 ordinary file-path handoff. Interactive initialization includes the published
 packet as =initial_resource=, an ordinary immutable =fs.read= envelope. Live
 overviews serve their launch text once, then re-render on subsequent reads.
@@ -42,8 +43,10 @@ and must support resource-only print registration, =producer_context= and
 generated-resource =navigation= metadata.
 The feature uses a 4 MiB resource ceiling and 32 MiB negotiated JSONL ceiling
 for worst-case escaping; retained content stays 16 MiB. Larger synthetic packets fail explicitly; raw full files keep ordinary handoff.
-Python remains source/reference tooling.
-Both implement the same CLI and persistent card/coordination formats.
+Python remains reference tooling, not the executable installed by Nix. It
+targets the same persistent formats; native contracts establish shipped Rust
+behavior, and parity is tested explicitly where supported. New native guards
+and socket behavior need not be present in the retained reference.
 
 Rust =cli= defines clap arguments; =app= and =commands/= orchestrate dispatch.
 =command_context= lazily captures graph and caller facts. =org= owns lossless
@@ -62,7 +65,10 @@ Rust contracts run with =cargo test --manifest-path cards/Cargo.toml
 Retained-control tests use =C_TEST_CONTROL= as an optional oracle. Python CLI
 integration fixtures supporting =C_TEST_CLI= also exercise the native binary.
 
-| File | Responsibility |
+The following map is for the Python reference and source wrappers; these
+modules are not called by the installed Rust executable.
+
+| File | Reference responsibility |
 |------+----------------|
 | =bin/card_display.py= | Display-only home abbreviation on stdout/stderr and generated viewer input |
 | =bin/card_locations.py= | Configured application/notes identity, canonical roots, bindings and source-owned revision lookup |
@@ -81,7 +87,7 @@ integration fixtures supporting =C_TEST_CLI= also exercise the native binary.
 | =flake.nix= | Native Rust c/c-fuse packages and Rust/Python reference development shell |
 
 The project root requires =AGENTS.md= and =notes/= or =.c.toml=; explicit
-=--root= selects that exact root. =card_locations= owns all notes discovery. A lane is discovered through =index.org=, =active/= and =next/=. C-named
+=--root= selects that exact root. Native =project= owns discovery; reference =card_locations= has the Python equivalent. A lane is discovered through =index.org=, =active/= and =next/=. C-named
 directories with only =index--*.md= are documentation examples; an =index.org=
 takes precedence if present. Other missing Org card entries remain errors.
 
@@ -91,7 +97,8 @@ takes precedence if present. Other missing Org card entries remain errors.
 :ADDED: [2026-10-01 Thu 13:07]
 :END:
 
-=org_edit.py= owns file edits: preserve properties, planning lines, line
+Native =org/lifecycle/store= own file edits; reference =org_edit.py= has the
+Python equivalent. Preserve properties, planning lines, line
 endings and literal blocks; lock writes and atomically replace saved content.
 Incomplete agent provenance fails before mutation. Ordinary shell callers
 use observed USER/account identity. After caller resolution, =c new= supplies
@@ -173,7 +180,7 @@ directories; its =coordinated=False= mode is for the temporary self-test only.
 Python =cards.py= legacy commits and =card_coordination.initialize= are
 reference tooling and do not mark or roll back.
 
-=card_coordination.guard= checks caller checkout and effective root before
+Native =coordination::guard= (reference =card_coordination.guard=) checks caller checkout and effective root before
 mutation/provenance/viewer dispatch. Linked worktrees need explicit matching
 branch/path ownership. Only the assigned card directory may be edited;
 preflight checks all IDs/files and resolved targets before a batch starts.
@@ -186,7 +193,7 @@ Agents inspect =c next=, choose a card after reviewing its scope/gate, then
 read =c CID=. Primary next/status stays an overview. In linked worktrees the
 next/status overview is restricted to the registered card, stops after
 completion/integration, and returns unassigned checkouts to primary rather
-than exposing their branch-local queue. =c go CID= is explicit only; Click
+than exposing their branch-local queue. =c go CID= is explicit only; clap (reference Click)
 requires its argument and no automatic primary selection remains in the
 resolver. Explicit other-card selection stays forbidden in a task checkout.
 
@@ -219,24 +226,28 @@ branch/worktree conflicts.
 :END:
 
 #+begin_src sh
-python3 -m unittest discover -s tests
+cargo test --locked --manifest-path cards/Cargo.toml --all-features
+cargo fmt --manifest-path cards/Cargo.toml -- --check
+cargo clippy --manifest-path cards/Cargo.toml --all-features --all-targets -- -D warnings
 python3 notes/scripts/allocate_codex_task_ids.py check
-python3 notes/scripts/allocate_codex_task_ids.py self-test
-python3 bin/cards.py check
+cards/target/debug/c check
 #+end_src
 
-The unittest suite covers packet bounds and links, output/viewer selection,
-Org edits, provenance, and project-scoped relations. The allocator self-test
-checks concurrent reservations against a temporary ledger.
+The native suite covers the shipped CLI in temporary projects. Allocator changes
+also run the allocator self-test. Python reference changes run
+=python3 -m unittest discover -s tests=; =python3 bin/cards.py= exercises that
+reference, not Rust source. Optional =C_TEST_CLI= fixtures can exercise native
+behavior, but are not a replacement for the native contracts.
 
-=python3 bin/cards.py= runs current source; installed =c= runs the packaged
-snapshot. Test source changes before committing, then upgrade and smoke-test
-=c check=, =c status= and the affected commands. The Nix Rust build bypasses
-=guarded-cargo=, so profile upgrades use the shared host build lock and bounded
-jobs command documented in =AGENTS.md=. =ov= is installed
-separately and resolved on PATH; viewer implementation lives in org-view.
+=cards/target/debug/c= runs built Rust source; installed =c= runs the packaged
+snapshot. Test before committing, then upgrade and smoke-test =c check=,
+=c status= and affected commands. Nix builds use the shared host lock and bounded
+jobs command in =AGENTS.md=. =ov= is installed separately and resolved on PATH;
+viewer implementation lives in org-view. Agent-guide acceptance instructions
+are tracked separately in C184.
 
-Single-card =show-brief= stdin viewer launches set =--cwd= to the
+For explicit pretty/no-default-features stdin output, single-card
+=show-brief= viewer launches set =--cwd= to the
 card directory (=notes/C<ID>/=). IDs are expanded and deduplicated before
 deciding whether the request contains one card. Multi-card brief output
 retains the project root; full output opens original file paths without =--cwd=; ov resolves links
@@ -244,7 +255,7 @@ from each file. =--cwd= is accepted only for stdin.
 Per-node base directories for combined views remain tracked in C127.
 
 Generated viewer packets carry construction provenance as a set of original
-paths and revisions. For exactly one live original, =viewer_source_context=
+paths and revisions. For the stdin path and exactly one live original, =viewer_source_context=
 writes a private temporary version-1 JSON sidecar and passes its absolute path
 to =ov --source-context=. The sidecar lives until the subprocess exits and is
 removed on success, nonzero exit or launch failure. Its document path stays
@@ -268,7 +279,8 @@ Literal query examples remain inert and mixed packets without queries still
 render. =C_TEST_OV=ov= enables optional real print and terminal acceptance
 tests; =C_TEST_CLI=c= additionally exercises the installed producer.
 
-=card_activity.py= reads real CLOCK and LOGBOOK drawers through the shared
+Native =activity= (reference =card_activity.py=) reads real CLOCK and LOGBOOK
+drawers through the shared
 Org parser, including task-owned reports. It uses recorded clock endpoints
 and state/clock events, excluding literal blocks and property timestamps.
 An open clock or last work within 24 hours makes a STARTED card active.
@@ -346,24 +358,26 @@ retain their labels, prefixes and revision pins.
 sections, sequence shortlist, lane selection and limits, and use the
 =*c status*= viewer buffer. The complete sequence remains in =c list=.
 
-The command surface uses Click and the local tiktoken tokenizer.
-Top-level help groups commands by purpose and shows the agent work loop;
-command help provides intent and an example. =c help= shows the overview;
-=c help COMMAND= matches =c COMMAND --help=, including aliases. Help runs
-without project discovery, provenance resolution or viewer dispatch. Provenance overrides remain
-accepted but hidden from ordinary help; integrations use the flags documented
-in =ORG-CARDS.org=. =--note= and =--verbose= remain visible.
-For source work, run =nix develop path:.= to get Python with Click, tiktoken and uuidgen,
-then run the source commands and tests above. The explicit =path:.= includes
-new untracked modules during development. Alternatively install
-=requirements.txt= into your Python environment. Bare system Python may lack Click.
+The shipped command surface uses clap; =cli= defines its descriptions,
+examples and visible =--plain= alias for =--print=. Top-level help shows the
+manual work loop; =c help COMMAND= matches =c COMMAND --help=, including
+aliases (allocator also owns its passthrough help). Help requires no project
+or provenance discovery. Provenance integration overrides remain hidden;
+=--note= is visible. The unused Rust =--verbose= flag has been removed:
+existing invocations must omit it and run =c check= explicitly if needed.
+Python uses Click and retains its reference options; that help is not the
+shipped CLI contract. Both tokenizers use bundled cl100k_base data: native
+=tiktoken-rs= and reference Python =tiktoken=.
 
 =c check= success always prints plain PASS to stdout and exits 0, bypassing
 ov even on a TTY or with =--pretty=. Validation/filesystem failure writes
 FAIL and repair guidance to stderr and exits 1. On a TTY failure also opens
 the report in ov, unless =--plain=/=--print= is explicit. Viewer failure
 cannot hide the report or change validation's exit 1. Argument errors exit 2.
-Validation stops at the first blocking issue; rerun after repair. Duplicate
+No discoverable lane is a failure naming the notes path and required layout.
+Missing required Org files name their path with restore guidance; missing
+heading stamps name the file to pass to =c stamp=. Validation stops at the
+first blocking issue; rerun after repair. Duplicate
 heading errors name the ID and both file paths.
 
 =c stale= with zero stale cards in the selected lanes prints plain text
@@ -525,7 +539,9 @@ file's declared keywords. No existing cards are automatically promoted.
 :ID: org:01a10994-1bed-7781-92e7-2166eabae295
 :ADDED: [2026-10-04 Sun 18:01]
 :END:
-=bin/card_fs.py= owns the read-only project-scoped namespace, captured source
+Native =provider/provider_socket= own the shipped socket namespace; =fuse=
+is optional. The following adapters describe the Python reference only.
+=bin/card_fs.py= owns its read-only project-scoped namespace, captured source
 bytes, canonical aliases, retained revisions, source origins and bounded watches.
 It delegates card metadata/activity parsing to the existing parsers with captured
 text, rather than reopening validated paths. =bin/card_fs_socket.py= owns bounded
@@ -597,7 +613,8 @@ operation deadline; each subprocess receives only the remaining time.
 :ADDED: [2026-10-04 Sun 18:01]
 :END:
 
-=card_scheduling.py= implements the card-owned scheduling contract in
+Native =scheduling/overview/lifecycle= (reference =card_scheduling.py=) implement
+the card-owned scheduling contract in
 =ORG-CARDS.org=. Dispatch serializes native graph reads and edits with the
 canonical notes-store scheduling lock; shared mutations acquire the store
 mutation lock first, then scheduling, coordination/lane and native file locks.
@@ -647,7 +664,8 @@ completion/reopening, graph validation/concurrency, start and clock guards,
 legacy compatibility, relocation, worktree ownership and migration recovery.
 Shared-notes integration is covered in =tests/test_shared_notes.py=.
 
-Listing =group_rows= uses =card_scheduling.row_summary= for an inline suffix:
+Native =overview= and reference =group_rows= use their graph row summaries
+for an inline suffix:
 only A/C priority cookies and meaningful selection/group/dependency/hold
 information. Default cards stay one line in plain and rich output. Full
 =detail= output remains available in packets and property commands. Worktree

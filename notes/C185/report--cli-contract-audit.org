@@ -1,0 +1,58 @@
+#+title: C185 shipped CLI contract audit
+
+* Evidence matrix
+:PROPERTIES:
+:ID: org:01a12263-328c-76c4-a55f-2912c89a7730
+:ADDED: [2026-10-09 Fri 13:38]
+:END:
+
+The shipped executable is Rust. This audit follows cards/src/cli.rs,
+app.rs, lifecycle.rs, packet.rs and overview.rs, comparing current behavior
+with the C170 review and the shared Org profile. Python is reference tooling;
+its options are not assumed to describe the installed command.
+
+| Claim | Current evidence and disposition |
+|-------+----------------------------------|
+| Help is undescribed | Already had command descriptions and manual selection; added examples for all 32 commands and useful argument descriptions. |
+| --plain is invisible | Made it a visible alias for --print on global and command help. |
+| --verbose adds validation | No Rust consumer existed. Removed the flag; existing callers must omit it and run c check explicitly. Reference Python differs. |
+| Help needs a project | Native contracts run help and examples outside a project without provenance or viewer discovery. |
+| Peek token defaults | 1500 combined, 250–250000 accepted; brief is 1500 per card and printed full is 5000 per card. |
+| Rich stale limit is 2000 | Rust OverviewOptions uses 20 for stale in both modes. Status/next: 5; list/members: 20 plain or 2000 rich. JSON members includes all. |
+| All generated TTY views use stdin | Default interactive views use socket resources with initial bootstrap. Explicit pretty/no-default-features use stdin; raw full cards use real paths. C191/C195/C198 decisions preserved. |
+| Brief header has only lifecycle | It also has active/inactive and optional tags/lane. No separate clocked label; clock interpretation remains C178. |
+| Heading IDs need uuidgen | Rust generates UUIDv7 internally. Python uses uuidgen. Permanent card IDs remain allocator-owned. |
+| Allocations are branch-local | Migrated reservations and ownership use _meta_c_state; installed allocator and wrapper share the persistent contract. |
+| Prerequisites are advisory | Native graph guards start/completion, cycles and group completion; CANCELLED does not satisfy DONE prerequisites. Existing docs retained. |
+| Check with no lanes succeeds blankly | It now fails naming the notes directory and required lane layout. |
+| Required-file read errors omit paths | Native validation now names required files with restore guidance; missing stamps include the c stamp file argument. |
+| All cards are globally priority sorted | Candidate selection and cap use priority/CID, then displayed members nest under their group. Docs reflect that precedence; C200 holds the explicit product decision. |
+| Rust context describes Click/Python as production | Native module ownership, source validation and shipped help are explicit; reference adapter descriptions are labelled. C184 still owns AGENTS.md acceptance guidance. |
+| Mode defaults imply a new policy | Creation currently uses CONTRACT; C142 owns that policy decision. No mode behavior changed here. |
+
+* Verification
+:PROPERTIES:
+:ID: org:01a12263-328c-76c4-a55f-2911f4befb47
+:ADDED: [2026-10-09 Fri 13:38]
+:END:
+
+Native help tests check every command's description/example, canonical and
+alias help, visible --plain, rejected --verbose and independence from project
+and caller discovery. Diagnostic fixtures cover a missing required sequence
+file and a project with no lanes. Existing packet, activity, scheduling,
+bootstrap and command-only provider-list tests remain the behavior evidence.
+
+A temporary-project smoke parses all 32 published examples through command
+help without performing their mutations and verifies the no-lane diagnostic.
+Final source and installed checks are recorded under C185's verification task.
+
+* Group-order follow-up
+:PROPERTIES:
+:ID: org:01a12263-328c-76c4-a55f-291037e91211
+:ADDED: [2026-10-09 Fri 13:38]
+:END:
+
+[[file:../C200/index.org][C200]] records the choice between nested group presentation and strict global
+priority order, with a mixed-priority example and a bounded implementation
+gate. Current behavior is unchanged; C185 does not infer a product decision
+from a documentation correction.

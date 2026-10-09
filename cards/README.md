@@ -59,9 +59,17 @@ c check
 
 Agents require observed harness/session provenance and a new-card origin.
 Humans use account identity. Short mutation receipts print directly on a TTY;
-larger Org views use `ov`. `--print` forces text. Default scheduling fields are
+larger Org views use `ov`. `--print` forces text; `--plain` is its visible alias. Every command's help
+includes an example and runs outside a project (`c help set`). The unused
+`--verbose` option has been removed; omit it from old invocations and run
+`c check` explicitly when needed. Default scheduling fields are
 omitted; default overviews show each card once, dividing started into active
-and stale.
+and stale. Members nest beneath displayed selecting groups, so this grouping
+takes precedence over strict global priority order. Status/next default to
+five cards per section; list defaults to 20 plain or 2000 rich, and stale to
+20 in both modes. `--limit` overrides these caps. Brief packets default to
+1500 estimated tokens per card; peek defaults to 1500 across its destinations.
+Printed full cards default to 5000 per card; all token budgets accept 250–250000.
 
 `c fs view cards:C123` uses the viewer frontend socket protocol. Optional FUSE
 support builds with `cargo build --release --features fuse`; mounting requires
@@ -95,7 +103,9 @@ which pipes synthetic documents to `ov -` instead.
 `activity` and `scheduling` own parsing and the graph. `lifecycle`, `store`,
 `allocator` and `coordination` enforce mutation, ownership and recovery.
 `packet`, `overview`, `output` and provider modules own views and viewer protocols.
-Org writes are serialized and atomic; literal blocks and metadata examples do
+`c check` fails with layout guidance when the notes store has no lanes;
+missing required files name their path and restoration action. Org writes are
+serialized and atomic; literal blocks and metadata examples do
 not become live queue entries.
 
 ```sh

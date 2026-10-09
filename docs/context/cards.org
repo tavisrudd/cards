@@ -67,7 +67,9 @@ under =next=, including TODO/WAITING members selected through groups. STARTED
 work appears once under started; selected pending members are omitted
 from the separate todo/waiting backlog sections. Blockers remain inline. =c list --state selected|ready|blocked= filters
 these views; =--state next= still selects actual NEXT cards. Each view sorts
-by the card's own A/B/C priority, then numeric CID. Packets and rows show
+by A/B/C priority, then numeric CID before grouping. Displayed groups keep
+members nested beneath them, taking precedence over strict global priority
+order. Out-of-section/limited groups remain inline selection sources. Packets and rows show
 selection sources, prerequisites, groups and blocker states. Listing rows use
 one line per card: defaults add nothing; priorities A/C appear as =[#A]= or
 =[#C]=, and meaningful groups/dependencies/holds appear in a compact suffix.
@@ -241,7 +243,7 @@ card-state and clock events in LOGBOOK drawers of the card or task-owned
 mtimes and read queries do not count. Timestamps use local time, as stored by
 native Org mutations. Other lifecycle states are excluded from active views.
 
-=c set <ID> started= sets STARTED; the old =active= command remains an alias.
+=c set <ID> started= sets STARTED; the old =active= state argument remains an alias.
 No other projects need their symlink directories migrated. =c list --state
 started= includes all started cards, while =--state active= includes STARTED
 cards with recent activity. WAITING cards are shown
@@ -251,8 +253,8 @@ Packets, routes and listings distinguish lifecycle from active/inactive.
 =c stale= lists started cards without activity, sorted by last recorded work
 oldest first, with last-work time, creation date and elapsed inactivity. Missing evidence is
 reported as unknown and sorted last. =--lane= selects a lane; otherwise the
-report covers all lanes. =--limit= defaults to 20 per lane for plain output,
-2000 for rich output. Queries never change activity records or task state.
+report covers all lanes. =--limit= defaults to 20 per lane for both plain
+and rich output. Queries never change activity records or task state.
 
 Stale report entries follow the list shape =- C<ID> Title=. Indented Org
 definition-list items underneath show =Last work :: <timestamp>=,

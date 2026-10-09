@@ -979,6 +979,12 @@ pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> 
     crate::allocator::check(project)?;
     let owner = coordination::ownership(project)?;
     let lanes = requested_lane.map_or_else(|| lane_names(project), |name| Ok(vec![name.into()]))?;
+    if lanes.is_empty() {
+        bail!(
+            "no lanes found in {}; create or adopt a lane with index.org, active/, next/ and archive-log.org (plus sequence.org for a legacy lane)",
+            project.notes.display()
+        );
+    }
     let mut reports = Vec::new();
     for name in lanes {
         let lane = project.notes.join(&name);
@@ -1044,19 +1050,36 @@ pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> 
 fn validate_unique_ids(files: &[PathBuf]) -> Result<()> {
     let mut locations = std::collections::HashMap::new();
     for path in files {
-        let doc = OrgDocument::parse(fs::read_to_string(path)?)
-            .with_context(|| path.display().to_string())?;
+        let doc = OrgDocument::parse(fs::read_to_string(path).with_context(|| {
+            format!(
+                "reading required Org file {}; restore it before running c check",
+                path.display()
+            )
+        })?)
+        .with_context(|| path.display().to_string())?;
         if doc.headings.is_empty() {
             bail!("no Org headings: {}", path.display());
         }
         for heading in &doc.headings {
-            let props = doc.properties(heading)?;
+            let props = doc
+                .properties(heading)
+                .with_context(|| format!("{}: heading {}", path.display(), doc.title(heading)))?;
             let id = props
                 .get("ID")
                 .filter(|id| !id.is_empty())
-                .with_context(|| format!("{}: heading lacks ID; run c stamp", path.display()))?;
+                .with_context(|| {
+                    format!(
+                        "{}: heading lacks ID; run c stamp {}",
+                        path.display(),
+                        path.display()
+                    )
+                })?;
             if props.get("ADDED").is_none_or(|value| value.is_empty()) {
-                bail!("{}: heading lacks ADDED; run c stamp", path.display());
+                bail!(
+                    "{}: heading lacks ADDED; run c stamp {}",
+                    path.display(),
+                    path.display()
+                );
             }
             if let Some(previous) = locations.insert(id.clone(), path) {
                 bail!(

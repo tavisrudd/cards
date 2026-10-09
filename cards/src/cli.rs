@@ -23,15 +23,13 @@ pub struct ContextArgs {
     /// Reason or evidence recorded with a mutation.
     #[arg(long, global = true)]
     pub note: Option<String>,
-    #[arg(long, global = true)]
-    pub verbose: bool,
 }
 #[derive(Debug, Clone, Parser)]
 #[command(
     name = "c",
     version,
     about = "Work with project-local Org cards",
-    after_help = "Bare c lists cards; c 125 reads a work packet. Use c next to inspect work before choosing a card. Read the project's AGENTS.md before starting."
+    after_help = "Bare c lists cards; c 125 reads a work packet. Work loop: c next, c ID, c set ID started, work and check, c set ID done --note RESULT. Read the project's AGENTS.md before starting. Mutations require observed caller provenance; --print (alias --plain) avoids viewer dispatch."
 )]
 pub struct Cli {
     /// Select an explicit application checkout.
@@ -44,7 +42,7 @@ pub struct Cli {
     #[arg(long, global = true)]
     pub lane: Option<String>,
     /// Print text directly, including on a terminal.
-    #[arg(long = "print", alias = "plain", global = true)]
+    #[arg(long = "print", visible_alias = "plain", global = true)]
     pub print: bool,
     /// Present an Org view through ov.
     #[arg(long, global = true)]
@@ -106,25 +104,33 @@ pub enum Command {
         visible_alias = "next",
         about = "Inspect open work and sequence context"
     )]
+    #[command(after_help = "Example: c next --limit 10 --print")]
     Status {
         #[arg(long)]
+        /// Maximum cards per section (status: 5; list: 20 plain/2000 rich; stale: 20).
         limit: Option<usize>,
     },
     #[command(about = "List cards, including terminal states")]
+    #[command(after_help = "Example: c list --state ready --limit 20 --print")]
     List {
         #[arg(long, value_enum, ignore_case = true, default_value = "all")]
         state: State,
         #[arg(long)]
+        /// Maximum cards per section (status: 5; list: 20 plain/2000 rich; stale: 20).
         limit: Option<usize>,
     },
     /// List started cards without recent activity.
+    #[command(after_help = "Example: c stale --limit 10 --print")]
     Stale {
         #[arg(long)]
+        /// Maximum cards per section (status: 5; list: 20 plain/2000 rich; stale: 20).
         limit: Option<usize>,
     },
     /// Read bounded card packets.
+    #[command(after_help = "Example: c show-brief 125 --tokens 3000 --no-links --print")]
     ShowBrief {
         #[arg(required = true)]
+        /// Card IDs or numeric ranges, such as 125 126 or 125-130.
         card_ids: Vec<String>,
         #[arg(long)]
         json: bool,
@@ -133,36 +139,51 @@ pub enum Command {
             default_value_t = 1500,
             value_parser = clap::value_parser!(u32).range(250..=250000)
         )]
+        /// Estimated token budget (250–250000); brief is per card, peek is combined.
         tokens: u32,
         #[arg(long)]
+        /// Skip linked-context expansion; keep the card as the sole source.
         no_links: bool,
     },
     /// Read complete cards; open multiple files in one viewer.
+    #[command(after_help = "Example: c show-full 125 126 --print --tokens 5000")]
     ShowFull {
         #[arg(required = true)]
+        /// Card IDs or numeric ranges, such as 125 126 or 125-130.
         card_ids: Vec<String>,
         #[arg(
             long,
             default_value_t = 5000,
             value_parser = clap::value_parser!(u32).range(250..=250000)
         )]
+        /// Estimated token budget per card for printed output (250–250000).
         tokens: u32,
     },
     /// Read linked destination context.
+    #[command(
+        after_help = "Example: c peek file:notes/C125/index.org::*Context --from README.md --print"
+    )]
+    #[command(
+        after_help = "Example: c peek file:notes/C125/index.org::*Context --from README.md --print"
+    )]
     Peek {
         #[arg(required = true)]
         targets: Vec<String>,
         #[arg(long = "from")]
+        /// Resolve relative targets from this file (default: the current working directory).
         source: Option<PathBuf>,
         #[arg(
             long,
             default_value_t = 1500,
             value_parser = clap::value_parser!(u32).range(250..=250000)
         )]
+        /// Estimated token budget (250–250000); brief is per card, peek is combined.
         tokens: u32,
     },
     /// Allocate a card and draft its contract.
+    #[command(after_help = "Example: c new \"Investigate a failure\" --origin \"User request\"")]
     New {
+        /// Short description of the work to draft.
         title: String,
         #[arg(
             long,
@@ -170,11 +191,14 @@ pub enum Command {
         )]
         origin: Option<String>,
         #[arg(long)]
+        /// Allocation receipt description (default: title).
         purpose: Option<String>,
         #[arg(long, value_parser = ["A", "B", "C"])]
+        /// Initial priority; requires a migrated scheduling lane.
         priority: Option<String>,
     },
     /// Change card lifecycle state with a logged receipt.
+    #[command(after_help = "Example: c set 125 done --note \"Result and checks recorded\"")]
     Set {
         card_id: String,
         #[arg(
@@ -185,19 +209,24 @@ pub enum Command {
         )]
         state: String,
         #[arg(long)]
+        /// Reopen DONE/CANCELLED as STARTED from primary; requires --note REASON.
         reopen: bool,
     },
     /// Park a card: add the `parked` Org file tag; its TODO state is unchanged.
+    #[command(after_help = "Example: c park 125 --note \"Resume when needed\"")]
     Park { card_id: String },
     /// Unpark a card: remove the `parked` Org file tag.
+    #[command(after_help = "Example: c unpark 125")]
     Unpark { card_id: String },
     /// Change an identified Org heading state.
+    #[command(after_help = "Example: c todo notes/C125/index.org org:HEADING-ID DONE")]
     Todo {
         file: PathBuf,
         org_id: String,
         state: String,
     },
     /// Add missing Org heading IDs and ADDED timestamps.
+    #[command(after_help = "Example: c stamp notes/C125/index.org")]
     Stamp {
         #[arg(required = true)]
         files: Vec<PathBuf>,
@@ -205,16 +234,21 @@ pub enum Command {
         clock_id: Option<String>,
     },
     /// Start card clocks for the caller.
+    #[command(after_help = "Example: c clock-in 125 126")]
     ClockIn {
         #[arg(required = true)]
+        /// Card IDs or numeric ranges, such as 125 126 or 125-130.
         card_ids: Vec<String>,
     },
     /// Stop card clocks owned by the caller.
+    #[command(after_help = "Example: c clock-out 125 126")]
     ClockOut {
         #[arg(required = true)]
+        /// Card IDs or numeric ranges, such as 125 126 or 125-130.
         card_ids: Vec<String>,
     },
     /// Inspect or set card priority.
+    #[command(after_help = "Example: c 125 priority A")]
     Priority {
         card_id: String,
         #[arg(value_parser = ["A", "B", "C"])]
@@ -223,6 +257,7 @@ pub enum Command {
         json: bool,
     },
     /// Inspect or edit card prerequisites.
+    #[command(after_help = "Example: c 125 deps add 126")]
     Deps {
         card_id: String,
         #[arg(value_enum)]
@@ -232,6 +267,7 @@ pub enum Command {
         json: bool,
     },
     /// Inspect or edit group memberships.
+    #[command(after_help = "Example: c 125 groups add 200")]
     Groups {
         card_id: String,
         #[arg(value_enum)]
@@ -241,16 +277,20 @@ pub enum Command {
         json: bool,
     },
     /// List a group card’s members.
+    #[command(after_help = "Example: c 200 members --limit 20 --print")]
     Members {
         card_id: String,
+        /// Use a table instead of the member list.
         #[arg(long)]
         table: bool,
         #[arg(long)]
+        /// Maximum members (default: 20 plain/2000 rich; JSON includes all).
         limit: Option<usize>,
         #[arg(long)]
         json: bool,
     },
     /// Preview, apply or recover lane scheduling migration.
+    #[command(after_help = "Example: c --lane main migrate-scheduling")]
     MigrateScheduling {
         #[arg(long)]
         apply: bool,
@@ -258,6 +298,7 @@ pub enum Command {
         recover: bool,
     },
     /// Manage shared coordination and worktree ownership.
+    #[command(after_help = "Example: c worktree assign 125 --path /path/to/fresh/worktree")]
     Worktree {
         #[arg(value_enum)]
         action: WorktreeAction,
@@ -270,18 +311,25 @@ pub enum Command {
         notes_only: bool,
     },
     /// Read the ownership-checked route for an explicit card.
+    #[command(after_help = "Example: c go 125 --print")]
     Go { card_id: String },
     /// Validate cards, lanes and shared coordination.
+    #[command(after_help = "Example: c check --lane main")]
     Check,
     /// Recover an interrupted shared-store transaction.
+    #[command(after_help = "Example: c repair --lane main")]
     Repair,
     /// Print a card directory.
+    #[command(after_help = "Example: c path 125")]
     Path { card_id: String },
     /// Print the current branch and worktree route.
+    #[command(after_help = "Example: c route 125")]
     Route { card_id: String },
     /// Print lane diagnostics.
+    #[command(after_help = "Example: c lanes")]
     Lanes,
     /// List related commits, files or sessions.
+    #[command(after_help = "Example: c related 125 commits --json")]
     Related {
         card_id: String,
         #[arg(value_enum)]
@@ -290,11 +338,13 @@ pub enum Command {
         json: bool,
     },
     /// Inspect observed caller provenance.
+    #[command(after_help = "Example: c agent --json")]
     Agent {
         #[arg(long)]
         json: bool,
     },
     /// Reserve permanent contiguous card IDs.
+    #[command(after_help = "Example: c allocate --count 2 --purpose \"Related investigations\"")]
     Allocate {
         #[arg(long, default_value_t = 1)]
         count: u64,
@@ -303,11 +353,13 @@ pub enum Command {
     },
     /// Inspect or reserve allocator state.
     #[command(trailing_var_arg = true, disable_help_flag = true)]
+    #[command(after_help = "Example: c allocator peek")]
     Allocator {
         #[arg(allow_hyphen_values = true)]
         arguments: Vec<String>,
     },
     /// Read resources or launch a read-only viewer provider.
+    #[command(after_help = "Example: c fs read cards:C125")]
     Fs {
         #[arg(value_enum)]
         action: FsAction,
@@ -319,6 +371,7 @@ pub enum Command {
         revision: Option<String>,
     },
     /// Emit Claude caller context for shell integration.
+    #[command(after_help = "Example: c claude-hook < hook-input.json")]
     ClaudeHook,
 }
 impl Command {

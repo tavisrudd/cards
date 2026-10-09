@@ -55,7 +55,10 @@ under =next=, including TODO/WAITING members selected through groups. STARTED
 work appears once under started; selected pending members are omitted
 from the separate todo/waiting backlog sections. Blockers remain inline. =c list --state selected|ready|blocked= filters
 these views; =--state next= still selects actual NEXT cards. Each view sorts
-by the card's own A/B/C priority, then numeric CID. Packets and rows show
+by A/B/C priority, then numeric CID before grouping. When a selecting group
+is also displayed, its members nest beneath it; that nesting takes precedence
+over strict global priority order. Groups in another section or outside the
+limit remain inline selection sources. Packets and rows show
 selection sources, prerequisites, groups and blocker states. Listing rows use
 one line per card: defaults add nothing; priorities A/C appear as =[#A]= or
 =[#C]=, and meaningful groups/dependencies/holds appear in a compact suffix.
@@ -250,8 +253,9 @@ provides reservations and validation; a source allocator wrapper is optional.
 and =notes/= or =.c.toml=. Pass =--root PATH= to select that exact project
 explicitly; an invalid explicit root never falls back to an ancestor. Bare =c= runs =c list=
 on a terminal and in scripts. =c show-brief 123= or =c 123=
-prints a bounded working packet. Its header is =* CID | state | title=;
-projects with multiple lanes use =* CID | lane | state | title=, including
+prints a bounded working packet. Its header is =* CID | state | activity | title=;
+activity is active/inactive, with any file tags between state and activity.
+Projects with multiple lanes add the lane after CID, including
 when only one card is requested. The packet contains: scope and gate, Context, the current
 STARTED task (otherwise the first open task), nested notes, and an outline of
 other open tasks. Bookkeeping drawers, metadata subtrees (=* COMMENT meta=) and completed-task
@@ -335,6 +339,9 @@ PASS always prints plain text, bypasses =ov=, and exits 0.
 Validation failure exits 1 and writes FAIL plus repair guidance to stderr.
 On a terminal it also opens the failure report in =ov=; =--plain=/=--print=
 keeps failures in text. Viewer errors preserve the validation failure status. Fix the reported issue and rerun to discover any further issues.
+A project without discoverable lanes fails with its notes path and lane
+creation/adoption guidance. Missing required Org files name their path and
+instruct restoration; missing heading stamps name the file for =c stamp=.
 Invalid arguments exit 2.
 Human-facing =lanes=, =next=, =list=, =route= and =related= outputs use Org
 headings and lists; plain output uses bare CIDs (implicit links). Rich
@@ -353,16 +360,19 @@ plain/non-TTY list output. Status defaults to five per section in both modes.
 and =--limit=. Both default to five cards and sequence entries per section.
 Mutation receipts print directly as one Org list item, including on a TTY. =path= and =agent= remain plain values, and explicit =--json=
 outputs and the Claude hook retain JSON.
-On a TTY, card reads and Org collection views are piped to =ov -= for the rich
-viewer presentation; it receives the project root as =--cwd=, except a
-single-card =show-brief= view uses the card directory for relative links. Non-TTY output
-is lean Org text. =--plain= or =--print= forces text on a terminal, before or
-after the subcommand. =--pretty= explicitly selects rich output, even off a
-TTY; it conflicts with =--plain=/=--print=. Plain-value and JSON commands bypass the viewer.
+On a TTY, generated card packets and Org collections use the default socket
+viewer, retaining synthetic resource identity, bootstrap and live overview
+updates. =--pretty= explicitly uses =ov -= on stdin, including off a TTY;
+the no-default-features build also uses stdin. The stdin path uses the project
+root as =--cwd=, except a single-card brief uses its card directory. Raw full
+card viewing opens physical files directly. Non-TTY output is lean Org text.
+=--plain= is an alias for =--print= and forces text, before or after the
+subcommand; both conflict with =--pretty= except for =check=, whose success
+always prints. Plain values, JSON and mutation receipts bypass the viewer.
 Pass =--lane NAME= for lane-wide commands when several lanes exist.
 
-Generated brief, peek and pretty full viewer packets from exactly one live
-original pass =ov --source-context PATH= with a temporary JSON sidecar:
+For the stdin path, generated brief, peek and pretty full viewer packets from
+exactly one live original pass =ov --source-context PATH= with a temporary JSON sidecar:
 ={"version":1,"document":"/absolute/path/to/original.org"}=. It remains
 available until the viewer exits, including failure, then is removed. The
 original supplies native query metadata and scopes; displayed packet text,
@@ -472,7 +482,10 @@ marker (=:NAME:=, =:END:=), a block delimiter (=#+begin_=, =#+end_=) or a
 dated =LOGBOOK= context. They do not start a background timer. Accept several
 cards or ranges: =c clock-in 123-125 130=, then the same =clock-out=.
 Repeated clocks are harmless; the same caller must close its open clock.
-Mutations print one short receipt; =--verbose= adds the lane check receipt.
+Mutations print one short receipt. Rust no longer accepts the unused
+=--verbose= flag; remove it from existing invocations and run =c check=
+explicitly when validation is needed. The Python reference's verbose option
+is not part of the shipped Rust CLI.
 
 Ordinary shell users can run =c set 127 next=, =c new=, clocks, heading edits
 and scheduling mutations without agent flags. With no agent context present,
@@ -520,7 +533,8 @@ absence or failure does not prevent a successful Org clock.
 
 =c stamp FILE...= gives every real Org heading its missing =ID= and =ADDED=
 properties, preserving existing values, planning lines and literal blocks.
-New IDs use =uuidgen --time-v7= with the =org:= prefix. =ADDED= is an inactive
+Rust generates UUIDv7 IDs internally with the =org:= prefix; the Python
+reference uses =uuidgen --time-v7=. =ADDED= is an inactive
 local timestamp. =--clock-id org:UUID= also supplies =CLOCK-WHEN-ADDED= on
 newly dated headings. Stamping works outside a card project.
 
@@ -599,7 +613,7 @@ whether or not stale cards exist.
 =c stale= reports started cards without recent activity, with last-work time, creation date
 and elapsed inactivity, oldest known work first; unknown evidence sorts last.
 It covers all lanes unless =--lane NAME= is selected. =--limit= bounds each
-lane (20 plain, 2000 rich by default). Plain/pretty output follows the existing
+lane (20 by default in both plain and rich output). Plain/pretty output follows the existing
 viewer rules. None of these queries mutates lifecycle or activity records.
 
 Stale entries use =- C<ID> Title= followed by indented definition-list items

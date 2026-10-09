@@ -86,16 +86,18 @@ properties and generated membership. DONE satisfies prerequisites; CANCELLED
 and WAITING do not. Selecting a group selects members without changing their
 states. The complete state model, guards and recovery are in `ORG-CARDS.org`.
 The sequence ordering described below applies to legacy lanes; migrated lanes
-retain that document as context and sort by each card's priority and numeric ID.
+retain that document as context and sort by priority and numeric ID before
+nesting displayed group members under their parent. Nesting takes precedence
+over strict global priority order.
 
 Short mutation receipts print directly, including on a TTY.
-TTY output goes through `ov -` for rich viewing; `--pretty` selects it
-explicitly. Generated views pass `--name` with names such as `*c list*` and
-`*c peek*`; full card views retain their filenames. `--plain` or `--print`
-emits Org text, including on a TTY. Listing
-limits default to 2000 for rich output, except `status` stays at five cards
-per section. Plain output defaults to 20 cards per section for `list`, five
-per section for `status` and its alias `next`.
+Default interactive generated views use ov's socket provider; explicit
+`--pretty` uses `ov -` on stdin. Raw full-card viewing opens original files.
+`--plain` is the visible alias for `--print`; both emit Org text directly,
+including on a TTY. Rust no longer accepts the unused `--verbose` flag;
+remove it from old commands and run `c check` explicitly when needed.
+`list` defaults to 2000 cards per section for rich output and 20 for plain;
+`status`/`next` default to five, and `stale` defaults to 20 in either mode.
 `--limit` overrides these limits. `list` includes the complete sequenced list
 from `sequence.org`, preserving its
 authored grouping headings, context, subtrees, titles and dependency notes.
@@ -129,7 +131,8 @@ and `c next` status alias remain in use.
 last-work time, creation date and elapsed inactivity; missing evidence is shown as unknown.
 Use `--lane NAME` to select a lane and `--limit` to bound the report.
 
-Org mutations run natively without Emacs. New heading IDs use `uuidgen --time-v7`.
+Org mutations run natively without Emacs. Rust generates UUIDv7 heading IDs internally;
+the Python reference uses `uuidgen --time-v7`.
 `c stamp FILE...` preserves existing properties; `--clock-id` supplies
 `CLOCK-WHEN-ADDED` on newly dated headings. `c todo FILE ID STATE` changes a
 content heading and logs its provenance; `c set` changes card state.

@@ -707,3 +707,74 @@ fn malformed_new_card_fields_fail_before_permanent_reservation() -> Result<()> {
     }
     Ok(())
 }
+
+// C185: help never discovers a project or resolves caller provenance.
+#[test]
+fn every_command_help_has_intent_and_example_without_a_project() -> Result<()> {
+    use clap::CommandFactory;
+    let directory = tempfile::tempdir()?;
+    let cli = cards::cli::Cli::command();
+    let top = successful(
+        native_command(directory.path(), directory.path())
+            .arg("--help")
+            .output()?,
+    )?;
+    assert!(top.contains("--plain"));
+    assert!(top.contains("Work loop:"));
+    assert!(!top.contains("--verbose"));
+    for command in cli.get_subcommands().filter(|c| c.get_name() != "help") {
+        let name = command.get_name();
+        let help = successful(
+            native_command(directory.path(), directory.path())
+                .args(["help", name])
+                .output()?,
+        )?;
+        assert!(help.contains("Example: c "), "{name}: {help}");
+        assert!(command.get_about().is_some(), "{name}");
+        if name != "allocator" {
+            let direct = successful(
+                native_command(directory.path(), directory.path())
+                    .args([name, "--help"])
+                    .output()?,
+            )?;
+            assert_eq!(help, direct, "{name}");
+        }
+    }
+    let next = successful(
+        native_command(directory.path(), directory.path())
+            .args(["help", "next"])
+            .output()?,
+    )?;
+    assert!(next.contains("Example: c next"));
+    let removed = native_command(directory.path(), directory.path())
+        .args(["--verbose", "list"])
+        .output()?;
+    assert_eq!(removed.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&removed.stderr).contains("unexpected argument '--verbose'"));
+    Ok(())
+}
+
+#[test]
+fn check_without_lanes_and_missing_required_files_names_the_fix() -> Result<()> {
+    let fixture = Fixture::new("notes")?;
+    let lane = fixture.notes.join("main");
+    let mut doc = OrgDocument::parse(fs::read_to_string(lane.join("index.org"))?)?;
+    doc.stamp(None, chrono::Local::now().naive_local())?;
+    fs::write(lane.join("index.org"), doc.text)?;
+    fs::remove_file(lane.join("sequence.org"))?;
+    let output = fixture.run(&["--print", "check"])?;
+    assert_eq!(output.status.code(), Some(1));
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains("notes/main/sequence.org"), "{error}");
+    assert!(error.contains("restore it"), "{error}");
+    // No lane and no cards must not produce a misleading empty PASS.
+    fs::remove_dir_all(fixture.notes.join("C149"))?;
+    fs::remove_dir_all(&lane)?;
+    let output = fixture.run(&["--print", "check"])?;
+    assert_eq!(output.status.code(), Some(1));
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(error.contains("no lanes found in"), "{error}");
+    assert!(error.contains("/notes"), "{error}");
+    assert!(error.contains("create or adopt a lane"), "{error}");
+    Ok(())
+}
