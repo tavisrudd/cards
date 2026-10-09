@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C185
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :CARD_PRIORITY: B
 :MODE:     CONTRACT
 :ORIGIN:   C170 review finding: context docs and help describe the Python reference
@@ -13,6 +13,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-09 Fri 13:31]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+- Card state STARTED → DONE [2026-10-09 Fri 13:45]
+  Note: f954a6c: native help/docs and check diagnostics reconciled, deployed and verified; group decision scoped to C200
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
@@ -129,10 +133,15 @@ stamps include their c stamp argument. Group nesting is documented as taking
 precedence over global sorting. [[file:../C200/index.org][C200]] holds the explicit ordering decision;
 no ordering behavior changed.
 
-* TODO Verify help, docs and any installed behavior changes
+* DONE Verify help, docs and any installed behavior changes
 :PROPERTIES:
 :ID: org:01a11ea6-8e9b-7706-8dee-466be63a3b71
 :ADDED: [2026-10-08 Thu 20:13]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-09 Fri 13:45] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Run native tests appropriate to changed behavior, fmt, strict Clippy,
@@ -145,3 +154,13 @@ Clippy passed. Allocator check and c check passed. All 32 published help
 examples parse outside a project; temporary check fixtures name no-lane and
 missing-file fixes. Scope keeps ordering on the separately recorded C200
 follow-up and leaves C184 agent-guide instructions unchanged.
+
+Deployment evidence: f954a6c is installed at /nix/store/qfsr1p3xc4s825f8j2x9qsjghyy5lb7h-c-0.1.0/bin/c. All 32 help examples passed
+outside a project with installed c; visible --plain, the work loop, rejection
+of --verbose, no-lane guidance and missing-file restoration guidance passed.
+
+The Python reference suite ran in nix develop: 246 tests, 6 skipped and one
+existing related-sessions failure because the optional host asg binary cannot
+execute (C199, with reference handling tracked in C197). The failing numeric
+card case passes when /home/tavis/bin is excluded from PATH. No Python
+implementation changed in C185. Native source and installed gates are met.
