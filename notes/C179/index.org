@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C179
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :CARD_PRIORITY: B
 :MODE:     CONTRACT
 :ORIGIN:   C170 review finding: archive dedupe, dropped notes, stale links and loose closeout checks
@@ -13,6 +13,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-09 Fri 13:05]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+- Card state STARTED → DONE [2026-10-09 Fri 13:15]
+  Note: f0e94f6: reliable archive history and completion guards; 165 native tests and installed transitions verified
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
@@ -128,10 +132,15 @@ literal blocks are excluded. CANCELLED allows unfinished work; existing graph
 contracts keep cancellation from satisfying DONE prerequisites. No override
 was added. Assigned task fixtures finish their tasks before DONE.
 
-* TODO Verify atomic closeout and installed transitions
+* DONE Verify atomic closeout and installed transitions
 :PROPERTIES:
 :ID: org:01a11ea6-8e6c-73a6-8c15-077764f077b9
 :ADDED: [2026-10-08 Thu 20:13]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-09 Fri 13:15] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Run all-feature Rust tests, formatting, strict Clippy, allocator check and
@@ -143,3 +152,8 @@ Source validation: 165 native tests passed, 2 ignored; formatting and strict
 Clippy passed. Allocator check and c check passed. Temporary-project smoke
 passed distinct guards, repeated notes, incidental links, reopen history,
 cancellation and check. Transaction rollback and snapshot race tests passed.
+
+Deployment evidence: f0e94f6 is installed at /nix/store/yh79wrv80k0bplwcyg90r53fidla3qpq-c-0.1.0/bin/c. The installed command passed
+the same temporary-project smoke: note/clock/task/template guards, explicit
+same-state refusal, unchanged no-op, incidental archive links, two closeouts
+with reopen, unfinished cancellation and c check.

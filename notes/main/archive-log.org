@@ -64,6 +64,7 @@
 - [2026-10-08 Thu 13:08] [[file:../C167/index.org][C167]] — Caller ownership enforced in 3c7ebe4; isolated viewer fixture in b4c236f. Python and Rust suites pass; installed Nix upgrade and all six dispatch fixtures verified.
 - [2026-10-08 Thu 13:46] [[file:../C198/index.org][C198]] — Profile recorded in report--startup-profile.org: 18ms redirected, 106ms interactive; duplicate renders and socket polling attributed with trace and timing evidence.
 - [2026-10-09 Fri 13:07] [[file:../C177/index.org][C177]] — bde71f1: shared Org parsing and packets; native checks, Emacs parity and installed smoke verified
+- [2026-10-09 Fri 13:15] [[file:../C179/index.org][C179]] — f0e94f6: reliable archive history and completion guards; 165 native tests and installed transitions verified
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
