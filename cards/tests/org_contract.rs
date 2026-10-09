@@ -42,14 +42,14 @@ fn card(id: u64, state: Lifecycle, fields: &str) -> model::Card {
 }
 
 #[test]
-fn scanner_preserves_literals_and_rejects_unclosed_constructs() {
+fn scanner_preserves_literals_and_bounds_drawers_at_real_headings() {
     let source = "* Real\n#+begin_src org\n* Fake\n:PROPERTIES:\n:ID: fake\n:END:\n#+end_src\n:CLOCK:\n* Fake again\n:END:\n** Child\n";
     let document = OrgDocument::parse(source).unwrap();
     assert_eq!(document.text, source);
-    assert_eq!(document.headings.len(), 2);
-    assert_eq!(document.title(&document.headings[1]), "Child");
+    assert_eq!(document.headings.len(), 3);
+    assert_eq!(document.title(&document.headings[2]), "Child");
     assert!(OrgDocument::parse("* Work\n#+begin_src org\nUnclosed\n").is_err());
-    assert!(OrgDocument::parse("* Work\n:PROPERTIES:\n:ID: lost\n").is_err());
+    assert!(OrgDocument::parse("* Work\n:PROPERTIES:\n:ID: lost\n").is_ok());
 }
 
 #[test]
@@ -748,4 +748,41 @@ fn legacy_lanes_without_metadata_do_not_activate_scheduling() {
     assert!(cards::scheduling::enabled_lane(directory.path()).is_err());
     fs::write(&path, "* meta\n* COMMENT meta\n").unwrap();
     assert!(cards::scheduling::enabled_lane(directory.path()).is_err());
+}
+
+#[test]
+fn bounded_drawers_keep_heading_ids_and_full_property_keys() -> anyhow::Result<()> {
+    let source = "* First\r\n:LOGBOOK:\r\nordinary\r\n* TODO [#A] Work :tag:\r\n:properties:\r\n:ID: org:work\r\n:header-args:python: :results output\r\n:header-args:sh: :results silent\r\n:header-args:python+: :var x=1\r\n:eNd:\r\n";
+    let mut doc = OrgDocument::parse(source)?;
+    let work = doc.find("org:work")?;
+    let props = doc.properties(&work)?;
+    assert_eq!(props["HEADER-ARGS:PYTHON"], ":results output");
+    assert_eq!(props["HEADER-ARGS:SH"], ":results silent");
+    assert_eq!(props["HEADER-ARGS:PYTHON+"], ":var x=1");
+    assert!(doc.drawer(&doc.headings[0], "LOGBOOK")?.is_none());
+    doc.put("org:work", "header-args:python", Some(":results value"))?;
+    assert_eq!(
+        doc.properties(&doc.find("org:work")?)?["HEADER-ARGS:PYTHON"],
+        ":results value"
+    );
+    assert!(doc.text.contains(":header-args:sh: :results silent\r\n"));
+    let duplicate = OrgDocument::parse(
+        "* H\n:PROPERTIES:\n:header-args:python: a\n:header-args:python: b\n:END:\n",
+    )?;
+    assert!(duplicate.properties(&duplicate.headings[0]).is_err());
+    Ok(())
+}
+
+#[test]
+fn heading_names_respect_declared_states_and_keep_progress() -> anyhow::Result<()> {
+    let doc = OrgDocument::parse(
+        "#+TODO: OPEN | RESOLVED\n* OPEN [#A] Work :tag:other:\n* COMMENT Hidden :tag:\n* OPEN Progress [1/2] :tag:\n* TODO ordinary leading word\n* RESOLVED Finished\n",
+    )?;
+    assert_eq!(doc.name(&doc.headings[0]), "Work");
+    assert_eq!(doc.headings[0].keyword.as_deref(), Some("OPEN"));
+    assert!(doc.headings[1].commented);
+    assert_eq!(doc.name(&doc.headings[2]), "Progress [1/2]");
+    assert_eq!(doc.name(&doc.headings[3]), "TODO ordinary leading word");
+    assert!(doc.headings[4].done);
+    Ok(())
 }

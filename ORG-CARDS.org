@@ -157,6 +157,17 @@ an Org =ID= and =ADDED= property. Use TODO states on actionable headings,
 =- [ ]= only for a real short checklist within a task, and Org Babel blocks
 for replay commands.
 
+The shared Org scanner recognizes a drawer only if a case-insensitive =:END:=
+occurs before the next heading outside a literal block. An unmatched marker
+remains body text. Property keys retain language and append suffixes such as
+=header-args:python+=; duplicate identical keys are errors. Card loading,
+packet selection and heading-link search interpret declared TODO keywords,
+priority cookies, COMMENT and trailing tags, while displaying the authored
+headline. Other leading words and progress cookies remain part of the title.
+Packets reuse those boundaries; source/example content stays literal and its
+links are not expanded as references. Without a TODO declaration, Org's
+=TODO | DONE= default applies.
+
 Task headlines are short descriptions of concrete outcomes, gaps or units of
 work. Dependencies belong in Context; detailed steps belong in the task body
 or useful child headings. Avoid generic =First action= or =Next step= labels.

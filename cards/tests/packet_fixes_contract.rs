@@ -10,7 +10,7 @@ const PAD: usize = 60;
 
 fn meta(id: u64, state: &str, logbook: &str) -> String {
     format!(
-        "* COMMENT meta\n:PROPERTIES:\n:CARD_ID: C{id}\n:LANE: main\n:TODO_STATE: {state}\n:ID: org:meta-{id}\n:ADDED: [2026-10-04 Sun]\n:END:\n{logbook}#+title: C{id} — Fixture {id}\n"
+        "* COMMENT meta\n:PROPERTIES:\n:CARD_ID: C{id}\n:LANE: main\n:TODO_STATE: {state}\n:ID: org:meta-{id}\n:ADDED: [2026-10-04 Sun]\n:END:\n{logbook}#+title: C{id} — Fixture {id}\n#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED\n"
     )
 }
 
@@ -253,5 +253,68 @@ fn pretty_packets_keep_locators_under_budget() -> anyhow::Result<()> {
     assert!(text.contains("** Scope and gate [[id:org:gate][L:"));
     assert!(text.contains("** TODO Task [[id:org:task][L:"));
     assert!(text.contains("Gate: clause0"));
+    Ok(())
+}
+
+#[test]
+fn decorated_structure_and_search_use_shared_org_names() -> anyhow::Result<()> {
+    let card = meta(200, "STARTED", "")
+        + &section("Context :research:", "ctx", "Context marker")
+        + &section("[#A] Scope and gate :contract:", "gate", "Gate marker")
+        + &section("STARTED [#B] Current task :work:", "task", "Task marker")
+        + &section("COMMENT Secret :hidden:", "secret", "Secret marker");
+    let (_temp, project, path) = fixture(&card)?;
+    let output = brief(
+        &project,
+        &path,
+        BriefOptions {
+            tokens: 2000,
+            ..Default::default()
+        },
+    )?;
+    assert!(output.contains("Context :research:"));
+    assert!(output.contains("[#A] Scope and gate :contract:"));
+    assert!(output.contains("STARTED [#B] Current task :work:"));
+    assert!(!output.contains("Secret marker"));
+    let peek = packet::peek(
+        &project,
+        &["file:index.org::*Current task".into()],
+        &path,
+        1000,
+        false,
+    )?
+    .text;
+    assert!(peek.contains("Task marker"), "{peek}");
+    Ok(())
+}
+
+#[test]
+fn literal_links_stay_literal_and_do_not_expand() -> anyhow::Result<()> {
+    let card = meta(200, "STARTED", "")
+        + &section(
+            "Context",
+            "ctx",
+            "#+begin_example\n[[file:../C201/index.org][literal reference]]\n* Fake task\n:ID: fake\n#+end_example",
+        )
+        + &section("Scope and gate", "gate", "Own gate")
+        + &section("STARTED Current", "task", "Own task");
+    let (_temp, project, path) = fixture(&card)?;
+    let output = brief(
+        &project,
+        &path,
+        BriefOptions {
+            tokens: 2000,
+            ..Default::default()
+        },
+    )?;
+    assert!(output.contains("[[file:../C201/index.org][literal reference]]"));
+    assert!(!output.contains("Linked card context marker"));
+    let rows = packet::sections(
+        "* Body\n:properties:\n:ID: real\n:end:\n:LOGBOOK:\nordinary\n* Next\n:properties:\n:ID: next\n:end:\n",
+        false,
+    )?;
+    assert_eq!(rows[1].org_id.as_deref(), Some("real"));
+    assert!(rows[1].body.contains(&":LOGBOOK:".into()));
+    assert_eq!(rows[2].org_id.as_deref(), Some("next"));
     Ok(())
 }

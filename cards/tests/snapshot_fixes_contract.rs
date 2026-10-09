@@ -324,9 +324,12 @@ fn unparseable_card_is_listed_and_named_by_every_strict_path() -> Result<()> {
     let fixture = Fixture::new(false)?;
     fixture.card(1, "TODO", "")?;
     let path = fixture.card(2, "TODO", "")?;
-    fs::write(&path, fs::read_to_string(&path)? + "* Broken\n:LOGBOOK:\n")?;
+    fs::write(
+        &path,
+        fs::read_to_string(&path)? + "* Broken\n#+begin_example\n",
+    )?;
     let named = shown(&path);
-    read_views_succeed(&fixture, &["C2 :: unclosed Org drawer or block", &named])?;
+    read_views_succeed(&fixture, &["C2 :: unclosed Org block", &named])?;
     for arguments in [
         vec!["--print", "2"],
         vec!["set", "2", "next"],
@@ -335,7 +338,7 @@ fn unparseable_card_is_listed_and_named_by_every_strict_path() -> Result<()> {
     ] {
         let error = fixture.fails(&arguments)?;
         assert!(
-            error.contains(&format!("{named}: unclosed Org drawer or block")),
+            error.contains(&format!("{named}: unclosed Org block")),
             "{arguments:?}: {error}"
         );
     }
@@ -352,10 +355,7 @@ fn every_card_parse_error_names_its_file() -> Result<()> {
     let path = fixture.card(7, "TODO", "")?;
     let good = fs::read_to_string(&path)?;
     let broken = [
-        (
-            good.clone() + "#+begin_src\n",
-            "unclosed Org drawer or block",
-        ),
+        (good.clone() + "#+begin_src\n", "unclosed Org block"),
         (
             good.replace("* Context\n", "* Background\n"),
             "card needs Context",
@@ -392,7 +392,10 @@ fn provider_catalog_skips_broken_cards() -> Result<()> {
     let fixture = Fixture::new(false)?;
     fixture.card(1, "TODO", "")?;
     let path = fixture.card(2, "TODO", "")?;
-    fs::write(&path, fs::read_to_string(&path)? + "* Broken\n:LOGBOOK:\n")?;
+    fs::write(
+        &path,
+        fs::read_to_string(&path)? + "* Broken\n#+begin_example\n",
+    )?;
     let project = cards::project::Project::new(&fixture.root, None)?;
     let provider = CardFilesystem::new(project);
     let catalog = provider.catalog()?;

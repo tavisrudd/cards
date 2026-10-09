@@ -223,7 +223,7 @@ pub fn meta_properties(doc: &OrgDocument) -> Result<BTreeMap<String, String>> {
     let h = doc
         .headings
         .iter()
-        .find(|h| h.level == 1 && ["meta", "COMMENT meta"].contains(&doc.title(h)))
+        .find(|h| h.level == 1 && doc.name(h) == "meta")
         .ok_or_else(|| anyhow::anyhow!("missing * COMMENT meta or * meta"))?;
     if doc.drawer(h, "PROPERTIES")?.is_none() {
         bail!("metadata heading has no properties");
@@ -366,7 +366,7 @@ fn card_identity(
         let context = document
             .headings
             .iter()
-            .find(|h| h.level == 1 && document.title(h) == "Context")
+            .find(|h| h.level == 1 && !h.commented && document.name(h) == "Context")
             .context("card needs Context")?
             .clone();
         (

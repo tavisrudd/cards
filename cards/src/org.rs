@@ -15,6 +15,10 @@ pub struct Heading {
     pub end: usize,
     pub level: usize,
     pub title_range: Range<usize>,
+    pub name_range: Range<usize>,
+    pub keyword: Option<String>,
+    pub done: bool,
+    pub commented: bool,
 }
 #[derive(Clone, Debug)]
 pub struct OrgDocument {
@@ -22,6 +26,8 @@ pub struct OrgDocument {
     pub lines: Vec<Range<usize>>,
     pub headings: Vec<Heading>,
     pub eol: &'static str,
+    literal: Vec<bool>,
+    drawers: Vec<Range<usize>>,
 }
 fn marker(s: &str) -> Option<&str> {
     let s = s.trim();
@@ -53,6 +59,59 @@ fn ascii_prefix<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
 fn block_end(line: &str, kind: &str) -> bool {
     ascii_prefix(line.trim(), "#+end_").is_some_and(|suffix| suffix.eq_ignore_ascii_case(kind))
 }
+/// The property delimiter is the colon before whitespace (or end of line),
+/// not the colon separating a Babel key from its language suffix.
+fn property(line: &str) -> Option<(&str, &str)> {
+    let rest = line.trim().strip_prefix(':')?;
+    let (index, _) = rest.char_indices().find(|(i, c)| {
+        *c == ':'
+            && rest[*i + 1..]
+                .chars()
+                .next()
+                .is_none_or(char::is_whitespace)
+    })?;
+    let key = &rest[..index];
+    (!key.is_empty() && !key.chars().any(char::is_whitespace))
+        .then_some((key, rest[index + 1..].trim()))
+}
+
+/// Org decorations are positional: declared TODO, priority, COMMENT, tags.
+/// Progress cookies and arbitrary leading words remain part of the name.
+fn heading_name<'a>(raw: &'a str, states: &HashSet<String>) -> (&'a str, Option<String>, bool) {
+    let mut name = raw.trim();
+    let first = name.split_whitespace().next().unwrap_or("");
+    let keyword = states.contains(first).then(|| first.to_owned());
+    if keyword.is_some() {
+        name = name[first.len()..].trim_start();
+    }
+    if name.starts_with("[#")
+        && name.as_bytes().get(3) == Some(&b']')
+        && name
+            .get(4..)
+            .is_some_and(|s| s.is_empty() || s.starts_with(char::is_whitespace))
+    {
+        name = name[4..].trim_start();
+    }
+    let commented = name == "COMMENT" || name.starts_with("COMMENT ");
+    if commented {
+        name = name[7..].trim_start();
+    }
+    if let Some(tags) = name.split_whitespace().last()
+        && tags.len() > 2
+        && tags.starts_with(':')
+        && tags.ends_with(':')
+        && tags[1..tags.len() - 1].split(':').all(|tag| {
+            !tag.is_empty()
+                && tag
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || matches!(c, '_' | '@' | '#' | '%'))
+        })
+    {
+        name = name[..name.len() - tags.len()].trim_end();
+    }
+    (name, keyword, commented)
+}
+
 impl OrgDocument {
     pub fn parse(text: impl Into<String>) -> Result<Self> {
         let text = text.into();
@@ -65,27 +124,19 @@ impl OrgDocument {
         }
         let mut headings: Vec<Heading> = Vec::new();
         let mut block = None::<String>;
-        let mut drawer = false;
+        let mut literal = vec![false; lines.len()];
         for (i, range) in lines.iter().enumerate() {
             let line = text[range.clone()].trim_end_matches(['\r', '\n']);
             if let Some(name) = &block {
+                literal[i] = true;
                 if block_end(line, name) {
                     block = None;
                 }
                 continue;
             }
             if let Some(name) = block_begin(line) {
+                literal[i] = true;
                 block = Some(name);
-                continue;
-            }
-            if drawer {
-                if line.trim().eq_ignore_ascii_case(":END:") {
-                    drawer = false;
-                }
-                continue;
-            }
-            if marker(line).is_some_and(|s| !s.eq_ignore_ascii_case("END")) {
-                drawer = true;
                 continue;
             }
             let level = line.bytes().take_while(|b| *b == b'*').count();
@@ -93,23 +144,81 @@ impl OrgDocument {
                 if let Some(last) = headings.last_mut() {
                     last.end = i;
                 }
+                let title_range = range.start + level + 1..range.start + line.len();
                 headings.push(Heading {
                     start: i,
                     end: lines.len(),
                     level,
-                    title_range: range.start + level + 1..range.start + line.len(),
+                    name_range: title_range.clone(),
+                    title_range,
+                    keyword: None,
+                    done: false,
+                    commented: false,
                 });
             }
         }
-        if drawer || block.is_some() {
-            bail!("unclosed Org drawer or block");
+        if block.is_some() {
+            bail!("unclosed Org block");
         }
-        Ok(Self {
+        // Cache the next END and heading in one backwards pass. A marker
+        // with no END before that heading is ordinary body text.
+        let mut ends = vec![None; lines.len()];
+        let mut end = None;
+        let mut boundary = lines.len();
+        let mut heading = headings.iter().rev().peekable();
+        for i in (0..lines.len()).rev() {
+            if heading.peek().is_some_and(|h| h.start == i) {
+                boundary = i;
+                heading.next();
+            }
+            if !literal[i] && text[lines[i].clone()].trim().eq_ignore_ascii_case(":END:") {
+                end = Some(i);
+            }
+            ends[i] = end.filter(|e| *e < boundary);
+        }
+        let mut drawers = Vec::new();
+        let mut i = 0;
+        while i < lines.len() {
+            if !literal[i]
+                && marker(text[lines[i].clone()].trim())
+                    .is_some_and(|n| !n.eq_ignore_ascii_case("END"))
+                && let Some(end) = ends[i]
+            {
+                drawers.push(i..end + 1);
+                i = end + 1;
+            } else {
+                i += 1;
+            }
+        }
+        let mut doc = Self {
             text,
             lines,
             headings,
             eol,
-        })
+            literal,
+            drawers,
+        };
+        let (states, done) = doc.keywords()?;
+        for h in &mut doc.headings {
+            let raw = &doc.text[h.title_range.clone()];
+            let (name, keyword, commented) = heading_name(raw, &states);
+            let offset = name.as_ptr() as usize - raw.as_ptr() as usize;
+            h.name_range = h.title_range.start + offset..h.title_range.start + offset + name.len();
+            h.done = keyword.as_ref().is_some_and(|k| done.contains(k));
+            h.keyword = keyword;
+            h.commented = commented;
+        }
+        Ok(doc)
+    }
+    pub fn name(&self, h: &Heading) -> &str {
+        &self.text[h.name_range.clone()]
+    }
+    pub fn literal_line(&self, i: usize) -> bool {
+        self.literal[i]
+    }
+    pub fn drawer_line(&self, i: usize) -> bool {
+        let at = self.drawers.partition_point(|r| r.start <= i);
+        at > 0 && i < self.drawers[at - 1].end
     }
     pub fn line(&self, index: usize) -> &str {
         &self.text[self.lines[index].clone()]
@@ -118,49 +227,22 @@ impl OrgDocument {
         &self.text[h.title_range.clone()]
     }
     pub fn drawer(&self, h: &Heading, name: &str) -> Result<Option<Range<usize>>> {
-        let mut i = h.start + 1;
-        let mut block = None::<String>;
-        while i < h.end {
-            let s = self.line(i).trim();
-            if let Some(n) = &block {
-                if block_end(s, n) {
-                    block = None;
-                }
-                i += 1;
-                continue;
-            }
-            if let Some(n) = block_begin(s) {
-                block = Some(n);
-                i += 1;
-                continue;
-            }
-            if let Some(n) = marker(s)
-                && !n.eq_ignore_ascii_case("END")
-            {
-                let start = i;
-                i += 1;
-                while i < h.end && !self.line(i).trim().eq_ignore_ascii_case(":END:") {
-                    i += 1;
-                }
-                if i == h.end {
-                    bail!("unclosed Org drawer");
-                }
-                if n.eq_ignore_ascii_case(name) {
-                    return Ok(Some(start..i + 1));
-                }
-            }
-            i += 1;
-        }
-        Ok(None)
+        Ok(self
+            .drawers
+            .iter()
+            .find(|r| {
+                r.start > h.start
+                    && r.end <= h.end
+                    && marker(self.line(r.start)).is_some_and(|n| n.eq_ignore_ascii_case(name))
+            })
+            .cloned())
     }
     pub fn properties(&self, h: &Heading) -> Result<BTreeMap<String, String>> {
         let mut out = BTreeMap::new();
         if let Some(r) = self.drawer(h, "PROPERTIES")? {
             for i in r.start + 1..r.end - 1 {
                 let s = self.line(i).trim();
-                if let Some(rest) = s.strip_prefix(':')
-                    && let Some((key, value)) = rest.split_once(':')
-                {
+                if let Some((key, value)) = property(s) {
                     let key = key.to_ascii_uppercase();
                     if out.insert(key.clone(), value.trim().to_owned()).is_some() {
                         bail!("duplicate Org property: {key}");
@@ -288,11 +370,7 @@ impl OrgDocument {
             .ok_or_else(|| anyhow::anyhow!("heading ID requires a properties drawer"))?;
         for i in r.start + 1..r.end - 1 {
             let s = self.line(i).trim();
-            if let Some(rest) = s.strip_prefix(':')
-                && rest
-                    .split_once(':')
-                    .is_some_and(|(k, _)| k.eq_ignore_ascii_case(key))
-            {
+            if property(s).is_some_and(|(k, _)| k.eq_ignore_ascii_case(key)) {
                 let new = value.map_or(String::new(), |v| format!(":{key}: {v}{}", self.eol));
                 return self.replace(self.lines[i].clone(), &new);
             }

@@ -1,5 +1,5 @@
 //! Bounded Org context packets. Source identity stays distinct from displayed bytes.
-use crate::{model::Card, project::Project};
+use crate::{model::Card, org::OrgDocument, project::Project};
 use anyhow::{Context, Result, anyhow, bail};
 use regex::Regex;
 use std::{
@@ -44,15 +44,15 @@ pub struct Section {
     pub org_id: Option<String>,
     pub custom_id: Option<String>,
     pub revision: Option<String>,
+    pub name: String,
+    pub keyword: Option<String>,
+    pub done: bool,
+    pub hidden: bool,
+    pub references: Vec<(String, String)>,
 }
 impl Section {
     pub fn state(&self) -> Option<&str> {
-        let word = self.title.split_whitespace().next()?;
-        matches!(
-            word,
-            "TODO" | "NEXT" | "STARTED" | "WAITING" | "DONE" | "CANCELLED"
-        )
-        .then_some(word)
+        self.keyword.as_deref()
     }
 }
 fn link_regex() -> &'static Regex {
@@ -68,61 +68,49 @@ fn block_end(line: &str, kind: &str) -> bool {
     line.trim().eq_ignore_ascii_case(&format!("#+end_{kind}"))
 }
 
-pub fn sections(text: &str, pretty: bool) -> Vec<Section> {
+pub fn sections(text: &str, pretty: bool) -> Result<Vec<Section>> {
+    let doc = OrgDocument::parse(text)?;
     let mut result = vec![Section {
         level: 0,
         title: String::new(),
+        name: String::new(),
+        keyword: None,
+        done: false,
+        hidden: false,
+        references: vec![],
         line: 1,
         body: vec![],
         org_id: None,
         custom_id: None,
         revision: None,
     }];
-    let mut block: Option<String> = None;
-    let mut drawer: Option<String> = None;
-    for (index, line) in text.lines().enumerate() {
-        if let Some(kind) = &block {
-            result.last_mut().unwrap().body.push(line.to_owned());
-            if block_end(line, kind) {
-                block = None;
-            }
-            continue;
-        }
-        if let Some(kind) = block_begin(line) {
-            block = Some(kind);
-            result.last_mut().unwrap().body.push(line.to_owned());
-            continue;
-        }
-        if let Some(kind) = &drawer {
-            if kind == "PROPERTIES" {
-                let trimmed = line.trim();
-                if let Some(v) = trimmed.strip_prefix(":ID:") {
-                    result.last_mut().unwrap().org_id = Some(v.trim().to_owned());
-                }
-                if trimmed.to_ascii_uppercase().starts_with(":CUSTOM_ID:") {
-                    result.last_mut().unwrap().custom_id = Some(trimmed[11..].trim().to_owned());
-                }
-            }
-            if line.trim() == ":END:" {
-                drawer = None;
-            }
-            continue;
-        }
-        if matches!(line.trim(), ":PROPERTIES:" | ":LOGBOOK:" | ":CLOCK:") {
-            drawer = Some(line.trim().trim_matches(':').to_owned());
-            continue;
-        }
-        let stars = line.bytes().take_while(|b| *b == b'*').count();
-        if stars > 0 && line.as_bytes().get(stars) == Some(&b' ') && line.len() > stars + 1 {
+    let mut headings = doc.headings.iter().peekable();
+    for index in 0..doc.lines.len() {
+        let line = doc.line(index).trim_end_matches(['\r', '\n']);
+        if headings.peek().is_some_and(|h| h.start == index) {
+            let h = headings.next().unwrap();
+            let properties = doc.properties(h)?;
             result.push(Section {
-                level: stars,
-                title: line[stars + 1..].to_owned(),
+                level: h.level,
+                title: doc.title(h).to_owned(),
+                name: doc.name(h).to_owned(),
+                keyword: h.keyword.clone(),
+                done: h.done,
+                hidden: h.commented || doc.name(h) == "meta",
+                references: vec![],
                 line: index + 1,
                 body: vec![],
-                org_id: None,
-                custom_id: None,
+                org_id: properties.get("ID").cloned(),
+                custom_id: properties.get("CUSTOM_ID").cloned(),
                 revision: None,
             });
+            continue;
+        }
+        if doc.literal_line(index) {
+            result.last_mut().unwrap().body.push(line.to_owned());
+            continue;
+        }
+        if doc.drawer_line(index) {
             continue;
         }
         let lower = line.trim_start().to_ascii_lowercase();
@@ -153,9 +141,16 @@ pub fn sections(text: &str, pretty: bool) -> Vec<Section> {
                 continue;
             }
         }
-        result.last_mut().unwrap().body.push(line.to_owned());
+        let section = result.last_mut().unwrap();
+        for cap in link_regex().captures_iter(line) {
+            section.references.push((
+                cap[1].to_owned(),
+                cap.get(2).map_or(&cap[1], |v| v.as_str()).to_owned(),
+            ));
+        }
+        section.body.push(line.to_owned());
     }
-    result
+    Ok(result)
 }
 
 pub fn plain_links(text: &str) -> String {
@@ -465,7 +460,8 @@ impl<'a> Builder<'a> {
             } else {
                 text
             };
-            self.cache.insert(key.clone(), sections(&text, self.pretty));
+            self.cache
+                .insert(key.clone(), sections(&text, self.pretty)?);
         }
         Ok(self.cache[&key].clone())
     }
@@ -622,7 +618,7 @@ impl<'a> Builder<'a> {
                 } else {
                     text
                 };
-                let mut rows = sections(&text, self.pretty);
+                let mut rows = sections(&text, self.pretty)?;
                 for row in &mut rows {
                     row.revision = Some(revision.clone());
                 }
@@ -651,7 +647,7 @@ impl<'a> Builder<'a> {
                 if let Some(anchor) = jump.strip_prefix('#') {
                     s.custom_id.as_deref() == Some(anchor)
                 } else {
-                    s.title == query
+                    s.name == query || s.title == query
                 }
             })
             .collect::<Vec<_>>();
@@ -668,7 +664,7 @@ impl<'a> Builder<'a> {
         }
     }
     fn excerpt(&mut self, path: &Path, s: &Section, level: usize) -> Result<String> {
-        if matches!(s.title.as_str(), "meta" | "COMMENT meta") {
+        if s.hidden {
             return Ok("** omitted\n- Metadata.".to_owned());
         }
         let rows = self.rows(path, s)?;
@@ -697,7 +693,7 @@ impl<'a> Builder<'a> {
             if hidden.is_some_and(|l| child.level > l) {
                 continue;
             }
-            hidden = matches!(child.title.as_str(), "meta" | "COMMENT meta").then_some(child.level);
+            hidden = child.hidden.then_some(child.level);
             if hidden.is_some() {
                 continue;
             }
@@ -753,10 +749,7 @@ fn select_card_sections(rows: &[Section], short: bool) -> (Vec<Section>, Vec<Sec
         if hidden.is_some_and(|l| row.level > l) {
             continue;
         }
-        hidden = (row.title.starts_with("COMMENT ")
-            || row.title == "meta"
-            || (!short && matches!(row.state(), Some("DONE" | "CANCELLED"))))
-        .then_some(row.level);
+        hidden = (row.hidden || (!short && row.done)).then_some(row.level);
         if hidden.is_some() {
             continue;
         }
@@ -764,7 +757,7 @@ fn select_card_sections(rows: &[Section], short: bool) -> (Vec<Section>, Vec<Sec
             selected.push(row.clone());
         } else {
             if matches!(
-                row.title.to_ascii_lowercase().as_str(),
+                row.name.to_ascii_lowercase().as_str(),
                 "context" | "scope and gate"
             ) {
                 selected.push(row.clone());
@@ -790,7 +783,7 @@ fn select_card_sections(rows: &[Section], short: bool) -> (Vec<Section>, Vec<Sec
             if hidden.is_some_and(|l| child.level > l) {
                 continue;
             }
-            hidden = matches!(child.state(), Some("DONE" | "CANCELLED")).then_some(child.level);
+            hidden = (child.hidden || child.done).then_some(child.level);
             if hidden.is_none() {
                 selected.push(child.clone());
             }
@@ -1091,8 +1084,8 @@ fn last_completed(rows: &[Section]) -> Option<Section> {
         if hidden.is_some_and(|l| row.level > l) {
             continue;
         }
-        hidden = (row.title.starts_with("COMMENT ") || row.title == "meta").then_some(row.level);
-        if hidden.is_none() && matches!(row.state(), Some("DONE" | "CANCELLED")) {
+        hidden = row.hidden.then_some(row.level);
+        if hidden.is_none() && row.done {
             last = Some(row.clone());
         }
     }
@@ -1274,10 +1267,11 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
         } else {
             card.document.text.clone()
         };
-        builder
-            .cache
-            .entry((path.clone(), None))
-            .or_insert_with(|| sections(&text, options.pretty));
+        if let std::collections::hash_map::Entry::Vacant(entry) =
+            builder.cache.entry((path.clone(), None))
+        {
+            entry.insert(sections(&text, options.pretty)?);
+        }
         let rows = builder.read(&path)?;
         let pretty = options.pretty;
         let number = card.id.to_string().trim_start_matches('C').to_owned();
@@ -1293,7 +1287,7 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
         let short = card.document.lines.len() < 50;
         let (selected, tasks) = select_card_sections(&rows, short);
         for row in &selected {
-            let tier = if row.title.eq_ignore_ascii_case("scope and gate") {
+            let tier = if row.name.eq_ignore_ascii_case("scope and gate") {
                 Tier::Reserved
             } else {
                 Tier::Flexible
@@ -1331,11 +1325,7 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
             .collect::<Vec<_>>();
         let mut omissions = Vec::new();
         if !short {
-            let completed = rows
-                .iter()
-                .filter(|r| matches!(r.state(), Some("DONE" | "CANCELLED")))
-                .count()
-                - usize::from(outcome.is_some());
+            let completed = rows.iter().filter(|r| r.done).count() - usize::from(outcome.is_some());
             if completed > 0 {
                 omissions.push(format!(
                     "- {completed} {}completed task{}; c show-full {number}",
@@ -1349,15 +1339,9 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
         let mut refs = Vec::new();
         if !short {
             for s in selected.iter().chain(outcome.iter()) {
-                for cap in link_regex().captures_iter(&s.body.join("\n")) {
-                    if !refs
-                        .iter()
-                        .any(|(target, _): &(String, String)| target == &cap[1])
-                    {
-                        refs.push((
-                            cap[1].to_owned(),
-                            cap.get(2).map(|s| s.as_str()).unwrap_or(&cap[1]).to_owned(),
-                        ));
+                for (target, description) in &s.references {
+                    if !refs.iter().any(|(t, _): &(String, String)| t == target) {
+                        refs.push((target.clone(), description.clone()));
                     }
                 }
             }
@@ -1598,10 +1582,7 @@ pub fn peek(
             }
             parents.push(parent.clone());
         }
-        for parent in parents
-            .iter()
-            .filter(|p| p.level < s.level && !matches!(p.title.as_str(), "meta" | "COMMENT meta"))
-        {
+        for parent in parents.iter().filter(|p| p.level < s.level && !p.hidden) {
             text.push_str(&heading(parent, parent.level + 1, true));
             text.push('\n');
         }
@@ -1638,11 +1619,11 @@ pub fn pretty_full(card: &Card) -> Result<String> {
         card.title
     )];
     let mut hidden = None;
-    for s in sections(&text, true) {
+    for s in sections(&text, true)? {
         if hidden.is_some_and(|l| s.level > l) {
             continue;
         }
-        hidden = (s.title == "meta" || s.title.starts_with("COMMENT ")).then_some(s.level);
+        hidden = s.hidden.then_some(s.level);
         if hidden.is_some() {
             continue;
         }

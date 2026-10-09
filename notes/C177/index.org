@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C177
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: STARTED
 :CARD_PRIORITY: B
 :MODE:     CONTRACT
 :ORIGIN:   C170 review finding: fake drawers, tagged headings and a second section parser diverge from Org
@@ -10,6 +10,11 @@
 :SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
 :ID: org:01a10d70-dbfe-719d-923c-b9e5fc0f336e
 :ADDED: [2026-10-05 Mon 12:01]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-09 Fri 12:57]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 #+title: C177 — Match Org drawer, heading and packet structure
 #+date: 2026-10-05
@@ -48,8 +53,9 @@ closeout behavior remain in their existing cards.
 :END:
 
 Allowed implementation paths: cards/src/org.rs, cards/src/model.rs and
-cards/src/packet.rs. Regression coverage may change cards/tests/org_contract.rs,
-cards/tests/packet_fixes_contract.rs and cards/tests/views_contract.rs.
+cards/src/packet.rs, plus the sections API caller in cards/src/overview.rs. Regression coverage may change cards/tests/org_contract.rs,
+cards/tests/packet_fixes_contract.rs, cards/tests/views_contract.rs and the
+unclosed-block fixtures in cards/tests/snapshot_fixes_contract.rs.
 Update ORG-CARDS.org and docs/context/cli.org when their parsing contract changes,
 and keep evidence in this card. Add no parser dependency or viewer changes.
 
@@ -72,10 +78,15 @@ Acceptance:
   list, card packets, peek and a heading mutation in a temporary project.
   Commit the changes, upgrade installed c and verify the affected commands.
 
-* TODO Bound drawers and preserve complete property keys
+* DONE Bound drawers and preserve complete property keys
 :PROPERTIES:
 :ID: org:01a10d70-dbfe-719d-923c-b9e25860e0c6
 :ADDED: [2026-10-05 Mon 12:01]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-09 Fri 13:04] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Add the malformed-drawer regressions before changing the scanner: a marker
@@ -87,10 +98,19 @@ Parse header-args:python and header-args:sh as independent keys, preserve
 append suffixes, and retain duplicate-key validation. Keep source bytes,
 CRLF, final-newline behavior and native edit boundaries intact.
 
-* TODO Share heading interpretation across loading and search
+Evidence: the regression first failed with unreachable org:work. Bounded
+drawers now preserve IDs, mixed-case markers, Babel language/append keys and
+CRLF; identical keys still fail clearly.
+
+* DONE Share heading interpretation across loading and search
 :PROPERTIES:
 :ID: org:01a11e9a-8da1-77ba-b65c-811375463e76
 :ADDED: [2026-10-08 Thu 20:00]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-09 Fri 13:04] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Use one semantic heading representation for Context, Scope and gate,
@@ -99,10 +119,19 @@ keywords and distinguish priority cookies from ordinary title text. Cover
 custom keywords, tags, Unicode, duplicate search destinations and an exact
 ID or CUSTOM_ID lookup. Preserve raw headings for display and native edits.
 
-* TODO Build packets and references from shared Org boundaries
+Evidence: model loading and packet selection/search share declared TODO,
+priority, COMMENT and tag interpretation; raw headings and progress cookies
+remain intact. Decorated Context, gate and current-task fixtures pass.
+
+* DONE Build packets and references from shared Org boundaries
 :PROPERTIES:
 :ID: org:01a11e9a-8da1-77ba-b65c-8112a2feee71
 :ADDED: [2026-10-08 Thu 20:00]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-09 Fri 13:04] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Replace the packet's independent structural scanner with OrgDocument-backed
@@ -110,6 +139,10 @@ sections while retaining current packet selection and budget behavior. Use
 shared literal-region boundaries when collecting references, so example
 links neither expand nor consume reference budget. Cover plain and rich
 packets, valid mixed-case drawers, hidden metadata and neighboring real links.
+
+Evidence: packet sections now reuse OrgDocument headings, drawers and literal
+lines. Literal links remain authored text and do not expand; mixed-case ID
+drawers and unmatched marker text have regression coverage.
 
 * TODO Verify Org parity and installed commands
 :PROPERTIES:

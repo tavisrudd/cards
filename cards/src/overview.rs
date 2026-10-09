@@ -720,11 +720,11 @@ fn capture_sequence(path: &Path, strict: bool) -> Result<Sequence> {
     let text = fs::read_to_string(path)?;
     let mut lines = Vec::new();
     let mut hidden = None;
-    for section in packet::sections(&text, false) {
+    for section in packet::sections(&text, false)? {
         if hidden.is_some_and(|level| section.level > level) {
             continue;
         }
-        hidden = if section.title == "meta" || section.title.starts_with("COMMENT ") {
+        hidden = if section.hidden {
             Some(section.level)
         } else {
             None

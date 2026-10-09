@@ -553,7 +553,7 @@ fn source_structure_preserves_literal_heading_and_drawer_text() {
     let sections = packet::sections(
         "* Context\n#+begin_example\n* literal\n:PROPERTIES:\n:ID: bogus\n:END:\n#+end_example\n* Actual\n:PROPERTIES:\n:CUSTOM_ID: actual\n:END:\nBody",
         false,
-    );
+    ).unwrap();
     assert_eq!(sections.len(), 3);
     assert_eq!(sections[1].title, "Context");
     assert!(sections[1].body.contains(&"* literal".to_owned()));

@@ -47,7 +47,11 @@ Both implement the same CLI and persistent card/coordination formats.
 
 Rust =cli= defines clap arguments; =app= and =commands/= orchestrate dispatch.
 =command_context= lazily captures graph and caller facts. =org= owns lossless
-structural parsing and atomic edits; =model/activity/scheduling= own typed card
+structural parsing and atomic edits. It caches bounded case-insensitive drawers,
+literal lines and heading names interpreted with declared TODO keywords, priority,
+COMMENT and tags. =packet::sections= returns a Result and consumes those shared
+boundaries and complete property keys, retaining authored headings and excluding
+literal links from reference expansion. =model/activity/scheduling= own typed card
 state and command-scoped graphs. =project/git/store/allocator/coordination= own
 notes bindings, transactions and ownership. =packet/overview/output= render
 views; =provider*= owns resources and viewer protocols. =clock_window= owns
