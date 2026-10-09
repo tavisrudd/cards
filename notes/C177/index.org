@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C177
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :CARD_PRIORITY: B
 :MODE:     CONTRACT
 :ORIGIN:   C170 review finding: fake drawers, tagged headings and a second section parser diverge from Org
@@ -13,6 +13,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-09 Fri 12:57]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+- Card state STARTED → DONE [2026-10-09 Fri 13:07]
+  Note: bde71f1: shared Org parsing and packets; native checks, Emacs parity and installed smoke verified
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
@@ -144,13 +148,26 @@ Evidence: packet sections now reuse OrgDocument headings, drawers and literal
 lines. Literal links remain authored text and do not expand; mixed-case ID
 drawers and unmatched marker text have regression coverage.
 
-* TODO Verify Org parity and installed commands
+* DONE Verify Org parity and installed commands
 :PROPERTIES:
 :ID: org:01a11e9a-8da1-77ba-b65c-811166f07abc
 :ADDED: [2026-10-08 Thu 20:00]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-09 Fri 13:07] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Compare the small regression corpus with Emacs Org and record any deliberately
 unsupported syntax. Run the acceptance checks and demonstrate temporary-project
 listing, packet rendering, heading search and mutation without altering literal
 examples. Record the resulting commits and installed behavior here.
+
+Evidence: Emacs batch Org parsing agrees on unmatched drawer boundaries,
+mixed-case property drawers, full Babel keys, decorated names and progress
+cookies. Native all-feature tests: 159 passed, 2 ignored; formatting and
+strict Clippy passed. Allocator check and c check passed. Temporary project
+list, packet, normalized peek, heading mutation and check passed for both the
+source binary and the upgraded installed command. Implementation: bde71f1.
+Installed executable: /nix/store/h2r4521qxql56armyvliwrh9cz5yqd9l-c-0.1.0/bin/c.
