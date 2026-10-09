@@ -1,0 +1,60 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C200
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   C185 documentation audit: explicitly decide the ordering interaction before changing Rust or Python listings
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a11cca-eaad-77f1-8b41-1e340090b964
+:ID: org:01a12261-2807-7703-ac63-d6f8010d10e7
+:ADDED: [2026-10-09 Fri 13:35]
+:END:
+#+title: C200 — Choose group nesting versus global priority order
+#+date: 2026-10-09
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a12261-2807-7703-ac63-d6f7a009faba
+:ADDED: [2026-10-09 Fri 13:35]
+:END:
+
+The [[file:../C185/index.org][C185 audit]] found that strict global priority sorting conflicts with
+the current nested group display. The candidate set and limit are chosen by
+card priority and numeric ID; displayed group members then nest beneath their
+selecting parent in the same section. Groups outside the displayed set remain
+inline selection sources. An A-priority member under a C-priority parent can
+therefore appear after an unrelated B-priority card.
+
+C185 documents this behavior without changing ordering. The product decision
+is whether to preserve nesting or use a flat global priority order. No ordering
+change is authorized by this follow-up until the user chooses.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a12261-2807-7703-ac63-d6f6c98a1572
+:ADDED: [2026-10-09 Fri 13:35]
+:END:
+
+First record the user's ordering choice and a concrete mixed-priority example.
+If nesting remains preferred, clarify ORG-CARDS.org and the context docs and
+retain behavior. If strict global sorting is chosen, scope coordinated changes
+in cards/src/overview.rs, bin/cards.py and focused native/Python listing
+fixtures, together with the shared profile and context docs.
+Do not change graph selection, priority values, lifecycle, ownership or limits.
+
+Gate: the decision and resulting order are explicit, documentation matches,
+focused native/reference cases cover multiple groups and truncated parents,
+and any changed tool behavior is committed, deployed and verified.
+
+* TODO Record the ordering decision and scope its implementation
+:PROPERTIES:
+:ID: org:01a12261-2807-7703-ac63-d6f5a232c9af
+:ADDED: [2026-10-09 Fri 13:35]
+:END:
+
+Compare one parent/member pair with an unrelated card at an intervening
+priority. Obtain the user choice, then write the smallest implementation and
+acceptance plan that expresses it. Current ordering remains unchanged while
+that decision is pending.
