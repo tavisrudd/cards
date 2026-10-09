@@ -20,15 +20,23 @@
 :ADDED: [2026-10-01 Thu 13:35]
 :END:
 
-User reproduction: in =~/src/ergodis-private=, =c 1224= displays C1224 in
-=ov= launched from the caller's cwd. The card contains a relative =file:=
-link whose base should be =notes/C1224/=, so following it resolves incorrectly.
+User reproduction: c 1224 in ~/src/ergodis-private displayed a card-relative
+file link using the caller's directory. The user selected per-node
+BASE-DIRECTORY in ov because combined cards and linked excerpts can have
+different source directories in one generated document.
 
-A single =ov --cwd= could fix a single-card view, but =c show-brief= and
-=c show-full= support multiple CIDs with distinct source directories.
-User-selected solution: teach =ov= to honor an outline node's custom
-=:BASE-DIRECTORY:= property when following relative =file:= and =file-rev:=
-links, and have =c= inject that property into generated per-card file nodes.
+A historical Python single-card launch fix passed --cwd with the card directory;
+its evidence is retained under the first task. The shipped CLI is now Rust, and
+packet/output/provider code has changed since that step. Reproduce current
+behavior before assuming the original single-card failure persists. The remaining
+requirement is independent source-node bases, including nested excerpt overrides,
+not another global cwd workaround. [[file:../C177/index.org][C177]] owns Org structure and [[file:../C190/index.org][C190]] owns
+physical-file handoff from synthetic socket resources.
+
+Read C1224 in ergodis-private only for reproduction, preserving its content and
+state. The solution must work for ordinary file/stdin buffers and generated
+socket views without treating source-directory metadata as fictitious physical
+origins or bypassing resource authority.
 
 * Scope and gate
 :PROPERTIES:
@@ -36,39 +44,36 @@ links, and have =c= inject that property into generated per-card file nodes.
 :ADDED: [2026-10-01 Thu 13:35]
 :END:
 
-Allowed paths: this card; =bin/=, =tests/= and affected command/context
-reference docs in agentic-workflow; link resolution, outline/property parsing,
-relevant tests and context docs in =../org-view/=. Read each repo's =AGENTS.md=
-and applicable context before changing it. Inspect C1224 in ergodis-private
-read-only for reproduction; preserve its card and lane state.
+Allowed here: cards/src/packet.rs, cards/src/output.rs,
+cards/src/output_socket.rs and provider metadata only where required to carry
+source-node context; corresponding Python packet/output reference code, focused
+native/Python view contracts, affected Org/CLI docs and this card. Scope the ov
+link/property implementation and tests in an org-view card after reading that
+repository's instructions and link/navigation context. No ergodis-private edits.
 
-Gate: =ov= resolves links under a node with =BASE-DIRECTORY= against that
-node's declared source directory. Define inheritance for descendant nodes
-and precedence for nested overrides, preserving existing behavior when the
-property is absent and for absolute targets. Confirm how this interacts with
-=file-rev:= repository/revision lookup rather than assuming its semantics.
+Gate: a node's BASE-DIRECTORY supplies the base for descendant relative file
+links, with nearest nested override precedence. Define whether relative base
+values are supported and how they resolve before accepting them. Missing
+properties and absolute targets retain existing behavior. Define file-rev
+path-base semantics separately from repository/revision discovery; never rewrite
+revision identity. c attaches the correct base to each card/excerpt source node
+without copying metadata into literal blocks or mutating originals. Test two
+cards and a linked excerpt with distinct bases, fallback and nested overrides
+through plain/rich, stdin/socket and installed viewer paths. Both repositories'
+required checks pass; commit, upgrade and verify compatible c/ov.
 
-=c= emits the appropriate property on each generated card/file node in brief
-and full views wherever output is combined, so links from two cards with
-different source directories resolve correctly within the same viewer.
-Preserve resolution context when linked excerpts create additional file nodes.
-
-Validate the reported C1224 case and multi-card cases, both relative link
-forms, nested base overrides and fallback behavior. Run the Python suite,
-org-view's required checks and terminal link-following validation, and =c check=.
-Record evidence and commits for both repos here.
-
-* TODO Reproduce the link bug and implement per-node resolution context
+* TODO Reproduce current links and define source-node base semantics
 :PROPERTIES:
 :ID: org:01a0f92d-d699-7afd-80d2-c79da87f1926
 :ADDED: [2026-10-01 Thu 13:35]
 :END:
 
-Read =docs/context/cli.org= and org-view's link/navigation context. Inspect
-C1224 and trace generated file nodes, viewer launch arguments and the viewer's
-link resolution path. Implement =BASE-DIRECTORY= handling in =ov= and emission
-in =c=, with regressions proving independent bases in one multi-card view.
-Keep decisions, reproduction details and validation evidence under this task.
+Inspect current Rust packet generation, launch metadata and ov link resolution.
+Check the original C1224 read-only and a temporary multi-card/excerpt fixture.
+Document inheritance, override precedence, relative base values, absolute targets
+and file-rev repository lookup before implementation.
+
+Historical single-card step, retained as prior evidence:
 
 User-requested first step: single-card brief/full viewer launches now pass
 =--cwd= with the card directory. Multi-card behavior remains unchanged.
@@ -86,3 +91,36 @@ and the installed =c= remains unchanged.
 Follow-up: permissions were restored and =nix profile upgrade c= succeeded.
 Installed brief/full launches were verified with a recording viewer. The
 single-card fix is being committed separately before C126 implementation.
+
+* TODO Implement inherited BASE-DIRECTORY in the viewer
+:PROPERTIES:
+:ID: org:01a11ea6-8e3f-7467-911c-e9db2c16f45d
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Create or reuse a scoped org-view card. Resolve from the clicked node's nearest
+base property through ordinary link/resource APIs, preserving pinned revisions,
+source navigation and buffers without the property. Cover direct files, stdin,
+generated resources and nested excerpts at desktop and phone widths.
+
+* TODO Emit per-source bases from current card views
+:PROPERTIES:
+:ID: org:01a11ea6-8e3f-7467-911c-e9dadcad33d0
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Attach source-directory context to each generated card/file node in brief and
+combined full views, including linked excerpts. Preserve raw originals and
+single-source query context; do not use one global cwd for multiple sources.
+Keep Python parity only where it shares the published contract.
+
+* TODO Verify both deployed tools against independent source directories
+:PROPERTIES:
+:ID: org:01a11ea6-8e3f-7467-911c-e9d9cf9623af
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Run native checks, affected Python fixtures and org-view's required checks.
+Verify relative file and file-rev navigation, nested bases, absolute/fallback
+behavior and historical content in a temporary project. Commit and upgrade both
+tools, then record installed behavior and the read-only C1224 result here.
