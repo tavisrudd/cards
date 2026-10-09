@@ -1,0 +1,85 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C154
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request
+:CREATED_BY: human:tavis
+:USER: tavis
+:ID: org:01a109e1-b8b8-75a9-897f-4bf025305d14
+:ADDED: [2026-10-04 Sun 19:25]
+:END:
+:LOGBOOK:
+- Card state TODO → NEXT [2026-10-04 Sun 19:33]
+  User: tavis
+- Card state NEXT → STARTED [2026-10-04 Sun 19:33]
+  User: tavis
+:END:
+#+title: C154 — Test group selection and display
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a109e1-b8b7-7034-9535-b9c5a606eb2f
+:ADDED: [2026-10-04 Sun 19:25]
+:END:
+
+This is the live manual group fixture created by the user. C156, C158 and C160
+name this card in their GROUPS properties. C154 and C156 are already STARTED;
+C158 and C160 remain TODO and are selected through this group. Preserve those
+states and the existing authored query while refining the fixture.
+
+The children below are derived from GROUPS, not a second membership ledger.
+Use c 154 members as the authoritative CLI inspection and the dynamic query as
+an optional viewer presentation. The fixture exercises grouping and selection,
+including a started member and members displayed in a different subsection.
+
+Children (queried from card GROUPS):
+
+#+BEGIN: ov-query :scope ".." :entries files :query "(contains GROUPS $CARD_ID)" :format list :columns "@title,TODO_STATE" :sort "CARD_ID" :limit 100
+#+END:
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a109e1-b8b6-7faa-9282-f7a398d2ae54
+:ADDED: [2026-10-04 Sun 19:25]
+:END:
+
+Allowed writes when working this fixture: this card's evidence and normal
+lifecycle transitions after its gate. Read its member cards and current scheduling
+contracts. Exercise state changes, group completion and invalid graphs only in
+a temporary project; do not alter the live members just to produce a screenshot.
+A discovered implementation defect belongs in its own repair card.
+
+Gate: members, list, next and status derive the same membership and show each
+card once. Starting/selecting a group selects eligible TODO members without
+changing their lifecycle. Same-subsection children nest without a redundant
+parent suffix; cross-subsection members retain a clickable (via C154) in rich
+output and plain IDs in plain output. A fixture group cannot finish while a
+member is unfinished; cancellation and reopening follow the documented guards.
+Record manual/fixture evidence. This live group closes only after its own gate
+and its actual members are DONE or CANCELLED.
+
+* TODO Verify derived membership and cross-state presentation
+:PROPERTIES:
+:ID: org:01a109e1-b8b5-7c92-8c93-e67adc39cca5
+:ADDED: [2026-10-04 Sun 19:25]
+:END:
+
+Compare c 154 members, plain/rich overviews and the optional viewer query.
+Verify C156 under started and C158/C160 under next through group selection,
+with no duplicate rows or redundant nested-parent source. Inspect desktop and
+phone widths without changing the live states.
+
+* TODO Verify group lifecycle rules in a temporary fixture
+:PROPERTIES:
+:ID: org:01a11ea6-8e53-71d1-9cc8-897000b1bdd3
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Test selection, readiness, unmet prerequisites, partial member completion,
+group cancellation and closed-group reopening in an isolated project.
+Record outcomes here and leave implementation fixes to scoped cards. Keep the
+live group open until its actual member closeouts satisfy the group gate.

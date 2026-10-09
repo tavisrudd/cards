@@ -1,0 +1,62 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C160
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User request
+:CREATED_BY: human:tavis
+:USER: tavis
+:ID: org:01a109fb-0054-7f45-9bb5-a08ee79b2156
+:ADDED: [2026-10-04 Sun 19:53]
+:GROUPS: C154
+:END:
+:LOGBOOK:
+- GROUPS (none) → C154 [2026-10-04 Sun 19:53]
+  User: tavis
+:END:
+#+title: C160 — Test grouped member lifecycle guards
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a109fb-0054-785b-a87f-ab754984ec3b
+:ADDED: [2026-10-04 Sun 19:53]
+:END:
+
+This user-created TODO card is another direct member of STARTED group C154.
+Its presence keeps the live group unfinished until this member completes or is
+cancelled. It supplies a second pending member for limits, ordering and
+completion tests. Preserve its existing state and membership during refinement.
+C158 owns the primary manual group-link check; this fixture checks lifecycle
+independence and completion guards in an isolated project.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a109fb-0053-76b4-87f3-563ebcf0d11d
+:ADDED: [2026-10-04 Sun 19:53]
+:END:
+
+Allowed writes: this card's evidence and normal closeout after its gate.
+Read C154 and scheduling contracts. Perform test transitions only on temporary
+cards, leaving the live group's selection and sibling states unchanged.
+
+Gate: group selection does not change the member's lifecycle or priority;
+unmet prerequisites block starting that member without blocking valid siblings.
+A parent cannot complete while a member is unfinished, parent cancellation
+leaves members unchanged, and closed-group/member reopening follows the stated
+rules. Verify limited views keep each pending card once and c check passes.
+Record evidence; this card is a test fixture, not authorization to change
+scheduler behavior without a scoped repair card.
+
+* TODO Verify member independence and group completion guards
+:PROPERTIES:
+:ID: org:01a109fb-0051-7d53-b741-8640104d2aa3
+:ADDED: [2026-10-04 Sun 19:53]
+:END:
+
+Use temporary members for prerequisite, priority, partial-completion,
+cancellation and reopening cases. Compare default/limited overviews with direct
+membership inspection. Keep the distinction between member lifecycle and
+selection source explicit, and record the successful or failing guard here.

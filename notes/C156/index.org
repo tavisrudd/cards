@@ -1,0 +1,62 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C156
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request
+:CREATED_BY: human:tavis
+:USER: tavis
+:ID: org:01a109e1-dac0-7669-9bf0-a23bdac7183c
+:ADDED: [2026-10-04 Sun 19:25]
+:GROUPS: C154
+:END:
+:LOGBOOK:
+- GROUPS (none) → C154 [2026-10-04 Sun 19:27]
+  User: tavis
+- Card state TODO → STARTED [2026-10-04 Sun 19:34]
+  User: tavis
+:END:
+#+title: C156 — Test started member display
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a109e1-dabf-7d8d-9e9c-701c4f497be9
+:ADDED: [2026-10-04 Sun 19:25]
+:END:
+
+This user-created live fixture is a STARTED member of C154, whose lifecycle
+is also STARTED. GROUPS is the source of membership; this card's state and
+recorded activity remain independent of its parent. It provides the same-state
+case for group nesting and the distinction between STARTED and recent activity.
+Refinement keeps its state, provenance and C154 membership unchanged.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a109e1-dabe-70b3-be95-9c5bf591a1c1
+:ADDED: [2026-10-04 Sun 19:25]
+:END:
+
+Allowed writes: this card's test evidence and normal closeout after its gate.
+Read group/overview contracts and the C154 fixture. Use a temporary project for
+state/clock/activity manipulations; preserve other live fixture cards.
+
+Gate: a started member appears once under started and nests under a displayed
+parent in the same activity subsection. If the parent is absent or in another
+subsection, the member keeps its selection context without a duplicate row.
+Activity comes from recorded work/clock evidence, not from the parent's state.
+Verify plain and rich output and c check; record findings before closeout.
+
+* TODO Verify started-member nesting and independent activity
+:PROPERTIES:
+:ID: org:01a109e1-dabd-7abb-b3cf-e663c48a621f
+:ADDED: [2026-10-04 Sun 19:25]
+:END:
+
+Inspect the live group presentation, then use temporary fixtures for active
+versus stale parent/member combinations, limits and explicit state filters.
+Confirm one member row, correct nesting/source suffix and unchanged lifecycle.
+Record any defect as a scoped implementation card rather than expanding this
+manual fixture into a parser or scheduling redesign.

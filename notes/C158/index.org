@@ -1,0 +1,58 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C158
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User request
+:CREATED_BY: human:tavis
+:USER: tavis
+:ID: org:01a109f8-faa2-7b3d-8278-8768729eee57
+:ADDED: [2026-10-04 Sun 19:51]
+:GROUPS: C154
+:END:
+:LOGBOOK:
+- GROUPS (none) → C154 [2026-10-04 Sun 19:52]
+  User: tavis
+:END:
+#+title: C158 — Test selected member group links
+#+date: 2026-10-04
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a109f8-faa1-7017-aca8-6fb9083eb920
+:ADDED: [2026-10-04 Sun 19:51]
+:END:
+
+This user-created TODO card belongs to STARTED group C154. It is selected
+through the group without becoming NEXT or STARTED itself. Because its parent
+is shown in a different subsection, it provides the manual (via C154) suffix
+case fixed by C196. Preserve its TODO state and GROUPS relationship.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a109f8-faa1-7428-8bd0-3d90f51e7d29
+:ADDED: [2026-10-04 Sun 19:51]
+:END:
+
+Allowed writes: this card's test evidence and normal closeout after its gate.
+Read C154 and current list/status/group contracts. Use isolated fixtures for
+membership and state changes; do not edit the live parent or siblings for setup.
+
+Gate: default list/next/status show this card once under pending selection,
+not again in the TODO backlog, with its durable state still TODO. Rich output
+links only C154 inside the parenthesized via suffix, and following it opens
+the group card. Plain output retains the readable ID. Verify desktop and phone
+widths, limited views and c check, then record the manual outcome.
+
+* TODO Verify pending selection and clickable group context
+:PROPERTIES:
+:ID: org:01a109f8-faa0-739b-99f4-d9c76aaf9eea
+:ADDED: [2026-10-04 Sun 19:51]
+:END:
+
+Inspect default and explicit TODO/selected views and follow the rich group
+link to C154. In temporary fixtures, cover a parent outside the limit and
+multiple selecting groups without duplicating the card. Preserve the closing
+parenthesis outside the Org link description and record the result here.
