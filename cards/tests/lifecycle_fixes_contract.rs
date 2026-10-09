@@ -235,6 +235,7 @@ fn todo_refuses_context_and_scope_and_gate_headings() -> Result<()> {
 #[test]
 fn closeout_without_archive_meta_leaves_every_file_unchanged() -> Result<()> {
     let fixture = Fixture::new()?;
+    finish(&fixture)?;
     let archive = fixture.notes.join("main/archive-log.org");
     fs::write(
         &archive,
@@ -316,6 +317,7 @@ fn injected_write_failures_roll_back_every_step() -> Result<()> {
     ] {
         if step == "archive-log.org" {
             // Leave only the archive write: the card is no longer sequenced.
+            finish(&fixture)?;
             succeeded(&fixture.run(&["set", "149", "next"])?);
         }
         let before = fixture.state(&[149])?;
@@ -406,5 +408,228 @@ fn multi_card_clock_checks_every_card_before_writing_any() -> Result<()> {
     assert_eq!(fixture.state(&[149, 150])?, before);
     succeeded(&fixture.run(&["clock-in", "149"])?);
     assert!(fs::read_to_string(fixture.card_path(149))?.contains(":CLOCK_SESSION_ID:"));
+    Ok(())
+}
+
+// C179
+fn initialize_fixture_git(root: &Path) -> Result<()> {
+    for args in [
+        vec!["init", "-q"],
+        vec!["config", "user.name", "Fixture"],
+        vec!["config", "user.email", "fixture@example.invalid"],
+        vec!["config", "commit.gpgsign", "false"],
+        vec!["add", "."],
+        vec!["commit", "-qm", "Fixture"],
+    ] {
+        let output = Command::new("git")
+            .arg("-C")
+            .arg(root)
+            .args(args)
+            .output()?;
+        anyhow::ensure!(
+            output.status.success(),
+            "git fixture: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    Ok(())
+}
+
+fn finish(fixture: &Fixture) -> Result<()> {
+    succeeded(&fixture.run(&[
+        "todo",
+        fixture.card_path(149).to_str().unwrap(),
+        "org:task-149",
+        "DONE",
+    ])?);
+    Ok(())
+}
+
+#[test]
+fn closeouts_ignore_incidental_links_and_preserve_reopened_history() -> Result<()> {
+    for (scheduled, shared) in [(false, false), (true, false), (false, true), (true, true)] {
+        let fixture = Fixture::new()?;
+        if shared {
+            let store = fixture.directory.path().join("notes-store");
+            fs::rename(&fixture.notes, &store)?;
+            std::os::unix::fs::symlink(&store, &fixture.notes)?;
+            fs::write(
+                fixture.root.join(".c.toml"),
+                "[project]\nid=\"fixture\"\n[notes]\npath=\"notes\"\nmode=\"shared\"\n",
+            )?;
+            fs::write(
+                store.join("codex-task-id-allocations.json"),
+                serde_json::to_string(&serde_json::json!({
+                    "schema": "codex-task-id-allocations-v1", "next_id": 150,
+                    "allocations": [{"sequence": 1, "kind": "legacy-bootstrap", "first": 1,
+                        "last": 149, "count": 149, "lane": "legacy", "purpose": "fixture"}]
+                }))?,
+            )?;
+            initialize_fixture_git(&fixture.root)?;
+            initialize_fixture_git(&store)?;
+            succeeded(&fixture.run(&["worktree", "init"])?);
+        } else {
+            initialize_fixture_git(&fixture.root)?;
+        }
+        if scheduled {
+            fs::write(
+                fixture.notes.join("main/index.org"),
+                "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane-meta\n:ADDED: [2026-10-09 Fri]\n:SCHEDULING_SCHEMA: 1\n:END:\n* Main\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-09 Fri]\n:END:\n",
+            )?;
+        }
+        let archive = fixture.notes.join("main/archive-log.org");
+        let history = format!(
+            "{ARCHIVE}- [2026-10-01 Thu] [[file:../C150/index.org][C150]] — mentions [[file:../C149/index.org][C149]]\n"
+        );
+        fs::write(&archive, &history)?;
+        finish(&fixture)?;
+        succeeded(&fixture.run(&["set", "149", "done", "--note", "first result"])?);
+        let first = fs::read_to_string(&archive)?;
+        assert!(first.starts_with(&history));
+        assert!(first.contains("[C149]] — first result"), "{first}");
+        let before = fixture.state(&[149])?;
+        let repeat = fixture.run(&["set", "149", "done"])?;
+        succeeded(&repeat);
+        assert!(String::from_utf8_lossy(&repeat.stdout).contains("already"));
+        assert_eq!(fixture.state(&[149])?, before);
+        assert!(
+            failed(&fixture.run(&["set", "149", "done", "--note", "discarded"])?)
+                .contains("unchanged state")
+        );
+        assert_eq!(fixture.state(&[149])?, before);
+        succeeded(&fixture.run(&[
+            "set",
+            "149",
+            "started",
+            "--reopen",
+            "--note",
+            "new evidence",
+        ])?);
+        succeeded(&fixture.run(&["set", "149", "done", "--note", "second result"])?);
+        let second = fs::read_to_string(&archive)?;
+        assert!(second.starts_with(&first));
+        assert!(second.contains("[C149]] — second result"), "{second}");
+        assert_eq!(second.matches("[C149]] —").count(), 2);
+    }
+    Ok(())
+}
+
+#[test]
+fn done_failures_are_distinct_and_cancelled_can_keep_open_tasks() -> Result<()> {
+    let fixture = Fixture::new()?;
+    let before = fixture.state(&[149])?;
+    assert!(failed(&fixture.run(&["set", "149", "done"])?).contains("result note"));
+    assert!(
+        failed(&fixture.run(&["set", "149", "done", "--note", "superseded"])?)
+            .contains("unfinished task")
+    );
+    assert_eq!(fixture.state(&[149])?, before);
+    succeeded(&fixture.run(&["set", "149", "started"])?);
+    succeeded(&fixture.run(&["clock-in", "149"])?);
+    let clocked = fixture.state(&[149])?;
+    assert!(
+        failed(&fixture.run(&["set", "149", "done", "--note", "result"])?).contains("open clock")
+    );
+    assert_eq!(fixture.state(&[149])?, clocked);
+    succeeded(&fixture.run(&["clock-out", "149"])?);
+    succeeded(&fixture.run(&["set", "149", "cancelled", "--note", "superseded"])?);
+    assert!(fs::read_to_string(fixture.card_path(149))?.contains("* TODO Task"));
+    assert!(
+        fs::read_to_string(fixture.notes.join("main/archive-log.org"))?
+            .contains("CANCELLED: superseded")
+    );
+    Ok(())
+}
+
+#[test]
+fn done_rejects_creation_placeholders_but_ignores_literal_and_commented_tasks() -> Result<()> {
+    let fixture = Fixture::new()?;
+    finish(&fixture)?;
+    let path = fixture.card_path(149);
+    let good = fs::read_to_string(&path)?;
+    for placeholder in [
+        "Define allowed paths and acceptance evidence before implementation.",
+        "Refine this headline into a short, concrete outcome or unit of work before\ndispatch. Put dependencies in Context and detailed steps and the stopping\ncondition in this task body.",
+    ] {
+        fs::write(&path, good.replace("Fixture only", placeholder))?;
+        let before = fixture.state(&[149])?;
+        assert!(
+            failed(&fixture.run(&["set", "149", "done", "--note", "result"])?)
+                .contains("creation placeholder")
+        );
+        assert_eq!(fixture.state(&[149])?, before);
+    }
+    fs::write(
+        &path,
+        good + "#+begin_example\n* TODO Literal\nDefine allowed paths and acceptance evidence before implementation.\n#+end_example\n* COMMENT Hidden :tag:\n:PROPERTIES:\n:ID: hidden\n:ADDED: [2026-10-09 Fri]\n:END:\n** TODO Ignored\n:PROPERTIES:\n:ID: ignored\n:ADDED: [2026-10-09 Fri]\n:END:\n",
+    )?;
+    succeeded(&fixture.run(&["set", "149", "done", "--note", "real result"])?);
+    Ok(())
+}
+
+#[test]
+fn reopen_guards_and_same_state_notes_leave_files_unchanged() -> Result<()> {
+    let fixture = Fixture::new()?;
+    initialize_fixture_git(&fixture.root)?;
+    for args in [
+        vec!["set", "149", "todo", "--note", "reason"],
+        vec!["set", "149", "started", "--reopen", "--note", "reason"],
+    ] {
+        let before = fixture.state(&[149])?;
+        failed(&fixture.run(&args)?);
+        assert_eq!(fixture.state(&[149])?, before);
+    }
+    succeeded(&fixture.run(&["set", "149", "cancelled", "--note", "stopped"])?);
+    for args in [
+        vec!["set", "149", "started"],
+        vec!["set", "149", "next", "--reopen", "--note", "reason"],
+        vec!["set", "149", "started", "--reopen", "--note", " "],
+    ] {
+        let before = fixture.state(&[149])?;
+        failed(&fixture.run(&args)?);
+        assert_eq!(fixture.state(&[149])?, before);
+    }
+    succeeded(&fixture.run(&["set", "149", "started", "--reopen", "--note", "reviewed"])?);
+    Ok(())
+}
+
+#[test]
+fn archive_preserves_crlf_bottom_metadata_and_all_previous_results() -> Result<()> {
+    let fixture = Fixture::new()?;
+    finish(&fixture)?;
+    let archive = fixture.notes.join("main/archive-log.org");
+    let meta = "* meta\r\n:PROPERTIES:\r\n:ID: archive-meta\r\n:ADDED: [2026-10-09 Fri]\r\n:END:";
+    let body = "* Archive\r\n:PROPERTIES:\r\n:ID: archive-body\r\n:ADDED: [2026-10-09 Fri]\r\n:END:\r\n- [2026-10-01 Thu] [[file:../C149/index.org][C149]] — original result\r\n";
+    fs::write(&archive, format!("{body}{meta}"))?;
+    succeeded(&fixture.run(&["set", "149", "done", "--note", "new result"])?);
+    let text = fs::read_to_string(&archive)?;
+    assert!(text.starts_with(body));
+    assert!(text.ends_with(meta));
+    assert!(text.contains("[C149]] — new result\r\n"));
+    assert!(!text.replace("\r\n", "").contains('\n'));
+    Ok(())
+}
+
+#[test]
+fn done_respects_custom_declared_task_completion_keywords() -> Result<()> {
+    let fixture = Fixture::new()?;
+    let path = fixture.card_path(149);
+    fs::write(
+        &path,
+        fs::read_to_string(&path)?
+            .replace(
+                "#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED",
+                "#+TODO: OPEN | RESOLVED",
+            )
+            .replace("* TODO Task", "* OPEN [#A] Task :tag:"),
+    )?;
+    let before = fixture.state(&[149])?;
+    assert!(
+        failed(&fixture.run(&["set", "149", "done", "--note", "result"])?)
+            .contains("unfinished tasks")
+    );
+    assert_eq!(fixture.state(&[149])?, before);
+    succeeded(&fixture.run(&["todo", path.to_str().unwrap(), "org:task-149", "RESOLVED"])?);
+    succeeded(&fixture.run(&["set", "149", "done", "--note", "result"])?);
     Ok(())
 }

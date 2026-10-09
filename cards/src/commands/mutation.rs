@@ -77,7 +77,13 @@ pub fn set(
         context.arguments.context.note.as_deref(),
         reopen,
     )?;
-    Ok(text_packet(format!("- {id} → {state}")))
+    Ok(text_packet(
+        if context.graph()?.get(id)?.todo == state.parse::<Lifecycle>()? {
+            format!("- {id} already {state}")
+        } else {
+            format!("- {id} → {state}")
+        },
+    ))
 }
 
 pub fn park(context: &CommandContext, id: CardId, add: bool) -> Result<PacketOutput> {

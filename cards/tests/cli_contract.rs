@@ -531,6 +531,12 @@ fn cross_root_go_checks_caller_before_packets_and_preserves_completion_routes() 
             )?;
             assert!(text.contains("C150"));
         }
+        // Finish the assigned task before recording successful completion.
+        successful(
+            native_command(&task, fixture.directory.path())
+                .args(["todo", "task-notes/C149/index.org", "org:task-149", "DONE"])
+                .output()?,
+        )?;
         // Terminal callers stop before reading the selected project's graph.
         successful(
             native_command(&task, fixture.directory.path())

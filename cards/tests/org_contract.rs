@@ -466,6 +466,21 @@ fn lifecycle_create_start_close_reopen_and_clock_receipts_preserve_lane_contract
         .is_err()
     );
     lifecycle::clock(&project, &graph, id, "clock-out", &caller(), None).unwrap();
+    let text = fs::read_to_string(&path).unwrap()
+        .replace("Define allowed paths and acceptance evidence before implementation.", "Temporary fixture only; receipts and transitions pass.")
+        .replace("Refine this headline into a short, concrete outcome or unit of work before\ndispatch. Put dependencies in Context and detailed steps and the stopping\ncondition in this task body.", "Native lifecycle checks passed.");
+    fs::write(&path, text).unwrap();
+    let doc = OrgDocument::parse(fs::read_to_string(&path).unwrap()).unwrap();
+    let task_id = doc
+        .heading_id(
+            doc.headings
+                .iter()
+                .find(|h| h.keyword.as_deref() == Some("TODO"))
+                .unwrap(),
+        )
+        .unwrap()
+        .unwrap();
+    lifecycle::todo(&project, &path, &task_id, "DONE", &caller(), None).unwrap();
     let graph = cards::scheduling::snapshot(&project).unwrap();
     lifecycle::set_state(
         &project,

@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C179
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: STARTED
 :CARD_PRIORITY: B
 :MODE:     CONTRACT
 :ORIGIN:   C170 review finding: archive dedupe, dropped notes, stale links and loose closeout checks
@@ -10,6 +10,11 @@
 :SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
 :ID: org:01a10d70-dc54-7787-86fe-1cba2e0b8ed9
 :ADDED: [2026-10-05 Mon 12:01]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-09 Fri 13:05]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 #+title: C179 — Make closeout records and transition guards reliable
 #+date: 2026-10-05
@@ -57,10 +62,15 @@ and unfinished-task failures are distinct. Existing reopen and status-link
 preflight guarantees remain covered. Run native checks and temporary-project
 transition/closeout cases, then upgrade and verify installed c.
 
-* TODO Record each closeout without false archive deduplication
+* DONE Record each closeout without false archive deduplication
 :PROPERTIES:
 :ID: org:01a10d70-dc54-7787-86fe-1cb7586cbcd1
 :ADDED: [2026-10-05 Mon 12:01]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-09 Fri 13:12] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Test a note mentioning another card, two closeouts separated by reopen,
@@ -68,10 +78,21 @@ repeated same-state requests and legacy/shared/migrated lanes. Match the actual
 entry identity and lifecycle, preserving old results and transactional rollback.
 Coordinate the timestamp input with C178 rather than reading another now.
 
-* TODO Make repeated-state notes and guard failures explicit
+Evidence: the previous installed command omitted the second closeout after
+reopen. Archive writes now append once per actual terminal transition, with
+the same captured time as the card event. Regression fixtures cover incidental
+links, two closeouts, legacy/migrated lanes, attached shared notes, CRLF and
+bottom metadata while retaining previous results.
+
+* DONE Make repeated-state notes and guard failures explicit
 :PROPERTIES:
 :ID: org:01a11ea6-8e6c-73a6-8c15-0779f9b9cdde
 :ADDED: [2026-10-08 Thu 20:13]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-09 Fri 13:12] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Define how a supplied note updates a same-state WAITING hold and other
@@ -79,10 +100,20 @@ same-state requests; never silently drop it. Cover invalid reopen, dangling or
 wrong-target links and a real file occupying a status path. Retain path-specific
 preflight rejection and prove every rejected command leaves files unchanged.
 
-* TODO Require evidence of completion and distinguish cancellation
+Evidence: unchanged-state requests without notes are no-ops with an already
+receipt; supplying a note is refused explicitly before writes. Missing result
+notes, open clocks and unfinished tasks receive separate diagnostics. Existing
+reopen and wrong-target/occupied status-link guards remain covered.
+
+* DONE Require evidence of completion and distinguish cancellation
 :PROPERTIES:
 :ID: org:01a11ea6-8e6c-73a6-8c15-0778b17021f0
 :ADDED: [2026-10-08 Thu 20:13]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-09 Fri 13:12] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a11cca-eaad-77f1-8b41-1e340090b964
 :END:
 
 Classify task headings with the shared Org interpretation and declared TODO
@@ -90,6 +121,12 @@ states. Check unfinished tasks and exact untouched creation placeholders,
 without guessing completion from arbitrary prose. Specify any override policy
 and provenance before implementation. Cover group/dependency semantics and
 separate missing-note, open-clock and incomplete-task diagnostics.
+
+Evidence: DONE checks visible task keywords against the document completion
+set and rejects exact seeded Scope/task placeholders. Comment subtrees and
+literal blocks are excluded. CANCELLED allows unfinished work; existing graph
+contracts keep cancellation from satisfying DONE prerequisites. No override
+was added. Assigned task fixtures finish their tasks before DONE.
 
 * TODO Verify atomic closeout and installed transitions
 :PROPERTIES:
@@ -101,3 +138,8 @@ Run all-feature Rust tests, formatting, strict Clippy, allocator check and
 c check. Exercise successful and rejected transitions in a temporary project,
 including multi-file rollback and reopened history. Commit, deploy and record
 the installed closeout behavior here.
+
+Source validation: 165 native tests passed, 2 ignored; formatting and strict
+Clippy passed. Allocator check and c check passed. Temporary-project smoke
+passed distinct guards, repeated notes, incidental links, reopen history,
+cancellation and check. Transaction rollback and snapshot race tests passed.

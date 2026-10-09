@@ -133,6 +133,17 @@ requires a nonempty reason, logs provenance and preserves the old closeout
 archive as history. Task worktrees cannot reopen cards or use this flag to
 bypass ownership. Ordinary set commands continue to reject reopening.
 
+Native =lifecycle::set_state= rejects unchanged-state notes explicitly;
+unchanged-state requests without notes return without editing card or lane.
+Closeout preflight distinguishes missing result notes and open clocks. DONE
+also rejects visible unfinished headings using the shared Org interpretation
+and exact seeded Scope/task placeholders; CANCELLED permits unfinished work.
+No completion override exists. Archive entries are appended per actual terminal
+transition, using the card event's captured time, preserving previous entries,
+line endings and metadata; historical card-path mentions never deduplicate them.
+The existing transactional writes, reopen rules and assigned-card restrictions
+still apply.
+
 Before migration, the allocator script and committed ledger supply the ID
 bootstrap. The protected legacy range remains C1-C124. After an explicit
 =c worktree init=, =_meta_c_state= owns the allocator state and owner mappings;

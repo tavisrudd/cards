@@ -55,7 +55,7 @@ pub fn structural_heading(doc: &OrgDocument, id: &str) -> Result<Option<String>>
     }
     let card = doc.headings.iter().any(|m| {
         m.level == 1
-            && ["meta", "COMMENT meta"].contains(&doc.title(m))
+            && doc.name(m) == "meta"
             && doc
                 .properties(m)
                 .is_ok_and(|props| props.contains_key("CARD_ID"))
@@ -63,15 +63,8 @@ pub fn structural_heading(doc: &OrgDocument, id: &str) -> Result<Option<String>>
     if !card {
         return Ok(None);
     }
-    let states = doc.keywords().map(|(states, _)| states).unwrap_or_default();
-    let title = doc.title(&h);
-    let bare = match title.split_once(' ') {
-        Some((first, rest)) if states.contains(first) => rest,
-        _ => title,
-    };
-    Ok(STRUCTURAL_HEADINGS
-        .contains(&bare.trim())
-        .then(|| bare.trim().to_owned()))
+    let bare = doc.name(&h);
+    Ok(STRUCTURAL_HEADINGS.contains(&bare).then(|| bare.to_owned()))
 }
 pub fn log(
     doc: &mut OrgDocument,
@@ -107,7 +100,7 @@ pub fn transition(
     let h = doc.find(id)?;
     let props = doc.properties(&h)?;
     if card && props.contains_key("TODO_STATE") {
-        if h.level != 1 || doc.title(&h) != "COMMENT meta" {
+        if h.level != 1 || !h.commented || doc.name(&h) != "meta" {
             bail!("card state belongs on * COMMENT meta");
         }
         let state: Lifecycle = todo.parse()?;
@@ -129,7 +122,7 @@ pub fn transition(
         }
         return Ok(todo.into());
     }
-    if props.contains_key("TODO_STATE") || ["meta", "COMMENT meta"].contains(&doc.title(&h)) {
+    if props.contains_key("TODO_STATE") || doc.name(&h) == "meta" {
         bail!("use c set to change card metadata state");
     }
     if let Some(title) = structural_heading(doc, id)? {
@@ -367,9 +360,9 @@ fn sequence_text(lane: &Path, id: CardId) -> Result<Option<String>> {
     updated.push_str(&text[copied..]);
     Ok((updated != text).then_some(updated))
 }
-/// The archive text with a closeout line for `id`, or None when it is
-/// already archived.
-fn archive_text(lane: &Path, id: CardId, note: &str) -> Result<Option<String>> {
+/// Append one entry per successful terminal transition. Same-state requests
+/// are handled before staging, so archive text is never used as a receipt.
+fn archive_text(lane: &Path, id: CardId, note: &str, now: NaiveDateTime) -> Result<String> {
     let path = lane.join("archive-log.org");
     let text = fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     let doc =
@@ -377,33 +370,28 @@ fn archive_text(lane: &Path, id: CardId, note: &str) -> Result<Option<String>> {
     let meta = doc
         .headings
         .iter()
-        .find(|h| h.level == 1 && ["meta", "COMMENT meta"].contains(&doc.title(h)))
+        .find(|h| h.level == 1 && doc.name(h) == "meta")
         .with_context(|| format!("archive lacks * COMMENT meta: {}", path.display()))?;
-    let card = id.to_string();
-    if text
-        .lines()
-        .any(|l| l.starts_with("- [") && l.contains(&format!("/{card}/index.org")))
-    {
-        return Ok(None);
-    }
-    let line = format!(
-        "- {} [[file:../{id}/index.org][{id}]] — {note}\n",
-        Local::now().format("[%Y-%m-%d %a %H:%M]")
-    );
-    let updated = if meta.start == 0 {
+    let offset = if meta.start == 0 {
         if meta.end == doc.lines.len() {
             bail!("archive has no body heading: {}", path.display());
         }
-        format!("{}\n{line}", text.trim_end_matches('\n'))
+        text.len()
     } else {
-        let offset = doc.lines[meta.start].start;
-        format!(
-            "{}\n{line}{}",
-            text[..offset].trim_end_matches('\n'),
-            &text[offset..]
-        )
+        doc.lines[meta.start].start
     };
-    Ok(Some(updated))
+    let separator = if offset > 0 && !text[..offset].ends_with('\n') {
+        doc.eol
+    } else {
+        ""
+    };
+    Ok(format!(
+        "{}{separator}- {} [[file:../{id}/index.org][{id}]] — {note}{}{}",
+        &text[..offset],
+        now.format("[%Y-%m-%d %a %H:%M]"),
+        doc.eol,
+        &text[offset..]
+    ))
 }
 pub fn set_state(
     project: &Project,
@@ -418,6 +406,9 @@ pub fn set_state(
     let card = graph.get(id)?;
     let owner = coordination::guard(project, &[id.to_string()], &[], false)?;
     validate_state_change(project, graph, id, state, note, reopen)?;
+    if state == card.todo {
+        return Ok(());
+    }
     let lane = project.notes.join(&card.lane);
     let _lane = store::lane_lock(&lane)?;
     let locks = lock_directory(project, &card.path)?;
@@ -463,9 +454,10 @@ pub fn set_state(
         } else {
             note.into()
         };
-        if let Some(text) = archive_text(&lane, id, &result)? {
-            staged.push((lane.join("archive-log.org"), text));
-        }
+        staged.push((
+            lane.join("archive-log.org"),
+            archive_text(&lane, id, &result, now)?,
+        ));
     }
     store::transaction(project, &lane, &card.path, || {
         org::modify(&card.path, &locks, edit)?;
@@ -525,6 +517,47 @@ pub fn park(
     })
 }
 
+const SCOPE_PLACEHOLDER: &str =
+    "Define allowed paths and acceptance evidence before implementation.";
+const TASK_PLACEHOLDER: &str = "Refine this headline into a short, concrete outcome or unit of work before\ndispatch. Put dependencies in Context and detailed steps and the stopping\ncondition in this task body.";
+
+fn validate_completion(doc: &OrgDocument, id: CardId, card_heading_id: &str) -> Result<()> {
+    let mut hidden = None;
+    let mut unfinished = Vec::new();
+    let mut body = String::new();
+    for h in &doc.headings {
+        if hidden.is_some_and(|level| h.level > level) {
+            continue;
+        }
+        hidden = (h.commented || doc.name(h) == "meta").then_some(h.level);
+        if hidden.is_some() {
+            continue;
+        }
+        if h.keyword.is_some() && !h.done && doc.heading_id(h)?.as_deref() != Some(card_heading_id)
+        {
+            unfinished.push(doc.title(h).to_owned());
+        }
+        for i in h.start + 1..h.end {
+            if !doc.literal_line(i) && !doc.drawer_line(i) {
+                body.push_str(doc.line(i).trim_end_matches(['\r', '\n']));
+                body.push('\n');
+            }
+        }
+    }
+    if !unfinished.is_empty() {
+        bail!(
+            "{id} has unfinished tasks: {}; finish them with c todo before DONE, or use CANCELLED for abandoned work",
+            unfinished.join("; ")
+        );
+    }
+    if body.contains(SCOPE_PLACEHOLDER) || body.contains(TASK_PLACEHOLDER) {
+        bail!(
+            "{id} contains an unedited creation placeholder; refine Scope and gate and task evidence before DONE"
+        );
+    }
+    Ok(())
+}
+
 fn validate_state_change(
     project: &Project,
     graph: &Graph,
@@ -545,8 +578,24 @@ fn validate_state_change(
     } else if card.todo.terminal() && state != card.todo {
         bail!("closed cards require --reopen");
     }
-    if state.terminal() && (note.is_none_or(|n| n.trim().is_empty()) || card.activity.clocked_in) {
-        bail!("closeout requires a result note and no open clock");
+    if state == card.todo {
+        if note.is_some() {
+            bail!(
+                "{id} already {state}; --note cannot accompany an unchanged state; change state or explicitly reopen a closed card"
+            );
+        }
+        return Ok(());
+    }
+    if state.terminal() {
+        if note.is_none_or(|n| n.trim().is_empty()) {
+            bail!("closeout requires a nonempty result note (--note)");
+        }
+        if card.activity.clocked_in {
+            bail!("closeout requires no open clock; run c clock-out {id}");
+        }
+    }
+    if state == Lifecycle::Done {
+        validate_completion(&card.document, id, &card.org_id)?;
     }
     if card.scheduling
         || !card.deps.is_empty()
@@ -731,13 +780,11 @@ pub fn create_card(
 
 * Scope and gate
 
-Define allowed paths and acceptance evidence before implementation.
+{SCOPE_PLACEHOLDER}
 
 * TODO {title}
 
-Refine this headline into a short, concrete outcome or unit of work before
-dispatch. Put dependencies in Context and detailed steps and the stopping
-condition in this task body.
+{TASK_PLACEHOLDER}
 
 Keep task notes under the relevant TODO heading. Add reports and pinned
 =file-rev:= links here as work proceeds.

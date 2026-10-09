@@ -446,7 +446,19 @@ naming the offending path on failure. The card, links, sequence and archive
 are journaled in every notes mode, so a failed step leaves them all
 unchanged; a crash leaves the journal for =c repair --lane NAME=. Multi-card
 clock-in and clock-out check every card before writing any. A
-closeout requires =--note= naming the result or report. Keep task evidence
+closeout requires a nonempty =--note= naming the result or report and no open
+clock. DONE also requires every visible task to use a completed keyword from
+its file's TODO declaration and removal of the seeded Scope and gate/task
+placeholders. Use =c todo FILE ID STATE= to finish tasks. There is no completion
+override; use CANCELLED with a reason for abandoned work, which may retain
+unfinished tasks and never satisfies a DONE dependency. These failures have
+separate diagnostics and occur before any write. A repeated =set= to the
+current state without =--note= is a no-op; supplying a note with an unchanged
+state is refused explicitly. Each actual transition to DONE or CANCELLED
+appends a new archive result, including after a reopen; incidental card links
+in older notes do not suppress it. Archive and card events use the same
+captured transition time. Assigned checkout-local worktrees continue to edit
+only their assigned card. Keep task evidence
 and next steps in the card folder, not the lane entry.
 
 Notes and provenance values are serialized into =LOGBOOK= lines and
