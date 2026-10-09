@@ -11,7 +11,7 @@
 :ID: org:01a10d70-dd7a-702a-b207-e41a7c1e09c2
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
-#+title: C186 — Bounded, structured output for agents
+#+title: C186 — Bound agent output and expose structured overview data
 #+date: 2026-10-05
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -21,17 +21,22 @@
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-The [[file:../C170/report--rust-c-review.org][C170 review report]] found output that is costly or unreliable for agents.
-=c worktree list= dumps the whole coordination JSON: about 93 KB (roughly
-25k tokens) in org-view, and =~= is substituted into its JSON paths
-(=cards/src/output.rs:119-128=). =list=, =next= and =status= have no
-=--json=, so agents parse Org rows whose format changes often. ID lookup
-scans nested worktrees under =.claude/worktrees= (=cards/src/packet.rs:720-727=),
-so 30 org-view packets lose linked context with "ID has 2 destinations" while
-=c check= passes. Passing a card ID or directory to =c todo= or =c stamp=
-gives raw OS errors. One unknown ID fails a whole batch read. =c next
---limit 1= is still about 6 KB in org-view because sequence prose is not
-bounded. Unbounded ranges such as =c show-brief 1-99999999999= hang.
+The [[file:../C170/report--rust-c-review.org][C170 review]] found unbounded coordination output, text-only overviews,
+large range expansion and ID search crossing nested worktrees. worktree list
+still exposes the coordination object, list/status have no JSON option, and
+expand_card_ids iterates ranges without a request-count bound. Packet ID
+collection prunes several generated directories but not nested worktree roots.
+
+Sequence entry limits now bound selected rows, but associated prose can still
+be large; preserve the explicitly complete --state sequenced context view.
+Recheck partial batch reads and todo/stamp path diagnostics against current
+handlers. C180 owns mutation-target project discovery and ownership; C177 owns
+Org structure, not filesystem traversal.
+
+Home shortening in JSON is now documented as intentional display behavior.
+A machine-facing schema therefore needs a deliberate compatibility decision:
+expose canonical operational paths without silently changing human display or
+existing consumers. [[file:../C185/index.org][C185]] owns the contract reconciliation.
 
 * Scope and gate
 :PROPERTIES:
@@ -39,23 +44,62 @@ bounded. Unbounded ranges such as =c show-brief 1-99999999999= hang.
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Allowed: =cards/src/output.rs=, =cards/src/display.rs=,
-=cards/src/overview.rs=, =cards/src/packet.rs=, =cards/src/model.rs=,
-=cards/src/cli.rs=, =cards/src/commands/=, =cards/tests/=.
+Allowed: cards/src/output.rs, cards/src/display.rs, cards/src/overview.rs,
+cards/src/packet.rs, cards/src/model.rs, cards/src/cli.rs, relevant query/utility
+handlers and contracts under cards/tests. Coordinate target discovery changes
+with C180. Update ORG-CARDS.org, cards/README.md and docs/context/cli.org.
 
-Gate: =c worktree list= prints a bounded owner summary by default with raw
-JSON behind =--json=; JSON output never abbreviates paths; =list= and
-=status= accept =--json=; ID search skips nested worktrees and ignored
-paths; =todo= and =stamp= accept a CID or card directory or give a clear
-error; batch reads report bad IDs under omitted; sequence prose respects the
-limit; ranges are bounded; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+Gate: worktree list defaults to a bounded owner summary with explicit raw JSON
+available. next/status/list expose stable structured data including totals,
+selection, blockers, ownership, problems and truncation, without a viewer.
+Machine path fields are operationally unambiguous with compatibility documented.
+Range/request counts and ordinary sequence prose have declared bounds checked
+before expensive expansion. Mixed batch reads retain valid results and identify
+bad IDs explicitly. ID discovery skips nested worktrees and generated paths,
+retains genuine ambiguity and has traversal budgets. Native checks and temporary
+CLI fixtures pass; installed source/JSON behavior is verified after deployment.
 
-* TODO Bound and structure agent-facing output
+* TODO Design structured overviews and bounded ownership summaries
 :PROPERTIES:
 :ID: org:01a10d70-dd7a-702a-b207-e417f7512953
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Work the findings listed in Context in order of risk; add a regression
-test for each before fixing it. Record evidence (commands, test names,
-commits) under this heading. Stop when the gate holds.
+Specify a versioned JSON shape and path policy before changing output.
+Cover complete counts versus displayed rows, graph problems, assignment routes,
+blockers and omitted results. Keep --json exclusive with presentation paths;
+retain a documented raw-coordination inspection command for compatibility.
+
+* TODO Bound requests, prose and partial batch results
+:PROPERTIES:
+:ID: org:01a11ea6-8ea4-747d-85a1-57888cff68a1
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Declare maximum ID/range and traversal sizes and reject oversized requests
+before allocation or iteration, including integer extremes. Bound normal
+sequence context with an omission route while preserving explicitly requested
+complete sequence views. Return usable cards from mixed valid/invalid batches
+with clear omitted entries and a defined exit-status policy.
+
+* TODO Keep ID discovery inside the intended working copies
+:PROPERTIES:
+:ID: org:01a11ea6-8ea4-747d-85a1-5787921981a2
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Prune actual nested linked-worktree roots, generated directories and symlink
+escapes rather than suppressing every hidden source directory. Deduplicate
+physical files reached through overlapping roots; genuine duplicate IDs still
+report ambiguity. Test bounded traversal, source selection and pinned revisions.
+
+* TODO Clarify mutation targets and verify installed machine output
+:PROPERTIES:
+:ID: org:01a11ea6-8ea4-747d-85a1-5786e7be9a5e
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Support documented CID/directory targets or give an actionable file/heading
+error, using C180's ownership-aware discovery. Run native checks and fixture
+commands; parse JSON and use its path fields directly. Compare representative
+large outputs, then commit, deploy and verify the installed interfaces.

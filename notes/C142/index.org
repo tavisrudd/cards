@@ -10,7 +10,7 @@
 :ID: org:01a103a2-e397-7e1c-b561-83e2e6e943e3
 :ADDED: [2026-10-03 Sat 14:19]
 :END:
-#+title: C142 — Review card modes, defaults and workflow guidance
+#+title: C142 — Review card modes and neutral creation defaults
 #+date: 2026-10-03
 #+TODO: TODO STARTED WAITING | DONE
 
@@ -20,19 +20,19 @@
 :ADDED: [2026-10-03 Sat 14:19]
 :END:
 
-The user requested a review of card mode metadata and creation defaults,
-with less leading defaults and better explicit control and guidance.
+The user wants mode metadata and card creation guidance reviewed without
+assuming a preferred task type. README and the Markdown template distinguish
+GATED from EXPLORATORY; the Rust creator still writes MODE: CONTRACT, and
+Ergodis migration uses LEGACY. The CLI stores MODE without validating it or
+changing dispatch by mode. Workflow rules, rather than MODE itself, currently
+supply scope and completion requirements.
 
-Current findings: README describes GATED and EXPLORATORY, while c new
-unconditionally writes MODE: CONTRACT. The CLI reads that property but
-does not validate it or vary behavior by it. org-view and ergodis-private
-use CONTRACT on new cards; Ergodis migration writes LEGACY. Their workflow
-rules govern scope, acceptance gates and stopping conditions independently
-of MODE. Review these findings before choosing a replacement.
-
-The review must not assume that every card needs a bounded implementation
-gate, that exploratory work needs an invented stopping condition, or that
-retaining or removing MODE is already decided.
+The review must distinguish descriptive metadata, enforced behavior and agent
+instructions. It must not assume every investigation needs an implementation
+gate, invent a stopping condition for exploratory work, or decide in advance
+to retain or remove MODE. The synthetic Markdown examples are historical
+examples, not the live Org schema. [[file:../C185/index.org][C185]] owns general CLI documentation;
+this review supplies the mode decision and any resulting implementation scope.
 
 * Scope and gate
 :PROPERTIES:
@@ -40,32 +40,47 @@ retaining or removing MODE is already decided.
 :ADDED: [2026-10-03 Sat 14:19]
 :END:
 
-Allowed writes: this card and a task-owned review report if needed. Read
-the CLI, templates, shared Org contract and workflow documentation in
-agentic-workflow, plus relevant guides, migration tooling and representative
-cards in ~/src/org-view and ~/src/ergodis-private.
+Allowed writes: this card and report--card-modes.org in this directory.
+Read creation code, Org/Python templates, README, ORG-CARDS.org and the three
+context documents. Inspect relevant org-view and ergodis-private guides,
+migration tooling and representative cards read-only. Implementation, mode
+migration and sibling-repository edits need their own follow-up scope.
 
-Gate: provide an evidence-backed recommendation covering the meaning and
-usefulness of each existing mode, neutral creation defaults, explicit user
-control, agent guidance, and any justified validation. Explain what should
-remain descriptive versus enforced, how existing cards would be treated,
-and how documentation and tooling would stay consistent. Include concrete
-examples for bounded work and exploration and identify decisions needing
-user input. Record follow-up implementation scope; this card authorizes
-the review, not mode migration or changes in the sibling repositories.
+Gate: deliver an evidence-backed recommendation comparing no MODE, optional
+MODE and explicit user-selected modes. Explain neutral defaults, useful user
+control, compatibility for existing cards, and what should remain descriptive
+versus enforced. Include bounded-work and exploratory examples without adding
+an artificial completion rule. Identify actual user decisions and proposed
+implementation paths; validate this card with c check. A recommendation is the
+result of this card, not authorization to apply it.
 
-* TODO Review card modes, defaults and workflow guidance
+* TODO Trace mode meanings and actual enforcement
 :PROPERTIES:
 :ID: org:01a103a2-e393-76f1-86c1-62e52d10fbe3
 :ADDED: [2026-10-03 Sat 14:19]
 :END:
 
-Trace how GATED, EXPLORATORY, CONTRACT and LEGACY entered the templates,
-documentation and migrated cards. Separate actual tooling behavior from
-workflow instructions and inferred conventions.
+Map GATED, EXPLORATORY, CONTRACT and LEGACY to their creation paths,
+documentation and observed use. Separate executable behavior from conventions
+and distinguish live Org cards from synthetic Markdown examples.
 
-Review all creation defaults and placeholder guidance that could steer
-users or agents toward an unjustified task type, scope or completion rule.
-Compare removing MODE, making it optional, and supporting explicitly
-selected modes. Recommend the smallest coherent design with useful control
-and guidance, including any command options, checks and compatibility plan.
+* TODO Compare neutral defaults and explicit choices
+:PROPERTIES:
+:ID: org:01a11ea6-8e49-72ba-ad09-a241a0cd5c9f
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Review MODE, default titles, origin, scope/gate placeholders and task guidance
+for assumptions that steer work. Compare the three designs in Context with
+concrete examples, including continued exploration without a fabricated gate.
+Explain validation, compatibility and user controls for each option.
+
+* TODO Recommend a coherent mode and guidance policy
+:PROPERTIES:
+:ID: org:01a11ea6-8e49-72ba-ad09-a24046fc03f1
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Record the smallest design supported by the evidence, its tradeoffs and the
+decisions requiring user input. Name follow-up code, documentation and migration
+scope without performing it. Keep useful findings here or in the linked report.

@@ -11,7 +11,7 @@
 :ID: org:01a10d70-dc54-7787-86fe-1cba2e0b8ed9
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
-#+title: C179 — Tighten closeout and transition guards
+#+title: C179 — Make closeout records and transition guards reliable
 #+date: 2026-10-05
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -21,18 +21,19 @@
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-The [[file:../C170/report--rust-c-review.org][C170 review report]] found loose transition guards. Closing a reopened card never
-appends a new archive line, and the dedupe matches another card's note that
-merely links to this card, permanently suppressing its entry
-(=cards/src/lifecycle.rs:287-292=; a regression from Python's anchored
-match). =c set= to the current state silently drops =--note=, so a WAITING
-reason cannot be updated (=cards/src/lifecycle.rs:65-77=). An existing
-wrong-target or dangling status link is accepted, and =c check= then fails
-naming no file (=cards/src/lifecycle.rs:245-249=, =:618-620=). =--reopen= is
-accepted on a NEXT card. Closeout accepts open TODO task headings and
-unedited =c new= template text; org-view has cards closed DONE as
-"superseded", which satisfies dependents where CANCELLED would not. The
-closeout error merges "missing note" and "open clock".
+The [[file:../C170/report--rust-c-review.org][C170 review]] identified archive deduplication and transition problems.
+archive_text still suppresses a closeout when any archive entry contains that
+card's path, including a link in another card's note, and never records a later
+closeout after reopening. Same-state set silently discards a supplied note.
+DONE currently checks a result note and open clocks, but not unfinished task
+headings or untouched template content.
+
+Two original findings are already addressed: C173 preflights wrong-target and
+occupied status-link paths before writes, and reopen validation already limits
+--reopen to DONE/CANCELLED returning to STARTED with a reason. Preserve those
+protections and add missing coverage instead of replacing them. [[file:../C178/index.org][C178]] owns
+clock interpretation and capturing a single transition time; [[file:../C177/index.org][C177]] owns heading
+normalization. Cancellation must remain distinct from successful completion.
 
 * Scope and gate
 :PROPERTIES:
@@ -40,22 +41,63 @@ closeout error merges "missing note" and "open clock".
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Allowed: =cards/src/lifecycle.rs=, =cards/src/commands/mutation.rs=,
-=cards/tests/=, and the transition section of =ORG-CARDS.org=.
+Allowed: cards/src/lifecycle.rs, cards/src/commands/mutation.rs and necessary
+argument definitions in cards/src/cli.rs. Use lifecycle_fixes_contract.rs,
+org_contract.rs and cli_contract.rs in cards/tests; update the transition
+contract in ORG-CARDS.org and docs/context/cli.org. Keep evidence here.
 
-Gate: archive dedupe is anchored on the entry's own leading link and resets
-after reopen; a same-state =--note= is logged or refused; wrong-target links
-are replaced and link errors name the path; =--reopen= applies only to
-DONE and CANCELLED; closeout refuses open task headings and template text
-unless forced, and suggests CANCELLED for superseded work; the two closeout
-causes have separate messages; tests cover each; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+Gate: each successful lifecycle closeout has its own archive result, without
+matching incidental links in notes or deleting earlier history. Same-state
+notes are recorded deliberately or refused clearly. DONE rejects unfinished
+tasks and unedited creation placeholders with useful guidance; CANCELLED may
+retain unfinished tasks and never satisfies dependencies as DONE. Define any
+explicit override and its logged reason before adding it; ordinary closeout
+must not infer success from words such as superseded. Missing note, open clock
+and unfinished-task failures are distinct. Existing reopen and status-link
+preflight guarantees remain covered. Run native checks and temporary-project
+transition/closeout cases, then upgrade and verify installed c.
 
-* TODO Fix archive dedupe, note handling, link repair and closeout checks
+* TODO Record each closeout without false archive deduplication
 :PROPERTIES:
 :ID: org:01a10d70-dc54-7787-86fe-1cb7586cbcd1
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Work the findings listed in Context in order of risk; add a regression
-test for each before fixing it. Record evidence (commands, test names,
-commits) under this heading. Stop when the gate holds.
+Test a note mentioning another card, two closeouts separated by reopen,
+repeated same-state requests and legacy/shared/migrated lanes. Match the actual
+entry identity and lifecycle, preserving old results and transactional rollback.
+Coordinate the timestamp input with C178 rather than reading another now.
+
+* TODO Make repeated-state notes and guard failures explicit
+:PROPERTIES:
+:ID: org:01a11ea6-8e6c-73a6-8c15-0779f9b9cdde
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Define how a supplied note updates a same-state WAITING hold and other
+same-state requests; never silently drop it. Cover invalid reopen, dangling or
+wrong-target links and a real file occupying a status path. Retain path-specific
+preflight rejection and prove every rejected command leaves files unchanged.
+
+* TODO Require evidence of completion and distinguish cancellation
+:PROPERTIES:
+:ID: org:01a11ea6-8e6c-73a6-8c15-0778b17021f0
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Classify task headings with the shared Org interpretation and declared TODO
+states. Check unfinished tasks and exact untouched creation placeholders,
+without guessing completion from arbitrary prose. Specify any override policy
+and provenance before implementation. Cover group/dependency semantics and
+separate missing-note, open-clock and incomplete-task diagnostics.
+
+* TODO Verify atomic closeout and installed transitions
+:PROPERTIES:
+:ID: org:01a11ea6-8e6c-73a6-8c15-077764f077b9
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Run all-feature Rust tests, formatting, strict Clippy, allocator check and
+c check. Exercise successful and rejected transitions in a temporary project,
+including multi-file rollback and reopened history. Commit, deploy and record
+the installed closeout behavior here.

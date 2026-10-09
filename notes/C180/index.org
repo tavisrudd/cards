@@ -11,7 +11,7 @@
 :ID: org:01a10d70-dc7d-7282-acbd-9783466edbf3
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
-#+title: C180 — Show and enforce worktree ownership in every checkout
+#+title: C180 — Enforce assignment ownership across listings and file edits
 #+date: 2026-10-05
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -21,18 +21,19 @@
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced ownership gaps. In the primary checkout a card
-assigned to a task worktree but not yet started appears in =c next= and
-=c list --state ready= with no marker, and =c set <ID> started= succeeds, so
-two agents can take it. Inside a task worktree, bare =c= and
-=c list --state ready= show the branch-local queue that AGENTS.md says
-never to fall back to. A detached HEAD (for example a stopped rebase) makes
-an assigned worktree "unassigned", and even =c next= fails with advice that
-cannot succeed (=cards/src/coordination.rs:274-294=). =c todo= and =c stamp=
-run from outside the project use a different lock directory, skip the
-project lock and skip the ownership guard
-(=cards/src/command_context.rs:30-37=, =cards/src/lifecycle.rs:184-202=,
-=cards/src/coordination.rs:304-316=).
+The [[file:../C170/report--rust-c-review.org][C170 review]] found inconsistent worktree routing. Status/next uses the
+ownership route, but list still renders the local queue. Ready selection is
+computed without excluding an allocation to another checkout. In checkout-local
+coordination, primary mutation can still edit an assigned card; the shared-store
+guard already has stronger owner checks.
+
+Ownership lookup requires both worktree path and current branch. A detached
+HEAD during a rebase therefore loses its allocation even though its recorded
+worktree is unchanged. Standalone todo/stamp discovery still derives its
+project from caller cwd, so absolute edits from elsewhere can miss the target
+project's graph lock and ownership guard. C181 fixed Git environment isolation
+and normal graph-lock modes; preserve those results. Assignment is recorded
+explicitly, never inferred from a branch name.
 
 * Scope and gate
 :PROPERTIES:
@@ -40,23 +41,64 @@ project lock and skip the ownership guard
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Allowed: =cards/src/coordination.rs=, =cards/src/overview.rs=,
-=cards/src/lifecycle.rs=, =cards/src/command_context.rs=, =cards/src/app.rs=,
-=cards/tests/=, and the worktree sections of =ORG-CARDS.org= and AGENTS.md.
+Allowed: cards/src/coordination.rs, cards/src/overview.rs,
+cards/src/scheduling.rs, cards/src/lifecycle.rs, cards/src/command_context.rs,
+cards/src/app.rs and relevant mutation/query handlers. Use real-Git worktree,
+store, CLI and ownership contracts under cards/tests. Update worktree guidance
+in ORG-CARDS.org, AGENTS.md and applicable context docs; read all three context
+documents before editing AGENTS.md.
 
-Gate: assigned cards are marked in every listing, excluded from ready, and
-primary =set= refuses them with a route to the owner; task-worktree listings
-are scoped to the assignment unless =--all=; ownership matches by worktree
-path and reports a detached HEAD explicitly; detached file edits discover
-the target file's project and apply its lock and guard; tests cover each;
-=cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+Gate: every dispatch-oriented view identifies allocation and never offers
+another checkout's assigned card as locally ready. Primary rejects edits to
+live assignments in local and shared notes modes with the recorded owner route.
+Task worktrees show their assignment or completion/integration route, including
+bare c and state filters; they never fall back to a local queue. Any explicitly
+supported all-card inspection remains read-only and clearly distinguished from
+dispatch. Detached HEAD retains path-based allocation and reports branch mismatch
+without permitting unauthorized writes. File edits discover the target's owner
+and locks, including --root, symlink and outside-cwd routes. Native checks and
+real-Git fixtures pass; installed c is upgraded and verified.
 
-* TODO Mark, exclude and guard assigned cards in every checkout
+* TODO Apply ownership to every listing and ready route
 :PROPERTIES:
 :ID: org:01a10d70-dc7d-7282-acbd-9780433475ac
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Work the findings listed in Context in order of risk; add a regression
-test for each before fixing it. Record evidence (commands, test names,
-commits) under this heading. Stop when the gate holds.
+Use one assignment interpretation for next/status/list, bare c and selected
+state filters. Cover assigned, unassigned, completed, integrated and reassigned
+checkouts, plus local/shared notes. Show the recorded route and exclude foreign
+allocations from local dispatch without changing durable card state.
+
+* TODO Preserve allocation identity through detached HEAD
+:PROPERTIES:
+:ID: org:01a11ea6-8e76-77b1-9592-38be56b0e046
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Identify a checkout by canonical worktree path and recorded project binding,
+then validate/report its branch separately. Test a stopped rebase, branch mismatch
+and historical reassignment. Keep completed or integrated allocations closed to
+new work and never guess an assignment from a branch name.
+
+* TODO Guard file edits by the target project
+:PROPERTIES:
+:ID: org:01a11ea6-8e76-77b1-9592-38bdf03795fe
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Resolve todo/stamp targets before choosing project locks and ownership.
+Cover absolute paths, aliases, symlinks, relocated/shared notes, explicit --root,
+and a task caller attempting cross-root edits. Preserve legitimate standalone
+Org editing outside any card project and multi-file preflight semantics.
+
+* TODO Verify owner boundaries in source and installed c
+:PROPERTIES:
+:ID: org:01a11ea6-8e76-77b1-9592-38bceb46ad1d
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Run all-feature Rust tests, formatting, strict Clippy, allocator check and
+c check. Use temporary Git repositories/worktrees to verify rejected edits leave
+both files and coordination untouched. Commit, deploy and repeat the dispatch
+and edit-boundary checks using installed c.

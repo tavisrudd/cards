@@ -11,7 +11,7 @@
 :ID: org:01a10d70-dd51-77f1-8f81-a1128a9cb209
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
-#+title: C185 — Bring context docs and help in line with the Rust CLI
+#+title: C185 — Reconcile Rust CLI help and implementation documentation
 #+date: 2026-10-05
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -21,26 +21,23 @@
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-The [[file:../C170/report--rust-c-review.org][C170 review report]] lists divergences between the context docs and the Rust
-code. =--verbose= is parsed but nothing reads it, while =ORG-CARDS.org:377=
-says it adds the lane check receipt. Help is a flat clap list with no
-descriptions or examples, although the contract promises grouped help, the
-work loop and per-command examples; =--plain= is missing from =c -h=.
-=docs/context/cli.org= module map, mutation prose, scheduling and adapter
-sections name Python modules and Click. Smaller drift: peek budget 6000 at
-=ORG-CARDS.org:257= (code is 1500); rich =c stale= limit 20 in code versus
-2000 documented; the =*c show-full*= buffer claim; the brief packet header
-now includes activity; =uuidgen= versus the =uuid= crate; =c new= "commits
-only its ledger" in =cards.org=; =--priority= needing a migrated lane; and
-=c check= reporting a pathless error for a missing =sequence.org= and an
-empty =* Check ::= for a project with no lane.
+The [[file:../C170/report--rust-c-review.org][C170 review]] recorded help and documentation drift. The current CLI now
+has command descriptions and a manual-selection work-loop footer, so the old
+claim of a completely undescribed clap list is obsolete. The --plain alias
+still lacks a visible help entry, many arguments lack examples, and --verbose
+is parsed without a consumer. cli.org has a Rust overview but still contains
+Python-oriented detail that can be mistaken for shipped implementation.
 
-One divergence needs a user decision first: views nest group members
-directly under their group (=cards/src/overview.rs:504-526=), so an =[#A]=
-member of a =[#C]= group is listed last in =c list= but first in =c next=
-when the group falls outside the limit. The contract says each view sorts by
-the card's own priority. Python behaves the same, so either both
-implementations or the contract change.
+Recheck each historical mismatch against current code and ORG-CARDS.org,
+including peek budgets, rich stale limits, viewer/stdin behavior, activity in
+brief headers, ID allocation, scheduling prerequisites and no-lane/missing-file
+check diagnostics. C191/C195/C198 changed viewer dispatch and bootstrap.
+[[file:../C184/index.org][C184]] owns agent verification instructions, [[file:../C142/index.org][C142]] mode policy and [[file:../C187/index.org][C187]] small receipts.
+
+A remaining product choice is the conflict between nested group display and
+strict global sorting by each member's priority. Describe the current grouped
+behavior and obtain a decision before changing ordering in either implementation.
+Documentation review must not silently decide that interaction.
 
 * Scope and gate
 :PROPERTIES:
@@ -48,21 +45,62 @@ implementations or the contract change.
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Allowed: =ORG-CARDS.org=, =docs/context/cli.org=, =docs/context/cards.org=,
-=cards/README.md=, =cards/src/cli.rs=, =cards/src/overview.rs=,
-=cards/src/lifecycle.rs= (check messages only), =cards/tests/=.
+Allowed: ORG-CARDS.org, docs/context/cli.org, docs/context/cards.org,
+cards/README.md, the current CLI reference in README.md, cards/src/cli.rs,
+small diagnostic changes in cards/src/lifecycle.rs and help/view contracts.
+Use cards/src/overview.rs and the Python equivalent only for a separately
+recorded group-order decision. Preserve synthetic research examples.
 
-Gate: =--verbose= is implemented or removed with its doc claim; every
-subcommand and flag has help text and each subcommand an example; each
-listed doc divergence is resolved in the doc or the code; =c check= names
-the missing file and prints PASS or "no lanes"; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+Gate: the documented command/flag/default matrix matches the shipped CLI;
+--verbose has defined behavior or is removed with compatibility explained.
+Help exposes supported aliases, the work loop, and useful per-command examples
+without requiring project discovery. Context separates Rust production from
+Python reference responsibilities. Check failures identify their path and fix,
+and a project without lanes receives a meaningful result. Group ordering is
+resolved explicitly or recorded as a scoped follow-up decision. Validate help
+and representative commands in fixtures; native checks and c check pass.
+Deploy and verify if command behavior changes.
 
-* TODO Resolve each doc divergence and write real command help
+* TODO Reconcile current behavior with each documented claim
 :PROPERTIES:
 :ID: org:01a10d70-dd51-77f1-8f81-a10fe1c1e5e2
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Work the findings listed in Context in order of risk; add a regression
-test for each before fixing it. Record evidence (commands, test names,
-commits) under this heading. Stop when the gate holds.
+Build an evidence matrix from current code/help and the historical review,
+marking already-resolved items and remaining drift. Update only inaccurate
+statements, preserving explicit user choices such as display path shortening
+and command-only provider listings. Coordinate mode guidance with C142.
+
+* TODO Make command help discoverable and executable
+:PROPERTIES:
+:ID: org:01a11ea6-8e9b-7706-8dee-466d6687765e
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Expose aliases, defaults, examples and argument meaning consistently. Decide
+and implement or remove --verbose with a documented compatibility policy.
+Exercise help outside a project and keep it free of filesystem discovery,
+Git probes or viewer launches. Let C187 own receipt/message polish.
+
+* TODO Resolve check diagnostics and the group-order decision
+:PROPERTIES:
+:ID: org:01a11ea6-8e9b-7706-8dee-466c918e8cb7
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Cover missing required files and no-lane projects with path-specific,
+actionable check output. Present grouped ordering versus strict member-priority
+ordering as an explicit decision with desktop/limited-view examples; do not
+change one implementation before the shared contract is settled.
+
+* TODO Verify help, docs and any installed behavior changes
+:PROPERTIES:
+:ID: org:01a11ea6-8e9b-7706-8dee-466be63a3b71
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Run native tests appropriate to changed behavior, fmt, strict Clippy,
+allocator check and c check. Execute documented examples in a temporary project.
+Commit the reconciled contract and upgrade installed c when tool code changes;
+record unresolved product decisions precisely rather than claiming full parity.

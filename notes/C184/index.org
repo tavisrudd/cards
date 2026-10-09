@@ -11,7 +11,7 @@
 :ID: org:01a10d70-dd25-75ad-9a03-f5ee0fd99098
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
-#+title: C184 — Point agent checks at the Rust crate and close its test gaps
+#+title: C184 — Make shipped Rust checks the agent verification path
 #+date: 2026-10-05
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -21,17 +21,19 @@
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-The [[file:../C170/report--rust-c-review.org][C170 review report]] found that AGENTS.md "Checks and implementation" tells agents
-to run =python3 -m unittest discover -s tests= and =python3 bin/cards.py=,
-which exercise the Python reference, not the shipped Rust =c=; it never
-mentions =cargo=, and the Python commands fail outside =nix develop= because
-Click is missing. The documented acceptance command
-=cargo test --all-features= is flaky: the socket-viewer test writes a mock
-=ov= script and executes it while other threads fork, failing about 3 runs
-in 7 with "Text file busy" (=cards/tests/views_contract.rs:127-157=). Cycle
-detection, reference validation, closed-group rules, transition guards and
-migration recovery have no native Rust tests; they run only through the
-optional Python suite with =C_TEST_CLI=, which packaging does not run.
+The [[file:../C170/report--rust-c-review.org][C170 review]] found AGENTS.md routing implementation checks through the
+Python reference while Nix ships Rust. That instruction still remains, although
+cli.org now describes the Rust module map and cargo checks. The guidance should
+identify the working-tree binary and the environment required for Python parity.
+
+The mock-ov executable race is already fixed by C189: cli_contract and
+views_contract install scripts in a child process, with 100 clean repeats
+recorded. Native org_contract now covers graph cycles, reference/group rules,
+transitions and interrupted migration, and later cards added dedicated contract
+suites. Audit what remains uncovered instead of porting already-covered tests.
+The clock_window test helper still writes an executable script in the test
+process, so its descriptor lifetime needs the same review. [[file:../C185/index.org][C185]] owns general
+help/context reconciliation; [[file:../C197/index.org][C197]] owns optional asg test failures.
 
 * Scope and gate
 :PROPERTIES:
@@ -39,22 +41,61 @@ optional Python suite with =C_TEST_CLI=, which packaging does not run.
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Allowed: AGENTS.md "Checks and implementation", =docs/context/cli.org=
-validation section, =cards/tests/=, =flake.nix= checks.
+Allowed: AGENTS.md verification instructions, relevant validation passages
+in all three context docs, cards/README.md, cards/tests, test-only helpers in
+cards/src/clock_window.rs, and flake.nix checks when packaging coverage requires
+it. Read all context docs for AGENTS.md changes. Production feature changes
+belong to their existing cards.
 
-Gate: AGENTS.md lists the cargo test, fmt and clippy commands and the
-working-tree binary, with the Python parity run as optional under
-=nix develop=; the mock-ov test no longer races (write then rename, or retry
-on ETXTBSY) and passes 20 consecutive runs; native tests cover the
-scheduling and transition-guard cases from =tests/test_card_scheduling.py=;
-=cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+Gate: agent instructions run the shipped Rust tests, fmt, strict Clippy and a
+working-tree binary against fixtures, with Python parity explicitly described
+under nix develop and optional-tool prerequisites. Required package checks
+exercise the relevant native contracts. A coverage map identifies remaining
+risks and avoids tests that merely repeat implementation. Script-producing
+fixtures cannot leak writable descriptors into concurrent fork/exec; targeted
+stress checks pass when a helper changes. c check and allocator validation pass;
+verify documentation commands as written.
 
-* TODO Route agent checks to cargo, fix the flaky test and port graph tests
+* TODO Route verification to the working-tree Rust CLI
 :PROPERTIES:
 :ID: org:01a10d70-dd25-75ad-9a03-f5eb4a1abd4b
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Work the findings listed in Context in order of risk; add a regression
-test for each before fixing it. Record evidence (commands, test names,
-commits) under this heading. Stop when the gate holds.
+Rewrite the minimal AGENTS.md check recipe around cards/Cargo.toml and the
+source-built c, preserving allocator-specific checks and capped installation.
+Explain when Python/reference parity is useful and how to enter its environment.
+Do not require unrelated optional tools for ordinary Rust correctness checks.
+
+* TODO Audit native coverage against the remaining review findings
+:PROPERTIES:
+:ID: org:01a11ea6-8e91-72b0-8099-8d687d49bc7c
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Map Python scheduling scenarios and open repair-card gates to existing Rust
+contracts. Add only missing observable cases, including ownership, rollback and
+feature boundaries where absent. Keep algorithm changes in their owning cards,
+and ensure packaging runs the native coverage required for shipped behavior.
+
+* TODO Finish executable-fixture descriptor isolation
+:PROPERTIES:
+:ID: org:01a11ea6-8e91-72b0-8099-8d6701daf4af
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Review clock_window's script helper and any remaining in-process executable
+writes. Reuse child-process installation where needed. Preserve C189's fix;
+verify a changed helper under concurrent tests and repeated targeted runs,
+without rerunning stress checks for fixtures that have not changed.
+
+* TODO Verify the documented acceptance recipe
+:PROPERTIES:
+:ID: org:01a11ea6-8e91-72b0-8099-8d66e1130d6c
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Run the revised commands in the development environment and against a temporary
+project. Check default, all-feature and no-default builds where the affected
+contracts differ. Record the coverage gaps resolved and any external prerequisites;
+commit the guide/tests and deploy only if shipped tool code changed.

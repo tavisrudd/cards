@@ -11,7 +11,7 @@
 :ID: org:01a10d72-df6a-7262-9d3c-ea4760ee79e7
 :ADDED: [2026-10-05 Mon 12:03]
 :END:
-#+title: C187 — Polish CLI messages, receipts and small output gaps
+#+title: C187 — Finish receipts and assess remaining CLI reliability gaps
 #+date: 2026-10-05
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -21,34 +21,25 @@
 :ADDED: [2026-10-05 Mon 12:03]
 :END:
 
-The [[file:../C170/report--rust-c-review.org][C170 review report]] ranked these P3 items with no larger fix card:
+The [[file:../C170/report--rust-c-review.org][C170 review]] grouped small UX gaps with two possible reliability issues.
+Recheck the list before changing code: top-level help already has descriptions,
+plain-link handling has changed, and ownership/transition work has separate cards.
+The input-capture path in output.rs still writes all viewer stdin before draining
+stdout, which can deadlock if both pipes fill. Provenance fallback also needs a
+bounded audit: missing harness signals must not be replaced by a guessed agent
+identity. These findings deserve separate risk assessment before cosmetic work.
 
-- State and priority case handling differs: =c set 171 done= works,
-  =c todo FILE ID done= fails, =c 171 priority a= fails; =c help set= lists
-  each state twice.
-- =c todo= receipts show only the heading UUID, not the heading or the
-  transition.
-- =c path= prints the index file while its help says it prints a directory.
-- =c 171 priority= and =c 171 deps= print nothing for default values, and
-  =deps remove= does not confirm the change.
-- Adding an unmet prerequisite to a STARTED card fails with a message that
-  reads as if the card is already blocked.
-- Errors omit the next command: bare =c go=, WAITING without =--note=, an
-  unknown =--lane=, and =c check= "closed card has status link".
-- =c go= on a STARTED card still says "before starting".
-- =c allocate= says "(ledger committed)" after migration
-  (=cards/src/commands/utility.rs:33=).
-- =c lanes= counts group members twice and disagrees with the =c next=
-  header (=cards/src/overview.rs:1055-1056=).
-- =c related ID commits= includes =_meta_c_state= bookkeeping commits
-  (=cards/src/related.rs:42-49=).
-- =--plain= output keeps an Org link in the sequence header
-  (=cards/src/overview.rs:635-645=).
-- Human-provenance fallback relies on a fixed list of harness variables, so
-  an agent shell missing them is recorded as the human
-  (=cards/src/provenance.rs:474-503=).
-- The viewer pipe writes all stdin before draining stdout when capturing,
-  which can deadlock on large output (=cards/src/output.rs:57-67=).
+Remaining receipt/message candidates are case consistency for lifecycle versus
+heading/property edits; duplicate state labels in help; todo receipts containing
+only a UUID; path help calling an index path a directory; empty default-property
+inspection and unconfirmed edits; prerequisite errors; actionable routes for bare
+go, missing WAITING notes, unknown lanes and status-link faults; started-route
+wording; allocator receipts after migration; lane count consistency; metadata
+branch commits in related results; and plain sequence links.
+
+C185 owns help structure, C179 transition policy, C180 ownership, C186 machine
+output and C197 optional session lookup. Keep fixes in their owning cards and
+record an item as already fixed or deliberately unchanged when appropriate.
 
 * Scope and gate
 :PROPERTIES:
@@ -56,20 +47,60 @@ The [[file:../C170/report--rust-c-review.org][C170 review report]] ranked these 
 :ADDED: [2026-10-05 Mon 12:03]
 :END:
 
-Allowed: =cards/src/cli.rs=, =cards/src/lifecycle.rs= (messages),
-=cards/src/commands/=, =cards/src/overview.rs=, =cards/src/related.rs=,
-=cards/src/provenance.rs=, =cards/src/output.rs=, =cards/tests/=.
+Allowed: cards/src/cli.rs, message/receipt changes in cards/src/lifecycle.rs,
+relevant cards/src/commands handlers, cards/src/overview.rs, cards/src/related.rs,
+cards/src/provenance.rs, cards/src/output.rs and focused native contracts.
+Update affected command/provenance guidance in ORG-CARDS.org and cli.org.
 
-Gate: each listed item is fixed or explicitly dropped with a reason under
-the task; changed messages and receipts are covered by contract tests;
-=cargo test --manifest-path cards/Cargo.toml --all-features= and =c check=
-pass.
+Gate: every listed item is reproduced and fixed, assigned to its existing owner,
+or left unchanged with a reason. Confirmed pipe deadlock or provenance defects
+receive an explicit severity and coherent fix scope rather than being hidden
+inside polish. Case handling respects declared Org keywords; human fallback
+uses observed context and never invents a session. Receipts explain actual
+results, preserve intentional compact/default output, and route users to valid
+commands. Native checks and relevant subprocess fixtures pass; deploy and
+verify any changed tool behavior.
 
-* TODO Fix or drop each listed polish item
+* TODO Assess pipe capture and provenance reliability first
 :PROPERTIES:
 :ID: org:01a10d72-df6a-7262-9d3c-ea449aaa86a8
 :ADDED: [2026-10-05 Mon 12:03]
 :END:
 
-Work the list in Context in order; record each item's commit or the reason
-it was dropped under this heading. Stop when the gate holds.
+Reproduce bidirectional pipe pressure with a bounded fake viewer and timeout.
+Review absent, incomplete and conflicting harness evidence without searching
+unrelated transcripts or inventing identity. Record severity and fix boundaries;
+use a separate card if a confirmed issue needs a larger design than this scope.
+
+* TODO Make input cases and receipts consistent
+:PROPERTIES:
+:ID: org:01a11ea6-8eae-7208-ba48-79861ca720b4
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Define case treatment for lifecycle states, file-declared TODO keywords and
+priority values. Improve todo/path/allocator receipts and confirm property edits
+without adding noise to intentionally empty/default displays. Coordinate help
+labels with C185 and preserve IDs and observed provenance in receipts.
+
+* TODO Make errors and overview details actionable
+:PROPERTIES:
+:ID: org:01a11ea6-8eae-7208-ba48-79853844ac2a
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Cover unmet prerequisites, bare go, WAITING notes, unknown lanes, broken
+status links and already-started routes. Reconcile lane totals with group
+membership counted once, exclude coordination bookkeeping from related commits,
+and verify plain output links. Preserve ownership and scheduling guards.
+
+* TODO Verify each retained change and its installed behavior
+:PROPERTIES:
+:ID: org:01a11ea6-8eae-7208-ba48-798445ae5f3d
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Keep the disposition of each candidate under the producing task. Add observable
+message/subprocess regressions, run native tests, fmt, strict Clippy, allocator
+check and c check. Exercise fixtures, then commit and deploy coherent tool
+changes. Do not close this card with an unexplained catch-all claim.

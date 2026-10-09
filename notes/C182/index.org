@@ -11,7 +11,7 @@
 :ID: org:01a10d70-dcd2-7148-b6cd-d8942f0caf7d
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
-#+title: C182 — Bound FUSE provider memory and lookup cost
+#+title: C182 — Bound FUSE content retention and lookup work
 #+date: 2026-10-05
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -21,16 +21,17 @@
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced that FUSE =readdir= creates a node holding each
-file's full contents and bumps a lookup count the kernel never forgets
-(=cards/src/provider_fuse.rs:408-419=); after edits each listing pins another
-copy, and a 900 KB file grew the mount from 8.6 MB to 338 MB. Every lookup
-re-lists the parent (a full card scan at the root) and reads the whole file
-with zero TTL (=cards/src/provider_fuse.rs:265-292=): about 18 ms per =stat=
-with 131 cards. Readdir silently skips entries whose read fails, although
-the contract says such sources fail explicitly. The root hides entries by
-the literal name =notes= instead of the configured notes path
-(=cards/src/provider_fuse.rs:115=).
+The [[file:../C170/report--rust-c-review.org][C170 review]] reproduced mount memory growth: readdir calls inode(),
+which reads and retains full contents, then increments lookup references for
+entries the kernel has not looked up. Each edited revision can therefore remain
+pinned. Lookup re-lists its parent and reads the file, with zero TTL, making
+simple stat operations trigger broad scans. Readdir also silently skips entries
+whose reads fail. These paths remain in provider_fuse.rs.
+
+The root hides a directory literally named notes instead of comparing with
+the configured notes store. This is wrong for relocated/shared notes. Keep the
+mount's read-only namespace and immutable open-handle semantics. [[file:../C183/index.org][C183]] owns
+URI encoding and general catalog traversal; [[file:../C190/index.org][C190]] changes socket handoff only.
 
 * Scope and gate
 :PROPERTIES:
@@ -38,21 +39,62 @@ the literal name =notes= instead of the configured notes path
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Allowed: =cards/src/provider_fuse.rs=, =cards/src/provider.rs=, and the
-read-only resources section of =ORG-CARDS.org=.
+Allowed: cards/src/provider_fuse.rs, small shared metadata/catalog helpers in
+cards/src/provider.rs, focused module/view contracts and the resource contract
+in ORG-CARDS.org and docs/context/cli.org. Add no dependency. Keep evidence here.
 
-Gate: readdir creates no content nodes and takes no lookup references, with
-a unit test asserting node count is unchanged after listing a changed file;
-lookup resolves the child directly with a short positive TTL; readdir lists
-names from the directory; the root compares against the configured notes
-path; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project including a mounted edit-and-list loop with flat memory.
+Gate: directory enumeration does not capture file contents or acquire lookup
+references. Stable metadata identities may be retained within a documented
+bound, but repeated edit/list/release cycles do not pin successive contents.
+Lookup resolves a child directly, with a documented bounded freshness/TTL
+policy, and open handles retain their accepted revision until release. Listing
+errors are explicit rather than silently omitting readable names. Root aliases
+respect the configured notes path. Unit contracts pass without a mount; a
+mounted fixture verifies read, stat, edit, forget/release and bounded memory.
+If /dev/fuse or fusermount is unavailable, record that external verification
+gap rather than claiming the mounted gate. Deploy and verify c-fuse when met.
 
-* TODO Stop readdir from pinning content and make lookup direct
+* TODO Separate directory entries from captured file contents
 :PROPERTIES:
 :ID: org:01a10d70-dcd1-75c1-89ea-737725e405e7
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Work the findings listed in Context in order of risk; add a regression
-test for each before fixing it. Record evidence (commands, test names,
-commits) under this heading. Stop when the gate holds.
+Remove content capture and artificial lookup references from readdir.
+Test reference counts, content bytes and identity reuse across changed files
+and pagination. Retain only bounded metadata needed for stable directory results;
+release handles and retired revisions without breaking an already-open read.
+
+* TODO Resolve children directly and define cache freshness
+:PROPERTIES:
+:ID: org:01a11ea6-8e80-7087-a223-1ba960e8cc40
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Avoid re-listing the parent for each lookup. Test ENOENT versus I/O errors,
+aliases, generation changes and a short positive cache policy. Measure bounded
+lookup work across card counts, and check that edits become visible within the
+documented bound while old open handles remain immutable.
+
+* TODO Respect configured notes roots and surface listing failures
+:PROPERTIES:
+:ID: org:01a11ea6-8e80-7087-a223-1ba82df7fc08
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Compare canonical configured paths when presenting notes aliases. Test local,
+relocated and shared/external notes, including an unrelated directory named notes.
+Cover unreadable and oversized sources without silently dropping entries.
+Reuse C183 URI helpers where needed instead of adding another encoder.
+
+* TODO Verify mount lifetime and memory bounds
+:PROPERTIES:
+:ID: org:01a11ea6-8e80-7087-a223-1ba76c81e48d
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Run native all-feature tests, formatting, strict Clippy, allocator check and
+c check. In a temporary mount, repeat edit/list/stat/read/release cycles and
+record a retained-control comparison of memory and lookup latency. Cleanly
+unmount, commit, upgrade c-fuse under the build lock and verify the installed
+adapter. Do not substitute socket tests for mounted acceptance.

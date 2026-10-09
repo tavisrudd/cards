@@ -11,7 +11,7 @@
 :ID: org:01a10d70-dcfc-76c0-baee-89d6ebe41ec8
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
-#+title: C183 — Fix socket provider limits, recursive listing and URI encoding
+#+title: C183 — Bound socket watches and make catalog URIs round-trip
 #+date: 2026-10-05
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -21,18 +21,20 @@
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced socket provider failures. Watches are never
-removed, so read 129 in a viewer session fails with "provider watch limit
-reached" for the rest of the session (=cards/src/provider.rs:383=, =:474=,
-=:589=), and each watched view rescans every card every 500 ms. A file under
-the 1 MiB resource limit can exceed the 2 MiB record limit after JSON
-escaping; the send error propagates and kills =ov=
-(=cards/src/provider_socket.rs:44-53=, =:83-88=). Recursive =fs.list=, which
-the org-view file picker always sends, drops subdirectories under
-=cards:files/= and returns nothing for =cards:notes/=
-(=cards/src/provider.rs:336-378=). Listed names are not percent-encoded but
-reads decode them, sometimes twice, so =a%41.org= and =b#c.org= are listed
-but unreadable (=cards/src/provider.rs:111-147=, =:234-253=).
+The [[file:../C170/report--rust-c-review.org][C170 review]] found permanent watch exhaustion, repeated catalog scans,
+partial recursive listing and inconsistent URI decoding. The provider still
+caps watched resources at 128 without retirement; changes() refreshes each
+watched resource independently. Recursive entries excludes the files and notes
+scopes from its recursive walker. Canonicalization decodes percent escapes,
+while emitted paths are not consistently encoded.
+
+The original default-build 1 MiB/2 MiB escaping mismatch is no longer the
+current baseline: the socket build now admits 4 MiB resources with a negotiated
+32 MiB record ceiling. Review the remaining feature variants and queue/error
+paths instead of restoring old limits. C195 intentionally lists only the
+current generated packet in an ordinary command viewer; explicit filesystem
+adapters retain the full catalog. C198 added bootstrap snapshot reuse and
+immediate viewer wakes. Preserve both contracts. [[file:../C190/index.org][C190]] owns real-path handoff.
 
 * Scope and gate
 :PROPERTIES:
@@ -40,22 +42,62 @@ but unreadable (=cards/src/provider.rs:111-147=, =:234-253=).
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Allowed: =cards/src/provider.rs=, =cards/src/provider_socket.rs=,
-=cards/tests/views_contract.rs=, and the read-only resources section of
-=ORG-CARDS.org=.
+Allowed: cards/src/provider.rs, cards/src/provider_socket.rs, shared URI
+helpers if needed, views_contract.rs and cli_contract.rs under cards/tests,
+and resource documentation in ORG-CARDS.org and docs/context/cli.org.
+Any viewer protocol extension needs a scoped org-view card and its own checks.
 
-Gate: watches are evicted least-recently-read instead of failing; view
-membership is computed once per poll; an oversized record becomes a
-per-request error reply; recursive list walks every directory scope and
-returns files; URIs are encoded on output and decoded once; tests cover
-each with a fake ov; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+Gate: navigation beyond the watch limit does not permanently poison a session;
+watch retention is bounded with an explicit retirement/eviction policy that
+preserves current-view updates and safe revisits. Shared catalog facts are
+captured once per poll where possible, without making revisions stale. Valid
+requests exceeding response bounds receive a bounded per-request error and the
+connection can serve a later small request. Recursive general catalog listing
+covers files/notes subdirectories within traversal budgets; command-only listing
+remains command-only. Emitted URIs round-trip reserved characters with exactly
+one decoding step and retain containment checks. Source and real-viewer tests
+pass, including C198 startup behavior; deploy and verify installed c.
 
-* TODO Evict watches, bound replies, recurse lists and encode URIs
+* TODO Retire watches without losing current-view freshness
 :PROPERTIES:
 :ID: org:01a10d70-dcfc-76c0-baee-89d3eeb48ce1
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Work the findings listed in Context in order of risk; add a regression
-test for each before fixing it. Record evidence (commands, test names,
-commits) under this heading. Stop when the gate holds.
+Define how bounded watches become inactive and are re-established. Test more
+than 128 sequential resources, current-view edits and revisiting a retired
+resource. Do not silently promise notifications for an evicted watch. Reuse one
+poll snapshot across live views and measure scans/work as watch count grows.
+
+* TODO Keep oversized replies local to their requests
+:PROPERTIES:
+:ID: org:01a11ea6-8e89-7009-82d3-3ad455e8c857
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Check resource, escaped-record and queued-output bounds in default and
+no-default-feature builds. Cover heavy escaping and a nearly full queue with a
+fake viewer; a bounded error must not disconnect an otherwise valid session.
+Retain framing, pending-request limits and startup envelope validation.
+
+* TODO Unify recursive catalogs and URI encoding
+:PROPERTIES:
+:ID: org:01a11ea6-8e89-7009-82d3-3ad320109452
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Walk every general directory scope with bounded entries/bytes and no symlink
+escape. Test spaces, percent signs, hash, question mark, Unicode and names that
+look like encoded escapes. Encode output and decode each external URI once;
+verify listing, read and resolve agree and traversal stays rejected.
+
+* TODO Verify provider compatibility and installed navigation
+:PROPERTIES:
+:ID: org:01a11ea6-8e89-7009-82d3-3ad234b1c0af
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Run native feature-appropriate suites, formatting, strict Clippy, allocator
+check and c check. Use fake-ov protocol fixtures plus real installed ov for
+watch/update/revisit and navigation. Compare the affected poll work and verify
+first-launch rendering remains single-pass before committing and deploying.

@@ -10,7 +10,7 @@
 :ID: org:01a11d8b-46cb-75d9-8543-44bbe00e4be3
 :ADDED: [2026-10-08 Thu 15:03]
 :END:
-#+title: C199 — Repair stale asg installation on this host
+#+title: C199 — Repair and retain the host asg runtime
 #+date: 2026-10-08
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -20,12 +20,17 @@
 :ADDED: [2026-10-08 Thu 15:03]
 :END:
 
-C198 verification found ~/bin/asg exists, but executing it fails with
-"cannot execute: required file not found". Its ELF interpreter points to
-/nix/store/pdwlyjkmc6icc0wb5gaw08m9ynqrg683-glibc-2.40-218/lib/ld-linux-x86-64.so.2,
-which no longer exists. The legacy Python numeric-card session query fails
-with ENOENT. Excluding that unusable optional executable from PATH makes
-that test pass; c startup changes are independent.
+C198 verification found ~/bin/asg cannot execute because its Nix ELF
+interpreter no longer exists. The stale executable masks any working asg later
+on PATH and causes the reference session-query test to fail with ENOENT.
+C197 fixes the CLI's optional-tool handling; it does not make this tool usable.
+
+The sessions README documents copying either target/release/asg or result/bin/asg
+into a user bin directory. Copying a Nix-linked executable does not by itself
+keep its store runtime rooted. Its Makefile also patches runtime paths for source
+builds. Review the actual install route and supported lifetime guarantees before
+choosing a replacement; do not assume a copied build or a PATH exclusion is a
+persistent repair.
 
 * Scope and gate
 :PROPERTIES:
@@ -33,22 +38,49 @@ that test pass; c startup changes are independent.
 :ADDED: [2026-10-08 Thu 15:03]
 :END:
 
-Investigate the host asg install route and its owning sessions repository
-before modifying anything. Choose the supported persistent installation,
-read that project's instructions and refine allowed paths before repair.
-Keep c startup implementation and unrelated host programs outside this task.
+Allowed here: this card and a task-owned installation report if needed.
+The repair may update the user's asg installation/profile and the selected asg
+entry on PATH after identifying the supported route. Read ~/src/sessions/AGENTS.md
+and its install instructions before building or changing its deployment.
+Any source/install-documentation change there belongs to a scoped sessions card.
+Do not edit c code, unrelated profile entries or indexed session data.
 
-Gate: asg executes through the ordinary host PATH after installation, its
-required runtime paths remain rooted, and the numeric-card session-query
-Python regression passes without excluding the executable.
+Gate: the ordinary login-shell PATH resolves a usable asg, its loader and runtime
+libraries are retained by a persistent profile/GC root or supported self-contained
+installation, and a subsequent shell can execute it. Validate project listing
+and a read-only session query plus the numeric-card Python regression without
+excluding asg. Explain the retention mechanism and rollback path. Do not run
+host-wide garbage collection just to prove rooting; inspect the relevant roots.
 
-* TODO Repair stale asg installation on this host
+* TODO Identify the stale executable and supported installation route
 :PROPERTIES:
 :ID: org:01a11d8b-46cb-75d9-8543-44b8cf2078d8
 :ADDED: [2026-10-08 Thu 15:03]
 :END:
 
-Determine how ~/bin/asg was installed and why its runtime was not retained.
-Repair through the supported installer or profile, then verify executable
-startup, session querying and the affected Python test. Record the result and
-any required host configuration so garbage collection cannot repeat it.
+Record PATH precedence, the selected executable, interpreter/library paths
+and missing runtime. Read sessions installation guidance and determine whether
+the intended deployment is a rooted profile, source wrapper or other supported
+route. Specify the exact host paths/entry to replace before mutation.
+
+* TODO Install a usable tool with persistent runtime ownership
+:PROPERTIES:
+:ID: org:01a11ea6-8ecb-73df-9446-35122045b79e
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Use the owning project's build/deploy rules and serialize heavy work under
+its required lock. Repair only the selected asg entry and retain a rollback
+route. Verify that the installed runtime is rooted rather than merely copying
+a new unrooted executable into the same location.
+
+* TODO Verify ordinary-shell execution and read-only session lookup
+:PROPERTIES:
+:ID: org:01a11ea6-8ecb-73df-9446-35119b92ccfe
+:ADDED: [2026-10-08 Thu 20:13]
+:END:
+
+Check asg from a fresh shell, project listing and a bounded session query.
+Inspect runtime roots and verify the affected Python numeric-card case with
+normal PATH. Record the install route and any separate documentation follow-up
+so future garbage collection cannot repeat the failure.
