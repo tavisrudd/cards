@@ -11,7 +11,7 @@
 :ID: org:01a10d70-dc29-77ef-8488-1b2727edb5b3
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
-#+title: C178 — Derive clock state from CLOCK lines and harden activity timestamps
+#+title: C178 — Reconcile Org clocks and recorded activity
 #+date: 2026-10-05
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -21,17 +21,24 @@
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced clock problems. Clock state is inferred from the
-=CLOCK_SESSION_ID= property, not from open CLOCK lines
-(=cards/src/lifecycle.rs:453-459=, =:139-148=). A clock closed in Emacs
-leaves the card wedged (clock-in is a silent no-op, clock-out errors); a
-clock Emacs opened in LOGBOOK makes =c clock-out= report success while the
-clock stays open, and a later clock-in opens a second concurrent clock.
-=c clock-out= with no open clock prints success. A future-dated work record
-(another timezone, DST, skew) hides real activity, so =c stale= lists a card
-worked on minutes ago (=cards/src/activity.rs:18-24=). Naive local times
-clamp a DST fall-back clock to zero minutes (=cards/src/lifecycle.rs:168=),
-and the archive line takes its own timestamp separate from the card log.
+The [[file:../C170/report--rust-c-review.org][C170 review]] found that native clock dispatch treats CLOCK_SESSION_ID
+as proof of an open clock. Closing that clock in Emacs leaves stale ownership
+that suppresses clock-in or blocks another caller. A clock opened in LOGBOOK
+without that property is skipped by clock-out and can be followed by a second
+clock. The low-level editor scans CLOCK but not LOGBOOK, while activity reads
+both; clock_window also needs to agree with actual open-clock state.
+
+Activity keeps the greatest timestamp before checking whether it is in the
+past 24 hours. A distant future event can therefore hide genuine recent work,
+including when card and report activity are merged. Duration calculation uses
+naive local timestamps and clamps negative elapsed time to zero, so a clock
+crossing the daylight-saving fall-back can receive a false zero duration.
+The card log and archive can also capture different current times.
+
+These paths remain in lifecycle.rs and activity.rs. [[file:../C177/index.org][C177]] owns structural
+Org scanning; consume its shared boundaries rather than adding another drawer
+parser. [[file:../C179/index.org][C179]] owns broader closeout and archive rules. This card covers
+clock truth, ownership reconciliation, activity selection and time consistency.
 
 * Scope and gate
 :PROPERTIES:
@@ -39,22 +46,87 @@ and the archive line takes its own timestamp separate from the card log.
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Allowed: =cards/src/lifecycle.rs=, =cards/src/activity.rs=,
-=cards/src/clock_window.rs=, =cards/tests/=.
+Allowed implementation paths: cards/src/lifecycle.rs, cards/src/activity.rs,
+cards/src/clock_window.rs and their direct consumers in cards/src/model.rs,
+cards/src/overview.rs, cards/src/commands/mutation.rs and
+cards/src/commands/query.rs when required to pass one captured time.
+Use focused contracts in cards/tests/org_contract.rs,
+cards/tests/lifecycle_fixes_contract.rs and cards/tests/overview_contract.rs;
+update affected module tests, ORG-CARDS.org, docs/context/cards.org and
+docs/context/cli.org. Keep evidence in this card. Preserve existing atomic
+mutation, worktree ownership and scheduling guards.
 
-Gate: open and closed state come from actual CLOCK lines in both drawers,
-with the session property only naming the owner; stale owners are cleared;
-clock-out with no open clock fails or says so; activity ignores timestamps
-beyond a small future skew; one =now= is used per transition; durations use
-offset-aware times; tests cover Emacs-closed, LOGBOOK-opened and
-future-dated cases; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+Acceptance:
+- Actual open CLOCK entries in CLOCK and LOGBOOK determine clock state.
+  CLOCK_SESSION_ID names an owner only when a matching open clock exists.
+  Emacs-closed clocks do not block a new clock, and existing manual clocks
+  never permit a duplicate. Multiple open clocks fail without changing files.
+- Live ownership remains enforced. An unowned manual clock is not assigned an
+  invented session: document and test an explicit human/agent close policy.
+  No-open-clock operations report that condition rather than implying a close.
+- Activity selects the newest eligible work event before merging card/report
+  results. Ignore events beyond now plus 60 seconds; clamp an accepted future
+  event to now for activity ordering and age. Preserve the inclusive 24-hour
+  boundary, real open-clock activity and exclusions for literals and ADDED.
+- Each command captures one time for preflight, writes and receipts. New native
+  clocks retain enough offset/instant information to calculate elapsed time
+  across daylight-saving transitions while preserving normal Org CLOCK syntax.
+  Ambiguous or invalid legacy times receive a documented diagnostic without
+  fabricated durations or partial edits; valid zero-minute clocks still work.
+- Native all-feature tests, formatting, strict Clippy, allocator check and
+  c check pass. Temporary-project checks cover Emacs edits, owner conflicts,
+  multi-card failure, activity and closeout. Commit, upgrade installed c and
+  verify clock commands, active/stale views and coordinator titles.
 
-* TODO Read clock state from CLOCK lines and use one offset-aware now
+* TODO Reconcile actual clocks with ownership metadata
 :PROPERTIES:
 :ID: org:01a10d70-dc29-77ef-8488-1b24969dbc95
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Work the findings listed in Context in order of risk; add a regression
-test for each before fixing it. Record evidence (commands, test names,
-commits) under this heading. Stop when the gate holds.
+Share open-clock inspection between mutation, activity and coordinator title
+selection, covering both supported drawers. Recheck actual lines before using
+ownership to decide whether a command is a no-op. Clear stale owner metadata
+only within an authorized atomic mutation; reads remain read-only.
+
+Cover Emacs-closed clocks, LOGBOOK-opened manual clocks, owned clocks, absent
+clocks and multiple opens. Specify who may close an unowned manual clock and
+what an agent should do when ownership is unknown. Preserve same-owner
+clock-in idempotence and all-or-none multi-card behavior.
+
+* TODO Select eligible activity before merging timestamps
+:PROPERTIES:
+:ID: org:01a11e9a-8dac-729d-bd40-9e691ae4afbc
+:ADDED: [2026-10-08 Thu 20:00]
+:END:
+
+Apply the documented 60-second future tolerance before selecting a maximum,
+including card/report merges. A rejected future event must not displace an
+eligible recent event. Use an injected time in tests; cover exact 24-hour and
+future-tolerance boundaries, malformed dates, no eligible work, open clocks,
+report-only work and literal examples. Keep lifecycle separate from activity.
+
+* TODO Preserve elapsed instants and one command timestamp
+:PROPERTIES:
+:ID: org:01a11e9a-8dac-729d-bd40-9e6801f33743
+:ADDED: [2026-10-08 Thu 20:00]
+:END:
+
+Carry one captured current time through lifecycle logs, archive entries and
+clock edits. Preserve an offset-aware start instant for newly opened native
+clocks without rewriting existing Org history. Define deterministic handling
+for legacy timestamps with missing offsets, ambiguous fall-back times,
+nonexistent spring-forward times and backward clock movement. Test both DST
+transitions and reject uncertain durations without losing the open entry.
+
+* TODO Verify clock commands and activity views
+:PROPERTIES:
+:ID: org:01a11e9a-8dac-729d-bd40-9e671f131740
+:ADDED: [2026-10-08 Thu 20:00]
+:END:
+
+Exercise clock-in/out and active/stale views in a temporary project containing
+Emacs-style CLOCK and LOGBOOK entries. Verify owner protection, explanatory
+no-open output, blocked closeout for a real open clock, multi-card rollback
+and coordinator title updates after durable edits. Record the time policy,
+checks, commits and installed results under these tasks.

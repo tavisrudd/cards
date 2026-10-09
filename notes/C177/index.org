@@ -11,7 +11,7 @@
 :ID: org:01a10d70-dbfe-719d-923c-b9e5fc0f336e
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
-#+title: C177 — Match Org structure the way Org does
+#+title: C177 — Match Org drawer, heading and packet structure
 #+date: 2026-10-05
 #+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
 
@@ -21,17 +21,25 @@
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-The [[file:../C170/report--rust-c-review.org][C170 review report]] reproduced Org parsing divergences. Any body line shaped
-like =:word:= opens a drawer that runs past the next heading
-(=cards/src/org.rs:87-90=, =:137-147=): with a later =:END:= it swallows a
-heading and its ID, without one it fails every listing. Titles are compared
-with tags and priority cookies intact (=cards/src/model.rs:282=,
-=cards/src/packet.rs:652=, =:764-767=), so =* Context :ctx:= breaks loading
-and =::*Task= links miss tagged tasks. The packet uses its own section parser
-(=cards/src/packet.rs:96-113=) that disagrees with =org.rs= on drawer case.
-Babel sub-keyed properties such as =:header-args:python:= are rejected as
-duplicates (=cards/src/org.rs:161-167=). Links inside literal blocks are
-expanded as references.
+The [[file:../C170/report--rust-c-review.org][C170 review]] found valid Org content that c misreads. The current
+OrgDocument scanner treats a standalone drawer-like line as an opening marker
+without checking for a closing marker before the next real heading. It can
+hide that heading and its ID, or reject the file as an unclosed drawer.
+
+Card loading compares raw heading titles, so a tagged Context heading fails
+validation. Packet selection and heading-link search also compare raw titles,
+which can omit a tagged Scope and gate or miss a task with a TODO keyword,
+priority cookie or tags. Packet sections use a separate scanner with different
+drawer case rules. Property parsing splits at the first colon, conflating
+header-args:python and header-args:sh. Packet reference extraction also visits
+links inside literal examples.
+
+These paths are still present in org.rs, model.rs and packet.rs. Some existing
+scanner tests explicitly expect a drawer to hide a following heading or an
+unterminated drawer marker to fail parsing; those expectations need correction.
+This task aligns the supported card profile, rather than implementing every
+Org feature. Clock interpretation belongs to [[file:../C178/index.org][C178]]; packet budget and
+closeout behavior remain in their existing cards.
 
 * Scope and gate
 :PROPERTIES:
@@ -39,21 +47,77 @@ expanded as references.
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Allowed: =cards/src/org.rs=, =cards/src/model.rs=, =cards/src/packet.rs=,
-=cards/tests/org_contract.rs=.
+Allowed implementation paths: cards/src/org.rs, cards/src/model.rs and
+cards/src/packet.rs. Regression coverage may change cards/tests/org_contract.rs,
+cards/tests/packet_fixes_contract.rs and cards/tests/views_contract.rs.
+Update ORG-CARDS.org and docs/context/cli.org when their parsing contract changes,
+and keep evidence in this card. Add no parser dependency or viewer changes.
 
-Gate: a drawer exists only when its =:END:= precedes the next heading; one
-normalized-title helper (strip keyword, cookie, tags) serves all structural
-matches and =::*= search; packet sections are built from =OrgDocument=;
-sub-keyed properties parse; links in literal blocks are ignored; regression
-tests cover each case; =cargo test --manifest-path cards/Cargo.toml --all-features= passes, =c check= passes, and the affected command is exercised against a temporary project.
+Acceptance:
+- A drawer is recognized only when its matching END marker occurs before the
+  next real heading. Matching is case-insensitive. Unmatched drawer-like body
+  text remains ordinary text and never swallows a heading or its ID.
+- Full property keys, including Babel language suffixes and append suffixes,
+  remain distinct. Duplicate identical keys still receive a clear error.
+- Shared heading interpretation separates the authored title from recognized
+  TODO keywords, priority and trailing tags. Structural matching and heading
+  search use it while displayed headings retain their authored spelling.
+  COMMENT and metadata visibility remain explicit; arbitrary leading words
+  and progress cookies are not silently removed as title decorations.
+- Packet sections and reference discovery reuse OrgDocument boundaries and
+  literal-region information. Literal source/example content is preserved but
+  its headings, IDs and links do not become structure or expanded references.
+- Focused fixtures agree with Emacs Org for these cases. Native all-feature
+  tests, formatting, strict Clippy, allocator check and c check pass. Exercise
+  list, card packets, peek and a heading mutation in a temporary project.
+  Commit the changes, upgrade installed c and verify the affected commands.
 
-* TODO Use one Org scanner with Org's drawer and title rules
+* TODO Bound drawers and preserve complete property keys
 :PROPERTIES:
 :ID: org:01a10d70-dbfe-719d-923c-b9e25860e0c6
 :ADDED: [2026-10-05 Mon 12:01]
 :END:
 
-Work the findings listed in Context in order of risk; add a regression
-test for each before fixing it. Record evidence (commands, test names,
-commits) under this heading. Stop when the gate holds.
+Add the malformed-drawer regressions before changing the scanner: a marker
+with no END, an END after the next heading, mixed-case valid drawers and
+markers inside literal blocks. Verify visible heading IDs and successful
+lookup, not only heading counts. Correct contradictory existing fixtures.
+
+Parse header-args:python and header-args:sh as independent keys, preserve
+append suffixes, and retain duplicate-key validation. Keep source bytes,
+CRLF, final-newline behavior and native edit boundaries intact.
+
+* TODO Share heading interpretation across loading and search
+:PROPERTIES:
+:ID: org:01a11e9a-8da1-77ba-b65c-811375463e76
+:ADDED: [2026-10-08 Thu 20:00]
+:END:
+
+Use one semantic heading representation for Context, Scope and gate,
+metadata visibility and ::* heading search. Respect the file's declared TODO
+keywords and distinguish priority cookies from ordinary title text. Cover
+custom keywords, tags, Unicode, duplicate search destinations and an exact
+ID or CUSTOM_ID lookup. Preserve raw headings for display and native edits.
+
+* TODO Build packets and references from shared Org boundaries
+:PROPERTIES:
+:ID: org:01a11e9a-8da1-77ba-b65c-8112a2feee71
+:ADDED: [2026-10-08 Thu 20:00]
+:END:
+
+Replace the packet's independent structural scanner with OrgDocument-backed
+sections while retaining current packet selection and budget behavior. Use
+shared literal-region boundaries when collecting references, so example
+links neither expand nor consume reference budget. Cover plain and rich
+packets, valid mixed-case drawers, hidden metadata and neighboring real links.
+
+* TODO Verify Org parity and installed commands
+:PROPERTIES:
+:ID: org:01a11e9a-8da1-77ba-b65c-811166f07abc
+:ADDED: [2026-10-08 Thu 20:00]
+:END:
+
+Compare the small regression corpus with Emacs Org and record any deliberately
+unsupported syntax. Run the acceptance checks and demonstrate temporary-project
+listing, packet rendering, heading search and mutation without altering literal
+examples. Record the resulting commits and installed behavior here.
