@@ -1,0 +1,67 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C202
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User reported roughly 5% idle CPU in c and requested smarter file checking
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a12757-2ccc-7e23-9f9a-8c68963f3dec
+:ID: org:01a12758-d078-7788-9b69-566cfcb435cd
+:ADDED: [2026-10-10 Sat 12:44]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-10 Sat 12:45]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a12757-2ccc-7e23-9f9a-8c68963f3dec
+:END:
+#+title: C202 — Make idle socket viewers event driven
+#+date: 2026-10-10
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a12758-d078-7788-9b69-566b2162337f
+:ADDED: [2026-10-10 Sat 12:44]
+:END:
+
+Idle socket viewers repeatedly rebuild live overviews and run Git queries.
+An existing org-view lane instance used 6.0% CPU while its ov child used 0.1%.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a12758-d078-7788-9b69-566ab3dfb5d8
+:ADDED: [2026-10-10 Sat 12:44]
+:END:
+
+Change the socket provider and its filesystem notification support, tests,
+and CLI documentation. Preserve live reloads, atomic saves, new cards and Git
+coordination updates. Gate: idle viewers perform no repeated graph scans;
+filesystem changes still emit correct notifications; native checks pass and
+the installed command is upgraded and measured.
+
+* TODO Make idle socket viewers event driven
+:PROPERTIES:
+:ID: org:01a12758-d078-7788-9b69-566914eb2790
+:ADDED: [2026-10-10 Sat 12:44]
+:END:
+
+Use filesystem events to invalidate watched resources, with a bounded timed
+refresh for clock-dependent overview values. Verify idle cost and reloads.
+
+The socket loop checked changes every 500 ms. Each check reread watched
+resources and rebuilt live overviews, including card parsing, Git routing
+queries, rendering and hashing. A traced idle instance spawned 143 processes
+over six seconds after startup. Existing c processes measured 6.0% and 3.4%
+CPU over ten seconds; their viewer children measured 0.1% and 0.0%.
+
+Linux viewers now block on the socket and inotify. Watches cover notes,
+Git refs/logs/worktree coordination and watched source parents, including
+atomic replacement and new directories. Queue overflow invalidates and
+rebuilds the watches. Live overviews and activity membership have a one-minute
+refresh for time-dependent values; other platforms retain minute polling.
+
+The updated debug executable measured 0.00% idle CPU over ten seconds in
+the same org-view project, blocked in poll. Native tests cover idle sockets,
+atomic saves, card creation, later edits, deletion, external context sources
+and Git ref changes. Read-only scans and Git object writes do not wake it.

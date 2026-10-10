@@ -118,32 +118,43 @@ impl ProviderConnection {
     }
 
     pub fn pump(&mut self, timeout: Duration) -> Result<()> {
-        let mut descriptor = libc::pollfd {
-            fd: self.stream.as_raw_fd(),
-            events: libc::POLLIN
-                | if self.outgoing.is_empty() {
-                    0
-                } else {
-                    libc::POLLOUT
-                },
-            revents: 0,
-        };
-        // SAFETY: descriptor points to one live pollfd for the entire call.
+        self.pump_with_watch(timeout, None).map(|_| ())
+    }
+
+    fn pump_with_watch(&mut self, timeout: Duration, watch: Option<i32>) -> Result<bool> {
+        let mut descriptors = [
+            libc::pollfd {
+                fd: self.stream.as_raw_fd(),
+                events: libc::POLLIN
+                    | if self.outgoing.is_empty() {
+                        0
+                    } else {
+                        libc::POLLOUT
+                    },
+                revents: 0,
+            },
+            libc::pollfd {
+                fd: watch.unwrap_or(-1),
+                events: libc::POLLIN,
+                revents: 0,
+            },
+        ];
+        // SAFETY: descriptors contains two live pollfd values for the entire call.
         let status = unsafe {
             libc::poll(
-                &mut descriptor,
-                1,
+                descriptors.as_mut_ptr(),
+                descriptors.len() as libc::nfds_t,
                 timeout.as_millis().min(i32::MAX as u128) as i32,
             )
         };
         if status < 0 {
             let error = std::io::Error::last_os_error();
             if error.kind() == std::io::ErrorKind::Interrupted {
-                return Ok(());
+                return Ok(false);
             }
             return Err(error.into());
         }
-        if descriptor.revents & libc::POLLOUT != 0 {
+        if descriptors[0].revents & libc::POLLOUT != 0 {
             match self.stream.write(&self.outgoing) {
                 Ok(written) => {
                     self.outgoing.drain(..written);
@@ -152,7 +163,7 @@ impl ProviderConnection {
                 Err(error) => return Err(error.into()),
             }
         }
-        if descriptor.revents & (libc::POLLIN | libc::POLLHUP) != 0 {
+        if descriptors[0].revents & (libc::POLLIN | libc::POLLHUP) != 0 {
             let mut bytes = [0; 65536];
             match self.stream.read(&mut bytes) {
                 Ok(0) => bail!("viewer disconnected"),
@@ -162,7 +173,7 @@ impl ProviderConnection {
             }
             self.decode_records()?;
         }
-        Ok(())
+        Ok(descriptors[1].revents != 0)
     }
 
     fn decode_records(&mut self) -> Result<()> {
@@ -329,6 +340,7 @@ fn launch_resources(
         return Err(std::io::Error::last_os_error().into());
     }
     let interactive = matches!(style, ViewerStyle::Interactive);
+    let mut watch = crate::provider_watch::ResourceWatch::new(&backend)?;
     let mut initialization = initialize_params();
     if interactive && let Some(resource) = backend.initial_resource(&uris[0])? {
         initialization["initial_resource"] = resource;
@@ -387,17 +399,52 @@ fn launch_resources(
             )?;
             snapshot = connection.call("session.snapshot", json!({}))?;
         }
-        let mut next_poll = Instant::now() + Duration::from_millis(500);
+        let refresh_interval = Duration::from_secs(60);
+        let mut next_refresh = Instant::now() + refresh_interval;
+        let mut watched_count = connection.backend.watched.len();
+        let refreshed_watch = crate::provider_watch::ResourceWatch::new(&connection.backend)?;
+        let pending_change = watch.drain()?;
+        watch = refreshed_watch;
+        if pending_change {
+            for change in connection.backend.changes()? {
+                connection.send(json!({"method":"fs.changed","params":change}))?;
+            }
+        }
         loop {
             if let Some(status) = child.try_wait()? {
                 return Ok(status.code().unwrap_or(1));
             }
-            connection.pump(Duration::from_millis(100))?;
-            if Instant::now() >= next_poll {
+            let mut pending_change = false;
+            if watched_count != connection.backend.watched.len() {
+                let refreshed_watch =
+                    crate::provider_watch::ResourceWatch::new(&connection.backend)?;
+                pending_change = watch.drain()?;
+                watch = refreshed_watch;
+                watched_count = connection.backend.watched.len();
+            }
+            let changed = pending_change
+                || connection.pump_with_watch(
+                    next_refresh.saturating_duration_since(Instant::now()),
+                    watch.descriptor(),
+                )?;
+            let timed = Instant::now() >= next_refresh;
+            if changed {
+                watch.drain()?;
+                // Install fresh watches before reading the new snapshot, including
+                // newly created directories and replaced dependency paths.
+                watch = crate::provider_watch::ResourceWatch::new(&connection.backend)?;
+            }
+            if changed
+                || (timed
+                    && (watch.descriptor().is_none()
+                        || connection.backend.time_dependent_watches()))
+            {
                 for change in connection.backend.changes()? {
                     connection.send(json!({"method":"fs.changed","params":change}))?;
                 }
-                next_poll = Instant::now() + Duration::from_millis(500);
+            }
+            if timed {
+                next_refresh = Instant::now() + refresh_interval;
             }
         }
     })();

@@ -87,6 +87,10 @@ with the initial immutable resource in socket initialization, avoiding initial
 resolution/read round trips. Published live overviews use their launch text
 once, then refresh from cards for watches and reloads. Synthetic URI resolution
 alone does not refresh a packet.
+On Linux, filesystem notifications trigger watched-resource refreshes, including
+atomic saves, new cards and Git coordination changes. Idle connections wait on
+the socket and notification descriptor. Live overviews also refresh once per
+minute for time-dependent values; other platforms use minute polling.
 The inherited socket is used for the interactive TUI only; the `c` and `c-fuse`
 Nix packages both include it. `--pretty` renders (including
 `show-full --pretty`) pipe to `ov -` on stdin, raw full-card viewing and plain

@@ -41,6 +41,14 @@ checks, avoiding startup resolution/read round trips.
 Multi-file interactive full viewing keeps ordinary file handoff. ov remains an external PATH program
 and must support resource-only print registration, =producer_context= and
 generated-resource =navigation= metadata.
+
+Linux socket viewers use =provider_watch= inotify directory watches for notes,
+Git refs/logs/coordination and watched source parents. The socket loop blocks on
+both descriptors, rebuilding watches after changes to cover atomic replacement
+and new directories; read-only scans do not trigger notifications. Live views
+have a one-minute time refresh for activity expiry and elapsed ages. Non-Linux
+builds use a one-minute polling fallback. No extra dependency is required.
+
 The feature uses a 4 MiB resource ceiling and 32 MiB negotiated JSONL ceiling
 for worst-case escaping; retained content stays 16 MiB. Larger synthetic packets fail explicitly; raw full files keep ordinary handoff.
 Rust is the only supported CLI implementation. Native contracts establish its

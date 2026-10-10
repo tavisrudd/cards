@@ -654,6 +654,22 @@ impl CardFilesystem {
         }
         Ok(changes)
     }
+    #[cfg(target_os = "linux")]
+    pub(crate) fn context_source_path(&self, uri: &str) -> Option<PathBuf> {
+        self.context_sources.get(uri).cloned()
+    }
+
+    pub(crate) fn time_dependent_watches(&self) -> bool {
+        self.watched.keys().any(|uri| {
+            matches!(
+                uri.as_str(),
+                "cards:list" | "cards:active/" | "cards:stale/"
+            ) || self
+                .generated
+                .get(uri)
+                .is_some_and(|resource| resource.live.is_some())
+        })
+    }
     fn resolve_id(&self, needle: &str) -> Result<Value> {
         let mut paths = Vec::new();
         collect_source_org(&self.project.notes, &mut paths)?;

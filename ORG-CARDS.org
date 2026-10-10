@@ -1019,8 +1019,13 @@ stdin handoff passes as =--cwd=. Destinations must be regular files inside the
 notes store or a configured context/related root after symlink resolution. Revision-pinned
 links prefer configured project/related/context working copies before scoped
 Git fallback.
-=fs.list= returns resource URIs. Polling pushes =fs.changed= for watched canonical
-resources, including generated membership changes. One connection captures its
+=fs.list= returns resource URIs. Linux filesystem notifications push =fs.changed=
+for watched canonical resources, including generated membership changes.
+Directory watches cover atomic saves, creation and deletion; Git refs and
+coordination changes also invalidate live views. Idle connections block on the
+socket and notifications. Live overviews refresh at most once per minute without
+an event, for elapsed time and activity expiry; other platforms use a one-minute
+polling fallback. One connection captures its
 project identity; changing cwd does not retarget it.
 
 The FUSE adapter mirrors project files and canonical notes beneath =notes/=;

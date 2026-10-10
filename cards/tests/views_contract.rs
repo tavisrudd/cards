@@ -330,6 +330,139 @@ fn socket_driver() -> anyhow::Result<()> {
 }
 
 #[test]
+#[cfg(target_os = "linux")]
+fn event_viewer_driver() -> anyhow::Result<()> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::fd::FromRawFd;
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+    let Ok(fd) = std::env::var("CARDS_TEST_EVENT_FD") else {
+        return Ok(());
+    };
+    // SAFETY: the launcher transfers this inherited descriptor to the child.
+    let mut socket = unsafe { UnixStream::from_raw_fd(fd.parse()?) };
+    socket.set_read_timeout(Some(Duration::from_secs(5)))?;
+    let mut reader = BufReader::new(socket.try_clone()?);
+    let mut line = String::new();
+    reader.read_line(&mut line)?;
+    let initialization: serde_json::Value = serde_json::from_str(&line)?;
+    writeln!(
+        socket,
+        "{}",
+        json!({"jsonrpc":"2.0", "id":initialization["id"], "result":{"mode":"print"}})
+    )?;
+    let uri = std::env::var("CARDS_TEST_EVENT_URI")?;
+    let root = std::path::PathBuf::from(std::env::var("CARDS_TEST_EVENT_ROOT")?);
+    let request = json!({"jsonrpc":"2.0", "id":"ov:read", "method":"fs.read", "params":{"provider":"cards", "uri":uri}});
+    writeln!(socket, "{request}")?;
+    line.clear();
+    reader.read_line(&mut line)?;
+    assert!(
+        serde_json::from_str::<serde_json::Value>(&line)?["result"]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Fixture")
+    );
+    // No spurious reloads while idle, or notifications caused by our own reads.
+    socket.set_read_timeout(Some(Duration::from_millis(1200)))?;
+    line.clear();
+    let error = reader.read_line(&mut line).unwrap_err();
+    assert!(matches!(
+        error.kind(),
+        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+    ));
+    socket.set_read_timeout(Some(Duration::from_secs(5)))?;
+    let card = root.join("notes/C149/index.org");
+    let original = std::fs::read_to_string(&card)?;
+    for step in 0..4 {
+        match step {
+            0 => {
+                let staged = card.with_extension("tmp");
+                std::fs::write(&staged, original.replace("Fixture", "Atomic save"))?;
+                std::fs::rename(staged, &card)?;
+            }
+            1 => {
+                let new = root.join("notes/C150/index.org");
+                std::fs::create_dir_all(new.parent().unwrap())?;
+                std::fs::write(
+                    new,
+                    original
+                        .replace("C149", "C150")
+                        .replace("Fixture", "New card"),
+                )?;
+            }
+            2 => {
+                let new = root.join("notes/C150/index.org");
+                std::fs::write(
+                    new,
+                    original
+                        .replace("C149", "C150")
+                        .replace("Fixture", "Edited new card"),
+                )?;
+            }
+            _ => std::fs::remove_dir_all(root.join("notes/C150"))?,
+        }
+        line.clear();
+        reader.read_line(&mut line)?;
+        let changed: serde_json::Value = serde_json::from_str(&line)?;
+        assert_eq!(changed["method"], "fs.changed", "{line}");
+        assert_eq!(changed["params"]["uri"], uri);
+        writeln!(socket, "{request}")?;
+        loop {
+            line.clear();
+            reader.read_line(&mut line)?;
+            let response: serde_json::Value = serde_json::from_str(&line)?;
+            if response["id"] != "ov:read" {
+                continue;
+            }
+            let text = response["result"]["text"].as_str().unwrap();
+            match step {
+                0 => assert!(text.contains("Atomic save")),
+                1 => assert!(text.contains("New card")),
+                2 => assert!(text.contains("Edited new card")),
+                _ => assert!(!text.contains("C150")),
+            }
+            break;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn idle_socket_views_reload_on_atomic_saves_new_cards_and_deletion() -> anyhow::Result<()> {
+    let (_directory, project, _card) = fixture()?;
+    let lane = project.notes.join("main");
+    std::fs::create_dir_all(lane.join("active"))?;
+    std::fs::create_dir_all(lane.join("next"))?;
+    std::fs::write(lane.join("index.org"), "* Main\n")?;
+    let executable = project.root.join("mock-event-ov");
+    install_script(
+        &executable,
+        &format!(
+            "#!/bin/sh\nexport CARDS_TEST_EVENT_FD=\"$2\" CARDS_TEST_EVENT_URI=\"$3\" CARDS_TEST_EVENT_ROOT='{}'\nexec '{}' --exact event_viewer_driver --nocapture\n",
+            project.root.to_string_lossy().replace('\'', "'\\''"),
+            std::env::current_exe()?
+                .to_string_lossy()
+                .replace('\'', "'\\''")
+        ),
+    )?;
+    let output = cards::provider_socket::launch(
+        CardFilesystem::new(project),
+        vec!["cards:list".into()],
+        &executable,
+        cards::provider_socket::ViewerStyle::Pretty,
+    )?;
+    assert_eq!(
+        output.code,
+        0,
+        "{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    Ok(())
+}
+
+#[test]
 fn socket_launch_delivers_packets_without_stdin_and_collects_print_output() -> anyhow::Result<()> {
     let (_directory, project, card) = fixture()?;
     let executable = project.root.join("mock-ov");

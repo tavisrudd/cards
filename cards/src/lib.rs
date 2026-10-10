@@ -23,6 +23,7 @@ pub mod provenance;
 pub mod provider;
 pub mod provider_fuse;
 pub mod provider_socket;
+mod provider_watch;
 pub mod related;
 pub mod scheduling;
 pub mod store;
