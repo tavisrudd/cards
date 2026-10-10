@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C201
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: get rid of the old Python version; we will only be using the Rust version.
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-10 Sat 12:35]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a12748-4f92-79a1-863a-eb539d52087a
+- Card state STARTED → DONE [2026-10-10 Sat 12:41]
+  Note: Removed the Python CLI and allocator wrapper in d0b56fe; Rust coverage, packaging and documentation updated, development shell cleanup in 6a8d888. Native checks and upgraded installed command verified.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a12748-4f92-79a1-863a-eb539d52087a
 :END:
@@ -54,10 +58,15 @@ against a temporary project. Historical card evidence stays intact.
 This removes the Python version of the CLI; independent benchmark or research
 scripts may remain when they do not import or require the retired version.
 
-* TODO Remove the Python CLI and support only Rust
+* DONE Remove the Python CLI and support only Rust
 :PROPERTIES:
 :ID: org:01a1274e-e12f-7129-9f9f-89c304bffb7e
 :ADDED: [2026-10-10 Sat 12:34]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-10 Sat 12:41] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a12748-4f92-79a1-863a-eb539d52087a
 :END:
 
 Audit Python implementation callers, allocator wrappers, dependencies and
@@ -81,5 +90,10 @@ tools comparing retained Rust binaries.
 All 169 native tests passed with all features; two optional retained-binary
 comparisons were skipped. Formatting, strict Clippy, allocator validation and
 reservation self-test passed. The source CLI passes =c check=. The agent guide,
-current profile, context maps and Nix development shell now use Rust. Installed
-package verification remains before closeout.
+current profile, context maps and Nix development shell now use Rust. Installed =c= was upgraded from commit =d0b56fe= and passed allocator
+validation, the reservation self-test, repository =check= and =status=.
+A temporary project verified card creation, coordination initialization,
+allocator queries, brief/full views, clocks, heading transitions, provider
+reads and card closeout. The Nix package built and tested the standalone
+Rust source without the removed Python tree. Commit =6a8d888= removes Python
+packages from the development shell; it does not change the executable.
