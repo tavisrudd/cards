@@ -12,7 +12,7 @@
         default = pkgs.mkShell {
           packages = [
             pkgs.cargo pkgs.rustc pkgs.clippy pkgs.rustfmt pkgs.git
-            (pkgs.python3.withPackages (ps: [ ps.click ps.tiktoken ])) pkgs.util-linux
+            pkgs.util-linux
           ];
         };
       });
