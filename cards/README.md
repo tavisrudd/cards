@@ -20,8 +20,8 @@ In the workflow repository, `nix profile add .#c` installs Rust;
 `nix profile upgrade c` upgrades an existing profile. The `c-fuse` package builds
 the same crate with the optional FUSE feature and installs it as `c-fuse`.
 
-The executable is named `c`. Choose PATH precedence explicitly if another
-implementation is installed. Projects contain `AGENTS.md` and `notes/`, or
+Rust is the only supported implementation. The executable is named `c`.
+Projects contain `AGENTS.md` and `notes/`, or
 configure notes with `.c.toml`. Checkout-local notes need no configuration.
 A separate notes Git repository uses:
 
@@ -36,7 +36,14 @@ mode = "shared"
 The implementation reads existing cards, lane schemas, allocator ledgers and
 `_meta_c_state` receipts. It does not migrate scheduling or coordination
 automatically. Pause allocations when changing installed versions and upgrade
-all allocator copies together.
+all installed allocator versions together. Use the Rust allocator directly;
+the former `notes/scripts/allocate_codex_task_ids.py` entry point is removed.
+
+```sh
+c allocator peek
+c allocator check
+c allocator self-test
+```
 
 ```sh
 c next                       # status overview

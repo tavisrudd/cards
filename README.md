@@ -131,8 +131,7 @@ and `c next` status alias remain in use.
 last-work time, creation date and elapsed inactivity; missing evidence is shown as unknown.
 Use `--lane NAME` to select a lane and `--limit` to bound the report.
 
-Org mutations run natively without Emacs. Rust generates UUIDv7 heading IDs internally;
-the Python reference uses `uuidgen --time-v7`.
+Org mutations run natively without Emacs. Rust generates UUIDv7 heading IDs internally.
 `c stamp FILE...` preserves existing properties; `--clock-id` supplies
 `CLOCK-WHEN-ADDED` on newly dated headings. `c todo FILE ID STATE` changes a
 content heading and logs its provenance; `c set` changes card state.

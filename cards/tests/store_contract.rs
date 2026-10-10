@@ -487,3 +487,53 @@ fn rebase_baseline_accepts_receipts_in_the_assignment_second() {
     assert_eq!(metrics["commits"], 2);
     assert_eq!(metrics["behind"], 0);
 }
+
+/// Shared allocation must preserve staged work in both repositories and keep
+/// the allocator exclusively in notes Git, as the retired Python suite checked.
+#[test]
+fn shared_allocation_is_notes_owned_and_preserves_both_indexes() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("application");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    let notes = temp.path().join("shared-notes");
+    fs::rename(root.join("notes"), &notes).unwrap();
+    git::run(&notes, &["init", "-q"]).unwrap();
+    git::run(&notes, &["config", "user.name", "Test"]).unwrap();
+    git::run(&notes, &["config", "user.email", "test@example.invalid"]).unwrap();
+    git::run(&notes, &["config", "commit.gpgsign", "false"]).unwrap();
+    git::run(&notes, &["add", "."]).unwrap();
+    git::run(&notes, &["commit", "-qm", "Notes bootstrap"]).unwrap();
+    fs::write(
+        root.join(".c.toml"),
+        "[project]\nid='fixture'\n[notes]\npath='../shared-notes'\nmode='shared'\n",
+    )
+    .unwrap();
+    for repository in [&root, &notes] {
+        fs::write(repository.join("unrelated"), "staged user work").unwrap();
+        git::run(repository, &["add", "unrelated"]).unwrap();
+    }
+    let staged = [&root, &notes]
+        .map(|repository| git::run(repository, &["diff", "--cached", "--", "unrelated"]).unwrap());
+    let project = Project::new(&root, None).unwrap();
+    coordination::initialize(&project).unwrap();
+    let heads =
+        [&root, &notes].map(|repository| git::run(repository, &["rev-parse", "HEAD"]).unwrap());
+    let reservation = allocator::reserve(&project, 1, "main", "native fixture", true).unwrap();
+    assert_eq!(reservation["first"], 2);
+    let state = coordination::snapshot(&project).unwrap().unwrap();
+    assert_eq!(state["allocator"]["next_id"], 3);
+    assert_eq!(state["schema"], "c-coordination-v2");
+    assert!(git::run(&notes, &["rev-parse", "--verify", coordination::REF]).is_ok());
+    assert!(git::run(&root, &["rev-parse", "--verify", coordination::REF]).is_err());
+    for (index, repository) in [&root, &notes].into_iter().enumerate() {
+        assert_eq!(
+            git::run(repository, &["diff", "--cached", "--", "unrelated"]).unwrap(),
+            staged[index]
+        );
+        assert_eq!(
+            git::run(repository, &["rev-parse", "HEAD"]).unwrap(),
+            heads[index]
+        );
+    }
+}

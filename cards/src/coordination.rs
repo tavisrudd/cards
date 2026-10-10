@@ -2,7 +2,7 @@
 //!
 //! Every write holds the common-directory lock and publishes a new orphan
 //! commit using compare-and-swap. Existing JSON extension fields are preserved
-//! so the Python and Rust binaries can coordinate during migration.
+//! so future extensions and older coordination receipts remain compatible.
 use crate::{
     allocator,
     git::GitRepo,

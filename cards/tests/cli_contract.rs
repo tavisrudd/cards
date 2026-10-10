@@ -388,7 +388,7 @@ fn json_packets_expose_records_without_runtime_engine_fields() -> Result<()> {
 }
 
 #[test]
-#[ignore = "development parity oracle; set C_TEST_CONTROL to retained Python c"]
+#[ignore = "development parity oracle; set C_TEST_CONTROL to retained Rust c"]
 fn json_packets_match_the_retained_cli() -> Result<()> {
     let fixture = Fixture::new("notes")?;
     fixture.scheduled_group()?;

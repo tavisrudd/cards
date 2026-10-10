@@ -15,7 +15,7 @@ change makes it inaccurate. Org context files declare their paths with
 | Area | Read |
 | --- | --- |
 | Cards, lane files, task lifecycle, Org links | docs/context/cards.org |
-| Python CLI, packets, mutations, provenance, related records, tests, Nix package, allocator | docs/context/cli.org |
+| Rust CLI, packets, mutations, provenance, related records, tests, Nix package, allocator | docs/context/cli.org |
 | Workflow prose, research guides, templates, synthetic examples | docs/context/repository.org |
 | This guide or context routing | All three context docs |
 
@@ -58,7 +58,7 @@ instruction. End a work session with its outcome and the next route, usually
 - `_meta_c_state` is an orphan Git branch containing only ID reservations and
   card-to-branch/worktree ownership/integration receipts. No queue, lane order,
   card contract, task notes or full lifecycle belongs there.
-- Upgrade installed `c` and source allocator copies before migration. Pause
+- Upgrade installed `c` in every checkout before migration. Pause
   allocations while upgrading; do not run old allocators afterward. From the
   primary checkout run `c worktree init` once. It imports the committed legacy
   ledger under both legacy locks without switching branches or touching the
@@ -108,14 +108,16 @@ instruction. End a work session with its outcome and the next route, usually
 ## Checks and implementation
 
 ```sh
-python3 -m unittest discover -s tests
-python3 notes/scripts/allocate_codex_task_ids.py check
+cargo test --locked --manifest-path cards/Cargo.toml --all-features
+cargo fmt --manifest-path cards/Cargo.toml -- --check
+cargo clippy --manifest-path cards/Cargo.toml --all-features --all-targets -- -D warnings
+cards/target/debug/c allocator check
 c check
 ```
 
-For allocator changes, also run its `self-test` command. For CLI changes,
-exercise the affected command against a temporary project or fixture; avoid
-mutating unrelated real cards. Use `python3 bin/cards.py ...` to test the
+For allocator changes, also run `cards/target/debug/c allocator self-test`.
+For CLI changes, exercise the affected command against a temporary project or fixture; avoid
+mutating unrelated real cards. Use `cards/target/debug/c ...` after building to test the
 working tree: installed `c` runs a Nix snapshot. After committed tool changes,
 upgrade and verify the installed command. The Nix Rust build does not use
 `guarded-cargo`; serialize it with the host-wide lock and cap it:

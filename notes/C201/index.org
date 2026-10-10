@@ -2,13 +2,18 @@
 :PROPERTIES:
 :CARD_ID:  C201
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   User request: get rid of the old Python version; we will only be using the Rust version.
 :CREATED_BY: gpt-6.1-sol-medium
 :SESSION_ID: 01a12748-4f92-79a1-863a-eb539d52087a
 :ID: org:01a1274e-e12f-7129-9f9f-89c604863bc5
 :ADDED: [2026-10-10 Sat 12:34]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-10 Sat 12:35]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a12748-4f92-79a1-863a-eb539d52087a
 :END:
 #+title: C201 — Remove the Python CLI and support only Rust
 #+date: 2026-10-10
@@ -61,3 +66,20 @@ behavior into Rust, then remove the Python implementation and obsolete tests.
 Update packaging, development setup, command examples, agent checks and
 context maps so a fresh checkout needs only Rust for the supported CLI.
 Run the gate checks and record the result under this heading.
+
+Rust now owns the only CLI and allocator implementation. The Python modules,
+source allocator wrapper, exclusive dependencies, bundled tokenizer copy and
+Python suite are removed. The Emacs-generated receipt fixture moved into the
+native suite, which now checks its heading, card and clock receipts. A native
+shared-allocation contract also preserves the former check that reservations
+live in notes Git and retain unrelated staged work in both repositories.
+Existing native contracts cover the command surface, scheduling, activity,
+provenance, packets, providers, ownership and recoverable transactions.
+Independent standard-library benchmark scripts remain as optional developer
+tools comparing retained Rust binaries.
+
+All 169 native tests passed with all features; two optional retained-binary
+comparisons were skipped. Formatting, strict Clippy, allocator validation and
+reservation self-test passed. The source CLI passes =c check=. The agent guide,
+current profile, context maps and Nix development shell now use Rust. Installed
+package verification remains before closeout.

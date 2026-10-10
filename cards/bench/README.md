@@ -1,7 +1,7 @@
 # Retained CLI comparison
 
 `retained_ab.py` is Python-standard-library developer tooling. The `c` executable
-does not invoke it or require Python. Retain the installed reference executable
+does not invoke it or require Python. Retain the installed Rust executable
 before changing source; its dependencies must also remain immutable. Build and
 retain the candidate from the exact revision being assessed.
 

@@ -373,7 +373,7 @@ fn scheduling_output_omits_defaults_and_retains_nondefaults() {
 }
 
 #[test]
-fn serde_ids_and_states_match_python_contract() {
+fn serde_ids_and_states_preserve_persistent_contract() {
     let card = card(12, Lifecycle::Next, "");
     let json = serde_json::to_value(card).unwrap();
     assert_eq!(json["id"], "C12");
@@ -799,5 +799,64 @@ fn heading_names_respect_declared_states_and_keep_progress() -> anyhow::Result<(
     assert_eq!(doc.name(&doc.headings[2]), "Progress [1/2]");
     assert_eq!(doc.name(&doc.headings[3]), "TODO ordinary leading word");
     assert!(doc.headings[4].done);
+    Ok(())
+}
+
+/// Preserve the independent Emacs receipt oracle formerly exercised by the
+/// Python suite. Only whitespace and the event timestamp are normalized.
+#[test]
+fn native_receipts_match_emacs_generated_reference() -> anyhow::Result<()> {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/org-edit-reference.json"))?;
+    let mut context = caller();
+    context.agent = fixture["context"]["agent"].as_str().unwrap().into();
+    context.session_id = Some(fixture["context"]["session_id"].as_str().unwrap().into());
+    context.turn_id = None;
+    context.msg_idx = None;
+    let note = fixture["context"]["note"].as_str().unwrap();
+    let timestamp = regex::Regex::new(r"\[\d{4}-\d{2}-\d{2} \w{3} \d{2}:\d{2}\]")?;
+    let whitespace = regex::Regex::new(r"[ \t]+")?;
+    let normalize = |text: &str| {
+        whitespace
+            .replace_all(&timestamp.replace_all(text, "[TIME]"), " ")
+            .into_owned()
+    };
+    for case in fixture["cases"].as_array().unwrap() {
+        let mut document = OrgDocument::parse(case["source"].as_str().unwrap())?;
+        for (action, expected) in case["actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(case["expected"].as_array().unwrap())
+        {
+            let action = action.as_str().unwrap();
+            if action == "set" {
+                lifecycle::transition(
+                    &mut document,
+                    "org:task",
+                    "DONE",
+                    &context,
+                    Some(note),
+                    case["name"] == "card",
+                    now(),
+                )?;
+            } else {
+                lifecycle::clock_document(
+                    &mut document,
+                    "org:task",
+                    action,
+                    &context,
+                    Some(note),
+                    now(),
+                )?;
+            }
+            assert_eq!(
+                normalize(&document.text),
+                expected.as_str().unwrap(),
+                "{} {action}",
+                case["name"]
+            );
+        }
+    }
     Ok(())
 }

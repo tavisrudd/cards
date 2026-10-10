@@ -1,5 +1,5 @@
 #+title: CLI implementation and validation
-#+routes: bin/* cards/* tests/* requirements.txt flake.nix flake.lock notes/scripts/* notes/codex-task-id-allocations.json
+#+routes: cards/* flake.nix flake.lock notes/codex-task-id-allocations.json
 
 * Module map
 :PROPERTIES:
@@ -43,10 +43,8 @@ and must support resource-only print registration, =producer_context= and
 generated-resource =navigation= metadata.
 The feature uses a 4 MiB resource ceiling and 32 MiB negotiated JSONL ceiling
 for worst-case escaping; retained content stays 16 MiB. Larger synthetic packets fail explicitly; raw full files keep ordinary handoff.
-Python remains reference tooling, not the executable installed by Nix. It
-targets the same persistent formats; native contracts establish shipped Rust
-behavior, and parity is tested explicitly where supported. New native guards
-and socket behavior need not be present in the retained reference.
+Rust is the only supported CLI implementation. Native contracts establish its
+behavior; no Python CLI or allocator wrapper is retained.
 
 Rust =cli= defines clap arguments; =app= and =commands/= orchestrate dispatch.
 =command_context= lazily captures graph and caller facts. =org= owns lossless
@@ -62,33 +60,14 @@ the bounded tmux adapter.
 
 Rust contracts run with =cargo test --manifest-path cards/Cargo.toml
 --all-features=. Formatting and strict Clippy complement architecture review.
-Retained-control tests use =C_TEST_CONTROL= as an optional oracle. Python CLI
-integration fixtures supporting =C_TEST_CLI= also exercise the native binary.
-
-The following map is for the Python reference and source wrappers; these
-modules are not called by the installed Rust executable.
-
-| File | Reference responsibility |
-|------+----------------|
-| =bin/card_display.py= | Display-only home abbreviation on stdout/stderr and generated viewer input |
-| =bin/card_locations.py= | Configured application/notes identity, canonical roots, bindings and source-owned revision lookup |
-| =bin/card_store.py= | Common-Git locks, atomic lane files and recoverable shared transactions |
-| =bin/card_allocator.py= | Packaged allocator, validation, reservations and concurrency self-test |
-| =bin/card_coordination.py= | Orphan _meta_c_state, allocation snapshots, ownership guards and worktree dispatch |
-| =bin/cards_cli.py= | Click commands, grouped help, examples and compatibility options |
-| =bin/cards.py= | CLI dispatch, project/lane discovery, card validation, allocation, lane links, state and clocks, viewer handoff |
-| =bin/org_edit.py= | Native Org parsing, stamping, logged state/clock edits, per-file locking and atomic replacement |
-| =bin/card_packet.py= | Bounded Org packets, linked excerpts, ID/CUSTOM_ID lookup, revision-aware context |
-| =bin/agent_context.py= | Observed Claude/Codex caller provenance, hook context, coordinator tmux titles |
-| =bin/card_scheduling.py= | Metadata graph, derived views, start/closeout guards, store locks and recoverable explicit lane migration |
-| =bin/card_activity.py= | Parse recorded clocks/work events and compute rolling activity independently of lifecycle |
-| =bin/card_related.py= | Project-scoped related commits, files and sessions |
-| =notes/scripts/allocate_codex_task_ids.py= | Source wrapper for packaged allocator, or installed c when bin is absent |
-| =flake.nix= | Native Rust c/c-fuse packages and Rust/Python reference development shell |
+Retained-control tests use =C_TEST_CONTROL= as an optional retained Rust
+executable for comparison. =cards/tests/= owns native contract fixtures,
+including Emacs-generated Org receipt examples. =flake.nix= packages Rust
+=c= and =c-fuse= and supplies the Rust development shell.
 
 The project root requires =AGENTS.md= and =notes/= or =.c.toml=; explicit
-=--root= selects that exact root. Native =project= owns discovery; reference =card_locations= has the Python equivalent. A lane is discovered through =index.org=, =active/= and =next/=. C-named
-directories with only =index--*.md= are documentation examples; an =index.org=
+=--root= selects that exact root. Native =project= owns discovery. A lane is discovered through =index.org=,
+=active/= and =next/=. C-named directories with only =index--*.md= are documentation examples; an =index.org=
 takes precedence if present. Other missing Org card entries remain errors.
 
 * Mutation boundaries
@@ -97,8 +76,7 @@ takes precedence if present. Other missing Org card entries remain errors.
 :ADDED: [2026-10-01 Thu 13:07]
 :END:
 
-Native =org/lifecycle/store= own file edits; reference =org_edit.py= has the
-Python equivalent. Preserve properties, planning lines, line
+Native =org/lifecycle/store= own file edits. Preserve properties, planning lines, line
 endings and literal blocks; lock writes and atomically replace saved content.
 Incomplete agent provenance fails before mutation. Ordinary shell callers
 use observed USER/account identity. After caller resolution, =c new= supplies
@@ -122,8 +100,7 @@ shared and run in parallel. =c fs= providers take no graph lock, so a
 long-lived mount or viewer never holds off writers; =c agent= and
 =c claude-hook= run before project discovery.
 
-=org_edit.context_text= is the shared provenance serializer for card-state,
-heading-state and clock LOGBOOK events; the native equivalents are
+Card-state, heading-state and clock LOGBOOK events share
 =AgentContext::log_lines= with =AgentContext::validate= and
 =lifecycle::validate_note=, which reject control characters, empty
 provenance values, a negative =--msg-idx= and notes that would read as a
@@ -151,7 +128,7 @@ line endings and metadata; historical card-path mentions never deduplicate them.
 The existing transactional writes, reopen rules and assigned-card restrictions
 still apply.
 
-Before migration, the allocator script and committed ledger supply the ID
+Before migration, =c allocator= and the committed ledger supply the ID
 bootstrap. The protected legacy range remains C1-C124. After an explicit
 =c worktree init=, =_meta_c_state= owns the allocator state and owner mappings;
 branch-local ledgers remain historical bootstrap snapshots and are ignored.
@@ -159,28 +136,23 @@ The primary-only reserve path serializes under a common Git-directory lock,
 creates blob/tree/commit objects and updates the orphan ref with compare-and-
 swap, without touching HEAD, the working tree or index. Initialization holds
 both legacy allocator locks as well as the new coordination lock. Upgrade
-all allocation entry points before migrating; old binaries/scripts cannot
+all installed allocation entry points before migrating; old binaries cannot
 interpret the new source of truth and must not be used for reservations.
 
 =allocator::mark_migrated= (called by idempotent init, also when
 =_meta_c_state= already exists) adds the optional ledger field
 =migrated_to: "_meta_c_state"= and commits only the ledger with
-=-c commit.gpgsign=false commit --no-verify --only=; Python =validate_state=
-accepts the field and rejects any other value. Without the orphan ref, a
-marked ledger makes reserve/peek/allocator check fail with
+=-c commit.gpgsign=false commit --no-verify --only=. Ledger validation accepts
+the field and rejects any other value. Without the orphan ref, a marked ledger makes reserve/peek/allocator check fail with
 =allocator::MIGRATED_MISSING=, and init refuses it; =allocator::check= (called
 once from =c check=) skips a retired ledger. =ensure_allocatable= runs under
 the allocator or coordination lock: retired ledger, existing target card
 directory, then =ensure_ahead= (next ID must exceed every =C<number>=
 directory in the notes store). The legacy reserve re-checks the orphan ref
 inside =reserve_legacy_with= and publishes its commit while still holding the
-lock, restoring the ledger before-image if the commit fails. The Python
-=reserve_block= applies the same guards using the ledger's sibling card
-directories; its =coordinated=False= mode is for the temporary self-test only.
-Python =cards.py= legacy commits and =card_coordination.initialize= are
-reference tooling and do not mark or roll back.
+lock, restoring the ledger before-image if the commit fails.
 
-Native =coordination::guard= (reference =card_coordination.guard=) checks caller checkout and effective root before
+Native =coordination::guard= checks caller checkout and effective root before
 mutation/provenance/viewer dispatch. Linked worktrees need explicit matching
 branch/path ownership. Only the assigned card directory may be edited;
 preflight checks all IDs/files and resolved targets before a batch starts.
@@ -193,18 +165,18 @@ Agents inspect =c next=, choose a card after reviewing its scope/gate, then
 read =c CID=. Primary next/status stays an overview. In linked worktrees the
 next/status overview is restricted to the registered card, stops after
 completion/integration, and returns unassigned checkouts to primary rather
-than exposing their branch-local queue. =c go CID= is explicit only; clap (reference Click)
+than exposing their branch-local queue. =c go CID= is explicit only; clap
 requires its argument and no automatic primary selection remains in the
 resolver. Explicit other-card selection stays forbidden in a task checkout.
 
-Rust =CommandContext::caller_directory= and Python =args.caller_directory=
-capture the invocation's working directory independently of the selected
-project. =coordination::dispatch_caller= and Python =dispatch_caller= compare
+=CommandContext::caller_directory=
+captures the invocation's working directory independently of the selected
+project. =coordination::dispatch_caller= compares
 canonical caller/target checkout identities before constructing a work packet.
-For a cross-root task caller they resolve the caller's own configured notes
+For a cross-root task caller it resolves the caller's own configured notes
 attachment and ownership, retaining terminal/completed/integrated stop routes
 and refusing unfinished or unassigned escapes with a primary-return diagnostic.
-The native caller guard runs before target graph capture. Both guards are
+The native caller guard runs before target graph capture. The guard is
 read-only and independent of mutation preflight. Same-checkout aliases remain
 valid; primary and outside-checkout callers use the target's normal ownership
 rules. Cross-root card reads remain unrestricted. Real-Git fixtures cover
@@ -229,22 +201,19 @@ branch/worktree conflicts.
 cargo test --locked --manifest-path cards/Cargo.toml --all-features
 cargo fmt --manifest-path cards/Cargo.toml -- --check
 cargo clippy --manifest-path cards/Cargo.toml --all-features --all-targets -- -D warnings
-python3 notes/scripts/allocate_codex_task_ids.py check
+cards/target/debug/c allocator check
 cards/target/debug/c check
 #+end_src
 
 The native suite covers the shipped CLI in temporary projects. Allocator changes
-also run the allocator self-test. Python reference changes run
-=python3 -m unittest discover -s tests=; =python3 bin/cards.py= exercises that
-reference, not Rust source. Optional =C_TEST_CLI= fixtures can exercise native
-behavior, but are not a replacement for the native contracts.
+also run =cards/target/debug/c allocator self-test=. All CLI tests exercise the
+native executable or Rust APIs against temporary projects.
 
 =cards/target/debug/c= runs built Rust source; installed =c= runs the packaged
 snapshot. Test before committing, then upgrade and smoke-test =c check=,
 =c status= and affected commands. Nix builds use the shared host lock and bounded
 jobs command in =AGENTS.md=. =ov= is installed separately and resolved on PATH;
-viewer implementation lives in org-view. Agent-guide acceptance instructions
-are tracked separately in C184.
+viewer implementation lives in org-view.
 
 For explicit pretty/no-default-features stdin output, single-card
 =show-brief= viewer launches set =--cwd= to the
@@ -276,10 +245,10 @@ Native queries in mixed/historical stdin packets are explicitly rejected by
 ov's missing-context diagnostic. Use =--no-links= for an eligible brief or
 open an individual original with =show-full=; per-node context remains C127.
 Literal query examples remain inert and mixed packets without queries still
-render. =C_TEST_OV=ov= enables optional real print and terminal acceptance
-tests; =C_TEST_CLI=c= additionally exercises the installed producer.
+render. Native viewer contracts use temporary viewer executables; installed
+=c= and real =ov= can be exercised separately after upgrading.
 
-Native =activity= (reference =card_activity.py=) reads real CLOCK and LOGBOOK
+Native =activity= reads real CLOCK and LOGBOOK
 drawers through the shared
 Org parser, including task-owned reports. It uses recorded clock endpoints
 and state/clock events, excluding literal blocks and property timestamps.
@@ -365,9 +334,7 @@ aliases (allocator also owns its passthrough help). Help requires no project
 or provenance discovery. Provenance integration overrides remain hidden;
 =--note= is visible. The unused Rust =--verbose= flag has been removed:
 existing invocations must omit it and run =c check= explicitly if needed.
-Python uses Click and retains its reference options; that help is not the
-shipped CLI contract. Both tokenizers use bundled cl100k_base data: native
-=tiktoken-rs= and reference Python =tiktoken=.
+Token estimation uses cl100k_base data bundled by =tiktoken-rs=.
 
 =c check= success always prints plain PASS to stdout and exits 0, bypassing
 ov even on a TTY or with =--pretty=. Validation/filesystem failure writes
@@ -540,16 +507,11 @@ file's declared keywords. No existing cards are automatically promoted.
 :ADDED: [2026-10-04 Sun 18:01]
 :END:
 Native =provider/provider_socket= own the shipped socket namespace; =fuse=
-is optional. The following adapters describe the Python reference only.
-=bin/card_fs.py= owns its read-only project-scoped namespace, captured source
-bytes, canonical aliases, retained revisions, source origins and bounded watches.
-It delegates card metadata/activity parsing to the existing parsers with captured
-text, rather than reopening validated paths. =bin/card_fs_socket.py= owns bounded
-JSONL JSON-RPC framing, provider operations and the =ov --frontend-fd= controller
-launcher. =bin/card_fs_fuse.py= optionally imports pyfuse3/Trio and maps namespace
-entries to versioned file inodes, immutable open handles and origin xattrs.
-=cards_cli.py= registers =c fs=; =cards.py= dispatches it before output formatting.
-In Rust, =CardFilesystem::render_list= (=cards/src/provider.rs=) backs the live
+is optional. Native =provider= owns the read-only project-scoped namespace,
+captured bytes, aliases, retained revisions, origins and bounded watches.
+=provider_socket= owns JSONL framing and the viewer controller; =provider_fuse=
+owns the optional native mount.
+=CardFilesystem::render_list= (=cards/src/provider.rs=) backs the live
 =cards:list= document: each read re-renders =overview::render= with
 =OverviewKind::List= into the generated map with the project root as cwd, so
 watches report card changes and links resolve to real files. Socket launches
@@ -557,7 +519,7 @@ of =status=, =list= and =stale= carry their =OverviewOptions= on
 =OutputOptions::overview=; =output_socket= marks the published packet live with
 =CardFilesystem::make_live=, and reads re-render it through
 =overview::render_current= from a fresh snapshot. Other generated packets stay
-frozen. The Python reference has no =cards:list=.
+frozen.
 Ordinary command socket launches call =CardFilesystem::list_only_packet=:
 =fs.list= at =cards:= returns only the current command packet, including for
 recursive requests. Its generated directory also lists only that packet; other
@@ -576,7 +538,7 @@ selected buffer names the initial requested/canonical resource and =busy=false=.
 Initialization alone registers transport and may still report an inert buffer.
 Known Org and generated card resources identify themselves as =text/org=. Other
 raw resources omit MIME and preserve their canonical filename for ov's single
-mode loader; c does not infer language modes from Python's MIME database.
+mode loader; c leaves language mode selection to ov.
 Relative resource links use the logical mounted ancestry (=notes/C<ID>/=) even
 when canonical notes live externally. Actual source/editor origin remains
 physical. Revision links search configured project, related and context working
@@ -613,7 +575,7 @@ operation deadline; each subprocess receives only the remaining time.
 :ADDED: [2026-10-04 Sun 18:01]
 :END:
 
-Native =scheduling/overview/lifecycle= (reference =card_scheduling.py=) implement
+Native =scheduling/overview/lifecycle= implement
 the card-owned scheduling contract in
 =ORG-CARDS.org=. Dispatch serializes native graph reads and edits with the
 canonical notes-store scheduling lock; shared mutations acquire the store
@@ -643,8 +605,7 @@ and fixtures. Edits call =Graph::check_edit= on a cloned post-edit graph,
 rejecting problems that are new or involve the edited card; =Graph::editable=
 refuses cards with load problems. =overview::render= appends the problems
 section. The provider catalog skips cards that fail to parse, and FUSE
-=opendir= reports listing failures as EIO. The Python reference still fails
-reads strictly. =cards/tests/snapshot_fixes_contract.rs= covers these paths.
+=opendir= reports listing failures as EIO. =cards/tests/snapshot_fixes_contract.rs= covers these paths.
 
 =model::reference_tokens= reads DEPENDS_ON/GROUPS leniently and stores a
 =MalformedProperty= (raw value, non-ID tokens, respelled IDs) on the card;
@@ -659,27 +620,25 @@ and =packet::card_header= emits them as a fixed-tier =** Problems= part.
 =Card::unmet_labels= carries "missing"/"unreadable" labels for blockers.
 =cards/tests/single_card_problems_contract.rs= covers these paths.
 
-=tests/test_card_scheduling.py= covers selection, holds, multiple containers,
-completion/reopening, graph validation/concurrency, start and clock guards,
-legacy compatibility, relocation, worktree ownership and migration recovery.
-Shared-notes integration is covered in =tests/test_shared_notes.py=.
+=cards/tests/org_contract.rs=, =overview_contract.rs=, =store_contract.rs=
+and the executable contracts cover scheduling, graph guards, ownership,
+relocated/shared stores, transactions and migration recovery.
 
-Native =overview= and reference =group_rows= use their graph row summaries
+Native =overview= uses graph row summaries
 for an inline suffix:
 only A/C priority cookies and meaningful selection/group/dependency/hold
 information. Default cards stay one line in plain and rich output. Full
 =detail= output remains available in packets and property commands. Worktree
 routing stays beneath its card row.
 
-=agent_context.resolve= falls back to the observed USER (OS account if unset)
+=provenance::resolve= falls back to the observed USER (OS account if unset)
 only when agent signals are absent. Human contexts have no agent session,
-model or effort. =apply= supplies a stable human:USER key for existing clock
-ownership and the observed user to native serialization. =context_text= emits
+model or effort. =AgentContext::clock_session= supplies a stable human:USER key for clock
+ownership. =AgentContext::log_lines= emits
 User alone for human events; card creation records USER instead of SESSION_ID.
 Incomplete agent contexts and explicit integration overrides remain strict.
-=tests/test_human_context.py= exercises real shell mutations without harness
-variables, user/agent clock boundaries, card creation, native headings, graph
-edits, migration and failed incomplete-agent edits without writes.
+=cards/tests/provenance_contract.rs= and =cli_contract.rs= cover human
+identity, incomplete agent context and native shell mutations.
 
 Short receipts and reports print directly on terminals: set, new, allocate,
 clock-in/out, todo, stamp, worktree, repair, route and scheduling migration.
@@ -722,7 +681,7 @@ once. Groups in another subsection or outside the limit remain an inline
 selection source. Nested rows omit the redundant inline source for their
 parent; priority, other memberships, dependencies and blockers remain.
 
-Native =Graph::row_summary= and Python =card_scheduling.row_summary= receive
+Native =Graph::row_summary= receives
 the overview's pretty flag. In rich list/status/next output, each selecting
 group ID in a =via= suffix links to the captured group's card path. Plain
 output retains text IDs. Scheduling suffixes use parentheses so their closing

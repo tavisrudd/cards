@@ -999,10 +999,10 @@ fn related_commit_matching_uses_exact_card_id_boundaries() -> anyhow::Result<()>
     Ok(())
 }
 
-/// Run explicitly with C_TEST_CONTROL naming a retained Python c executable.
+/// Run explicitly with C_TEST_CONTROL naming a retained Rust c executable.
 /// The baseline is a test oracle; the Rust binary never invokes it at runtime.
 #[test]
-#[ignore = "requires a retained Python control via C_TEST_CONTROL"]
+#[ignore = "requires a retained Rust control via C_TEST_CONTROL"]
 fn retained_control_packet_and_provider_output_parity() -> anyhow::Result<()> {
     let control = std::env::var_os("C_TEST_CONTROL")
         .ok_or_else(|| anyhow::anyhow!("set C_TEST_CONTROL to a retained c executable"))?;

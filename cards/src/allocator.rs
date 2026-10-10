@@ -1,4 +1,4 @@
-//! Permanent contiguous ID reservations with Python-compatible ledger validation.
+//! Permanent contiguous ID reservations with persistent ledger validation.
 //! Migrated stores publish reservations on the coordination orphan branch;
 //! legacy creation optionally commits only the ledger, preserving staged work.
 use crate::{

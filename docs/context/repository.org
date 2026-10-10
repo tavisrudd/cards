@@ -13,8 +13,7 @@ continuity. =ORG-CARDS.org= is the current implementation profile and overrides
 Markdown card/routing filename examples for users of =c=.
 
 =cards/README.md= documents the extractable Rust CLI, external tools and
-verification. Root Nix installation selects Rust; Python remains source/reference
-tooling. Its implementation routes are in
+verification. Rust is the only CLI implementation; root Nix installation packages it. Its implementation routes are in
 =docs/context/cli.org=.
 
 Topic guides deepen the research contract: =lean.md= covers formalization,

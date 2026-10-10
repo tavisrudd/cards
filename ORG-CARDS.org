@@ -12,10 +12,9 @@ This profile supersedes Markdown card and lane routing filename examples in
 the general workflow guide for projects adopting the Org CLI. The broader
 evidence and research principles remain applicable.
 
-The CLI has a Python implementation under =bin/= and a standalone Rust
-implementation under =cards/=. Rust uses clap and shares existing on-disk
-formats. See =cards/README.md= for its explicit build and installation;
-root Nix packaging installs Rust. Python remains source/reference tooling.
+The CLI is implemented in Rust under =cards/=, using clap and the existing
+on-disk formats. See =cards/README.md= for build and installation instructions.
+Root Nix packaging installs the same Rust implementation.
 
 
 * Card-owned scheduling
@@ -204,9 +203,8 @@ nix profile add "path:$HOME/src/agentic-workflow#c"
 
 The package supplies native Rust =c= and Git for repository operations.
 Heading IDs are generated internally. Build directly with =cargo build --locked
---release --manifest-path cards/Cargo.toml=, or enter =nix develop .= for Rust
-and Python reference tooling. Python remains runnable with =python3 bin/cards.py=
-in that shell. =c --help= shows the work loop and command overview.
+--release --manifest-path cards/Cargo.toml=, or enter =nix develop .= for the Rust
+development tools. =c --help= shows the work loop and command overview.
 =c help= also shows the overview. =c help COMMAND= (or =c COMMAND --help=)
 explains when to use a command and gives an example. Help works outside a project.
 Provenance integration overrides are accepted but hidden from ordinary help;
@@ -247,7 +245,7 @@ ov notes/C1222/index.org --jump 'id:org:df000234-e59d-4ebf-a5ce-014ec721d294' --
 exclusive. Org mutations run natively in =c= and do not require Emacs.
 A project supplies its own =AGENTS.md=,
 =notes/= layout or an explicit notes attachment. The packaged =c allocator=
-provides reservations and validation; a source allocator wrapper is optional.
+provides reservations and validation directly.
 
 =c= finds its project by walking up from the current directory to =AGENTS.md=
 and =notes/= or =.c.toml=. Pass =--root PATH= to select that exact project
@@ -484,8 +482,7 @@ cards or ranges: =c clock-in 123-125 130=, then the same =clock-out=.
 Repeated clocks are harmless; the same caller must close its open clock.
 Mutations print one short receipt. Rust no longer accepts the unused
 =--verbose= flag; remove it from existing invocations and run =c check=
-explicitly when validation is needed. The Python reference's verbose option
-is not part of the shipped Rust CLI.
+explicitly when validation is needed.
 
 Ordinary shell users can run =c set 127 next=, =c new=, clocks, heading edits
 and scheduling mutations without agent flags. With no agent context present,
@@ -533,8 +530,7 @@ absence or failure does not prevent a successful Org clock.
 
 =c stamp FILE...= gives every real Org heading its missing =ID= and =ADDED=
 properties, preserving existing values, planning lines and literal blocks.
-Rust generates UUIDv7 IDs internally with the =org:= prefix; the Python
-reference uses =uuidgen --time-v7=. =ADDED= is an inactive
+Rust generates UUIDv7 IDs internally with the =org:= prefix. =ADDED= is an inactive
 local timestamp. =--clock-id org:UUID= also supplies =CLOCK-WHEN-ADDED= on
 newly dated headings. Stamping works outside a card project.
 
@@ -698,7 +694,7 @@ These checks also apply to separate applications sharing a notes store.
 Ordinary card reads, including cross-root =show-brief= and =show-full=,
 remain available. Dispatch never changes an assignment or lifecycle state.
 
-Upgrade installed c and all source allocator entry points before migrating;
+Upgrade installed c in every checkout before migrating;
 pause allocation during the switch. Run =c worktree init= in primary to import
 the committed ledger onto orphan =_meta_c_state=. Updates create Git objects
 and change only that ref, under the common lock and compare-and-swap; they

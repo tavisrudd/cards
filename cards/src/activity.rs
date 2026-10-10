@@ -35,7 +35,7 @@ pub fn timestamp(s: &str) -> Option<NaiveDateTime> {
         return None;
     }
     let date = NaiveDate::parse_from_str(written_date, "%Y-%m-%d").ok()?;
-    words.next()?; // The written weekday is descriptive; Python ignores it.
+    words.next()?; // The written weekday is descriptive; it does not affect parsing.
     let written_time = words.next()?;
     if written_time.len() != 5 {
         return None;
