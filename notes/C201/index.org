@@ -1,0 +1,63 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C201
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User request: get rid of the old Python version; we will only be using the Rust version.
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a12748-4f92-79a1-863a-eb539d52087a
+:ID: org:01a1274e-e12f-7129-9f9f-89c604863bc5
+:ADDED: [2026-10-10 Sat 12:34]
+:END:
+#+title: C201 — Remove the Python CLI and support only Rust
+#+date: 2026-10-10
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1274e-e12f-7129-9f9f-89c5f0dc2070
+:ADDED: [2026-10-10 Sat 12:34]
+:END:
+
+The user wants Rust to be the only supported implementation of =c=.
+Nix already installs the standalone Rust CLI in =cards/=, while =bin/=
+retains a Python reference implementation and =tests/= retains its tests.
+Remove that duplicate implementation and the maintenance paths that depend
+on it. Preserve the existing card formats, allocator state and Rust behavior.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1274e-e12f-7129-9f9f-89c41a16f89b
+:ADDED: [2026-10-10 Sat 12:34]
+:END:
+
+Allowed paths: =bin/=, =tests/=, =cards/=, =notes/scripts/=,
+=requirements.txt=, =flake.nix=, =flake.lock=, =AGENTS.md=, =README.md=,
+=ORG-CARDS.org=, =docs/context/= and this card. Include other build or CI
+configuration only where it invokes the retired Python implementation.
+
+Gate: the Python CLI, its implementation modules and exclusive dependencies
+are removed. Supported commands, allocation entry points, packaging and
+current documentation use Rust exclusively. Useful behavioral coverage from
+Python tests is retained in native contracts before retiring those tests.
+Rust builds and relevant native contracts, formatting and strict Clippy pass;
+allocator checks and self-test pass through the supported Rust entry point;
+=c check= passes. Upgrade the installed package and verify affected commands
+against a temporary project. Historical card evidence stays intact.
+
+This removes the Python version of the CLI; independent benchmark or research
+scripts may remain when they do not import or require the retired version.
+
+* TODO Remove the Python CLI and support only Rust
+:PROPERTIES:
+:ID: org:01a1274e-e12f-7129-9f9f-89c304bffb7e
+:ADDED: [2026-10-10 Sat 12:34]
+:END:
+
+Audit Python implementation callers, allocator wrappers, dependencies and
+reference-only tests. Move any necessary coverage or remaining supported
+behavior into Rust, then remove the Python implementation and obsolete tests.
+Update packaging, development setup, command examples, agent checks and
+context maps so a fresh checkout needs only Rust for the supported CLI.
+Run the gate checks and record the result under this heading.
