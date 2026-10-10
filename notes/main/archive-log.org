@@ -67,6 +67,7 @@
 - [2026-10-09 Fri 13:15] [[file:../C179/index.org][C179]] — f0e94f6: reliable archive history and completion guards; 165 native tests and installed transitions verified
 - [2026-10-09 Fri 13:45] [[file:../C185/index.org][C185]] — f954a6c: native help/docs and check diagnostics reconciled, deployed and verified; group decision scoped to C200
 - [2026-10-10 Sat 12:41] [[file:../C201/index.org][C201]] — Removed the Python CLI and allocator wrapper in d0b56fe; Rust coverage, packaging and documentation updated, development shell cleanup in 6a8d888. Native checks and upgraded installed command verified.
+- [2026-10-10 Sat 12:54] [[file:../C202/index.org][C202]] — 1f19441 replaces idle polling with filesystem events; native checks pass, installed c upgraded, 0.092% CPU over 65 idle seconds including timed refresh.
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

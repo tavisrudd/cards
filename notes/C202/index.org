@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C202
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User reported roughly 5% idle CPU in c and requested smarter file checking
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-10 Sat 12:45]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a12757-2ccc-7e23-9f9a-8c68963f3dec
+- Card state STARTED → DONE [2026-10-10 Sat 12:54]
+  Note: 1f19441 replaces idle polling with filesystem events; native checks pass, installed c upgraded, 0.092% CPU over 65 idle seconds including timed refresh.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a12757-2ccc-7e23-9f9a-8c68963f3dec
 :END:
@@ -40,10 +44,15 @@ coordination updates. Gate: idle viewers perform no repeated graph scans;
 filesystem changes still emit correct notifications; native checks pass and
 the installed command is upgraded and measured.
 
-* TODO Make idle socket viewers event driven
+* DONE Make idle socket viewers event driven
 :PROPERTIES:
 :ID: org:01a12758-d078-7788-9b69-566914eb2790
 :ADDED: [2026-10-10 Sat 12:44]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-10 Sat 12:54] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a12757-2ccc-7e23-9f9a-8c68963f3dec
 :END:
 
 Use filesystem events to invalidate watched resources, with a bounded timed
@@ -65,3 +74,12 @@ The updated debug executable measured 0.00% idle CPU over ten seconds in
 the same org-view project, blocked in poll. Native tests cover idle sockets,
 atomic saves, card creation, later edits, deletion, external context sources
 and Git ref changes. Read-only scans and Git object writes do not wake it.
+
+All-feature native tests, formatting, strict Clippy, allocator validation and
+c check passed. The provider contracts also passed without default features.
+Implementation commit: 1f19441. The installed Nix c was upgraded to that
+revision and its check/status commands passed. In the same org-view project,
+installed c used 0.000 CPU seconds over ten idle seconds and 0.060 seconds over
+65 seconds (0.092%), including the minute refresh. A separate trace observed
+no file/process syscalls in c during seven idle seconds after startup.
+Existing viewer sessions need restarting to pick up the installed executable.
