@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C203
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User screenshot: Coordinator rule link in ergodis c list fails with ID resolution exceeds source limit
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-11 Sun 14:14]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a12cd0-652d-7c33-bb89-dd9d8e536f08
+- Card state STARTED → DONE [2026-10-11 Sun 14:20]
+  Note: 1876e9c resolves notes IDs before application scans; required checks and installed ergodis link resolution passed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a12cd0-652d-7c33-bb89-dd9d8e536f08
 :END:
@@ -43,10 +47,15 @@ still search project Org files; duplicate notes IDs remain errors; bounded
 traversal and same-document handling stay intact. Required Rust checks pass,
 and installed c resolves the reported ergodis link.
 
-* TODO Resolve notes IDs before scanning project sources
+* DONE Resolve notes IDs before scanning project sources
 :PROPERTIES:
 :ID: org:01a12cd1-1f04-7404-9f6c-796423eb4db0
 :ADDED: [2026-10-11 Sun 14:14]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-11 Sun 14:20] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a12cd0-652d-7c33-bb89-dd9d8e536f08
 :END:
 
 Implement notes-first lookup and exercise overflow, fallback and ambiguity.
@@ -61,3 +70,7 @@ Validation: all-feature Rust suite, formatting, strict Clippy, allocator check
 and c check passed. The overflow fixture verifies notes lookup, ambiguity,
 missing-ID budget enforcement and successful project fallback. Working-tree
 fs resolve returns the original C1227 file for the reported ergodis ID.
+
+Installed c was upgraded from commit 1876e9c. Its fs resolve command also
+opens the reported ID as the real C1227 file. Existing viewer sessions must
+be reopened to launch the updated provider.

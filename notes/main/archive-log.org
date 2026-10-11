@@ -68,6 +68,7 @@
 - [2026-10-09 Fri 13:45] [[file:../C185/index.org][C185]] — f954a6c: native help/docs and check diagnostics reconciled, deployed and verified; group decision scoped to C200
 - [2026-10-10 Sat 12:41] [[file:../C201/index.org][C201]] — Removed the Python CLI and allocator wrapper in d0b56fe; Rust coverage, packaging and documentation updated, development shell cleanup in 6a8d888. Native checks and upgraded installed command verified.
 - [2026-10-10 Sat 12:54] [[file:../C202/index.org][C202]] — 1f19441 replaces idle polling with filesystem events; native checks pass, installed c upgraded, 0.092% CPU over 65 idle seconds including timed refresh.
+- [2026-10-11 Sun 14:20] [[file:../C203/index.org][C203]] — 1876e9c resolves notes IDs before application scans; required checks and installed ergodis link resolution passed
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
