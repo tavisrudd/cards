@@ -1285,3 +1285,49 @@ fn brief_scheduling_uses_typed_blocker_states_without_selection_noise() -> anyho
     assert!(!output.text.contains("Selected ::"));
     Ok(())
 }
+
+#[test]
+fn notes_ids_resolve_without_scanning_oversized_project_trees() -> anyhow::Result<()> {
+    let (_directory, project, card) = fixture()?;
+    let data = project.root.join("data");
+    std::fs::create_dir(&data)?;
+    for index in 0..cards::provider::MAX_ENTRIES {
+        std::fs::write(data.join(format!("{index}.txt")), "")?;
+    }
+    let mut backend = CardFilesystem::new(project.clone());
+    assert_eq!(
+        backend.resolve("cards:C149", "id:org:context")?,
+        json!({"uri":format!("file:{}", card.path.display()),"target":{"id":"org:context"}})
+    );
+    // Ambiguity inside notes must fail even though an unrelated scan would
+    // exceed its budget as well.
+    std::fs::write(
+        project.notes.join("duplicate.org"),
+        "* Duplicate\n:PROPERTIES:\n:ID: org:context\n:END:\n",
+    )?;
+    assert!(
+        backend
+            .resolve("cards:C149", "id:org:context")
+            .unwrap_err()
+            .to_string()
+            .contains("ambiguous")
+    );
+    std::fs::remove_file(project.notes.join("duplicate.org"))?;
+    assert!(
+        backend
+            .resolve("cards:C149", "id:org:missing")
+            .unwrap_err()
+            .to_string()
+            .contains("source limit")
+    );
+    std::fs::remove_dir_all(data)?;
+    std::fs::write(
+        project.root.join("guide.org"),
+        "* Guide\n:PROPERTIES:\n:ID: org:guide\n:END:\n",
+    )?;
+    assert_eq!(
+        backend.resolve("cards:C149", "id:org:guide")?["uri"],
+        format!("file:{}", project.root.join("guide.org").display())
+    );
+    Ok(())
+}

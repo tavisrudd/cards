@@ -1,0 +1,63 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C203
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User screenshot: Coordinator rule link in ergodis c list fails with ID resolution exceeds source limit
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a12cd0-652d-7c33-bb89-dd9d8e536f08
+:ID: org:01a12cd1-1f05-73fc-addd-b665fc7b02e6
+:ADDED: [2026-10-11 Sun 14:14]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-11 Sun 14:14]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a12cd0-652d-7c33-bb89-dd9d8e536f08
+:END:
+#+title: C203 — Resolve notes IDs before scanning project sources
+#+date: 2026-10-11
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a12cd1-1f05-73fc-addd-b664a5e2a5d3
+:ADDED: [2026-10-11 Sun 14:14]
+:END:
+
+The Coordinator rule link in ergodis list targets C1227. Provider ID discovery
+scans the entire project before checking matches, exceeding its entry budget
+on unrelated code and data. Notes are the authoritative first search scope.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a12cd1-1f05-73fc-addd-b66346b236e3
+:ADDED: [2026-10-11 Sun 14:14]
+:END:
+
+Allowed: cards/src/provider.rs, cards/tests/views_contract.rs,
+docs/context/cli.org and this card.
+
+Gate: notes IDs resolve despite an oversized project tree; missing notes IDs
+still search project Org files; duplicate notes IDs remain errors; bounded
+traversal and same-document handling stay intact. Required Rust checks pass,
+and installed c resolves the reported ergodis link.
+
+* TODO Resolve notes IDs before scanning project sources
+:PROPERTIES:
+:ID: org:01a12cd1-1f04-7404-9f6c-796423eb4db0
+:ADDED: [2026-10-11 Sun 14:14]
+:END:
+
+Implement notes-first lookup and exercise overflow, fallback and ambiguity.
+Verify the reported link read-only against ergodis.
+
+Notes-first resolution now opens the Coordinator rule target in C1227 without
+scanning application code and data. Duplicate notes IDs still fail; IDs absent
+from notes use the bounded project fallback. Generated in-document IDs retain
+their existing local handling.
+
+Validation: all-feature Rust suite, formatting, strict Clippy, allocator check
+and c check passed. The overflow fixture verifies notes lookup, ambiguity,
+missing-ID budget enforcement and successful project fallback. Working-tree
+fs resolve returns the original C1227 file for the reported ergodis ID.

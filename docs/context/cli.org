@@ -536,6 +536,10 @@ refresh still use the full provider. Explicit =c fs view= and FUSE retain the
 general filesystem catalog.
 The optional =c-fuse= package enables native FUSE; ordinary =c= does not.
 The public resource contract and mount prerequisites are in =ORG-CARDS.org=.
+ID links absent from the generated document search the canonical notes store
+first, rejecting duplicate notes IDs. Only an ID missing from notes falls back
+to project Org files; a notes match takes precedence over project matches and
+does not scan unrelated application data. Both scopes retain scan limits.
 Source-ID discovery and recursive card listings share a streaming traversal
 that counts every visited entry before filtering Org files. It excludes Git
 metadata, target, node_modules and __pycache__ directories, and never traverses

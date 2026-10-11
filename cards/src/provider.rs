@@ -671,9 +671,21 @@ impl CardFilesystem {
         })
     }
     fn resolve_id(&self, needle: &str) -> Result<Value> {
+        // Notes own the card namespace. Do not make a valid notes link depend
+        // on the size of unrelated application code or data.
         let mut paths = Vec::new();
         collect_source_org(&self.project.notes, &mut paths)?;
+        if let Some(found) = self.find_id(needle, paths)? {
+            return Ok(found);
+        }
+        let mut paths = Vec::new();
         collect_source_org(&self.project.root, &mut paths)?;
+        paths.retain(|path| !path.starts_with(&self.project.notes));
+        self.find_id(needle, paths)?
+            .ok_or_else(|| anyhow::anyhow!("missing or ambiguous Org ID"))
+    }
+
+    fn find_id(&self, needle: &str, mut paths: Vec<PathBuf>) -> Result<Option<Value>> {
         paths.sort();
         paths.dedup();
         let mut matches = Vec::new();
@@ -701,10 +713,11 @@ impl CardFilesystem {
                 }
             }
         }
-        if matches.len() != 1 {
-            bail!("missing or ambiguous Org ID");
+        match matches.as_slice() {
+            [] => Ok(None),
+            [uri] => Ok(Some(json!({"uri": uri, "target": {"id": needle}}))),
+            _ => bail!("missing or ambiguous Org ID"),
         }
-        Ok(json!({"uri": matches[0], "target": {"id": needle}}))
     }
 
     pub fn resolve(&mut self, uri: &str, target: &str) -> Result<Value> {
