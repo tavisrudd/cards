@@ -184,6 +184,10 @@ Keep Python parity only where it shares the published contract.
 :ADDED: [2026-10-08 Thu 20:13]
 :END:
 
+Compatibility review also covered separate notes/application Git repositories.
+Pinned-source discovery retains repository identity, bounds and caches lookups,
+and reports ambiguous matches. A focused regression covers all three cases.
+
 Run native checks, affected Python fixtures and org-view's required checks.
 Verify relative file and file-rev navigation, nested bases, absolute/fallback
 behavior and historical content in a temporary project. Commit and upgrade both

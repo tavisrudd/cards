@@ -435,6 +435,8 @@ fn source_sections(
     } else {
         project.root.clone()
     };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    let mut revisions = RevisionPaths::new();
     let mut stack: Vec<(usize, PathBuf, bool)> = Vec::new();
     for row in &mut rows {
         while stack
@@ -470,8 +472,32 @@ fn source_sections(
             }
         }
         if pretty && !authored {
-            row.title = revision_links(&row.title, &revision_base);
-            let body = revision_links(&row.body.join("\n"), &revision_base);
+            for (target, _) in &mut row.references {
+                *target = revision_target(
+                    project,
+                    source,
+                    target,
+                    &revision_base,
+                    deadline,
+                    &mut revisions,
+                )?;
+            }
+            row.title = revision_links(
+                project,
+                source,
+                &row.title,
+                &revision_base,
+                deadline,
+                &mut revisions,
+            )?;
+            let body = revision_links(
+                project,
+                source,
+                &row.body.join("\n"),
+                &revision_base,
+                deadline,
+                &mut revisions,
+            )?;
             row.body = body.lines().map(str::to_owned).collect();
         }
         row.base_directory = Some(base.clone());
@@ -488,7 +514,75 @@ fn base_drawer(base: &Path) -> Result<String> {
     Ok(format!("\n:PROPERTIES:\n:BASE-DIRECTORY: {value}\n:END:"))
 }
 
-fn revision_links(text: &str, base: &Path) -> String {
+type RevisionPaths = HashMap<(String, String), std::result::Result<PathBuf, String>>;
+
+fn revision_target(
+    project: &Project,
+    source: &Path,
+    target: &str,
+    base: &Path,
+    deadline: std::time::Instant,
+    cache: &mut RevisionPaths,
+) -> Result<String> {
+    if !target.starts_with("file-rev:") {
+        return Ok(target.to_owned());
+    }
+    let (revision, filename) = target
+        .strip_prefix("file-rev:")
+        .unwrap()
+        .split_once(':')
+        .unwrap_or(("", ""));
+    if !(4..=64).contains(&revision.len()) || !revision.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        return Ok(target.to_owned());
+    }
+    let (filename, selector) = filename
+        .split_once("::")
+        .map_or((filename, String::new()), |(file, selector)| {
+            (file, format!("::{selector}"))
+        });
+    if filename.is_empty() || expand_home(filename).is_absolute() {
+        Ok(target.to_owned())
+    } else {
+        let path = cache
+            .entry((revision.to_owned(), filename.to_owned()))
+            .or_insert_with(|| {
+                project
+                    .pinned_source_deadline(source, Path::new(filename), revision, deadline)
+                    .map(|(path, _)| path)
+                    .map_err(|error| error.to_string())
+                    .or_else(|error| {
+                        if error.contains("matches multiple") {
+                            return Err(error);
+                        }
+                        Ok(std::iter::once(base)
+                            .chain(std::iter::once(project.root.as_path()))
+                            .chain(
+                                project
+                                    .context_roots
+                                    .iter()
+                                    .chain(&project.related_roots)
+                                    .map(PathBuf::as_path),
+                            )
+                            .map(|root| lexical(&root.join(filename)))
+                            .find(|path| path.exists())
+                            .unwrap_or_else(|| lexical(&base.join(filename))))
+                    })
+            });
+        let path = path.as_ref().map_err(|message| anyhow!(message.clone()))?;
+        Ok(format!("file-rev:{revision}:{}{selector}", path.display()))
+    }
+}
+
+fn revision_links(
+    project: &Project,
+    source: &Path,
+    text: &str,
+    base: &Path,
+    deadline: std::time::Instant,
+    cache: &mut RevisionPaths,
+) -> Result<String> {
+    let mut failure = None;
     let mut block: Option<String> = None;
     let mut output = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
@@ -506,7 +600,15 @@ fn revision_links(text: &str, base: &Path) -> String {
                     if !captures[1].starts_with("file-rev:") {
                         return captures[0].to_owned();
                     }
-                    let target = reference_with_base(&captures[1], base);
+                    let target =
+                        match revision_target(project, source, &captures[1], base, deadline, cache)
+                        {
+                            Ok(target) => target,
+                            Err(error) => {
+                                failure = Some(error);
+                                return captures[0].to_owned();
+                            }
+                        };
                     let label = captures
                         .get(2)
                         .map(|label| format!("[{}]", label.as_str()))
@@ -516,7 +618,10 @@ fn revision_links(text: &str, base: &Path) -> String {
             );
         }
     }
-    output
+    if let Some(error) = failure {
+        return Err(error);
+    }
+    Ok(output)
 }
 
 fn reference_with_base(target: &str, base: &Path) -> String {

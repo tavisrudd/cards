@@ -240,7 +240,10 @@ inherited authored declarations before sections are selected or reparented;
 relative declarations inherit their parent base, with the source directory as
 fallback. Relative =file:= links retain authored spelling. When no authored base applies,
 repository-relative =file-rev:= filenames become absolute owning-repository paths
-so the generated source-directory property does not alter their meaning. Pins
+using the existing pinned-source discovery, including separate notes and application
+repositories. A shared operation deadline and per-source lookup cache bound discovery;
+ambiguous repository matches remain errors. The generated source-directory property
+therefore does not alter their meaning. Pins
 and selectors are unchanged. Explicit authored bases apply to both link forms.
 Source wrappers inherit file-level bases for preamble links; generated header and
 reference locators use absolute paths. Heading/base drawers are atomic under

@@ -420,8 +420,8 @@ Org metadata hidden. Plain output defaults to a 5000 estimated-token cap
 per card; =--tokens= overrides it. Each card starts with =* C<ID> - Title:=
 and a blank line, with source heading levels preserved. Blank lines separate
 cards in batches and ranges. =--pretty= combines cards into a decorated
-stdin render; card headings link to their files, and content heading levels
-are unchanged. Default TTY file views
+stdin render; card headings link to their files, and content nests beneath
+each card heading with inherited source-node base directories. Default TTY file views
 pass all original paths to one =ov FILE...= invocation without =--cwd=;
 ov resolves relative links from their source files. Several cards or ranges
 open or print in C-ID order after deduplication. Use =ov PATH= directly for

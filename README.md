@@ -56,7 +56,9 @@ worktree attachment, `--notes-dir` and recovery.
 
 Plain `show-full` starts each card with `* C123 - Title:` and preserves content
 heading levels. Its default cap is 5000 estimated tokens per card; `--tokens`
-overrides it. `show-full --pretty` combines cards with file-linked card headings.
+overrides it. `show-full --pretty` combines cards with file-linked card headings,
+nests content beneath each card and carries per-source `BASE-DIRECTORY`
+properties so relative links resolve correctly.
 
 Install `org-view` separately; `c` uses the `ov` found on `PATH` for every viewer command.
 The standalone Rust implementation is in [cards/](cards/README.md). Build with

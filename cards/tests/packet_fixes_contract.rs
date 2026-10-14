@@ -571,3 +571,102 @@ fn first_line_excerpt_keeps_children_with_their_own_base() -> anyhow::Result<()>
     );
     Ok(())
 }
+
+#[test]
+fn pinned_source_identity_survives_a_separate_notes_repository() -> anyhow::Result<()> {
+    let card_text = meta(200, "TODO", "") + &section("Context", "ctx", "Context.");
+    let (_directory, mut project, path) = fixture(&card_text)?;
+    for root in [&project.root, &project.notes] {
+        for args in [
+            &["init", "-q"][..],
+            &["config", "user.name", "Fixture"],
+            &["config", "user.email", "test@example.invalid"],
+            &["config", "commit.gpgsign", "false"],
+        ] {
+            cards::git::run(root, args)?;
+        }
+    }
+    std::fs::create_dir(project.root.join("docs"))?;
+    let target = project.root.join("docs/code-context.org");
+    std::fs::write(&target, "* Code context\nCode evidence.\n")?;
+    cards::git::run(
+        &project.root,
+        &["add", "AGENTS.md", "docs/code-context.org"],
+    )?;
+    cards::git::run(&project.root, &["commit", "-qm", "Code context"])?;
+    let revision = cards::git::run(&project.root, &["rev-parse", "--short=8", "HEAD"])?;
+    cards::git::run(&project.notes, &["add", "."])?;
+    cards::git::run(&project.notes, &["commit", "-qm", "Notes"])?;
+    let text = card_text.replace(
+        "Context.\n",
+        &format!(
+            "[[file-rev:{}:docs/code-context.org::*Code context][code]]\n",
+            revision.trim()
+        ),
+    );
+    std::fs::write(&path, text)?;
+    let card = load_card(&path)?;
+    let output = packet::pretty_full(&project, &card)?;
+    let brief = packet::brief(
+        &project,
+        &[card],
+        BriefOptions {
+            pretty: true,
+            tokens: 8000,
+            ..Default::default()
+        },
+    )?
+    .text;
+    assert!(
+        !brief.contains(&format!(
+            "file-rev:{}:{}/docs/code-context.org",
+            revision.trim(),
+            project.notes.display()
+        )),
+        "{brief}"
+    );
+    assert!(
+        output.contains(&format!(
+            "file-rev:{}:{}::*Code context",
+            revision.trim(),
+            target.display()
+        )),
+        "{output}"
+    );
+    let bad = card_text.replace(
+        "Context.\n",
+        "[[file-rev:--help:docs/code-context.org][bad pin]]\n",
+    );
+    std::fs::write(&path, bad)?;
+    assert!(
+        packet::pretty_full(&project, &load_card(&path)?)?
+            .contains("file-rev:--help:docs/code-context.org")
+    );
+    let related = project.root.join("related-copy");
+    cards::git::run(
+        &project.root,
+        &[
+            "clone",
+            "-q",
+            "--no-hardlinks",
+            project.root.to_str().unwrap(),
+            related.to_str().unwrap(),
+        ],
+    )?;
+    project.related_roots.push(related);
+    std::fs::write(
+        &path,
+        card_text.replace(
+            "Context.\n",
+            &format!(
+                "[[file-rev:{}:docs/code-context.org][code]]\n",
+                revision.trim()
+            ),
+        ),
+    )?;
+    let error = packet::pretty_full(&project, &load_card(&path)?)
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("matches multiple"), "{error}");
+    Ok(())
+}
