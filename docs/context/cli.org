@@ -616,7 +616,11 @@ directories, unstamped headings and graph violations become =Graph::problems=
 and fixtures. Edits call =Graph::check_edit= on a cloned post-edit graph,
 rejecting problems that are new or involve the edited card; =Graph::editable=
 refuses cards with load problems. =overview::render= appends the problems
-section. The provider catalog skips cards that fail to parse, and FUSE
+section. Invalid =next/= status entries report their diagnostics on stderr without
+blocking overviews; CID membership still renders canonical graph cards, never
+content through the invalid entry. Declared symlink targets are resolved even
+when dangling. =c check= retains strict lane-link validation. The provider
+catalog skips cards that fail to parse, and FUSE
 =opendir= reports listing failures as EIO. =cards/tests/snapshot_fixes_contract.rs= covers these paths.
 
 =model::reference_tokens= reads DEPENDS_ON/GROUPS leniently and stores a
