@@ -1065,18 +1065,30 @@ fn capture_pending(lane: &Path) -> Result<HashSet<CardId>> {
             continue;
         }
         let path = entry.path();
-        if !path.is_symlink() {
-            bail!("status entry is not a symlink: {}", path.display());
+        let validation = (|| -> Result<()> {
+            if !path.is_symlink() {
+                bail!("status entry is not a symlink: {}", path.display());
+            }
+            let declared = path
+                .parent()
+                .context("status parent")?
+                .join(fs::read_link(&path)?);
+            let target = resolve(&declared)?;
+            let expected = resolve(&lane.parent().context("lane parent")?.join(name))?;
+            if target != expected {
+                bail!(
+                    "wrong status target: {}; expected {}",
+                    path.display(),
+                    expected.display()
+                );
+            }
+            Ok(())
+        })();
+        if let Err(error) = validation {
+            eprintln!("c: {}", crate::display::text(&format!("{error:#}")));
         }
-        let target = resolve(&path)?;
-        let expected = resolve(&lane.parent().context("lane parent")?.join(name))?;
-        if target != expected {
-            bail!(
-                "wrong status target: {}; expected {}",
-                path.display(),
-                expected.display()
-            );
-        }
+        // Membership is keyed by CID; rendering always reads the canonical
+        // graph card, never content through a malformed status entry.
         pending.insert(name.parse()?);
     }
     Ok(pending)

@@ -778,3 +778,64 @@ fn check_without_lanes_and_missing_required_files_names_the_fix() -> Result<()> 
     assert!(error.contains("create or adopt a lane"), "{error}");
     Ok(())
 }
+
+#[test]
+fn invalid_status_entries_warn_without_blocking_overviews_or_new_go() -> Result<()> {
+    for kind in ["wrong", "dangling", "file"] {
+        let fixture = Fixture::new("notes")?;
+        fixture.card(150, "Healthy", "")?;
+        for name in ["index.org", "sequence.org", "archive-log.org"] {
+            let path = fixture.notes.join("main").join(name);
+            let mut doc = OrgDocument::parse(fs::read_to_string(&path)?)?;
+            doc.stamp(None, chrono::Local::now().naive_local())?;
+            fs::write(path, doc.text)?;
+        }
+        let ledger = serde_json::json!({"schema":"codex-task-id-allocations-v1", "next_id":151,
+            "allocations":[{"sequence":1,"kind":"legacy-bootstrap","first":1,"last":150,
+            "count":150,"lane":"legacy","purpose":"fixture"}]});
+        fs::write(
+            fixture.notes.join("codex-task-id-allocations.json"),
+            serde_json::to_string(&ledger)?,
+        )?;
+        initialize_git(&fixture.root)?;
+        let link = fixture.notes.join("main/next/C149");
+        fs::remove_file(&link)?;
+        match kind {
+            "wrong" => std::os::unix::fs::symlink("../../C150", &link)?,
+            "dangling" => std::os::unix::fs::symlink("../../C999", &link)?,
+            _ => fs::write(&link, "not a link")?,
+        }
+        let before = fs::read(fixture.notes.join("C149/index.org"))?;
+        for args in [&[][..], &["list"][..], &["status"][..], &["next"][..]] {
+            let output = fixture.run(args)?;
+            assert!(output.status.success(), "{kind}: {:?}", output);
+            let stderr = String::from_utf8(output.stderr)?;
+            let diagnostic = if kind == "file" {
+                "status entry is not a symlink"
+            } else {
+                "wrong status target"
+            };
+            assert!(stderr.contains(diagnostic), "{stderr}");
+            assert!(
+                stderr.contains("~/application/notes/main/next/C149"),
+                "{stderr}"
+            );
+            let stdout = String::from_utf8(output.stdout)?;
+            assert!(stdout.contains("C149 Fixture"), "{stdout}");
+            assert!(stdout.contains("C150 Healthy"), "{stdout}");
+            assert!(!stdout.contains(diagnostic), "{stdout}");
+        }
+        assert_eq!(before, fs::read(fixture.notes.join("C149/index.org"))?);
+        let check = fixture.run(&["check", "--print"])?;
+        assert_eq!(check.status.code(), Some(1));
+        assert!(
+            String::from_utf8_lossy(&check.stderr).contains("bad status link"),
+            "{:?}",
+            check
+        );
+        assert!(successful(fixture.run(&["go", "149"])?)?.contains("C149"));
+        assert!(successful(fixture.run(&["new", "Independent task"])?)?.contains("C151 created"));
+        assert!(fixture.notes.join("C151/index.org").is_file());
+    }
+    Ok(())
+}

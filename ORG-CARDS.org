@@ -189,6 +189,11 @@ The card's metadata =TODO_STATE= agrees with the symlink: =STARTED= in the legac
 Unsequenced TODO/NEXT/WAITING cards remain open. =sequence.org= never records prior orders or
 completed work; task reports and the lane =archive-log.org= do that.
 
+Overviews report invalid =next/= status entries on stderr and continue
+displaying canonical cards. They do not repair the entries or read cards
+through invalid targets. =c check= still fails on invalid status links;
+independent =c new= and explicit =c go CID= remain available.
+
 * CLI and allocation
 :PROPERTIES:
 :ID:       org:01a0da6b-ce4c-7557-8b5e-ebb36f15e4d7

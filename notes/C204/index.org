@@ -1,0 +1,70 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C204
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: report wrong status targets on stderr while keeping c usable
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
+:ID: org:01a13bfd-b0b6-72b9-ab36-28dc8fdf18c9
+:ADDED: [2026-10-14 Wed 12:57]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-14 Wed 12:57]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
+:END:
+#+title: C204 — Continue card overviews after invalid status links
+#+date: 2026-10-14
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a13bfd-b0b6-72b9-ab36-28db2eec6784
+:ADDED: [2026-10-14 Wed 12:57]
+:END:
+
+A human running bare c encountered a wrong status target and could not view
+remaining work. Status-link inconsistencies should remain visible on stderr
+without blocking ordinary overviews or independent new/go commands.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a13bfd-b0b6-72b9-ab36-28daf15003d0
+:ADDED: [2026-10-14 Wed 12:57]
+:END:
+
+Allowed paths: cards/src/overview.rs, cards/tests/cli_contract.rs,
+docs/context/cli.org, ORG-CARDS.org and this card.
+
+Gate: invalid status entries report on stderr while overviews exit successfully
+and retain canonical card rows. New/go remain usable; c check still fails on
+invalid links. Native tests, formatting and strict Clippy pass.
+
+* DONE Continue card overviews after invalid status links
+:PROPERTIES:
+:ID: org:01a13bfd-b0b6-72b9-ab36-28d9ce7437fc
+:ADDED: [2026-10-14 Wed 12:57]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-14 Wed 12:59] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
+:END:
+
+Handle invalid status entries independently and render from canonical cards.
+Verify wrong targets, dangling links and non-symlink entries in temporary
+projects, including continued new/go operation and strict check behavior.
+
+Invalid next/ entries now report on stderr and retain CID membership for
+canonical card rendering. Declared targets are checked even for dangling
+symlinks. No status entry is repaired by a read.
+
+Executable fixtures verify wrong-card targets, dangling targets and ordinary
+files across bare c, list, status and next. They also verify independent
+new/go operation, home-abbreviated stderr and strict check failures.
+
+Validation: the all-feature Cargo suite, formatting, strict Clippy, allocator
+check and c check pass. An unrelated filesystem-watch test failed once;
+its isolated rerun and the complete suite rerun passed.
