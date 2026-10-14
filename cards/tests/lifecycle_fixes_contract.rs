@@ -633,3 +633,82 @@ fn done_respects_custom_declared_task_completion_keywords() -> Result<()> {
     succeeded(&fixture.run(&["set", "149", "done", "--note", "result"])?);
     Ok(())
 }
+
+/// Primary retains lane coordination while an assigned checkout owns its new
+/// contract. This never makes an arbitrary broken status link acceptable.
+#[test]
+fn check_resolves_only_registered_foreign_card_status_links() -> Result<()> {
+    use cards::{allocator, coordination, git, project::Project};
+    let fixture = Fixture::new()?;
+    fixture.card(150)?;
+    let ledger = serde_json::json!({
+        "schema": allocator::SCHEMA,
+        "next_id": 151,
+        "allocations": [{
+            "sequence": 1, "kind": "legacy-bootstrap", "first": 1,
+            "last": 150, "count": 150, "lane": "main", "purpose": "fixture"
+        }]
+    });
+    fs::write(
+        fixture.notes.join(allocator::LEDGER),
+        serde_json::to_string(&ledger)?,
+    )?;
+    git::run(&fixture.root, &["init", "-q"])?;
+    git::run(&fixture.root, &["config", "user.name", "Test"])?;
+    git::run(
+        &fixture.root,
+        &["config", "user.email", "test@example.invalid"],
+    )?;
+    git::run(&fixture.root, &["config", "commit.gpgsign", "false"])?;
+    git::run(&fixture.root, &["add", "."])?;
+    git::run(&fixture.root, &["commit", "-qm", "Base"])?;
+    let project = Project::new(&fixture.root, None)?;
+    coordination::initialize(&project)?;
+    let worktree = fixture.directory.path().join("task");
+    git::run(
+        &fixture.root,
+        &[
+            "worktree",
+            "add",
+            "-qb",
+            "task-C150",
+            worktree.to_str().unwrap(),
+        ],
+    )?;
+    fs::remove_dir_all(fixture.notes.join("C150"))?;
+    let error = failed(&fixture.run(&["check"])?);
+    assert!(
+        error.contains("valid registered task checkout: C150"),
+        "{error}"
+    );
+
+    coordination::assign(&project, "C150", &worktree)?;
+    let card = worktree.join("notes/C150/index.org");
+    let before = fs::read(&card)?;
+    let link = fixture.notes.join("main/next/C150");
+    succeeded(&fixture.run(&["check"])?);
+    assert!(!fixture.notes.join("C150").exists());
+    assert_eq!(fs::read(&card)?, before);
+    assert_eq!(fs::read_link(&link)?, Path::new("../../C150"));
+
+    for target in ["../../C151", "../../missing/../C150"] {
+        fs::remove_file(&link)?;
+        std::os::unix::fs::symlink(target, &link)?;
+        let error = failed(&fixture.run(&["check"])?);
+        assert!(error.contains("bad status link"), "{error}");
+    }
+    fs::remove_file(&link)?;
+    std::os::unix::fs::symlink("../../C150", &link)?;
+
+    fs::rename(&card, card.with_extension("saved"))?;
+    let error = failed(&fixture.run(&["check"])?);
+    assert!(
+        error.contains("valid registered task checkout: C150"),
+        "{error}"
+    );
+    fs::rename(card.with_extension("saved"), &card)?;
+    git::run(&worktree, &["switch", "-qc", "wrong-owner-branch"])?;
+    let error = failed(&fixture.run(&["check"])?);
+    assert!(error.contains("unassigned worktree"), "{error}");
+    Ok(())
+}

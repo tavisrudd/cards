@@ -167,7 +167,12 @@ preflight checks all IDs/files and resolved targets before a batch starts.
 Checkout-local card lifecycle edits intentionally retain inherited lane files.
 Shared mode instead updates the canonical shared card and lane transactionally.
 =c check= exempts the owned card from stale inherited-link consistency while
-still checking its Org structure. Other shared state is primary-owned.
+still checking its Org structure. A primary status link may name a card that
+exists only in an explicitly assigned task checkout. The check validates its
+registered lane, repository, worktree, current branch and card identity without
+importing that contract into the primary scheduling graph or changing either
+checkout. Unregistered, misdirected and unavailable task targets still fail.
+Other shared state is primary-owned.
 
 Agents inspect =c next=, choose a card after reviewing its scope/gate, then
 read =c CID=. Primary next/status stays an overview. In linked worktrees the

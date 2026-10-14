@@ -845,10 +845,14 @@ pub fn lane_links(lane: &Path) -> Result<std::collections::BTreeMap<CardId, Stri
                 continue;
             }
             let id: CardId = entry.file_name().to_string_lossy().parse()?;
-            if !path.is_symlink()
-                || path.canonicalize()?
-                    != lane.parent().unwrap().join(id.to_string()).canonicalize()?
-            {
+            // Resolve the link's declared target even when its card exists
+            // only in the explicitly assigned task checkout.
+            let expected = lane.parent().unwrap().join(id.to_string());
+            if !path.is_symlink() || {
+                let target = path.parent().unwrap().join(fs::read_link(&path)?);
+                !target.parent().is_some_and(Path::is_dir)
+                    || crate::project::resolve(&target)? != crate::project::resolve(&expected)?
+            } {
                 bail!("bad status link: {}", path.display());
             }
             if links.insert(id, state.into()).is_some() {
@@ -972,6 +976,41 @@ fn list_item_end(document: &OrgDocument, first: usize) -> usize {
     end
 }
 
+/// A checkout-local lane can retain the primary status link of a card whose
+/// contract was created in its assigned task checkout. Validate that route
+/// without importing foreign mutable cards into the local scheduling graph.
+fn validate_foreign_lane_card(project: &Project, id: CardId, lane: &str) -> Result<()> {
+    let message =
+        || format!("status link has no local card or valid registered task checkout: {id}");
+    if project.mode.is_shared() {
+        bail!(message());
+    }
+    let data = coordination::snapshot(project)?.with_context(message)?;
+    let owner = data["owners"].get(id.to_string()).with_context(message)?;
+    if owner["lane"] != lane || !matches!(owner["phase"].as_str(), Some("assigned" | "completed")) {
+        bail!(message());
+    }
+    let worktree = owner["worktree"].as_str().with_context(message)?;
+    let foreign = Project::new(Path::new(worktree), None).with_context(message)?;
+    let code = project.code_repo()?.with_context(message)?;
+    let other = foreign.code_repo()?.with_context(message)?;
+    if foreign.root != other.root || other.common != code.common || other.root == code.primary {
+        bail!(message());
+    }
+    // Ownership checks both the registered worktree path and its current
+    // branch against the same repository's coordination receipt.
+    let actual = coordination::ownership(&foreign)?.with_context(message)?;
+    if actual["card"] != id.to_string() || actual["lane"] != lane {
+        bail!(message());
+    }
+    let card = crate::model::load_card(&foreign.notes.join(id.to_string()).join("index.org"))
+        .with_context(message)?;
+    if card.id != id || card.lane != lane {
+        bail!(message());
+    }
+    Ok(())
+}
+
 pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> Result<String> {
     scheduling::assert_clean(project)?;
     graph.ensure_valid()?;
@@ -1010,8 +1049,10 @@ pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> 
             validate_link_state(card, links.get(&card.id).map(String::as_str))?;
         }
         for id in links.keys() {
-            if graph.get(*id)?.lane != name {
-                bail!("status link has no lane card: {id}");
+            match graph.get(*id) {
+                Ok(card) if card.lane == name => {}
+                Ok(_) => bail!("status link has no lane card: {id}"),
+                Err(_) => validate_foreign_lane_card(project, *id, &name)?,
             }
         }
         let sequence = if scheduled {
