@@ -989,9 +989,12 @@ fn pretty_full_keeps_source_link_bases_and_literal_examples() -> anyhow::Result<
     let addition = "\n[[file:report--finding.org][finding]]\n#+begin_example\n[[file:relative.org]]\n#+end_example\n";
     card.document.text.push_str(addition);
     std::fs::write(&card.path, &card.document.text)?;
-    let output = packet::pretty_full(&card)?;
-    let absolute = card.path.parent().unwrap().join("report--finding.org");
-    assert!(output.contains(&format!("[[file:{}][finding]]", absolute.display())));
+    let output = packet::pretty_full(&_project, &card)?;
+    assert!(output.contains("[[file:report--finding.org][finding]]"));
+    assert!(output.contains(&format!(
+        ":BASE-DIRECTORY: {}",
+        card.path.parent().unwrap().display()
+    )));
     assert!(output.contains("#+begin_example\n[[file:relative.org]]\n#+end_example"));
     Ok(())
 }
@@ -1257,10 +1260,14 @@ fn rich_brief_references_pin_noncard_history_and_keep_card_entries_live() -> any
     )?;
     let references = output.text.split("** References:").nth(1).unwrap();
     assert!(references.contains(&format!(
-        "- [[file-rev:{}:report.org][Report]]",
-        revision.trim()
+        "- [[file-rev:{}:{}][Report]]",
+        revision.trim(),
+        report.display()
     )));
-    assert!(references.contains("- [[file:notes/C149/index.org][Card]]"));
+    assert!(references.contains(&format!(
+        "- [[file:{}][Card]]",
+        project.notes.join("C149/index.org").display()
+    )));
     Ok(())
 }
 

@@ -234,7 +234,19 @@ card directory (=notes/C<ID>/=). IDs are expanded and deduplicated before
 deciding whether the request contains one card. Multi-card brief output
 retains the project root; full output opens original file paths without =--cwd=; ov resolves links
 from each file. =--cwd= is accepted only for stdin.
-Per-node base directories for combined views remain tracked in C127.
+Rich brief, peek and combined full packets attach absolute =BASE-DIRECTORY=
+properties to generated source headings. =packet::source_sections= resolves
+inherited authored declarations before sections are selected or reparented;
+relative declarations inherit their parent base, with the source directory as
+fallback. Relative =file:= links retain authored spelling. When no authored base applies,
+repository-relative =file-rev:= filenames become absolute owning-repository paths
+so the generated source-directory property does not alter their meaning. Pins
+and selectors are unchanged. Explicit authored bases apply to both link forms.
+Source wrappers inherit file-level bases for preamble links; generated header and
+reference locators use absolute paths. Heading/base drawers are atomic under
+packet clipping. Full content nests beneath its
+card wrapper; excerpts carry their own effective base even when ancestors are
+omitted. Plain packets omit generated base drawers. Raw originals are unchanged.
 
 Generated viewer packets carry construction provenance as a set of original
 paths and revisions. For the stdin path and exactly one live original, =viewer_source_context=
@@ -256,7 +268,8 @@ bytes, heading positions and existing link bases stay distinct. Plain brief
 and peek output bypass the viewer and keep their current serialization.
 Native queries in mixed/historical stdin packets are explicitly rejected by
 ov's missing-context diagnostic. Use =--no-links= for an eligible brief or
-open an individual original with =show-full=; per-node context remains C127.
+open an individual original with =show-full=. Per-node link bases remain
+separate from native-query original-document context.
 Literal query examples remain inert and mixed packets without queries still
 render. Native viewer contracts use temporary viewer executables; installed
 =c= and real =ov= can be exercised separately after upgrading.
@@ -407,8 +420,8 @@ batches and ranges; =--tokens= overrides it. Each card begins with
 =* C<ID> - Title:= and a blank line. Content headings keep their original
 levels, and blank lines separate cards. c replaces ov’s title/path preamble,
 simplifies links and bounds each result. Explicit =show-full --pretty=
-combines cards in one stdin view with file-linked card headings; it preserves
-content heading levels and resolves relative file links from each source card.
+combines cards in one stdin view with file-linked card headings; it nests
+content beneath each card wrapper and carries inherited source-node link bases.
 Default TTY file views open all original paths directly in one ov invocation,
 in C-ID order after range expansion and deduplication.
 

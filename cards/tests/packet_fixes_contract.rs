@@ -318,3 +318,256 @@ fn literal_links_stay_literal_and_do_not_expand() -> anyhow::Result<()> {
     assert_eq!(rows[2].org_id.as_deref(), Some("next"));
     Ok(())
 }
+
+#[test]
+fn generated_source_nodes_preserve_links_and_resolve_inherited_bases() -> anyhow::Result<()> {
+    use cards::org::OrgDocument;
+    let card_text = meta(200, "TODO", "")
+        + &section(
+            "Context",
+            "ctx",
+            "[[file:artifact.txt][own artifact]]\n#+begin_example\n:PROPERTIES:\n:BASE-DIRECTORY: /literal-only\n:END:\n[[file:literal.txt]]\n#+end_example",
+        )
+        + &section("Scope and gate", "gate", "Gate.")
+        + &section(
+            "TODO Task",
+            "task",
+            "[[file:../C201/index.org::*Context][linked context]]",
+        );
+    let (_directory, project, path) = fixture(&card_text)?;
+    let authored = std::fs::read_to_string(&path)?
+        .replace(":ID: org:ctx\n", ":ID: org:ctx\n:BASE-DIRECTORY: assets\n");
+    std::fs::write(&path, &authored)?;
+    let linked = project.notes.join("C201/index.org");
+    let linked_text = std::fs::read_to_string(&linked)?.replace(
+        ":ID: org:ctx-201\n",
+        ":ID: org:ctx-201\n:BASE-DIRECTORY: data\n",
+    ).replace("Linked card context marker.", "Linked card context marker.\n** Nested\n:PROPERTIES:\n:ID: org:nested-base\n:ADDED: [2026-10-14 Wed]\n:BASE-DIRECTORY: child\n:END:\n[[file:nested.txt]]");
+    std::fs::write(&linked, &linked_text)?;
+    let first = load_card(&path)?;
+    let second = load_card(&linked)?;
+    let output = packet::brief(
+        &project,
+        &[first.clone(), second.clone()],
+        BriefOptions {
+            pretty: true,
+            tokens: 8000,
+            ..Default::default()
+        },
+    )?
+    .text;
+    let doc = OrgDocument::parse(output.clone())?;
+    let bases: Vec<_> = doc
+        .headings
+        .iter()
+        .map(|heading| {
+            doc.properties(heading)
+                .map(|properties| properties.get("BASE-DIRECTORY").cloned())
+        })
+        .collect::<anyhow::Result<_>>()?;
+    for base in [
+        project.notes.join("C200"),
+        project.notes.join("C200/assets"),
+        project.notes.join("C201"),
+        project.notes.join("C201/data"),
+        project.notes.join("C201/data/child"),
+    ] {
+        assert!(
+            bases.contains(&Some(base.display().to_string())),
+            "missing {} in {output}",
+            base.display()
+        );
+    }
+    assert!(output.contains("[[file:artifact.txt][own artifact]]"));
+    assert!(output.contains("#+begin_example\n:PROPERTIES:\n:BASE-DIRECTORY: /literal-only\n:END:\n[[file:literal.txt]]\n#+end_example"));
+    let full = packet::pretty_full(&project, &first)?;
+    assert!(full.contains("** Context\n:PROPERTIES:"), "{full}");
+    assert!(full.contains("[[file:artifact.txt][own artifact]]"));
+    let full = packet::pretty_full(&project, &second)?;
+    assert!(full.contains("*** Nested\n:PROPERTIES:"), "{full}");
+    let plain = packet::brief(
+        &project,
+        &[first],
+        BriefOptions {
+            pretty: false,
+            expand: false,
+            tokens: 8000,
+            ..Default::default()
+        },
+    )?
+    .text;
+    assert!(!plain.contains(&format!(":BASE-DIRECTORY: {}", project.notes.display())));
+    assert_eq!(std::fs::read_to_string(path)?, authored);
+    assert_eq!(std::fs::read_to_string(linked)?, linked_text);
+    Ok(())
+}
+
+#[test]
+fn file_level_bases_and_repository_relative_revision_links_survive_generation() -> anyhow::Result<()>
+{
+    let card_text = ":PROPERTIES:\n:BASE-DIRECTORY: ../assets\n:END:\n[[file:preamble.txt]]\n"
+        .to_owned()
+        + &meta(200, "TODO", "")
+        + &section("Context", "ctx", "[[file:item.txt]]")
+        + &section("Scope and gate", "gate", "Gate.");
+    let (_directory, project, path) = fixture(&card_text)?;
+    let card = load_card(&path)?;
+    let output = packet::pretty_full(&project, &card)?;
+    assert!(output.contains("[[file:preamble.txt]]"));
+    let root = cards::org::OrgDocument::parse(output.clone())?;
+    assert_eq!(
+        root.properties(&root.headings[0])?.get("BASE-DIRECTORY"),
+        Some(&project.notes.join("assets").display().to_string())
+    );
+    assert!(
+        output.contains(&format!(
+            ":BASE-DIRECTORY: {}",
+            project.notes.join("assets").display()
+        )),
+        "{output}"
+    );
+    for (root, args) in [
+        (&project.root, vec!["init", "-q"]),
+        (&project.root, vec!["config", "user.name", "Fixture"]),
+        (
+            &project.root,
+            vec!["config", "user.email", "test@example.invalid"],
+        ),
+        (&project.root, vec!["config", "commit.gpgsign", "false"]),
+    ] {
+        cards::git::run(root, &args)?;
+    }
+    std::fs::write(
+        project.root.join("shared.org"),
+        "* Shared\nRevision body.\n",
+    )?;
+    cards::git::run(&project.root, &["add", "."])?;
+    cards::git::run(&project.root, &["commit", "-qm", "Fixture"])?;
+    let revision = cards::git::run(&project.root, &["rev-parse", "--short=8", "HEAD"])?;
+    let revision = revision.trim();
+    let authored = meta(200, "TODO", "")
+        + &section(
+            "Context",
+            "ctx",
+            &format!("[[file-rev:{revision}:shared.org][shared]]"),
+        )
+        + &section("Scope and gate", "gate", "Gate.");
+    std::fs::write(&path, &authored)?;
+    let card = load_card(&path)?;
+    let output = packet::pretty_full(&project, &card)?;
+    assert!(
+        output.contains(&format!(
+            "[[file-rev:{revision}:{}][shared]]",
+            project.root.join("shared.org").display()
+        )),
+        "{output}"
+    );
+    let plain = packet::brief(&project, &[card], BriefOptions::default())?.text;
+    assert!(
+        plain.contains(&format!("file-rev:{revision}:shared.org")),
+        "{plain}"
+    );
+    std::fs::write(
+        project.notes.join("C200/shared.org"),
+        "* Shared\nCard-specific body.\n",
+    )?;
+    cards::git::run(&project.root, &["add", "notes/C200/shared.org"])?;
+    cards::git::run(&project.root, &["commit", "-qm", "Card-specific target"])?;
+    let revision = cards::git::run(&project.root, &["rev-parse", "--short=8", "HEAD"])?;
+    let revision = revision.trim();
+    let authored = meta(200, "TODO", "")
+        + &section(
+            "Context",
+            "ctx",
+            &format!("[[file-rev:{revision}:shared.org::*Shared][card shared]]"),
+        )
+        + &section("Scope and gate", "gate", "Gate.")
+        + &"\n".repeat(PAD);
+    let authored = authored.replace(":ID: org:ctx\n", ":ID: org:ctx\n:BASE-DIRECTORY: .\n");
+    std::fs::write(&path, authored)?;
+    let card = load_card(&path)?;
+    let output = packet::brief(
+        &project,
+        &[card],
+        BriefOptions {
+            pretty: true,
+            tokens: 8000,
+            ..Default::default()
+        },
+    )?
+    .text;
+    assert!(output.contains("Card-specific body."), "{output}");
+    assert!(
+        output.contains(&format!(
+            "file-rev:{revision}:{}",
+            project.notes.join("C200/shared.org").display()
+        )),
+        "{output}"
+    );
+    Ok(())
+}
+
+#[test]
+fn clipping_keeps_generated_base_drawers_atomic() -> anyhow::Result<()> {
+    let base = format!("/{}", "a-directory-component/".repeat(200));
+    let text = format!(
+        "* [[file:heading.org][First]]\n:PROPERTIES:\n:BASE-DIRECTORY: {base}\n:END:\n[[file:first.org]]\n* Second\n:PROPERTIES:\n:BASE-DIRECTORY: /second\n:END:\n[[file:second.org]]\n"
+    );
+    let heading_end = text.find('\n').unwrap();
+    assert!(!packet::bounded(&text, heading_end + 1, "more", Some("")).contains("heading.org"));
+    for limit in [29, 50, 100, 250, 500, 1000, 3000, 4500] {
+        let bounded = packet::bounded(&text, limit, "more", Some(""));
+        assert_eq!(
+            bounded.matches(":PROPERTIES:").count(),
+            bounded.matches(":END:").count(),
+            "{bounded}"
+        );
+        let bounded = packet::token_bounded(&text, limit, "more", Some(""))?;
+        assert_eq!(
+            bounded.matches(":PROPERTIES:").count(),
+            bounded.matches(":END:").count(),
+            "{bounded}"
+        );
+        assert!(packet::token_count(&bounded)? <= limit);
+        if bounded.contains("heading.org") {
+            assert!(bounded.contains(&base), "{bounded}");
+        }
+        for target in ["first.org", "second.org"] {
+            if bounded.contains(target) {
+                assert!(bounded.contains(":BASE-DIRECTORY:"), "{bounded}");
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn first_line_excerpt_keeps_children_with_their_own_base() -> anyhow::Result<()> {
+    let card_text = meta(200, "TODO", "") + &section("Context", "ctx", "Context.");
+    let (_directory, project, path) = fixture(&card_text)?;
+    let report = project.root.join("report.org");
+    std::fs::write(
+        &report,
+        "* Root\n:PROPERTIES:\n:BASE-DIRECTORY: assets\n:END:\nRoot body.\n** [[file:item.org][nested link]]\n:PROPERTIES:\n:BASE-DIRECTORY: child\n:END:\n",
+    )?;
+    let output = packet::peek(
+        &project,
+        &["file:../../report.org::*Root".to_owned()],
+        &path,
+        8000,
+        true,
+    )?
+    .text;
+    assert!(
+        output.contains("[[file:item.org][nested link]]"),
+        "{output}"
+    );
+    assert!(
+        output.contains(&format!(
+            ":BASE-DIRECTORY: {}",
+            project.root.join("assets/child").display()
+        )),
+        "{output}"
+    );
+    Ok(())
+}

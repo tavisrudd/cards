@@ -252,6 +252,30 @@ impl OrgDocument {
         }
         Ok(out)
     }
+    /// The file's own property drawer, before its first heading.
+    pub fn preamble_properties(&self) -> Result<BTreeMap<String, String>> {
+        let end = self
+            .headings
+            .first()
+            .map_or(self.lines.len(), |heading| heading.start);
+        let mut out = BTreeMap::new();
+        for range in self.drawers.iter().filter(|range| range.end <= end) {
+            if !marker(self.line(range.start))
+                .is_some_and(|name| name.eq_ignore_ascii_case("PROPERTIES"))
+            {
+                continue;
+            }
+            for index in range.start + 1..range.end - 1 {
+                if let Some((key, value)) = property(self.line(index).trim()) {
+                    let key = key.to_ascii_uppercase();
+                    if out.insert(key.clone(), value.trim().to_owned()).is_some() {
+                        bail!("duplicate Org property: {key}");
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
     pub fn find(&self, id: &str) -> Result<Heading> {
         let mut matches = Vec::new();
         for h in &self.headings {

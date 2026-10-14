@@ -2,13 +2,20 @@
 :PROPERTIES:
 :CARD_ID:  C127
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   User report: c 1224 in ~/src/ergodis-private resolves a card-relative file link from cwd; support outline BASE-DIRECTORY in ov and inject it per card in c
 :CREATED_BY: gpt-6.1-sol-medium
 :SESSION_ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
 :ID: org:01a0f92d-d69c-723a-84c1-2c1ae1e6a506
 :ADDED: [2026-10-01 Thu 13:35]
+:END:
+:LOGBOOK:
+- Card state TODO → NEXT [2026-10-04 Sun 18:48]
+  User: tavis
+- Card state NEXT → STARTED [2026-10-14 Wed 13:08]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
 :END:
 #+title: C127 — Resolve card-relative links with per-node BASE-DIRECTORY in ov
 #+date: 2026-10-01
@@ -44,7 +51,8 @@ origins or bypassing resource authority.
 :ADDED: [2026-10-01 Thu 13:35]
 :END:
 
-Allowed here: cards/src/packet.rs, cards/src/output.rs,
+Allowed here: cards/src/packet.rs, cards/src/org.rs (file-level base parsing),
+cards/src/output.rs,
 cards/src/output_socket.rs and provider metadata only where required to carry
 source-node context; corresponding Python packet/output reference code, focused
 native/Python view contracts, affected Org/CLI docs and this card. Scope the ov
@@ -62,16 +70,41 @@ cards and a linked excerpt with distinct bases, fallback and nested overrides
 through plain/rich, stdin/socket and installed viewer paths. Both repositories'
 required checks pass; commit, upgrade and verify compatible c/ov.
 
-* TODO Reproduce current links and define source-node base semantics
+* DONE Reproduce current links and define source-node base semantics
 :PROPERTIES:
 :ID: org:01a0f92d-d699-7afd-80d2-c79da87f1926
 :ADDED: [2026-10-01 Thu 13:35]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-14 Wed 13:13] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
 :END:
 
 Inspect current Rust packet generation, launch metadata and ov link resolution.
 Check the original C1224 read-only and a temporary multi-card/excerpt fixture.
 Document inheritance, override precedence, relative base values, absolute targets
 and file-rev repository lookup before implementation.
+
+Current reproduction: C1224's report link remains authored as
+=file:report--review-remediation.org=. Installed plain c preserves it. Rich
+single-source and combined rendering currently use different global bases and
+some absolute-link rewriting; neither tool implements per-node inheritance.
+The reproduction was read-only.
+
+Accepted semantics: an Org node's BASE-DIRECTORY applies to its heading links
+and descendants. A nested relative value resolves from the inherited directory;
+a first relative value resolves from the resource cwd or ordinary source-file
+directory. Siblings do not inherit each other's declarations. Missing properties
+and absolute/home-relative targets retain existing behavior. Only relative
+file/file-rev filenames are normalized; revision identity and selectors remain
+exact, while repository discovery and provider authority retain their owners.
+Physical/editor origins are unchanged. Empty or control-bearing declarations
+fail visibly. Literal examples do not declare bases.
+
+Viewer implementation is scoped in org-view C566. Generated c source headings
+will carry absolute effective bases to preserve inheritance when ancestors are
+omitted or sections are moved. Plain packets omit these generated drawers.
 
 Historical single-card step, retained as prior evidence:
 
@@ -92,22 +125,53 @@ Follow-up: permissions were restored and =nix profile upgrade c= succeeded.
 Installed brief/full launches were verified with a recording viewer. The
 single-card fix is being committed separately before C126 implementation.
 
-* TODO Implement inherited BASE-DIRECTORY in the viewer
+* DONE Implement inherited BASE-DIRECTORY in the viewer
 :PROPERTIES:
 :ID: org:01a11ea6-8e3f-7467-911c-e9db2c16f45d
 :ADDED: [2026-10-08 Thu 20:13]
 :END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-14 Wed 13:35] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
+:END:
+
+The viewer implementation is delivered in org-view C566: one mode-provided
+link resolver serves following and passive preview. Immutable structural facts
+retain inherited bases across narrowed sections. Resource authority and physical
+origins remain distinct. Independent review resolved environment/cwd reads on
+the input path; home expansion is prepared cold. Required workspace checks and
+desktop/phone follow-and-return tests pass.
 
 Create or reuse a scoped org-view card. Resolve from the clicked node's nearest
 base property through ordinary link/resource APIs, preserving pinned revisions,
 source navigation and buffers without the property. Cover direct files, stdin,
 generated resources and nested excerpts at desktop and phone widths.
 
-* TODO Emit per-source bases from current card views
+* DONE Emit per-source bases from current card views
 :PROPERTIES:
 :ID: org:01a11ea6-8e3f-7467-911c-e9dadcad33d0
 :ADDED: [2026-10-08 Thu 20:13]
 :END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-14 Wed 13:35] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
+:END:
+
+Rich cards, sections and excerpts now carry absolute effective BASE-DIRECTORY
+properties, including file-level bases and nested overrides. Relative file links
+retain their spelling; default repository-relative file-rev filenames and
+generated locators receive absolute paths without changing pins or selectors.
+Authored explicit bases, including '.', govern both bodies and expanded
+references. Heading/base drawers stay atomic under clipping. Source originals
+and literal examples remain unchanged.
+
+Validation covers two sources, linked excerpts, file-level preambles, nested
+bases, '.', repository pins, tight budgets and literal examples. Full all-feature
+and no-default-feature native suites, formatting and strict Clippy pass. A
+first-line excerpt bug was fixed because its preamble shared the heading's line
+number and hid nested headings; the lookup now includes heading level.
 
 Attach source-directory context to each generated card/file node in brief and
 combined full views, including linked excerpts. Preserve raw originals and

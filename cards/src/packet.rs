@@ -49,6 +49,7 @@ pub struct Section {
     pub done: bool,
     pub hidden: bool,
     pub references: Vec<(String, String)>,
+    pub base_directory: Option<PathBuf>,
 }
 impl Section {
     pub fn state(&self) -> Option<&str> {
@@ -83,6 +84,10 @@ pub fn sections(text: &str, pretty: bool) -> Result<Vec<Section>> {
         org_id: None,
         custom_id: None,
         revision: None,
+        base_directory: doc
+            .preamble_properties()?
+            .get("BASE-DIRECTORY")
+            .map(PathBuf::from),
     }];
     let mut headings = doc.headings.iter().peekable();
     for index in 0..doc.lines.len() {
@@ -103,6 +108,7 @@ pub fn sections(text: &str, pretty: bool) -> Result<Vec<Section>> {
                 org_id: properties.get("ID").cloned(),
                 custom_id: properties.get("CUSTOM_ID").cloned(),
                 revision: None,
+                base_directory: properties.get("BASE-DIRECTORY").map(PathBuf::from),
             });
             continue;
         }
@@ -230,6 +236,7 @@ pub fn bounded(text: &str, limit: usize, hint: &str, suffix: Option<&str>) -> St
         if let Some(index) = prefix.rfind('\n') {
             prefix.truncate(index);
         }
+        complete_drawers(&mut prefix, text);
         let mut block: Option<String> = None;
         for line in prefix.lines() {
             if let Some(kind) = &block {
@@ -274,7 +281,7 @@ pub fn token_bounded(text: &str, limit: usize, hint: &str, suffix: Option<&str>)
     }
     Ok(best)
 }
-fn heading(s: &Section, level: usize, locators: bool) -> String {
+fn heading(s: &Section, level: usize, locators: bool, pretty: bool) -> Result<String> {
     let mut output = if s.title.is_empty() {
         String::new()
     } else {
@@ -291,7 +298,13 @@ fn heading(s: &Section, level: usize, locators: bool) -> String {
                 .unwrap_or_else(|| format!("[L:{}]", s.line)),
         );
     }
-    output
+    if pretty
+        && !s.title.is_empty()
+        && let Some(base) = &s.base_directory
+    {
+        output.push_str(&base_drawer(base)?);
+    }
+    Ok(output)
 }
 fn absolute(path: &Path) -> Result<PathBuf> {
     if path.exists() {
@@ -365,7 +378,25 @@ pub fn file_target(project: &Project, path: &Path, revision: Option<&str>) -> Op
     })?;
     Some(format!("file-rev:{revision}:{target}"))
 }
-fn file_header(project: &Project, path: &Path, revision: Option<&str>, level: usize) -> String {
+fn source_target(project: &Project, path: &Path, revision: Option<&str>) -> Option<String> {
+    let path = absolute(path).ok()?;
+    let target = file_target(project, &path, revision)?;
+    if target.starts_with("file:") {
+        Some(format!("file:{}", path.display()))
+    } else {
+        let (revision, _) = target.strip_prefix("file-rev:")?.split_once(':')?;
+        Some(format!("file-rev:{revision}:{}", path.display()))
+    }
+}
+
+fn file_header(
+    project: &Project,
+    path: &Path,
+    revision: Option<&str>,
+    level: usize,
+    pretty: bool,
+    source_base: &Path,
+) -> Result<String> {
     let relative = path.strip_prefix(&project.notes_path).ok();
     let display = if let Some(relative) = relative {
         let s = relative.to_string_lossy();
@@ -376,52 +407,139 @@ fn file_header(project: &Project, path: &Path, revision: Option<&str>, level: us
             .to_string_lossy()
             .into_owned()
     };
-    let label = file_target(project, path, revision)
+    let label = source_target(project, path, revision)
         .map(|target| format!("[[{target}][{display}]]"))
         .unwrap_or(display);
-    format!("{} {label}", "*".repeat(level))
+    let mut header = format!("{} {label}", "*".repeat(level));
+    if pretty {
+        header.push_str(&base_drawer(source_base)?);
+    }
+    Ok(header)
 }
-fn absolutize_links(text: &str, source: &Path) -> String {
-    let mut out = String::with_capacity(text.len());
+/// Resolve inherited authored bases before selecting or reparenting sections.
+/// Generated headings carry absolute values so omitted ancestors cannot change
+/// a descendant's interpretation. Original files and link spelling stay intact.
+fn source_sections(
+    project: &Project,
+    text: &str,
+    pretty: bool,
+    source: &Path,
+) -> Result<Vec<Section>> {
+    let mut rows = sections(text, pretty)?;
+    let fallback = absolute(source)?
+        .parent()
+        .context("source parent")?
+        .to_owned();
+    let revision_base = if pretty && text.contains("file-rev:") {
+        repo_for(source).unwrap_or_else(|| project.root.clone())
+    } else {
+        project.root.clone()
+    };
+    let mut stack: Vec<(usize, PathBuf, bool)> = Vec::new();
+    for row in &mut rows {
+        while stack
+            .last()
+            .is_some_and(|(level, _, _)| *level >= row.level)
+        {
+            stack.pop();
+        }
+        let inherited = stack.last().map_or(&fallback, |(_, base, _)| base);
+        let authored =
+            row.base_directory.is_some() || stack.last().is_some_and(|(_, _, authored)| *authored);
+        let base = if let Some(declared) = &row.base_directory {
+            let value = declared.to_str().context("non-UTF-8 BASE-DIRECTORY")?;
+            if value.trim().is_empty() || value.chars().any(char::is_control) {
+                bail!(
+                    "invalid BASE-DIRECTORY in {} at line {}",
+                    source.display(),
+                    row.line
+                );
+            }
+            let declared = expand_home(value);
+            lexical(&if declared.is_absolute() {
+                declared
+            } else {
+                inherited.join(declared)
+            })
+        } else {
+            inherited.clone()
+        };
+        if authored {
+            for (target, _) in &mut row.references {
+                *target = reference_with_base(target, &base);
+            }
+        }
+        if pretty && !authored {
+            row.title = revision_links(&row.title, &revision_base);
+            let body = revision_links(&row.body.join("\n"), &revision_base);
+            row.body = body.lines().map(str::to_owned).collect();
+        }
+        row.base_directory = Some(base.clone());
+        stack.push((row.level, base, authored));
+    }
+    Ok(rows)
+}
+
+fn base_drawer(base: &Path) -> Result<String> {
+    let value = base.to_str().context("non-UTF-8 BASE-DIRECTORY")?;
+    if value.chars().any(char::is_control) {
+        bail!("invalid BASE-DIRECTORY path");
+    }
+    Ok(format!("\n:PROPERTIES:\n:BASE-DIRECTORY: {value}\n:END:"))
+}
+
+fn revision_links(text: &str, base: &Path) -> String {
     let mut block: Option<String> = None;
+    let mut output = String::with_capacity(text.len());
     for line in text.split_inclusive('\n') {
         if let Some(kind) = &block {
-            out.push_str(line);
+            output.push_str(line);
             if block_end(line, kind) {
                 block = None;
             }
-            continue;
-        }
-        if let Some(kind) = block_begin(line) {
+        } else if let Some(kind) = block_begin(line) {
             block = Some(kind);
-            out.push_str(line);
-            continue;
+            output.push_str(line);
+        } else {
+            output.push_str(
+                &link_regex().replace_all(line, |captures: &regex::Captures<'_>| {
+                    if !captures[1].starts_with("file-rev:") {
+                        return captures[0].to_owned();
+                    }
+                    let target = reference_with_base(&captures[1], base);
+                    let label = captures
+                        .get(2)
+                        .map(|label| format!("[{}]", label.as_str()))
+                        .unwrap_or_default();
+                    format!("[[{target}]{label}]")
+                }),
+            );
         }
-        out.push_str(
-            &link_regex().replace_all(line, |cap: &regex::Captures<'_>| {
-                let Some(file) = cap[1].strip_prefix("file:") else {
-                    return cap[0].to_owned();
-                };
-                let (file, jump) = file
-                    .split_once("::")
-                    .map(|(f, j)| (f, format!("::{j}")))
-                    .unwrap_or((file, String::new()));
-                let file = expand_home(file);
-                let path = if file.is_absolute() {
-                    file
-                } else {
-                    source.parent().unwrap_or(source).join(file)
-                };
-                let path = lexical(&path);
-                let label = cap
-                    .get(2)
-                    .map(|s| format!("[{}]", s.as_str()))
-                    .unwrap_or_default();
-                format!("[[file:{}{jump}]{label}]", path.display())
-            }),
-        );
     }
-    out
+    output
+}
+
+fn reference_with_base(target: &str, base: &Path) -> String {
+    let (prefix, filename) = if let Some(rest) = target.strip_prefix("file:") {
+        ("file:".to_owned(), rest)
+    } else if let Some((revision, filename)) = target
+        .strip_prefix("file-rev:")
+        .and_then(|rest| rest.split_once(':'))
+    {
+        (format!("file-rev:{revision}:"), filename)
+    } else {
+        return target.to_owned();
+    };
+    let (filename, selector) = filename
+        .split_once("::")
+        .map_or((filename, String::new()), |(file, selector)| {
+            (file, format!("::{selector}"))
+        });
+    let path = expand_home(filename);
+    if path.is_absolute() || filename.is_empty() {
+        return target.to_owned();
+    }
+    format!("{prefix}{}{selector}", lexical(&base.join(path)).display())
 }
 
 type SectionDestinations = HashMap<(bool, String), Vec<(PathBuf, Section)>>;
@@ -454,14 +572,10 @@ impl<'a> Builder<'a> {
         let key = (path.clone(), None);
         if !self.cache.contains_key(&key) {
             let text = std::fs::read_to_string(&path)?;
-            let rebased = self.pretty && self.project.notes_path != self.project.root.join("notes");
-            let text = if rebased {
-                absolutize_links(&text, &path)
-            } else {
-                text
-            };
-            self.cache
-                .insert(key.clone(), sections(&text, self.pretty)?);
+            self.cache.insert(
+                key.clone(),
+                source_sections(self.project, &text, self.pretty, &path)?,
+            );
         }
         Ok(self.cache[&key].clone())
     }
@@ -613,12 +727,7 @@ impl<'a> Builder<'a> {
             path = resolved;
             let key = (path.clone(), Some(revision.clone()));
             if !self.cache.contains_key(&key) {
-                let text = if self.pretty {
-                    absolutize_links(&text, &path)
-                } else {
-                    text
-                };
-                let mut rows = sections(&text, self.pretty)?;
+                let mut rows = source_sections(self.project, &text, self.pretty, &path)?;
                 for row in &mut rows {
                     row.revision = Some(revision.clone());
                 }
@@ -670,12 +779,12 @@ impl<'a> Builder<'a> {
         let rows = self.rows(path, s)?;
         let at = rows
             .iter()
-            .position(|r| r.line == s.line)
+            .position(|r| r.line == s.line && r.level == s.level)
             .context("missing excerpt section")?;
         let mut output = if s.title.is_empty() {
             String::new()
         } else {
-            heading(s, level, self.locators)
+            heading(s, level, self.locators, self.pretty)?
         };
         let body = s.body.join("\n").trim_matches('\n').to_owned();
         if !body.is_empty() {
@@ -698,7 +807,7 @@ impl<'a> Builder<'a> {
                 continue;
             }
             let depth = level + child.level - s.level - usize::from(s.level == 0);
-            children.push(heading(child, depth, self.locators));
+            children.push(heading(child, depth, self.locators, self.pretty)?);
         }
         if !children.is_empty() {
             if !output.is_empty() {
@@ -820,11 +929,11 @@ fn render(text: &str, pretty: bool) -> String {
     }
 }
 
-fn section_part(row: &Section, level: usize, pretty: bool, tier: Tier) -> Part {
+fn section_part(row: &Section, level: usize, pretty: bool, tier: Tier) -> Result<Part> {
     let mut part = Vec::new();
     if row.level > 0 {
         part.push(Piece {
-            text: render(&heading(row, level, pretty), pretty),
+            text: render(&heading(row, level, pretty, pretty)?, pretty),
             tier: Tier::Fixed,
         });
     }
@@ -836,7 +945,7 @@ fn section_part(row: &Section, level: usize, pretty: bool, tier: Tier) -> Part {
             tier,
         });
     }
-    part
+    Ok(part)
 }
 
 fn join_parts(parts: &[Part], mut piece: impl FnMut(usize, usize, &Piece) -> String) -> String {
@@ -854,6 +963,51 @@ fn join_parts(parts: &[Part], mut piece: impl FnMut(usize, usize, &Piece) -> Str
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()
         .join("\n\n")
+}
+
+/// Roll an incomplete drawer back with its heading: retaining that heading
+/// without its base would silently change the links which follow it.
+fn complete_drawers(prefix: &mut String, original: &str) {
+    let retained = prefix
+        .bytes()
+        .zip(original.bytes())
+        .take_while(|(left, right)| left == right)
+        .count();
+    let mut block: Option<String> = None;
+    let mut drawer = None;
+    let mut heading = 0;
+    let mut offset = 0;
+    for line in original.split_inclusive('\n') {
+        if let Some(kind) = &block {
+            if block_end(line, kind) {
+                block = None;
+            }
+        } else if let Some(kind) = block_begin(line) {
+            block = Some(kind);
+        } else if line.trim().eq_ignore_ascii_case(":PROPERTIES:") {
+            drawer = Some(heading);
+        } else if line.trim().eq_ignore_ascii_case(":END:") {
+            if let Some(start) = drawer.take() {
+                let end = offset + line.trim_end_matches(['\n', '\r']).len();
+                if start < retained && retained < end {
+                    prefix.truncate(start);
+                    return;
+                }
+            }
+        } else if line.starts_with('*')
+            && line
+                .split_once(' ')
+                .is_some_and(|(stars, _)| stars.chars().all(|c| c == '*'))
+        {
+            heading = offset;
+        }
+        offset += line.len();
+    }
+    if let Some(start) = drawer
+        && start < retained
+    {
+        prefix.truncate(start);
+    }
 }
 
 /// Close any literal block left open by a clipped prefix.
@@ -898,6 +1052,7 @@ fn clip_text(text: &str, limit: usize) -> Result<String> {
                 prefix.push_str(CLIP_MARKER);
             }
         }
+        complete_drawers(&mut prefix, text);
         let closing = closing_block(&prefix);
         prefix + &closing
     };
@@ -1036,18 +1191,18 @@ fn fit_parts(parts: &[Part], budget: usize) -> Result<(String, bool)> {
     }
 }
 
-fn outline_part(tasks: &[Section], pretty: bool) -> Option<Part> {
+fn outline_part(tasks: &[Section], pretty: bool) -> Result<Option<Part>> {
     if tasks.is_empty() {
-        return None;
+        return Ok(None);
     }
     let headings = tasks
         .iter()
-        .map(|section| heading(section, 3, pretty))
-        .collect::<Vec<_>>();
-    Some(vec![Piece {
+        .map(|section| heading(section, 3, pretty, pretty))
+        .collect::<Result<Vec<_>>>()?;
+    Ok(Some(vec![Piece {
         text: render(&format!("** Open tasks:\n{}", headings.join("\n")), pretty),
         tier: Tier::Fixed,
-    }])
+    }]))
 }
 
 /// Note recorded on the card's latest terminal transition, if still terminal.
@@ -1135,7 +1290,12 @@ pub(crate) fn lifecycle_label(project: &Project, card: &Card) -> Result<&'static
     Ok("unlinked")
 }
 
-fn card_header(project: &Project, card: &Card, options: BriefOptions) -> Result<Vec<String>> {
+fn card_header(
+    project: &Project,
+    card: &Card,
+    options: BriefOptions,
+    source_base: &Path,
+) -> Result<Vec<String>> {
     let lane = if options.include_lane {
         format!(" | {}", card.lane)
     } else {
@@ -1155,6 +1315,9 @@ fn card_header(project: &Project, card: &Card, options: BriefOptions) -> Result<
         lifecycle_label(project, card)?,
         card.title
     )];
+    if options.pretty {
+        parts[0].push_str(&base_drawer(source_base)?);
+    }
     if let Some(route) = &card.routing {
         parts.push(format!(
             "** Branch routing\n{}",
@@ -1235,13 +1398,18 @@ fn reference_rows(
                 } else {
                     source.parent().unwrap_or(source).join(path)
                 };
-                file_target(project, &path, None).map(|target| {
+                source_target(project, &path, None).map(|target| {
                     if jump.is_empty() {
                         target
                     } else {
                         format!("{target}::{jump}")
                     }
                 })
+            } else if target.starts_with("file-rev:") {
+                Some(reference_with_base(
+                    target,
+                    &repo_for(source).unwrap_or_else(|| project.root.clone()),
+                ))
             } else {
                 Some(target.clone())
             };
@@ -1262,28 +1430,29 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
             path: path.clone(),
             revision: None,
         });
-        let text = if options.pretty && project.notes != project.root.join("notes") {
-            absolutize_links(&card.document.text, &path)
-        } else {
-            card.document.text.clone()
-        };
+        let text = card.document.text.clone();
         if let std::collections::hash_map::Entry::Vacant(entry) =
             builder.cache.entry((path.clone(), None))
         {
-            entry.insert(sections(&text, options.pretty)?);
+            entry.insert(source_sections(project, &text, options.pretty, &path)?);
         }
         let rows = builder.read(&path)?;
         let pretty = options.pretty;
         let number = card.id.to_string().trim_start_matches('C').to_owned();
-        let mut parts: Vec<Part> = card_header(project, card, options)?
-            .into_iter()
-            .map(|text| {
-                vec![Piece {
-                    text: render(&text, pretty),
-                    tier: Tier::Fixed,
-                }]
-            })
-            .collect();
+        let mut parts: Vec<Part> = card_header(
+            project,
+            card,
+            options,
+            rows[0].base_directory.as_deref().context("source base")?,
+        )?
+        .into_iter()
+        .map(|text| {
+            vec![Piece {
+                text: render(&text, pretty),
+                tier: Tier::Fixed,
+            }]
+        })
+        .collect();
         let short = card.document.lines.len() < 50;
         let (selected, tasks) = select_card_sections(&rows, short);
         for row in &selected {
@@ -1292,7 +1461,7 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
             } else {
                 Tier::Flexible
             };
-            let part = section_part(row, row.level + 1, pretty, tier);
+            let part = section_part(row, row.level + 1, pretty, tier)?;
             if !part.is_empty() {
                 parts.push(part);
             }
@@ -1312,7 +1481,7 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
         }
         let outcome = (closed && !short).then(|| last_completed(&rows)).flatten();
         if let Some(row) = &outcome {
-            parts.push(section_part(row, row.level + 1, pretty, Tier::Reserved));
+            parts.push(section_part(row, row.level + 1, pretty, Tier::Reserved)?);
         }
         let selected_lines = selected
             .iter()
@@ -1340,8 +1509,9 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
         if !short {
             for s in selected.iter().chain(outcome.iter()) {
                 for (target, description) in &s.references {
-                    if !refs.iter().any(|(t, _): &(String, String)| t == target) {
-                        refs.push((target.clone(), description.clone()));
+                    let target = target.clone();
+                    if !refs.iter().any(|(t, _): &(String, String)| t == &target) {
+                        refs.push((target, description.clone()));
                     }
                 }
             }
@@ -1381,7 +1551,14 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
                         let header = if shown_file != next {
                             format!(
                                 "{}\n",
-                                file_header(project, &linked, s.revision.as_deref(), 2)
+                                file_header(
+                                    project,
+                                    &linked,
+                                    s.revision.as_deref(),
+                                    2,
+                                    pretty,
+                                    s.base_directory.as_deref().context("source base")?
+                                )?
                             )
                         } else {
                             String::new()
@@ -1448,7 +1625,7 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
             reserve.push(more.clone());
             let available = limit.saturating_sub(token_count(&footer(&reserve))?);
             let mut all = parts.clone();
-            all.extend(outline_part(&outline, pretty));
+            all.extend(outline_part(&outline, pretty)?);
             all.extend(references.clone());
             let fixed = join_parts(&all, |_, _, x| {
                 if x.tier == Tier::Fixed {
@@ -1565,7 +1742,14 @@ pub fn peek(
         let mut text = if shown.as_ref() != Some(&file) {
             format!(
                 "{}\n",
-                file_header(project, &path, s.revision.as_deref(), 1)
+                file_header(
+                    project,
+                    &path,
+                    s.revision.as_deref(),
+                    1,
+                    pretty,
+                    s.base_directory.as_deref().context("source base")?
+                )?
             )
         } else {
             String::new()
@@ -1583,7 +1767,7 @@ pub fn peek(
             parents.push(parent.clone());
         }
         for parent in parents.iter().filter(|p| p.level < s.level && !p.hidden) {
-            text.push_str(&heading(parent, parent.level + 1, true));
+            text.push_str(&heading(parent, parent.level + 1, true, pretty)?);
             text.push('\n');
         }
         text.push_str(&builder.excerpt(&path, &s, (s.level + 1).max(2))?);
@@ -1610,16 +1794,20 @@ pub fn peek(
         sources: builder.sources,
     })
 }
-pub fn pretty_full(card: &Card) -> Result<String> {
+pub fn pretty_full(project: &Project, card: &Card) -> Result<String> {
     let text = std::fs::read_to_string(&card.path)?;
+    let rows = source_sections(project, &text, true, &card.path)?;
     let mut chunks = vec![format!(
         "* [[file:{}][{} - {}:]]",
         card.path.display(),
         card.id,
         card.title
     )];
+    chunks[0].push_str(&base_drawer(
+        rows[0].base_directory.as_deref().context("source base")?,
+    )?);
     let mut hidden = None;
-    for s in sections(&text, true)? {
+    for s in rows {
         if hidden.is_some_and(|l| s.level > l) {
             continue;
         }
@@ -1630,7 +1818,7 @@ pub fn pretty_full(card: &Card) -> Result<String> {
         let mut text = if s.title.is_empty() {
             String::new()
         } else {
-            heading(&s, s.level, false)
+            heading(&s, s.level + 1, false, true)?
         };
         let body = s.body.join("\n").trim_matches('\n').to_owned();
         if !body.is_empty() {
@@ -1640,7 +1828,7 @@ pub fn pretty_full(card: &Card) -> Result<String> {
             text.push_str(&body);
         }
         if !text.is_empty() {
-            chunks.push(absolutize_links(&text, &card.path));
+            chunks.push(text);
         }
     }
     Ok(chunks.join("\n\n"))

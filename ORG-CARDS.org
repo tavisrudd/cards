@@ -265,6 +265,14 @@ other open tasks. Bookkeeping drawers, metadata subtrees (=* COMMENT meta=) and 
 bodies are omitted for cards with at least 50 lines. Shorter =index.org= files
 show all content directly, including completed tasks, without expanding linked
 context. Bookkeeping stays hidden. Metadata headings are also excluded from peek outlines.
+Rich generated cards, sections and excerpts carry =BASE-DIRECTORY= properties
+for their effective source directories. The viewer inherits these bases for
+relative file/file-rev links, including nested overrides, while preserving
+revision and selector identity. Relative =file:= links and literal examples
+retain their spelling. Existing repository-relative revision links receive
+absolute filenames in rich packets unless an authored base already defines
+their path semantics; their pins and selectors stay unchanged. Combined full views nest content beneath each card wrapper. Plain
+packets omit generated base drawers; original files remain unchanged.
 Plain agent packets and linked excerpts omit file settings such as =#+TODO:=,
 =#+DATE:= and =#+OPTIONS:=. Literal blocks keep their text, including keyword
 examples; content directives such as =#+NAME:= and =#+CAPTION:= remain.

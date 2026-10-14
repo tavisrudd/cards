@@ -181,13 +181,12 @@ pub fn full(
     print: bool,
     tokens: usize,
 ) -> Result<i32> {
-    let _ = project;
     let binary = viewer()?;
     if pretty {
         let packet = PacketOutput {
             text: cards
                 .iter()
-                .map(packet::pretty_full)
+                .map(|card| packet::pretty_full(project, card))
                 .collect::<Result<Vec<_>>>()?
                 .join("\n\n")
                 + "\n",
