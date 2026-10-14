@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C204
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: report wrong status targets on stderr while keeping c usable
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-14 Wed 12:57]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
+- Card state STARTED → DONE [2026-10-14 Wed 13:03]
+  Note: Implemented in 5e10cf4 and 6854eb5; native checks pass, installed c upgraded and temporary-project smoke test passes
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
 :END:
@@ -68,3 +72,8 @@ new/go operation, home-abbreviated stderr and strict check failures.
 Validation: the all-feature Cargo suite, formatting, strict Clippy, allocator
 check and c check pass. An unrelated filesystem-watch test failed once;
 its isolated rerun and the complete suite rerun passed.
+
+Delivered in commits 5e10cf4 and 6854eb5. The installed Nix c package was
+upgraded and verified in a temporary project: wrong-target diagnostics reach
+stderr while bare c/status/next/list, new and go continue successfully;
+check still fails on the bad link. Installed repository check and status pass.
