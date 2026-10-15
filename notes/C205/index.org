@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C205
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User requested fixes to macOS packaging and tests after compatibility review
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-15 Thu 14:01]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+- Card state STARTED → DONE [2026-10-15 Thu 14:05]
+  Note: Implemented in 7b61308: macOS default builds retain socket-viewer without FUSE; both Darwin packages evaluate; Rust and Linux Nix checks pass; installed c upgraded and verified.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
 :END:
@@ -66,3 +70,7 @@ The all-feature Rust suite, formatting, strict Clippy, allocator check and nativ
 c check passed on Linux. The default-feature CLI and viewer contracts also
 passed, including socket packet delivery and resource reads without FUSE.
 Native macOS compilation and execution could not be tested on this Linux host.
+
+Implementation: 7b61308. The Linux Nix package built with its native checks,
+the installed c was upgraded, and installed check, status and fs read smoke
+checks passed. The default build retains socket-viewer and excludes FUSE.
