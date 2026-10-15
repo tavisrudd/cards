@@ -65,13 +65,16 @@ The standalone Rust implementation is in [cards/](cards/README.md). Build with
 `cargo build --locked --release --manifest-path cards/Cargo.toml`, or extract
 that directory. Nix `c` and default packages install Rust;
 `nix profile upgrade c` updates an existing installation.
+On macOS, `nix build .#c` (or `nix build`) builds without FUSE and retains
+socket control of `ov`; both Apple Silicon and Intel Macs have Nix package
+definitions. See the [build instructions](cards/README.md) for Cargo builds.
 `c fs view cards:C149 cards:waiting/` launches the viewer with a read-only socket
 provider, without a mount. `cards:C149` aliases `cards:C149/index.org`; report
 files use `cards:C149/report--name.org`. `c fs read URI`, `c fs list URI` and
 `c fs resolve URI TARGET` expose JSON for inspection. Mutations remain ordinary
 `c` commands. The viewer needs the frontend protocol support from org-view.
 
-For an optional filesystem mount, install the `c-fuse` Nix package and run
+For an optional filesystem mount on Linux, install the `c-fuse` Nix package and run
 `c-fuse fs mount MOUNTPOINT` in the foreground. The normal user needs an accessible
 `/dev/fuse` and a working unprivileged `fusermount3` helper. Unmount with
 `fusermount3 -u MOUNTPOINT`. The mount mirrors project files and notes; root card

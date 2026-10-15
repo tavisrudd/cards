@@ -2,18 +2,22 @@
   description = "Project-local Org C-card CLI";
 
   inputs.nixpkgs.url = "nixpkgs";
+  # Nixpkgs 26.11 removed Intel macOS; keep that platform on 26.05.
+  inputs.nixpkgs-intel-darwin.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, nixpkgs-intel-darwin }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
-      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system:
+        f (if system == "x86_64-darwin"
+          then nixpkgs-intel-darwin.legacyPackages.${system}
+          else nixpkgs.legacyPackages.${system}));
     in {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
           packages = [
             pkgs.cargo pkgs.rustc pkgs.clippy pkgs.rustfmt pkgs.git
-            pkgs.util-linux
-          ];
+          ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.util-linux ];
         };
       });
       packages = forAllSystems (pkgs:
@@ -44,8 +48,9 @@
           c = mkCards "c" [];
         in {
           inherit c;
-          c-fuse = mkCards "c-fuse" [ "fuse" ];
           default = c;
+        } // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          c-fuse = mkCards "c-fuse" [ "fuse" ];
         });
     };
 }

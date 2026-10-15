@@ -1,0 +1,68 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C205
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User requested fixes to macOS packaging and tests after compatibility review
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:ID: org:01a1415e-a010-713c-afaa-96789936d12d
+:ADDED: [2026-10-15 Thu 14:01]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-15 Thu 14:01]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:END:
+#+title: C205 — Support macOS builds without FUSE
+#+date: 2026-10-15
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1415e-a010-713c-afaa-967737097d4a
+:ADDED: [2026-10-15 Thu 14:01]
+:END:
+
+The user requested macOS build fixes while retaining socket control of ov.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1415e-a010-713c-afaa-9676bb1db6bf
+:ADDED: [2026-10-15 Thu 14:01]
+:END:
+
+Allowed paths: flake.nix, flake.lock, cards/tests/allocator_fixes_contract.rs,
+cards/tests/git_lock_contract.rs, cards/README.md, README.md, docs/context/cli.org
+and this card plus native lane lifecycle records.
+
+Gate: both Darwin architectures evaluate a default Nix package without FUSE;
+Linux retains c-fuse; Linux-only lock observations are guarded; socket-viewer
+remains a default feature. Run required Rust checks and Nix evaluations, and
+document that native macOS execution requires a Mac.
+
+* DONE Support macOS builds without FUSE
+:PROPERTIES:
+:ID: org:01a1415e-a010-713c-afaa-9675d0c35558
+:ADDED: [2026-10-15 Thu 14:01]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-15 Thu 14:03] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:END:
+
+Make the default macOS build independent of FUSE while preserving the socket
+viewer. Retain the current Linux Nixpkgs pin and select a compatible input for
+Intel macOS. Guard tests that observe Linux kernel lock queues.
+
+Both Darwin package and development-shell derivations evaluate successfully.
+Their package sets contain only c and default, and default resolves to c with
+checks enabled and no additional Cargo features. Both Linux package sets retain
+c-fuse. The main Nixpkgs pin is unchanged; Intel uses locked Nixpkgs 26.05.
+
+The all-feature Rust suite, formatting, strict Clippy, allocator check and native
+c check passed on Linux. The default-feature CLI and viewer contracts also
+passed, including socket packet delivery and resource reads without FUSE.
+Native macOS compilation and execution could not be tested on this Linux host.

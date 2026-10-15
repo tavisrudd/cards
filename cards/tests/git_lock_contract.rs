@@ -7,6 +7,7 @@
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::fs;
+#[cfg(target_os = "linux")]
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
@@ -204,6 +205,7 @@ fn finish_within(mut child: Child, limit: Duration) -> Result<Option<Output>> {
 }
 
 /// Some process is blocked on an flock of `path` (Linux /proc/locks).
+#[cfg(target_os = "linux")]
 fn lock_waiter(path: &Path) -> Result<bool> {
     let inode = fs::metadata(path)?.ino();
     Ok(fs::read_to_string("/proc/locks")?
@@ -211,6 +213,7 @@ fn lock_waiter(path: &Path) -> Result<bool> {
         .any(|line| line.contains("->") && line.contains(&format!(":{inode} "))))
 }
 
+#[cfg(target_os = "linux")]
 fn wait_for_lock_waiter(path: &Path, child: &mut Child) -> Result<()> {
     let deadline = Instant::now() + Duration::from_secs(20);
     while Instant::now() < deadline {
@@ -263,6 +266,7 @@ fn read_commands() -> Vec<(Vec<&'static str>, bool)> {
 }
 
 /// Every project mutation reachable here; each must wait for a shared holder.
+#[cfg(target_os = "linux")]
 fn mutation_commands() -> Vec<Vec<&'static str>> {
     vec![
         vec!["new", "Blocked", "--origin", "test"],
@@ -387,6 +391,7 @@ fn reads_share_the_graph_lock() -> Result<()> {
 }
 
 #[test]
+#[cfg(target_os = "linux")]
 fn mutations_wait_for_shared_readers() -> Result<()> {
     let fixture = Fixture::new(3, &[1, 2], "main")?;
     let lock = fixture.graph_lock()?;
@@ -409,6 +414,7 @@ fn mutations_wait_for_shared_readers() -> Result<()> {
 }
 
 #[test]
+#[cfg(target_os = "linux")]
 fn an_exclusive_writer_blocks_reads_and_other_writers() -> Result<()> {
     let fixture = Fixture::new(3, &[1, 2], "main")?;
     success(fixture.run(&["worktree", "init"])?)?;

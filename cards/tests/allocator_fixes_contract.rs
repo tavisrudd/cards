@@ -5,9 +5,11 @@
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::fs;
+#[cfg(target_os = "linux")]
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+#[cfg(target_os = "linux")]
 use std::time::{Duration, Instant};
 
 const MIGRATED_MISSING: &str = "coordination migrated to _meta_c_state, which is missing here; fetch _meta_c_state or allocate from the primary checkout";
@@ -376,6 +378,7 @@ fn failed_ledger_commit_restores_the_ledger_and_allocation_continues() -> Result
 }
 
 /// Wait until some process is blocked on an flock of `path` (Linux /proc/locks).
+#[cfg(target_os = "linux")]
 fn wait_for_lock_waiter(path: &Path) -> Result<()> {
     let inode = fs::metadata(path)?.ino();
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -393,6 +396,7 @@ fn wait_for_lock_waiter(path: &Path) -> Result<()> {
 }
 
 #[test]
+#[cfg(target_os = "linux")]
 fn legacy_reserve_rechecks_migration_under_the_allocator_lock() -> Result<()> {
     let fixture = Fixture::new(3, &[1, 2])?;
     let common = fixture.root.join(".git");
@@ -434,6 +438,7 @@ fn legacy_reserve_rechecks_migration_under_the_allocator_lock() -> Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
 fn run_input(root: &Path, arguments: &[&str], input: &str) -> Result<String> {
     use std::io::Write;
     let mut child = Command::new("git")

@@ -16,9 +16,18 @@ cargo build --locked --release
 cargo install --locked --path .
 ```
 
-In the workflow repository, `nix profile add .#c` installs Rust;
-`nix profile upgrade c` upgrades an existing profile. The `c-fuse` package builds
-the same crate with the optional FUSE feature and installs it as `c-fuse`.
+In the workflow repository, `nix profile add .#c` installs the CLI;
+`nix profile upgrade c` upgrades an existing profile. On macOS (Apple Silicon or
+Intel), build with `nix build .#c` or `nix build` for the same default package.
+These builds need no FUSE and keep the default `socket-viewer` feature enabled
+for socket control of `ov`. The Cargo commands above also build without FUSE;
+do not use `--no-default-features` to disable FUSE, since that disables the
+interactive socket handoff instead. Interactive viewing requires a compatible
+`ov` installed separately.
+
+The Linux-only `c-fuse` Nix package builds the same crate with the optional FUSE
+feature and installs it as `c-fuse`. Intel macOS uses a separate Nixpkgs 26.05
+input because newer Nixpkgs has dropped that platform.
 
 Rust is the only supported implementation. The executable is named `c`.
 Projects contain `AGENTS.md` and `notes/`, or
@@ -78,8 +87,9 @@ five cards per section; list defaults to 20 plain or 2000 rich, and stale to
 1500 estimated tokens per card; peek defaults to 1500 across its destinations.
 Printed full cards default to 5000 per card; all token budgets accept 250–250000.
 
-`c fs view cards:C123` uses the viewer frontend socket protocol. Optional FUSE
-support builds with `cargo build --release --features fuse`; mounting requires
+`c fs view cards:C123` uses the viewer frontend socket protocol on Linux and
+macOS. Optional Linux FUSE support builds with
+`cargo build --release --features fuse`; mounting requires
 accessible `/dev/fuse` and `fusermount3`. Ordinary CLI and socket use need no FUSE.
 
 The default `socket-viewer` feature hands synthetic viewer documents to ov
@@ -129,3 +139,8 @@ Tests use temporary projects and native executables. Optional retained-control
 tests accept `C_TEST_CONTROL=/absolute/path/to/control/c`; this is not a runtime
 dependency. See [CONTRIBUTING.md](CONTRIBUTING.md) for implementation standards
 and `bench/` for performance reproduction.
+
+On macOS, run `cargo test --locked` and `cargo clippy --all-targets -- -D warnings`
+to check the default socket-enabled build without FUSE. Three lock queue tests
+run only on Linux because they inspect `/proc/locks`; other contracts retain
+their existing platform and feature guards.

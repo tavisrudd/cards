@@ -13,6 +13,13 @@ be extracted without sibling crates, Python sources or repository templates.
 install Rust; =c-fuse= enables the native feature and preserves its executable
 name. Packaging builds cards/ only with Cargo.lock and runs native contracts.
 Git is supplied at the process boundary; ov remains resolved from PATH.
+Nix =c/default= is available for Linux and macOS without FUSE, retaining
+socket control of ov. =c-fuse= is exposed only on Linux; the development shell
+includes util-linux only there. Intel macOS uses the separate locked
+=nixpkgs-intel-darwin= 26.05 input because the main Nixpkgs pin dropped it.
+The three contract tests observing kernel lock waiters through =/proc/locks=
+and their helpers compile only on Linux. macOS runs the default feature tests
+and Clippy without =--all-features= to avoid the optional FUSE dependency.
 Every Git child is spawned through =git::command= or =git::command_timeout=,
 which remove =git::REPOSITORY_ENVIRONMENT= (=GIT_DIR=, =GIT_WORK_TREE=,
 =GIT_INDEX_FILE=, =GIT_COMMON_DIR=, the object-directory variables,
