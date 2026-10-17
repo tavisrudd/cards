@@ -23,7 +23,8 @@ level of linked context. `c 123 124` batches cards; `--tokens` sets an estimated
 (default 1500). Cards whose `index.org` has fewer than 50 lines show all their
 content directly, including completed tasks, without expanding linked context.
 Longer cards hide completed task bodies. Bookkeeping is always hidden. Pretty packet headings link
-to their original Org IDs; plain packets omit heading locators, and linked files have foldable headings. `c peek`
+to their source files with Org `file:PATH::*Heading` locators; plain brief packets
+omit heading locators, and linked files have foldable headings. `c peek`
 accepts raw UUIDs, `org:UUID`, `id:org:UUID`, and `CUSTOM_ID` names (bare,
 `#name`, or `custom-id:name`). It shows the containing file, outline parents,
 and selected node; a level-3 node becomes level 4 under the file heading.

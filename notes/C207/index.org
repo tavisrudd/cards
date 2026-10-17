@@ -1,0 +1,92 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C207
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User requested further latency improvements for large cards after deploying C206
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:ID: org:01a1484f-354f-7158-80e8-16a42c5903bb
+:ADDED: [2026-10-16 Fri 22:21]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-16 Fri 22:22]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:END:
+#+title: C207 — Skip omitted card bodies during rich packet preparation
+#+date: 2026-10-16
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1484f-354f-7158-80e8-16a3df8b1e71
+:ADDED: [2026-10-16 Fri 22:21]
+:END:
+
+The user requested further improvements after the C206 ID-catalog fix was
+deployed. Profiling still finds repeated Git discovery and revision reads for
+links in completed C600 task bodies omitted from the brief packet.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1484f-354f-7158-80e8-16a212a20375
+:ADDED: [2026-10-16 Fri 22:21]
+:END:
+
+Allowed paths: cards/src/packet.rs, cards/src/project.rs, cards/tests/views_contract.rs, packet
+contract tests, cards/README.md, README.md, ORG-CARDS.org, docs/context/cli.org and this card with native
+lane lifecycle records. org-view remains read-only for reproduction.
+
+Gate: prepare revision links only in card bodies selected for brief output;
+preserve outline heading links, inherited bases, selected closeout results,
+linked excerpts, self references, snapshot ownership and socket handoff. Add a
+Git-query regression, run native and packaged checks, compare C600 and deploy
+the improvement when measured behavior supports it.
+
+* DONE Skip omitted card bodies during rich packet preparation
+:PROPERTIES:
+:ID: org:01a1484f-354f-7158-80e8-16a11eda5578
+:ADDED: [2026-10-16 Fri 22:21]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-16 Fri 22:27] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:END:
+
+Separate card section selection from rich body preparation. Preserve a
+command-local original snapshot for explicit links back into the same card.
+Reuse repository discovery within each bounded source-preparation pass; keep
+that cache out of long-lived Project and provider state. Measure the reduction
+in successful Git subprocesses and wall time.
+
+The user requested generated L: locators use Org file::headline targets rather
+than Org IDs, so following a locator stays within its known source file. Use
+absolute source paths, preserve revision pins, and fall back to a direct line
+selector when bracket syntax cannot represent the heading.
+
+Brief preparation now skips revision normalization in omitted card bodies and
+reuses repository discovery per bounded source pass. Explicit self links use
+the retained card snapshot and still prepare the requested completed evidence.
+
+Before the locator change, interleaved local C600 runs took 1.210–1.351 seconds
+with deployed C206 and 0.813–0.900 seconds with the debug candidate, with
+byte-identical output in all rounds. A traced pair reduced successful Git
+executions from 339 to 68, including worktree discovery from 129 to 2. These
+are smoke measurements under concurrent host activity, not a controlled
+release comparison. Final candidate runs with direct locators took
+1.108–1.934 seconds and produced stable output across three rounds.
+
+Generated L: links now use the physical source file and headline, independently
+of inherited body-link bases. Historical excerpt locators retain their
+revision. Bracketed headings use a direct source line selector. Plain peek
+retains those locators; authored ID links remain unchanged.
+
+Regression coverage verifies omitted and unrelated revision queries are
+absent, selected pin discovery is reused, explicit completed-task self links
+expand, locators work without IDs, historical pins remain and bracketed
+headings stay addressable. The all-feature suite, strict Clippy, formatting,
+allocator check and c check passed. The real C600 Scope and gate file locator
+resolves to its source path and heading through the installed provider.

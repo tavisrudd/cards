@@ -90,6 +90,12 @@ Linked Org IDs are indexed from heading metadata; rich packet generation
 resolves revision links only in selected destination documents, avoiding Git
 queries for unrelated documents during ID lookup. `--no-links` skips linked
 context while retaining interactive socket viewing.
+Brief output also skips revision lookups in omitted completed-task bodies and
+reuses repository discovery within each source preparation pass. Explicit links
+to those tasks still expand their evidence.
+Generated `L:` links point directly to `file:PATH::*Heading`, so following them
+does not require an Org ID catalog. Historical excerpts retain their revision
+pins; headings with brackets use a direct file line selector.
 
 `c fs view cards:C123` uses the viewer frontend socket protocol on Linux and
 macOS. Optional Linux FUSE support builds with

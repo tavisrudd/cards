@@ -309,13 +309,17 @@ files are listed under =** References:= only and add no omission line.
 Linked excerpts take at most a third of the cap, and only when at least one
 reference expands; room they do not use returns to the card body.
 Heading depth is retained. Plain =show-brief= packets omit generated heading
-locators; pretty packets use =** Title [[id:org:...][L:50]]= combines the heading
-and its clickable locator on one line, avoiding repeated file paths.
+locators; pretty packets use =** Title [[file:PATH::*Title][L:50]]= to combine
+the heading and its clickable locator on one line. Locator paths are absolute
+and name the physical source file, independently of inherited link bases.
+Historical excerpts retain =file-rev:REV:PATH::*Title= locators. Empty headings
+or headings containing brackets use a direct =::LINE= selector instead.
 Plain links to C card entries (=C<ID>/index.org=) print only the CID,
 including bare relative links without a =file:= prefix. Readers use =c CID=
 to open the card; labels, paths, revision pins and heading selectors are omitted. Other
 links preserve their prefixes, revision pins and labels, including card reports
-and context files. Literal blocks and ID/URL links are preserved.
+and context files. Generated =L:= source locators retain their direct targets
+in plain peek output. Literal blocks and ID/URL links are preserved.
 This formatting belongs to c; pretty output retains complete links.
 Additional files use linked headings; rich output uses, for example
 =** [[file-rev:REV:notes/C208/index.org][C208]]= or
@@ -325,8 +329,8 @@ files (including returning to the card) starts a new file heading; excerpts
 are its children so folding and the outline follow file boundaries. The path
 and pinned revision remain in the link destination, while the label stays
 short. Rich =** References= entries are explicit links, with relative file
-targets resolved against their original source base. Pretty sections without IDs use
-only =[L:50]=. =c peek id:org:...= reads a bounded destination directly,
+targets resolved against their original source base. Source locators also work
+for headings without IDs. =c peek id:org:...= reads a bounded destination directly,
 without a source-file argument. Raw UUIDs and =org:UUID= are normalized to
 =id:org:UUID=. =CUSTOM_ID= accepts a bare name, =#name= or =custom-id:name=;
 =file-rev:SHA:path::#name= scopes it to a file. Duplicate destinations are

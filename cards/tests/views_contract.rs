@@ -55,6 +55,8 @@ fn rich_id_lookup_does_not_resolve_unrelated_revision_links() -> anyhow::Result<
     cards::git::run(root, &["init", "-q"])?;
     let text = std::fs::read_to_string(&card.path)?
         + "\n[[id:org:selected-context][selected context]]\n"
+        + "[[file-rev:1234:one.txt]] [[file-rev:1234:two.txt]] [[file-rev:1234:three.txt]]\n"
+        + "* DONE Old task\n:PROPERTIES:\n:ID: org:old-task\n:END:\n[[file-rev:cafebabe:completed.txt][old revision]]\n"
         + &"\n".repeat(60);
     std::fs::write(&card.path, text)?;
     std::fs::write(
@@ -103,6 +105,16 @@ fn rich_id_lookup_does_not_resolve_unrelated_revision_links() -> anyhow::Result<
     );
     let queries = std::fs::read_to_string(log)?;
     assert!(!queries.contains("deadbeef:"), "{queries}");
+    assert!(!queries.contains("cafebabe:"), "{queries}");
+    let discovery = format!(
+        "-C {} worktree list --porcelain",
+        card.path.parent().unwrap().display()
+    );
+    assert_eq!(
+        queries.lines().filter(|line| *line == discovery).count(),
+        1,
+        "{queries}"
+    );
     Ok(())
 }
 

@@ -5,7 +5,7 @@ use crate::git::GitRepo;
 use anyhow::{Context, Result, bail};
 use std::{
     cell::OnceCell,
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     time::Instant,
 };
@@ -32,6 +32,32 @@ pub struct Project {
     pub related_roots: Vec<PathBuf>,
     code: OnceCell<Option<GitRepo>>,
     notes_git: OnceCell<Option<GitRepo>>,
+}
+
+/// Reuse discovery only for one bounded source-preparation pass. Project and
+/// long-lived viewer providers must not retain these filesystem facts.
+#[derive(Default)]
+pub(crate) struct PinnedSourceCache {
+    repositories: HashMap<PathBuf, Option<GitRepo>>,
+}
+
+impl PinnedSourceCache {
+    fn discover(&mut self, path: &Path, deadline: Option<Instant>) -> Result<Option<GitRepo>> {
+        let directory = if path.is_dir() {
+            path
+        } else {
+            path.parent().unwrap_or(path)
+        };
+        if let Some(repo) = self.repositories.get(directory) {
+            return Ok(repo.clone());
+        }
+        let repo = match deadline {
+            None => GitRepo::discover(directory)?,
+            Some(deadline) => GitRepo::discover_deadline(directory, deadline)?,
+        };
+        self.repositories.insert(directory.to_owned(), repo.clone());
+        Ok(repo)
+    }
 }
 pub fn expand_home(path: &Path) -> PathBuf {
     let s = path.to_string_lossy();
@@ -275,7 +301,7 @@ impl Project {
         filename: &Path,
         revision: &str,
     ) -> Result<(PathBuf, String)> {
-        self.pinned_source_with_deadline(source, filename, revision, None)
+        self.pinned_source_with_deadline(source, filename, revision, None, None)
     }
     pub fn pinned_source_deadline(
         &self,
@@ -284,7 +310,17 @@ impl Project {
         revision: &str,
         deadline: Instant,
     ) -> Result<(PathBuf, String)> {
-        self.pinned_source_with_deadline(source, filename, revision, Some(deadline))
+        self.pinned_source_with_deadline(source, filename, revision, Some(deadline), None)
+    }
+    pub(crate) fn pinned_source_cached_deadline(
+        &self,
+        source: &Path,
+        filename: &Path,
+        revision: &str,
+        deadline: Instant,
+        cache: &mut PinnedSourceCache,
+    ) -> Result<(PathBuf, String)> {
+        self.pinned_source_with_deadline(source, filename, revision, Some(deadline), Some(cache))
     }
     fn pinned_source_with_deadline(
         &self,
@@ -292,10 +328,14 @@ impl Project {
         filename: &Path,
         revision: &str,
         deadline: Option<Instant>,
+        mut cache: Option<&mut PinnedSourceCache>,
     ) -> Result<(PathBuf, String)> {
-        let discover = |path: &Path| match deadline {
-            None => GitRepo::discover(path),
-            Some(deadline) => GitRepo::discover_deadline(path, deadline),
+        let mut discover = |path: &Path| match cache.as_deref_mut() {
+            Some(cache) => cache.discover(path, deadline),
+            None => match deadline {
+                None => GitRepo::discover(path),
+                Some(deadline) => GitRepo::discover_deadline(path, deadline),
+            },
         };
         let source = resolve(source)?;
         if !self

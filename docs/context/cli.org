@@ -284,6 +284,13 @@ documents cause no revision queries. Duplicate identity handling retains Git
 tracked/unignored preference and explicit ambiguity errors. A selected
 destination is checked again for its indexed line and identity; a changed
 destination reports a retry diagnostic rather than opening a different heading.
+Brief cards select body-bearing sections before rich preparation. Omitted
+completed bodies do not trigger revision lookups; outline headings still
+receive link normalization, and closed cards retain their selected result.
+The builder retains original card text for explicit self links, independently
+of the selected rendering. Each bounded source-preparation pass caches Git
+repository discovery and revision paths; Project and long-lived providers
+retain none of that discovery cache.
 Native queries in mixed/historical stdin packets are explicitly rejected by
 ov's missing-context diagnostic. Use =--no-links= for an eligible brief or
 open an individual original with =show-full=. Per-node link bases remain
@@ -398,7 +405,10 @@ The full stale count controls this decision even when =--limit= hides rows.
 Stale cards are query results, so successful reports still exit 0.
 
 Plain =show-brief= packets omit generated heading locators, including linked
-excerpts and short cards. Pretty packets retain ID links and line markers.
+excerpts and short cards. Pretty packets use =file:PATH::*Heading= source
+locators labelled =L:LINE=, with absolute physical paths and revision pins for
+historical excerpts. Headings without usable bracket-link search text fall
+back to a direct file line selector. Generated locators do not require IDs.
 Authored body content and file-boundary headings are retained, with plain
 file links simplified as described below; =peek= retains destination locators.
 

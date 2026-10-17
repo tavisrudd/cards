@@ -50,6 +50,41 @@ fn words(n: usize, stem: &str) -> String {
 }
 
 #[test]
+fn explicit_self_link_prepares_an_omitted_completed_body() -> anyhow::Result<()> {
+    let card = meta(200, "STARTED", "")
+        + &section("Context", "ctx", "See [[id:org:old-result][old result]].")
+        + &section("Scope and gate", "gate", "Preserve selected evidence.")
+        + &section("STARTED Current task", "task", "Current work.")
+        + &section(
+            "DONE Old result",
+            "old-result",
+            "Explicitly requested old evidence. [[file-rev:1234:artifact.txt][artifact]]",
+        );
+    let (_directory, project, path) = fixture(&card)?;
+    let output = brief(
+        &project,
+        &path,
+        BriefOptions {
+            pretty: true,
+            tokens: 10000,
+            ..BriefOptions::default()
+        },
+    )?;
+    assert!(
+        output.contains("Explicitly requested old evidence."),
+        "{output}"
+    );
+    assert!(
+        output.contains(&format!(
+            "file-rev:1234:{}",
+            project.root.join("artifact.txt").display()
+        )),
+        "{output}"
+    );
+    Ok(())
+}
+
+#[test]
 fn long_single_line_gate_with_link_is_clipped_not_dropped() -> anyhow::Result<()> {
     let gate = format!("Gate: {}", words(3000, "clause"));
     let card = meta(200, "STARTED", "")
@@ -250,9 +285,97 @@ fn pretty_packets_keep_locators_under_budget() -> anyhow::Result<()> {
     };
     let text = brief(&project, &path, options)?;
     assert!(packet::token_count(&text)? <= 1500);
-    assert!(text.contains("** Scope and gate [[id:org:gate][L:"));
-    assert!(text.contains("** TODO Task [[id:org:task][L:"));
+    assert!(text.contains(&format!(
+        "** Scope and gate [[file:{}::*Scope and gate][L:",
+        path.display()
+    )));
+    assert!(text.contains(&format!(
+        "** TODO Task [[file:{}::*Task][L:",
+        path.display()
+    )));
+    assert!(!text.contains("[[id:org:gate][L:"));
     assert!(text.contains("Gate: clause0"));
+    Ok(())
+}
+
+#[test]
+fn source_locators_work_without_ids_and_keep_pinned_revisions() -> anyhow::Result<()> {
+    let card = meta(200, "TODO", "")
+        + &section("Context", "ctx", "[[file:../C201/index.org::*Context]]")
+        + &section("Scope and gate", "gate", "Gate.");
+    let (_directory, project, path) = fixture(&card)?;
+    let linked = project.notes.join("C201/index.org");
+    let text = std::fs::read_to_string(&linked)?.replace(":ID: org:ctx-201\n", "");
+    std::fs::write(&linked, text)?;
+    let output = brief(
+        &project,
+        &path,
+        BriefOptions {
+            pretty: true,
+            tokens: 10000,
+            ..BriefOptions::default()
+        },
+    )?;
+    let target = format!("file:{}::*Context", linked.display());
+    assert!(output.contains(&format!("[[{target}][L:")), "{output}");
+    let followed = packet::peek(&project, &[target], &path, 1000, false)?.text;
+    assert!(
+        followed.contains("Linked card context marker."),
+        "{followed}"
+    );
+    assert!(
+        followed.contains(&format!("[[file:{}::*Context][L:", linked.display())),
+        "{followed}"
+    );
+    let text = std::fs::read_to_string(&linked)?;
+    let bracket_line = text.lines().count() + 1;
+    std::fs::write(&linked, text + "* Bracket [x]\nBracket body.\n")?;
+    let bracket = packet::peek(
+        &project,
+        &[format!("file:{}::*Bracket [x]", linked.display())],
+        &path,
+        1000,
+        true,
+    )?
+    .text;
+    assert!(
+        bracket.contains(&format!(
+            "[[file:{}::{bracket_line}][L:{bracket_line}]]",
+            linked.display()
+        )),
+        "{bracket}"
+    );
+
+    cards::git::run(&project.root, &["init", "-q"])?;
+    cards::git::run(&project.root, &["add", "."])?;
+    cards::git::run(
+        &project.root,
+        &[
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-qm",
+            "Fixture",
+        ],
+    )?;
+    let revision = cards::git::run(&project.root, &["rev-parse", "HEAD"])?;
+    let target = format!(
+        "file-rev:{}:notes/C201/index.org::*Context",
+        revision.trim()
+    );
+    let pinned = packet::peek(&project, &[target], &path, 2000, true)?.text;
+    assert!(
+        pinned.contains(&format!(
+            "[[file-rev:{}:{}::*Context][L:",
+            revision.trim(),
+            linked.display()
+        )),
+        "{pinned}"
+    );
     Ok(())
 }
 

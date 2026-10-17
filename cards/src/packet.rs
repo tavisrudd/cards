@@ -50,6 +50,7 @@ pub struct Section {
     pub hidden: bool,
     pub references: Vec<(String, String)>,
     pub base_directory: Option<PathBuf>,
+    pub source_path: Option<PathBuf>,
 }
 impl Section {
     pub fn state(&self) -> Option<&str> {
@@ -84,6 +85,7 @@ pub fn sections(text: &str, pretty: bool) -> Result<Vec<Section>> {
         org_id: None,
         custom_id: None,
         revision: None,
+        source_path: None,
         base_directory: doc
             .preamble_properties()?
             .get("BASE-DIRECTORY")
@@ -108,6 +110,7 @@ pub fn sections(text: &str, pretty: bool) -> Result<Vec<Section>> {
                 org_id: properties.get("ID").cloned(),
                 custom_id: properties.get("CUSTOM_ID").cloned(),
                 revision: None,
+                source_path: None,
                 base_directory: properties.get("BASE-DIRECTORY").map(PathBuf::from),
             });
             continue;
@@ -178,6 +181,14 @@ pub fn plain_links(text: &str) -> String {
         out.push_str(
             &link_regex().replace_all(line, |cap: &regex::Captures<'_>| {
                 let target = &cap[1];
+                let source_locator = cap.get(2).is_some_and(|label| {
+                    label.as_str().strip_prefix("L:").is_some_and(|line| {
+                        !line.is_empty() && line.bytes().all(|byte| byte.is_ascii_digit())
+                    })
+                });
+                if source_locator && target.contains("::") {
+                    return cap[0].to_owned();
+                }
                 let path = if let Some(v) = target.strip_prefix("file:") {
                     Some(v)
                 } else if let Some(v) = target.strip_prefix("file-rev:") {
@@ -291,12 +302,21 @@ fn heading(s: &Section, level: usize, locators: bool, pretty: bool) -> Result<St
         if !output.is_empty() {
             output.push(' ');
         }
-        output.push_str(
-            &s.org_id
-                .as_ref()
-                .map(|id| format!("[[id:{id}][L:{}]]", s.line))
-                .unwrap_or_else(|| format!("[L:{}]", s.line)),
-        );
+        if let Some(path) = &s.source_path {
+            let target = match &s.revision {
+                Some(revision) => format!("file-rev:{revision}:{}", path.display()),
+                None => format!("file:{}", path.display()),
+            };
+            // Org bracket links cannot contain brackets in the heading search.
+            let selector = if s.name.is_empty() || s.name.contains(['[', ']']) {
+                s.line.to_string()
+            } else {
+                format!("*{}", s.name)
+            };
+            output.push_str(&format!("[[{target}::{selector}][L:{}]]", s.line));
+        } else {
+            output.push_str(&format!("[L:{}]", s.line));
+        }
     }
     if pretty
         && !s.title.is_empty()
@@ -425,20 +445,55 @@ fn source_sections(
     pretty: bool,
     source: &Path,
 ) -> Result<Vec<Section>> {
-    let mut rows = sections(text, pretty)?;
-    let fallback = absolute(source)?
-        .parent()
-        .context("source parent")?
-        .to_owned();
-    let revision_base = if pretty && text.contains("file-rev:") {
+    prepare_source_sections(project, sections(text, pretty)?, pretty, source, None)
+}
+
+fn card_sections(
+    project: &Project,
+    text: &str,
+    pretty: bool,
+    source: &Path,
+    closed: bool,
+) -> Result<Vec<Section>> {
+    let rows = sections(text, pretty)?;
+    let short = text.lines().count() < 50;
+    let (selected, _) = select_card_sections(&rows, short);
+    let mut bodies = selected.iter().map(|row| row.line).collect::<HashSet<_>>();
+    if closed
+        && !short
+        && let Some(outcome) = last_completed(&rows)
+    {
+        bodies.insert(outcome.line);
+    }
+    prepare_source_sections(project, rows, pretty, source, Some(&bodies))
+}
+
+/// Resolve inherited bases for every heading, but prepare bodies only when
+/// their caller will render them. Outline headings keep their rich links.
+fn prepare_source_sections(
+    project: &Project,
+    mut rows: Vec<Section>,
+    pretty: bool,
+    source: &Path,
+    bodies: Option<&HashSet<usize>>,
+) -> Result<Vec<Section>> {
+    let source_path = absolute(source)?;
+    let fallback = source_path.parent().context("source parent")?.to_owned();
+    let revision_base = if pretty
+        && rows.iter().any(|row| {
+            row.title.contains("file-rev:")
+                || (bodies.is_none_or(|bodies| bodies.contains(&row.line))
+                    && row.body.iter().any(|line| line.contains("file-rev:")))
+        }) {
         repo_for(source).unwrap_or_else(|| project.root.clone())
     } else {
         project.root.clone()
     };
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-    let mut revisions = RevisionPaths::new();
+    let mut revisions = RevisionPaths::default();
     let mut stack: Vec<(usize, PathBuf, bool)> = Vec::new();
     for row in &mut rows {
+        row.source_path = Some(source_path.clone());
         while stack
             .last()
             .is_some_and(|(level, _, _)| *level >= row.level)
@@ -472,15 +527,26 @@ fn source_sections(
             }
         }
         if pretty && !authored {
-            for (target, _) in &mut row.references {
-                *target = revision_target(
+            if bodies.is_none_or(|bodies| bodies.contains(&row.line)) {
+                for (target, _) in &mut row.references {
+                    *target = revision_target(
+                        project,
+                        source,
+                        target,
+                        &revision_base,
+                        deadline,
+                        &mut revisions,
+                    )?;
+                }
+                let body = revision_links(
                     project,
                     source,
-                    target,
+                    &row.body.join("\n"),
                     &revision_base,
                     deadline,
                     &mut revisions,
                 )?;
+                row.body = body.lines().map(str::to_owned).collect();
             }
             row.title = revision_links(
                 project,
@@ -490,15 +556,6 @@ fn source_sections(
                 deadline,
                 &mut revisions,
             )?;
-            let body = revision_links(
-                project,
-                source,
-                &row.body.join("\n"),
-                &revision_base,
-                deadline,
-                &mut revisions,
-            )?;
-            row.body = body.lines().map(str::to_owned).collect();
         }
         row.base_directory = Some(base.clone());
         stack.push((row.level, base, authored));
@@ -514,7 +571,11 @@ fn base_drawer(base: &Path) -> Result<String> {
     Ok(format!("\n:PROPERTIES:\n:BASE-DIRECTORY: {value}\n:END:"))
 }
 
-type RevisionPaths = HashMap<(String, String), std::result::Result<PathBuf, String>>;
+#[derive(Default)]
+struct RevisionPaths {
+    paths: HashMap<(String, String), std::result::Result<PathBuf, String>>,
+    repositories: crate::project::PinnedSourceCache,
+}
 
 fn revision_target(
     project: &Project,
@@ -544,11 +605,19 @@ fn revision_target(
     if filename.is_empty() || expand_home(filename).is_absolute() {
         Ok(target.to_owned())
     } else {
+        let repositories = &mut cache.repositories;
         let path = cache
+            .paths
             .entry((revision.to_owned(), filename.to_owned()))
             .or_insert_with(|| {
                 project
-                    .pinned_source_deadline(source, Path::new(filename), revision, deadline)
+                    .pinned_source_cached_deadline(
+                        source,
+                        Path::new(filename),
+                        revision,
+                        deadline,
+                        repositories,
+                    )
                     .map(|(path, _)| path)
                     .map_err(|error| error.to_string())
                     .or_else(|error| {
@@ -661,6 +730,8 @@ struct Builder<'a> {
     pretty: bool,
     locators: bool,
     cache: HashMap<(PathBuf, Option<String>), Vec<Section>>,
+    /// Card snapshots already loaded by the command, reused for self links.
+    originals: HashMap<PathBuf, String>,
     sources: BTreeSet<SourceOrigin>,
     seen: HashSet<(PathBuf, Option<String>, usize)>,
     id_catalog: Option<SectionDestinations>,
@@ -672,6 +743,7 @@ impl<'a> Builder<'a> {
             pretty,
             locators,
             cache: HashMap::new(),
+            originals: HashMap::new(),
             sources: BTreeSet::new(),
             seen: HashSet::new(),
             id_catalog: None,
@@ -681,7 +753,10 @@ impl<'a> Builder<'a> {
         let path = absolute(path)?;
         let key = (path.clone(), None);
         if !self.cache.contains_key(&key) {
-            let text = std::fs::read_to_string(&path)?;
+            let text = match self.originals.get(&path) {
+                Some(text) => text.clone(),
+                None => std::fs::read_to_string(&path)?,
+            };
             self.cache.insert(
                 key.clone(),
                 source_sections(self.project, &text, self.pretty, &path)?,
@@ -706,7 +781,11 @@ impl<'a> Builder<'a> {
             if !physical.insert(path.clone()) {
                 continue;
             }
-            let document = OrgDocument::parse(&std::fs::read_to_string(&path)?)?;
+            let text = match self.originals.get(&path) {
+                Some(text) => text.clone(),
+                None => std::fs::read_to_string(&path)?,
+            };
+            let document = OrgDocument::parse(&text)?;
             for heading in &document.headings {
                 let properties = document.properties(heading)?;
                 for (custom, key) in [(false, "ID"), (true, "CUSTOM_ID")] {
@@ -1559,12 +1638,8 @@ pub fn brief(project: &Project, cards: &[Card], options: BriefOptions) -> Result
             revision: None,
         });
         let text = card.document.text.clone();
-        if let std::collections::hash_map::Entry::Vacant(entry) =
-            builder.cache.entry((path.clone(), None))
-        {
-            entry.insert(source_sections(project, &text, options.pretty, &path)?);
-        }
-        let rows = builder.read(&path)?;
+        builder.originals.insert(path.clone(), text.clone());
+        let rows = card_sections(project, &text, options.pretty, &path, card.todo.terminal())?;
         let pretty = options.pretty;
         let number = card.id.to_string().trim_start_matches('C').to_owned();
         let mut parts: Vec<Part> = card_header(
