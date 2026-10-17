@@ -1,0 +1,67 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C208
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User reported macOS Nix build failure from const null pointers passed to libc openpty
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:ID: org:01a14b38-0b79-751e-a015-69689ee8f7ee
+:ADDED: [2026-10-17 Sat 11:55]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-17 Sat 11:55]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:END:
+#+title: C208 — Fix macOS PTY test compilation
+#+date: 2026-10-17
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a14b38-0b79-751e-a015-69677a640c1b
+:ADDED: [2026-10-17 Sat 11:55]
+:END:
+
+The reported macOS Nix build fails compiling cli_contract: Apple libc declares
+openpty termios and winsize parameters as mutable pointers, while the fixture
+passes const null pointers. The same call compiles against Linux libc.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a14b38-0b79-751e-a015-69668c7d1f31
+:ADDED: [2026-10-17 Sat 11:55]
+:END:
+
+Allowed paths: cards/tests/cli_contract.rs, docs/context/cli.org, this card
+and native lane lifecycle records.
+
+Gate: optional openpty settings use null pointers accepted by both signatures;
+retain the PTY-backed viewer tests. Search for other affected calls, run the
+required Rust and package checks, commit and verify the installed package.
+Native macOS execution remains a user-side check on this Linux host.
+
+* DONE Fix macOS PTY test compilation
+:PROPERTIES:
+:ID: org:01a14b38-0b79-751e-a015-696515d63d10
+:ADDED: [2026-10-17 Sat 11:55]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-17 Sat 11:56] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:END:
+
+Use mutable null termios and winsize pointers, which also coerce to the const
+pointers accepted on Linux. Existing terminal contracts exercise this helper;
+no new implementation-mirroring test is needed.
+
+The only Rust openpty call now passes mutable null termios and winsize
+pointers. Apple libc requires those mutable pointer types; Linux accepts them
+through pointer coercion. The PTY-backed CLI contracts remain enabled.
+
+The all-feature Rust suite, formatting, strict Clippy, allocator check and
+c check passed on Linux. No native macOS toolchain is available on this host;
+the reported macOS build must be retried from the updated checkout.

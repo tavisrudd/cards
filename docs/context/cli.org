@@ -20,6 +20,8 @@ includes util-linux only there. Intel macOS uses the separate locked
 The three contract tests observing kernel lock waiters through =/proc/locks=
 and their helpers compile only on Linux. macOS runs the default feature tests
 and Clippy without =--all-features= to avoid the optional FUSE dependency.
+PTY-backed CLI contracts pass mutable null settings to =libc::openpty=;
+these match Apple's mutable parameters and coerce to Linux's const pointers.
 Every Git child is spawned through =git::command= or =git::command_timeout=,
 which remove =git::REPOSITORY_ENVIRONMENT= (=GIT_DIR=, =GIT_WORK_TREE=,
 =GIT_INDEX_FILE=, =GIT_COMMON_DIR=, the object-directory variables,

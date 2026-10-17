@@ -601,13 +601,14 @@ fn terminal_command(mut command: Command) -> Result<Output> {
     let mut slave = -1;
     // SAFETY: both result pointers are valid, optional termios/name/window
     // arguments are null, and successful descriptors get exactly one owner.
+    // Mutable null settings match macOS and coerce to Linux's const pointers.
     let result = unsafe {
         libc::openpty(
             &mut master,
             &mut slave,
             std::ptr::null_mut(),
-            std::ptr::null(),
-            std::ptr::null(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
         )
     };
     if result != 0 {
