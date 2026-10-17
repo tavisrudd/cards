@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C207
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User requested further latency improvements for large cards after deploying C206
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-16 Fri 22:22]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+- Card state STARTED → DONE [2026-10-16 Fri 22:33]
+  Note: f6b8d25 deployed: omitted body work removed, Git discovery reused and L locators use source file/headline links. Packaged checks and installed socket startup verified at 0.356 seconds for C600.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
 :END:
@@ -90,3 +94,11 @@ expand, locators work without IDs, historical pins remain and bracketed
 headings stay addressable. The all-feature suite, strict Clippy, formatting,
 allocator check and c check passed. The real C600 Scope and gate file locator
 resolves to its source path and heading through the installed provider.
+
+Implementation f6b8d25 was deployed with the serialized Nix profile upgrade.
+The packaged release checks passed. Installed c check and status passed;
+C600 pretty output completed in 0.343, 0.325 and 0.333 seconds. A real terminal
+showed C600 through the socket in 0.356 seconds and exited successfully.
+The home-abbreviated file/headline locator resolves to C600 Scope and gate.
+These local observations retain the concurrent-host and warm-cache limitations
+of the earlier smoke measurements. No org-view files were changed.
