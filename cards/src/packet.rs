@@ -647,7 +647,12 @@ fn reference_with_base(target: &str, base: &Path) -> String {
     format!("{prefix}{}{selector}", lexical(&base.join(path)).display())
 }
 
-type SectionDestinations = HashMap<(bool, String), Vec<(PathBuf, Section)>>;
+#[derive(Clone)]
+struct SectionLocation {
+    path: PathBuf,
+    line: usize,
+}
+type SectionDestinations = HashMap<(bool, String), Vec<SectionLocation>>;
 /// A linked excerpt's identity: file, pinned revision and heading line.
 type ExcerptKey = (PathBuf, Option<String>, usize);
 
@@ -684,7 +689,8 @@ impl<'a> Builder<'a> {
         }
         Ok(self.cache[&key].clone())
     }
-    /// One scan and one parsed snapshot per file for all ID references in a packet.
+    /// Discover identities without rendering bodies or resolving revision links.
+    /// Only a selected destination enters the rich section cache.
     fn prepare_id_catalog(&mut self) -> Result<()> {
         if self.id_catalog.is_some() {
             return Ok(());
@@ -700,13 +706,17 @@ impl<'a> Builder<'a> {
             if !physical.insert(path.clone()) {
                 continue;
             }
-            for section in self.read(&path)? {
-                for (custom, identity) in [(false, &section.org_id), (true, &section.custom_id)] {
-                    if let Some(identity) = identity {
-                        catalog
-                            .entry((custom, identity.clone()))
-                            .or_default()
-                            .push((path.clone(), section.clone()));
+            let document = OrgDocument::parse(&std::fs::read_to_string(&path)?)?;
+            for heading in &document.headings {
+                let properties = document.properties(heading)?;
+                for (custom, key) in [(false, "ID"), (true, "CUSTOM_ID")] {
+                    if let Some(identity) = properties.get(key) {
+                        catalog.entry((custom, identity.clone())).or_default().push(
+                            SectionLocation {
+                                path: path.clone(),
+                                line: heading.start + 1,
+                            },
+                        );
                     }
                 }
             }
@@ -737,14 +747,14 @@ impl<'a> Builder<'a> {
             .id_catalog
             .as_ref()
             .unwrap()
-            .get(&(custom, needle))
+            .get(&(custom, needle.clone()))
             .cloned()
             .unwrap_or_default();
         if matches.len() > 1 {
             let mut preferred = Vec::new();
             let mut tracked: HashMap<PathBuf, HashSet<PathBuf>> = HashMap::new();
             for item in &matches {
-                if let Some(repo) = repo_for(&item.0) {
+                if let Some(repo) = repo_for(&item.path) {
                     if !tracked.contains_key(&repo) {
                         let bytes = crate::git::command_timeout(
                             &repo,
@@ -766,7 +776,7 @@ impl<'a> Builder<'a> {
                             .collect();
                         tracked.insert(repo.clone(), names);
                     }
-                    if tracked[&repo].contains(&item.0) {
+                    if tracked[&repo].contains(&item.path) {
                         preferred.push(item.clone());
                     }
                 }
@@ -782,7 +792,20 @@ impl<'a> Builder<'a> {
                 matches.len()
             );
         }
-        Ok(matches.remove(0))
+        let destination = matches.remove(0);
+        let section = self
+            .read(&destination.path)?
+            .into_iter()
+            .find(|section| {
+                let identity = if custom {
+                    section.custom_id.as_deref()
+                } else {
+                    section.org_id.as_deref()
+                };
+                section.line == destination.line && identity == Some(needle.as_str())
+            })
+            .context("ID destination changed during packet construction; retry read")?;
+        Ok((destination.path, section))
     }
 
     fn resolve(&mut self, target: &str, source: &Path) -> Result<(PathBuf, Section)> {

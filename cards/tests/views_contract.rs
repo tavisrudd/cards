@@ -47,6 +47,66 @@ fn fixture() -> anyhow::Result<(tempfile::TempDir, Project, Card)> {
 }
 
 #[test]
+fn rich_id_lookup_does_not_resolve_unrelated_revision_links() -> anyhow::Result<()> {
+    use std::process::Command;
+
+    let (_directory, project, card) = fixture()?;
+    let root = &project.root;
+    cards::git::run(root, &["init", "-q"])?;
+    let text = std::fs::read_to_string(&card.path)?
+        + "\n[[id:org:selected-context][selected context]]\n"
+        + &"\n".repeat(60);
+    std::fs::write(&card.path, text)?;
+    std::fs::write(
+        root.join("selected.org"),
+        "* Parent\n:PROPERTIES:\n:BASE-DIRECTORY: assets\n:END:\n** Selected\n:PROPERTIES:\n:ID: org:selected-context\n:END:\nSelected excerpt marker. [[file:kept.txt][kept link]]\n",
+    )?;
+    std::fs::write(
+        root.join("unrelated.org"),
+        "* Unrelated\n:PROPERTIES:\n:ID: org:unrelated\n:END:\n[[file-rev:deadbeef:unused.txt][unused revision]]\n#+begin_example\n* Literal\n:PROPERTIES:\n:ID: org:selected-context\n:END:\n#+end_example\n",
+    )?;
+
+    // Observe child Git commands without changing PATH in the threaded parent.
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let git = std::env::split_paths(&path)
+        .map(|directory| directory.join("git"))
+        .find(|candidate| candidate.is_file())
+        .expect("Git is available for contract fixtures");
+    let bin = root.join("bin");
+    std::fs::create_dir(&bin)?;
+    install_script(
+        &bin.join("git"),
+        "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$C_TEST_GIT_LOG\"\nexec \"$C_TEST_REAL_GIT\" \"$@\"\n",
+    )?;
+    install_script(&bin.join("ov"), "#!/bin/sh\ncat\n")?;
+    let log = root.join("git-queries");
+    let output = Command::new(env!("CARGO_BIN_EXE_c"))
+        .args(["149", "--pretty", "--tokens", "10000"])
+        .current_dir(root)
+        .env(
+            "PATH",
+            std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&path)))?,
+        )
+        .env("C_TEST_REAL_GIT", git)
+        .env("C_TEST_GIT_LOG", &log)
+        .output()?;
+    assert!(output.status.success(), "{:?}", output);
+    let packet = String::from_utf8(output.stdout)?;
+    assert!(packet.contains("Selected excerpt marker."), "{packet}");
+    assert!(packet.contains("[[file:kept.txt][kept link]]"), "{packet}");
+    assert!(
+        packet.contains(&format!(
+            ":BASE-DIRECTORY: {}",
+            root.join("assets").display()
+        )),
+        "{packet}"
+    );
+    let queries = std::fs::read_to_string(log)?;
+    assert!(!queries.contains("deadbeef:"), "{queries}");
+    Ok(())
+}
+
+#[test]
 fn generated_packets_keep_context_separate_and_resolve_their_original_base() -> anyhow::Result<()> {
     let (_directory, project, card) = fixture()?;
     let mut backend = CardFilesystem::new(project.clone());

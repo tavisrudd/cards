@@ -276,6 +276,14 @@ not receive a fabricated original. No sidecar is attached to lane summaries.
 The original supplies native query metadata and scopes, while displayed packet
 bytes, heading positions and existing link bases stay distinct. Plain brief
 and peek output bypass the viewer and keep their current serialization.
+Packet ID lookup builds a command-local catalog of ID and CUSTOM_ID paths and
+heading lines through the shared Org parser. Catalog construction does not
+render section bodies, normalize revision links or populate the rich section
+cache. Only selected destination documents enter that cache, so unrelated
+documents cause no revision queries. Duplicate identity handling retains Git
+tracked/unignored preference and explicit ambiguity errors. A selected
+destination is checked again for its indexed line and identity; a changed
+destination reports a retry diagnostic rather than opening a different heading.
 Native queries in mixed/historical stdin packets are explicitly rejected by
 ov's missing-context diagnostic. Use =--no-links= for an eligible brief or
 open an individual original with =show-full=. Per-node link bases remain

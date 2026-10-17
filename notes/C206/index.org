@@ -1,0 +1,72 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C206
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User requested fixing c brief-card latency diagnosed with org-view C600
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:ID: org:01a14849-c51a-70ef-a8cb-c8a02df1a3d1
+:ADDED: [2026-10-16 Fri 22:15]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-16 Fri 22:16]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:END:
+#+title: C206 — Avoid rich rendering during packet ID lookup
+#+date: 2026-10-16
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a14849-c51a-70ef-a8cb-c89f56b60086
+:ADDED: [2026-10-16 Fri 22:15]
+:END:
+
+Interactive c 600 in org-view spends about a minute resolving unrelated
+revision links while building its Org ID catalog. Plain output and no-links
+avoid that work. The user authorized a fix in c; org-view remains read-only.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a14849-c51a-70ef-a8cb-c89efede8cac
+:ADDED: [2026-10-16 Fri 22:15]
+:END:
+
+Allowed paths: cards/src/packet.rs, packet and viewer contract tests,
+docs/context/cli.org, cards/README.md, this card and native lane records.
+
+Gate: ID discovery parses heading identities without rendering unrelated
+documents or querying their revisions. Preserve ID ambiguity, custom IDs,
+literal blocks, inherited bases, excerpt provenance and socket handoff. Add
+a regression that observes Git work, run required checks, compare the real
+C600 packet latency, commit and upgrade installed c.
+
+* DONE Avoid rich rendering during packet ID lookup
+:PROPERTIES:
+:ID: org:01a14849-c519-70e3-a170-1f6672d46621
+:ADDED: [2026-10-16 Fri 22:15]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-16 Fri 22:17] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+:END:
+
+Index ID and CUSTOM_ID locations through the shared Org parser. Rich parsing
+and revision normalization belong to the selected destination document. Retain
+explicit errors for duplicate identities and changed destinations.
+
+ID discovery retains only heading identity, path and line. Rich parsing is
+deferred to selected destination documents, preserving inherited bases and
+excerpt provenance. A child-process regression records Git commands and
+verifies that an unrelated revision is never queried; the selected ID remains
+unique despite a duplicate inside a literal block.
+
+The real org-view C600 pretty packet took 50.732 seconds with installed control
+and 2.368, 2.242 and 4.843 seconds with the debug candidate. These are local
+smoke measurements under concurrent host activity, not a controlled benchmark.
+The all-feature Rust suite, formatting, strict Clippy, allocator check and
+c check passed, including the existing socket handoff contracts.

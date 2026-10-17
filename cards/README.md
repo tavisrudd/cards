@@ -86,6 +86,10 @@ five cards per section; list defaults to 20 plain or 2000 rich, and stale to
 20 in both modes. `--limit` overrides these caps. Brief packets default to
 1500 estimated tokens per card; peek defaults to 1500 across its destinations.
 Printed full cards default to 5000 per card; all token budgets accept 250–250000.
+Linked Org IDs are indexed from heading metadata; rich packet generation
+resolves revision links only in selected destination documents, avoiding Git
+queries for unrelated documents during ID lookup. `--no-links` skips linked
+context while retaining interactive socket viewing.
 
 `c fs view cards:C123` uses the viewer frontend socket protocol on Linux and
 macOS. Optional Linux FUSE support builds with
