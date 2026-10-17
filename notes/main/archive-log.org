@@ -71,6 +71,7 @@
 - [2026-10-11 Sun 14:20] [[file:../C203/index.org][C203]] — 1876e9c resolves notes IDs before application scans; required checks and installed ergodis link resolution passed
 - [2026-10-14 Wed 13:03] [[file:../C204/index.org][C204]] — Implemented in 5e10cf4 and 6854eb5; native checks pass, installed c upgraded and temporary-project smoke test passes
 - [2026-10-15 Thu 14:05] [[file:../C205/index.org][C205]] — Implemented in 7b61308: macOS default builds retain socket-viewer without FUSE; both Darwin packages evaluate; Rust and Linux Nix checks pass; installed c upgraded and verified.
+- [2026-10-16 Fri 22:21] [[file:../C206/index.org][C206]] — bc0c23d deployed; ID catalog avoids unrelated rich rendering; native and packaged checks pass; installed C600 pretty output verified.
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

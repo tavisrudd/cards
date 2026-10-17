@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C206
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User requested fixing c brief-card latency diagnosed with org-view C600
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-16 Fri 22:16]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+- Card state STARTED → DONE [2026-10-16 Fri 22:21]
+  Note: bc0c23d deployed; ID catalog avoids unrelated rich rendering; native and packaged checks pass; installed C600 pretty output verified.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
 :END:
@@ -70,3 +74,7 @@ and 2.368, 2.242 and 4.843 seconds with the debug candidate. These are local
 smoke measurements under concurrent host activity, not a controlled benchmark.
 The all-feature Rust suite, formatting, strict Clippy, allocator check and
 c check passed, including the existing socket handoff contracts.
+
+Implementation bc0c23d was deployed through the Nix profile. Packaged release
+checks passed; installed c check passed and installed C600 pretty output
+completed successfully in 3.972 seconds under concurrent host load.
