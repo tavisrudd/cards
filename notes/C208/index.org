@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C208
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User reported macOS Nix build failure from const null pointers passed to libc openpty
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-17 Sat 11:55]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
+- Card state STARTED → DONE [2026-10-17 Sat 11:58]
+  Note: 5afc959 fixes macOS openpty pointer types; native Linux and packaged release checks pass; installed c upgraded and verified. Native macOS build requires retry.
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a14157-e77b-7832-9b51-bed7f480f5fd
 :END:
@@ -65,3 +69,7 @@ through pointer coercion. The PTY-backed CLI contracts remain enabled.
 The all-feature Rust suite, formatting, strict Clippy, allocator check and
 c check passed on Linux. No native macOS toolchain is available on this host;
 the reported macOS build must be retried from the updated checkout.
+
+Implementation 5afc959 was packaged successfully through the serialized Nix
+profile upgrade, including release tests. Installed c check and status passed.
+The macOS retry remains required to validate the full native Darwin build.

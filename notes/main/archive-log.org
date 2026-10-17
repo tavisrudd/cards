@@ -73,6 +73,7 @@
 - [2026-10-15 Thu 14:05] [[file:../C205/index.org][C205]] — Implemented in 7b61308: macOS default builds retain socket-viewer without FUSE; both Darwin packages evaluate; Rust and Linux Nix checks pass; installed c upgraded and verified.
 - [2026-10-16 Fri 22:21] [[file:../C206/index.org][C206]] — bc0c23d deployed; ID catalog avoids unrelated rich rendering; native and packaged checks pass; installed C600 pretty output verified.
 - [2026-10-16 Fri 22:33] [[file:../C207/index.org][C207]] — f6b8d25 deployed: omitted body work removed, Git discovery reused and L locators use source file/headline links. Packaged checks and installed socket startup verified at 0.356 seconds for C600.
+- [2026-10-17 Sat 11:58] [[file:../C208/index.org][C208]] — 5afc959 fixes macOS openpty pointer types; native Linux and packaged release checks pass; installed c upgraded and verified. Native macOS build requires retry.
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
