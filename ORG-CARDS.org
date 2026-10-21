@@ -29,10 +29,46 @@ sequence model. Preview with =c --lane main migrate-scheduling=, then use
 =--apply= to activate that lane. Migration converts only explicitly sequenced
 TODO cards to NEXT, preserves WAITING holds, and retains sequence.org byte for
 byte as context. It infers no dependencies, priorities or group memberships.
-The retained outline is displayed under =Context :: sequence.org (preserved
-sequence)= and no longer controls ordering or changes during closeout.
-Legacy sequence behavior described elsewhere below applies only to lanes
-without the scheduling schema. Migrated lanes do not require sequence.org.
+By default the retained outline is displayed under =Context :: sequence.org
+(preserved sequence)= and does not control ordering or change during closeout.
+Migrated lanes do not require sequence.org. To combine an active authored plan
+with groups and NEXT, use =c --lane main sequence enable= from primary.
+=c sequence= inspects the mode; =c sequence disable= returns to context mode.
+These commands set =SEQUENCE_MODE: active|context= in lane metadata and log
+provenance. Missing mode means context in migrated lanes. Upgrades and
+migration never activate a preserved plan automatically. A missing active
+sequence is an empty plan; enabling does not create or restore the file.
+Legacy lanes keep their authored sequence behavior until scheduling migration.
+
+An active sequence retains its execution rules, grouping headings, prose,
+card links and literal examples. Only visible column-zero card list entries
+select TODO/NEXT/WAITING cards in that lane; hidden metadata and literal blocks
+never select work. Duplicate, missing, cross-lane, started and closed entries
+fail activation/check. A human or supervisor can edit this plan without
+rewriting card lifecycle or GROUPS properties. Starting or closing a card
+removes its forward entry and owned continuation using the normal transaction;
+other prose and headings remain. Assigned checkout edits remain card-only,
+with inherited lane bookkeeping left to primary.
+
+Selection is the union of active sequence entries, individual NEXT/STARTED
+states, and selection through groups. A sequenced TODO group selects its direct
+unfinished members just as a NEXT group does; a WAITING group retains its hold
+and does not select members merely by appearing in the plan. Members keep
+their own prerequisites and holds. Removing an entry or disabling the plan
+removes only that selection source; NEXT and group selection remain in effect.
+Sequence order expresses preference, never an implicit DEPENDS_ON edge.
+
+Explicit sequence positions precede priority-only selection. Unlisted members
+of a sequenced selecting group inherit its position and use priority/CID order
+within that group. An explicitly sequenced member retains its own position and
+does not nest beneath a selecting group. Other selected work sorts by priority
+and CID with normal group nesting. Multiple groups choose the earliest displayed
+sequenced selecting group, then CID. Default lifecycle rows show each card once;
+the authored plan remains separately visible as planning context.
+=c list --state sequenced= shows the complete active authored outline; =--state
+next= continues to filter actual NEXT lifecycle, and =--state selected= queries
+the union. Packets and scheduling property JSON expose zero-based
+=sequence_position= (null when not directly sequenced).
 
 Each card's own COMMENT meta drawer may declare =CARD_PRIORITY= (A/B/C,
 default B), =DEPENDS_ON= (unique canonical C IDs, default empty), and =GROUPS=
@@ -42,7 +78,8 @@ notes store are rejected. Literal blocks, heading cookies and reports never
 supply these values.
 
 Lifecycle remains TODO, NEXT, STARTED, WAITING, DONE and CANCELLED. NEXT and
-STARTED select an individual; a group in NEXT or STARTED also selects its
+STARTED select an individual; an active sequence can also select it. A group
+in NEXT or STARTED, or a sequenced TODO group, selects its
 direct unfinished members without changing their states. Members retain their
 own priority and prerequisites. Multiple memberships are supported; nested
 groups are rejected. Ready means selected TODO/NEXT with every prerequisite
@@ -54,7 +91,8 @@ under =next=, including TODO/WAITING members selected through groups. STARTED
 work appears once under started; selected pending members are omitted
 from the separate todo/waiting backlog sections. Blockers remain inline. =c list --state selected|ready|blocked= filters
 these views; =--state next= still selects actual NEXT cards. Each view sorts
-by A/B/C priority, then numeric CID before grouping. When a selecting group
+by active sequence position first, then A/B/C priority and numeric CID
+before grouping. When a selecting group
 is also displayed, its members nest beneath it; that nesting takes precedence
 over strict global priority order. Groups in another section or outside the
 limit remain inline selection sources. Packets and rows show
@@ -1094,8 +1132,9 @@ Pretty viewer output omits synthetic command banners such as *c show-brief*
 and *c members*; authored headings remain.
 
 Within each overview state/subsection, selected group members nest as Org
-list children when their selecting group is also displayed there. Multiple
-groups choose the first selecting group deterministically; each card appears
+list children when their selecting group is also displayed there, except
+explicitly sequenced members retain their authored position. Multiple
+groups choose the earliest sequenced selecting group, then CID; each card appears
 once. Groups in another subsection or outside the limit remain an inline
 selection source. Nested rows omit the redundant inline source for their
 parent; priority, other memberships, dependencies and blockers remain.

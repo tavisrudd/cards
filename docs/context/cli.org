@@ -648,7 +648,20 @@ Migration activates only an explicit lane schema. Durable before-images live
 in the owning common-Git c-scheduling directory; activation is written last.
 Recovery validates destination bindings and restores atomically. Migrated
 lane checks require index/archive, not sequence. Existing sequence bytes are
-retained as context, and lifecycle bookkeeping stops rewriting that source.
+retained as context by default. =c sequence enable|disable= sets lane
+=SEQUENCE_MODE: active|context= through a primary-only atomic Org edit with
+provenance. =scheduling::active_sequence= preserves legacy semantics and defaults
+migrated lanes to context. Active plans participate in lifecycle pruning and
+strict sequence checks; missing files remain optional. =capture_graph= reads
+active sequence IDs once per lane and sets =Card::sequence_position= before
+annotation, so individual, group and sequence selection share one graph. Snapshot
+generation checks include lane entries and sequence files. =overview= orders by
+explicit or inherited group position before priority/CID and keeps explicit
+members out of group nesting. =commands::card_record::SchedulingRecord= exposes
+the zero-based position in JSON. =cards/tests/sequence_contract.rs= exercises
+native enable/disable, all three selection sources, authored outline display,
+manual precedence, blockers, lifecycle pruning, activation failures, shared
+notes and assigned-checkout boundaries.
 Graph validation uses iterative cycle traversal over prerequisite and container
 completion edges; reverse membership is built once per graph snapshot.
 Legacy assigned next/status views retain their focused-card read boundary;

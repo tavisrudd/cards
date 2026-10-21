@@ -1,0 +1,78 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C209
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: support c groups and sequence.org together in one repository and lane
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a16081-7f16-7c51-b70d-ca3e40d7848e
+:ID: org:01a16083-5edb-76f3-87e8-44e2086c810a
+:ADDED: [2026-10-21 Wed 15:09]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-21 Wed 15:10]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a16081-7f16-7c51-b70d-ca3e40d7848e
+:END:
+#+title: C209 — Support active authored sequences alongside card groups
+#+date: 2026-10-21
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a16083-5edb-76f3-87e8-44e122980ea6
+:ADDED: [2026-10-21 Wed 15:09]
+:END:
+
+The user wants authored forward plans, including headings, execution rules and
+card links like org-view’s sequence.org, to coexist with card-owned groups.
+Existing migrated sequences must remain context until explicitly enabled.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a16083-5edb-76f3-87e8-44e0d4d47e32
+:ADDED: [2026-10-21 Wed 15:09]
+:END:
+
+Allowed paths: cards/, ORG-CARDS.org, README.md, docs/context/, this card,
+and notes/main/index.org for explicit activation if appropriate. Preserve the
+user’s AGENTS.md edit and sequence.org deletion/backup. The org-view example
+is read-only context; no changes or installation there are authorized.
+
+Gate: active sequence entries select individuals/groups, rank pending work
+before priority-only selection, respect blockers and preserve authored prose.
+Start/closeout removes forward entries transactionally. Historical sequences
+remain inert by default. Exercise native commands in fixtures; pass Cargo
+tests, fmt, Clippy, allocator check and c check; commit and upgrade installed c.
+
+* TODO Support active authored sequences alongside card groups
+:PROPERTIES:
+:ID: org:01a16083-5edb-76f3-87e8-44df78284ff4
+:ADDED: [2026-10-21 Wed 15:09]
+:END:
+
+Implement explicit per-lane activation and combined selection/order semantics.
+Keep authored headings and execution rules visible with their live card links.
+Verify mixed groups, ordering, holds, prerequisites, lifecycle writes and
+compatibility with preserved migration context.
+
+Implemented explicit =c sequence enable|disable= with migrated lanes defaulting
+to preserved context. Active forward entries, individual NEXT and selected
+groups contribute independent selection sources. Explicit manual order takes
+precedence; a listed group selects its members without promoting their states.
+Explicitly listed members keep their own position instead of nesting under a
+group. Prerequisites and WAITING holds still gate starts.
+
+The authored plan retains execution rules, headings, live links and literal
+examples. Start/closeout prunes only real forward items and owned continuations
+through existing lane transactions. Missing sequence files stay optional.
+Shared notes use their canonical plan; assigned worktrees retain inherited lane
+files and cannot change the mode, including via a primary --root override.
+
+Validation: all 190 native tests passed (two retained-control comparisons remain
+intentionally ignored), including six new executable contracts. Formatting,
+strict all-feature/all-target Clippy, allocator check and c check passed. The
+org-view plan was read as an example only. The user’s AGENTS.md edit and deleted
+sequence.org/backup remain outside these commits. Installed-command verification
+follows the implementation commit.

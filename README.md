@@ -91,10 +91,16 @@ blockers inline; `c list --state ready` filters work ready to start. `c 123 prio
 properties and generated membership. DONE satisfies prerequisites; CANCELLED
 and WAITING do not. Selecting a group selects members without changing their
 states. The complete state model, guards and recovery are in `ORG-CARDS.org`.
-The sequence ordering described below applies to legacy lanes; migrated lanes
-retain that document as context and sort by priority and numeric ID before
-nesting displayed group members under their parent. Nesting takes precedence
-over strict global priority order.
+Migrated lanes retain `sequence.org` as historical context by default.
+Use `c --lane main sequence enable` to maintain an active authored plan alongside
+NEXT and groups; `c sequence` inspects its mode and `c sequence disable` makes it
+context again. Sequence entries select cards or TODO groups without changing
+states. Explicit order comes first, followed by other selected work in priority
+and numeric ID order. Unlisted members inherit their sequenced group's position;
+explicitly listed members retain their own position. Prerequisites and WAITING
+holds still apply. Removing a sequence entry leaves NEXT/group selection intact.
+Starting or closing a card removes its forward entry while preserving authored
+headings and execution rules. Existing preserved plans stay inert until enabled.
 
 Short mutation receipts print directly, including on a TTY.
 Default interactive generated views use ov's socket provider; explicit

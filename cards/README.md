@@ -70,6 +70,9 @@ c 123 priority A
 c 123 deps add 122
 c 123 groups add 200
 c 200 members
+c --lane main sequence enable # combine an authored plan with NEXT and groups
+c sequence                   # inspect active/context mode
+c sequence disable           # keep the plan as context
 c check
 ```
 
@@ -80,8 +83,12 @@ includes an example and runs outside a project (`c help set`). The unused
 `--verbose` option has been removed; omit it from old invocations and run
 `c check` explicitly when needed. Default scheduling fields are
 omitted; default overviews show each card once, dividing started into active
-and stale. Members nest beneath displayed selecting groups, so this grouping
-takes precedence over strict global priority order. Status/next default to
+and stale. Active sequence entries select cards and TODO groups without changing
+states; NEXT and selected groups remain independent selection sources. Authored
+order comes first, followed by priority/CID order. Members nest beneath displayed
+selecting groups, except explicitly sequenced members retain their own position.
+Migrated sequences remain context until enabled; starting or closing removes
+active forward entries while retaining headings and prose. Status/next default to
 five cards per section; list defaults to 20 plain or 2000 rich, and stale to
 20 in both modes. `--limit` overrides these caps. Brief packets default to
 1500 estimated tokens per card; peek defaults to 1500 across its destinations.

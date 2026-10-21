@@ -72,6 +72,7 @@ struct LaneSnapshot {
     name: String,
     path: PathBuf,
     scheduled: bool,
+    active_sequence: bool,
     sequence: Sequence,
     sequence_exists: bool,
     pending: HashSet<CardId>,
@@ -162,7 +163,8 @@ fn render_views(project: &Project, graph: &Graph, options: &OverviewOptions) -> 
             bail!("no lane entry: {}", path.join("index.org").display());
         }
         let scheduled = scheduling::enabled_lane(&path)?;
-        let mut sequence = capture_sequence(&path.join("sequence.org"), !scheduled)?;
+        let active_sequence = scheduling::active_sequence(&path)?;
+        let mut sequence = capture_sequence(&path.join("sequence.org"), active_sequence)?;
         drop_parked(&mut sequence, graph);
         prepare_sequence_links(
             &mut sequence,
@@ -176,6 +178,7 @@ fn render_views(project: &Project, graph: &Graph, options: &OverviewOptions) -> 
             name,
             path,
             scheduled,
+            active_sequence,
             sequence,
             sequence_exists,
             pending,
@@ -328,7 +331,18 @@ fn lane_sections(graph: &Graph, lane: &LaneSnapshot, now: NaiveDateTime) -> Vec<
         if lane.scheduled {
             section.cards.sort_by_key(|id| {
                 let c = &graph.cards[graph.index[id]];
-                (c.priority, c.id)
+                let position = c.sequence_position.or_else(|| {
+                    c.selected_by
+                        .iter()
+                        .filter_map(|group| {
+                            let group = &graph.cards[graph.index[group]];
+                            (group.lane == lane.name)
+                                .then_some(group.sequence_position)
+                                .flatten()
+                        })
+                        .min()
+                });
+                (position.unwrap_or(usize::MAX), c.priority, c.id)
             });
         } else if matches!(section.label, "todo" | "next") {
             let positions: HashMap<_, _> = lane
@@ -569,12 +583,22 @@ fn render_section(
     let parents: HashMap<_, _> = shown
         .iter()
         .map(|id| {
-            let parent = if matches!(section.label, "next" | "active" | "stale") {
+            let parent = if matches!(section.label, "next" | "active" | "stale")
+                && graph.cards[graph.index[id]].sequence_position.is_none()
+            {
                 graph.cards[graph.index[id]]
                     .selected_by
                     .iter()
                     .copied()
-                    .find(|p| shown_ids.contains(p))
+                    .filter(|p| shown_ids.contains(p))
+                    .min_by_key(|p| {
+                        (
+                            graph.cards[graph.index[p]]
+                                .sequence_position
+                                .unwrap_or(usize::MAX),
+                            *p,
+                        )
+                    })
             } else {
                 None
             };
@@ -703,7 +727,7 @@ fn sequence_header(lane: &LaneSnapshot) -> String {
         "[[file:{}][sequence.org]]",
         lane.path.join("sequence.org").display()
     );
-    if lane.scheduled {
+    if !lane.active_sequence {
         format!("** Context :: {link} (preserved sequence)")
     } else {
         format!("** sequenced {} :: {link}", lane.sequence.entries.len())
@@ -1174,9 +1198,9 @@ fn select_sections(
             .collect()
     } else if options.kind == OverviewKind::List && options.state != "all" {
         if options.state == "sequenced" {
-            if lane.scheduled {
+            if !lane.active_sequence {
                 bail!(
-                    "{}: sequence is now authored context; use --state selected or ready",
+                    "{}: sequence is authored context; use c sequence enable or --state selected/ready",
                     lane.name
                 );
             }
@@ -1222,7 +1246,7 @@ fn lane_counts(
             });
         }
     }
-    let show_sequence_count = !lane.scheduled
+    let show_sequence_count = lane.active_sequence
         && (options.kind == OverviewKind::Lanes || !lane.sequence.entries.is_empty())
         && (options.kind != OverviewKind::List || options.pretty);
     if show_sequence_count {
@@ -1244,7 +1268,7 @@ fn render_lane_context(
 ) -> Result<()> {
     if options.kind == OverviewKind::Status && lane.sequence_exists {
         rows.push(sequence_header(lane));
-        if options.pretty && !lane.scheduled {
+        if options.pretty && lane.active_sequence {
             push_id(rows, sequenced_id);
         }
         let sequence = render_sequence(lane, graph, options.pretty, Some(options.limit()))?;

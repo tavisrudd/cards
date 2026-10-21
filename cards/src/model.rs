@@ -141,6 +141,8 @@ pub struct Card {
     #[serde(skip)]
     pub document: OrgDocument,
     pub activity: Activity,
+    /// Zero-based position in an explicitly active lane sequence.
+    pub sequence_position: Option<usize>,
     pub selected: bool,
     pub selected_by: Vec<CardId>,
     pub unmet: Vec<CardId>,
@@ -304,6 +306,7 @@ fn parse_card_lenient(path: &Path, text: String) -> Result<(Card, Vec<String>)> 
                 }),
             document,
             activity,
+            sequence_position: None,
             selected: false,
             selected_by: Vec::new(),
             unmet: Vec::new(),

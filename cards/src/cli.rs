@@ -289,6 +289,12 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Inspect or enable/disable an active authored sequence alongside groups.
+    #[command(after_help = "Example: c --lane main sequence enable")]
+    Sequence {
+        #[arg(value_enum)]
+        action: Option<SequenceAction>,
+    },
     /// Preview, apply or recover lane scheduling migration.
     #[command(after_help = "Example: c --lane main migrate-scheduling")]
     MigrateScheduling {
@@ -395,6 +401,7 @@ impl Command {
             Self::Deps { .. } => "deps",
             Self::Groups { .. } => "groups",
             Self::Members { .. } => "members",
+            Self::Sequence { .. } => "sequence",
             Self::MigrateScheduling { .. } => "migrate-scheduling",
             Self::Worktree { .. } => "worktree",
             Self::Go { .. } => "go",
@@ -471,4 +478,10 @@ fn is_list_option(argument: &str) -> bool {
         || argument == "--limit"
         || argument.starts_with("--state=")
         || argument.starts_with("--limit=")
+}
+
+#[derive(Debug, Clone, ValueEnum)]
+pub enum SequenceAction {
+    Enable,
+    Disable,
 }

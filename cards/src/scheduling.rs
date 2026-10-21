@@ -481,7 +481,14 @@ impl Graph {
             let sources = self.cards[i]
                 .groups
                 .iter()
-                .filter(|g| matches!(self.state(**g), Some(Lifecycle::Next | Lifecycle::Started)))
+                .filter(|g| {
+                    self.get(**g).is_ok_and(|group| {
+                        matches!(group.todo, Lifecycle::Next | Lifecycle::Started)
+                            || (group.todo == Lifecycle::Todo
+                                && group.sequence_position.is_some()
+                                && !group.parked())
+                    })
+                })
                 .copied()
                 .collect::<Vec<_>>();
             let unmet = self.cards[i]
@@ -500,7 +507,9 @@ impl Graph {
                 .collect();
             let c = &mut self.cards[i];
             c.selected = !c.todo.terminal()
-                && (matches!(c.todo, Lifecycle::Next | Lifecycle::Started) || !sources.is_empty());
+                && (matches!(c.todo, Lifecycle::Next | Lifecycle::Started)
+                    || c.sequence_position.is_some()
+                    || !sources.is_empty());
             c.ready = c.selected
                 && matches!(c.todo, Lifecycle::Todo | Lifecycle::Next)
                 && unmet.is_empty();
@@ -565,6 +574,9 @@ impl Graph {
         if c.priority != Priority::B {
             lines.push(format!("- Priority :: [#{}]", c.priority));
         }
+        if c.sequence_position.is_some() {
+            lines.push("- Selected by :: sequence.org".into());
+        }
         if !c.deps.is_empty() {
             lines.push(format!("- Prerequisites :: {}", join(&c.deps)));
         }
@@ -621,6 +633,9 @@ impl Graph {
     pub fn row_summary(&self, id: CardId, parent: Option<CardId>, pretty: bool) -> Result<String> {
         let c = self.get(id)?;
         let mut fields = Vec::new();
+        if c.sequence_position.is_some() {
+            fields.push("via sequence.org".into());
+        }
         let sources = c
             .selected_by
             .iter()
@@ -734,6 +749,93 @@ pub fn enabled_lane(lane: &Path) -> Result<bool> {
         Some(v) => bail!("unsupported SCHEDULING_SCHEMA: {v}"),
     }
 }
+/// Legacy sequences remain active. Migrated lanes opt in explicitly, so
+/// sequences retained by migration never silently become dispatch sources.
+pub fn active_sequence(lane: &Path) -> Result<bool> {
+    if !enabled_lane(lane)? {
+        return Ok(true);
+    }
+    let doc = OrgDocument::parse(fs::read_to_string(lane.join("index.org"))?)?;
+    let props = meta_properties(&doc)?;
+    match props.get("SEQUENCE_MODE").map(String::as_str) {
+        None | Some("context") => Ok(false),
+        Some("active") => Ok(true),
+        Some(value) => bail!("{}: unsupported SEQUENCE_MODE: {value}", lane.display()),
+    }
+}
+
+/// Check the authored forward plan without inferring any dependency edges.
+pub fn validate_sequence(project: &Project, lane: &str, graph: &Graph) -> Result<()> {
+    for id in crate::lifecycle::sequence_ids(&project.notes.join(lane), true)? {
+        let c = graph.get(id)?;
+        if c.lane != lane
+            || !matches!(
+                c.todo,
+                Lifecycle::Todo | Lifecycle::Next | Lifecycle::Waiting
+            )
+        {
+            bail!("{id}: active sequence requires a TODO/NEXT/WAITING card in lane {lane}");
+        }
+    }
+    Ok(())
+}
+
+pub fn sequence_mode(
+    project: &Project,
+    lane: &str,
+    graph: &Graph,
+    enabled: Option<bool>,
+    context: Option<&crate::provenance::AgentContext>,
+) -> Result<String> {
+    let lane_path = project.notes.join(lane);
+    if let Some(active) = enabled {
+        crate::coordination::guard(project, &[], &[], true)?;
+        crate::coordination::primary_only(project)?;
+        if !enabled_lane(&lane_path)? {
+            bail!("{lane}: migrate scheduling before configuring a combined sequence");
+        }
+        let _lane = store::lane_lock(&lane_path)?;
+        if active {
+            graph.ensure_valid()?;
+            validate_sequence(project, lane, graph)?;
+        }
+        let path = lane_path.join("index.org");
+        if path.is_symlink() || path.canonicalize()? != path {
+            bail!("sequence mode cannot write aliased lane paths");
+        }
+        let context = context.context("sequence mode edit requires caller context")?;
+        context.validate()?;
+        let locks = crate::lifecycle::lock_directory(project, &path)?;
+        crate::org::modify(&path, &locks, |doc| {
+            let props = meta_properties(doc)?;
+            let mode = if active { "active" } else { "context" };
+            if props.get("SEQUENCE_MODE").map(String::as_str) == Some(mode) {
+                return Ok(());
+            }
+            let id = props.get("ID").context("lane metadata lacks ID")?;
+            doc.put(id, "SEQUENCE_MODE", Some(mode))?;
+            crate::lifecycle::log(
+                doc,
+                id,
+                &format!("- Sequence mode → {mode}"),
+                context,
+                None,
+                false,
+                chrono::Local::now().naive_local(),
+            )
+        })?;
+    }
+    let mode = if active_sequence(&lane_path)? {
+        "active"
+    } else {
+        "context"
+    };
+    Ok(format!(
+        "* Sequence :: {lane}\n- Mode :: {mode}\n- Source :: {}",
+        lane_path.join("sequence.org").display()
+    ))
+}
+
 /// The per-store graph lock: readers hold it shared so they run in parallel
 /// and never observe a half-applied multi-file mutation; mutations hold it
 /// exclusive. flock gives no writer preference, so readers must stay short.
@@ -853,15 +955,29 @@ fn capture_graph(project: &Project, sources: &SourceGenerations) -> Result<Graph
             problem.lane = Some(card.lane.clone());
             problems.push(problem);
         }
-        let scheduled = match lanes.get(&card.lane) {
-            Some(scheduled) => *scheduled,
-            None => {
-                let scheduled = enabled_lane(&project.notes.join(&card.lane))?;
-                lanes.insert(card.lane.clone(), scheduled);
-                scheduled
-            }
-        };
-        card.scheduling = scheduled;
+        if !lanes.contains_key(&card.lane) {
+            let lane = project.notes.join(&card.lane);
+            let scheduled = enabled_lane(&lane)?;
+            let sequence = if scheduled && active_sequence(&lane)? {
+                crate::lifecycle::sequence_ids(&lane, false)?
+                    .into_iter()
+                    .enumerate()
+                    .map(|(position, id)| (id, position))
+                    .rev()
+                    .collect::<HashMap<_, _>>()
+            } else {
+                HashMap::new()
+            };
+            lanes.insert(card.lane.clone(), (scheduled, sequence));
+        }
+        let (scheduled, sequence) = &lanes[&card.lane];
+        card.scheduling = *scheduled;
+        if matches!(
+            card.todo,
+            Lifecycle::Todo | Lifecycle::Next | Lifecycle::Waiting
+        ) {
+            card.sequence_position = sequence.get(&card.id).copied();
+        }
         cards.push(card);
     }
     Graph::tolerant(cards, problems)
@@ -876,6 +992,21 @@ fn stamps(notes: &Path) -> Result<SourceGenerations> {
             continue;
         }
         let path = e.path().join("index.org");
+        if card_directory_id(&e.file_name().to_string_lossy()).is_none() && path.is_file() {
+            let sequence = e.path().join("sequence.org");
+            let generation = match fs::metadata(&sequence) {
+                Ok(m) => Some((
+                    m.len(),
+                    m.mtime(),
+                    m.mtime_nsec(),
+                    m.ctime(),
+                    m.ctime_nsec(),
+                )),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                Err(e) => return Err(e.into()),
+            };
+            out.insert(sequence, generation);
+        }
         if path.is_file() {
             let m = fs::metadata(&path)?;
             out.insert(

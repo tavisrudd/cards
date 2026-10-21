@@ -46,6 +46,7 @@ impl<'a> From<&'a Card> for CardRecord<'a> {
 
 #[derive(Serialize)]
 pub struct SchedulingRecord<'a> {
+    sequence_position: Option<usize>,
     selected: bool,
     selected_by: &'a [CardId],
     unmet: &'a [CardId],
@@ -57,6 +58,7 @@ pub struct SchedulingRecord<'a> {
 impl<'a> From<&'a Card> for SchedulingRecord<'a> {
     fn from(card: &'a Card) -> Self {
         Self {
+            sequence_position: card.sequence_position,
             selected: card.selected,
             selected_by: &card.selected_by,
             unmet: &card.unmet,

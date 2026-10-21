@@ -97,6 +97,7 @@ fn is_mutation(command: &Command) -> bool {
         Command::Worktree { action, .. } => !matches!(action, WorktreeAction::List),
         Command::Priority { value, .. } => value.is_some(),
         Command::Deps { action, .. } | Command::Groups { action, .. } => action.is_some(),
+        Command::Sequence { action } => action.is_some(),
         Command::MigrateScheduling { apply, recover } => *apply || *recover,
         // Only the known read actions share; reserve and anything clap
         // would reject are treated as writes.
@@ -307,6 +308,24 @@ fn execute(
             )?;
             output.members_count = Some(count);
             packet
+        }
+        Command::Sequence { action } => {
+            let (lane, _) =
+                lifecycle::lane_from(&context.project, context.arguments.lane.as_deref())?;
+            let identity = if action.is_some() {
+                Some(context.identity()?)
+            } else {
+                None
+            };
+            query::text_packet(scheduling::sequence_mode(
+                &context.project,
+                &lane,
+                context.graph()?,
+                action
+                    .as_ref()
+                    .map(|action| matches!(action, crate::cli::SequenceAction::Enable)),
+                identity,
+            )?)
         }
         Command::MigrateScheduling { apply, recover } => {
             if *apply && *recover {

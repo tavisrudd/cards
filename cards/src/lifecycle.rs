@@ -337,10 +337,13 @@ pub fn update_links(lane: &Path, id: CardId, state: Lifecycle) -> Result<()> {
 }
 /// The sequence text after removing `id`, or None when nothing changes.
 fn sequence_text(lane: &Path, id: CardId) -> Result<Option<String>> {
-    if scheduling::enabled_lane(lane)? {
+    if !scheduling::active_sequence(lane)? {
         return Ok(None);
     }
     let path = lane.join("sequence.org");
+    if !path.exists() && scheduling::enabled_lane(lane)? {
+        return Ok(None);
+    }
     let text = fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     let document =
         OrgDocument::parse(text.clone()).with_context(|| format!("parsing {}", path.display()))?;
@@ -1035,6 +1038,9 @@ pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> 
             &["index.org", "sequence.org", "archive-log.org"]
         };
         let mut files: Vec<_> = required.iter().map(|name| lane.join(name)).collect();
+        if scheduled && scheduling::active_sequence(&lane)? && lane.join("sequence.org").is_file() {
+            files.push(lane.join("sequence.org"));
+        }
         files.extend(graph.cards.iter().map(|c| c.path.clone()));
         validate_unique_ids(&files)?;
         let links = lane_links(&lane)?;
@@ -1055,7 +1061,7 @@ pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> 
                 Err(_) => validate_foreign_lane_card(project, *id, &name)?,
             }
         }
-        let sequence = if scheduled {
+        let sequence = if !scheduling::active_sequence(&lane)? {
             Vec::new()
         } else {
             sequence_ids(&lane, true)?
@@ -1067,6 +1073,17 @@ pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> 
                     .is_some_and(|o| o["card"].as_str() == Some(&id.to_string()))
             {
                 continue;
+            }
+            if scheduled {
+                let c = graph.get(*id)?;
+                if c.lane != name
+                    || !matches!(
+                        c.todo,
+                        Lifecycle::Todo | Lifecycle::Next | Lifecycle::Waiting
+                    )
+                {
+                    bail!("{id}: active sequence requires a TODO/NEXT/WAITING card in lane {name}");
+                }
             }
             if links.get(id).map(String::as_str) != Some("next") {
                 bail!("sequenced card is not in next/: {id}");
