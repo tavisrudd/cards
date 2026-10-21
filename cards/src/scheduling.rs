@@ -481,14 +481,7 @@ impl Graph {
             let sources = self.cards[i]
                 .groups
                 .iter()
-                .filter(|g| {
-                    self.get(**g).is_ok_and(|group| {
-                        matches!(group.todo, Lifecycle::Next | Lifecycle::Started)
-                            || (group.todo == Lifecycle::Todo
-                                && group.sequence_position.is_some()
-                                && !group.parked())
-                    })
-                })
+                .filter(|g| matches!(self.state(**g), Some(Lifecycle::Next | Lifecycle::Started)))
                 .copied()
                 .collect::<Vec<_>>();
             let unmet = self.cards[i]
@@ -507,9 +500,7 @@ impl Graph {
                 .collect();
             let c = &mut self.cards[i];
             c.selected = !c.todo.terminal()
-                && (matches!(c.todo, Lifecycle::Next | Lifecycle::Started)
-                    || c.sequence_position.is_some()
-                    || !sources.is_empty());
+                && (matches!(c.todo, Lifecycle::Next | Lifecycle::Started) || !sources.is_empty());
             c.ready = c.selected
                 && matches!(c.todo, Lifecycle::Todo | Lifecycle::Next)
                 && unmet.is_empty();
@@ -574,8 +565,8 @@ impl Graph {
         if c.priority != Priority::B {
             lines.push(format!("- Priority :: [#{}]", c.priority));
         }
-        if c.sequence_position.is_some() {
-            lines.push("- Selected by :: sequence.org".into());
+        if let Some(position) = c.sequence_position {
+            lines.push(format!("- Sequence position :: {}", position + 1));
         }
         if !c.deps.is_empty() {
             lines.push(format!("- Prerequisites :: {}", join(&c.deps)));
@@ -634,7 +625,7 @@ impl Graph {
         let c = self.get(id)?;
         let mut fields = Vec::new();
         if c.sequence_position.is_some() {
-            fields.push("via sequence.org".into());
+            fields.push("sequenced".into());
         }
         let sources = c
             .selected_by
@@ -1257,7 +1248,7 @@ pub fn migrate(
     validate_project_references(project, graph)?;
     crate::lifecycle::check(project, graph, Some(lane))?;
     let sequence = crate::lifecycle::sequence_ids(&lane_path, true)?;
-    let chosen = sequence
+    let sequenced_todo = sequence
         .iter()
         .filter(|id| graph.get(**id).is_ok_and(|c| c.todo == Lifecycle::Todo))
         .copied()
@@ -1268,11 +1259,11 @@ pub fn migrate(
         .copied()
         .collect::<Vec<_>>();
     let report = format!(
-        "* Migration :: {lane}\n- Select as NEXT: {}\n- Preserve WAITING holds: {}\n- Other TODO cards remain backlog; default priority B\n- Preserve the complete sequence.org as authored context; infer no dependencies\n",
-        if chosen.is_empty() {
+        "* Migration :: {lane}\n- Keep sequenced TODO as TODO: {}\n- Preserve WAITING holds: {}\n- Preserve all card states and existing NEXT/STARTED selection; default priority B\n- Preserve the complete sequence.org as authored context; infer no dependencies\n",
+        if sequenced_todo.is_empty() {
             "none".into()
         } else {
-            join(&chosen)
+            join(&sequenced_todo)
         },
         if held.is_empty() {
             "none".into()
@@ -1284,10 +1275,11 @@ pub fn migrate(
         return Ok(report + "- Preview only; use --apply to convert this lane");
     }
     let context = context.context("migration apply requires caller context")?;
-    let plan = stage_migration(project, lane, graph, &chosen, context)?;
+    let plan = stage_migration(project, lane, context)?;
     let receipt = MigrationJournal {
         lane: lane_path.canonicalize()?.to_string_lossy().into_owned(),
-        cards: chosen.iter().map(ToString::to_string).collect(),
+        // Retain the journal field for recovery of older migrations that edited cards.
+        cards: Vec::new(),
         files: plan.before,
     };
     let journal_path = journal(project, lane)?;
@@ -1309,30 +1301,10 @@ pub fn migrate(
 fn stage_migration(
     project: &Project,
     lane: &str,
-    graph: &Graph,
-    chosen: &[CardId],
     context: &crate::provenance::AgentContext,
 ) -> Result<MigrationPlan> {
-    let mut staged = Vec::with_capacity(chosen.len() + 1);
+    let mut staged = Vec::with_capacity(1);
     let mut before = BTreeMap::new();
-    for id in chosen {
-        let card = graph.get(*id)?;
-        let mut document = card.document.clone();
-        crate::lifecycle::transition(
-            &mut document,
-            &card.org_id,
-            "NEXT",
-            context,
-            None,
-            true,
-            chrono::Local::now().naive_local(),
-        )?;
-        before.insert(
-            card.path.to_string_lossy().into_owned(),
-            card.document.text.clone(),
-        );
-        staged.push((card.path.clone(), document.text));
-    }
     let path = project.notes.join(lane).join("index.org");
     let text = fs::read_to_string(&path)?;
     let mut document = OrgDocument::parse(text.clone())?;

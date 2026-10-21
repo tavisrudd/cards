@@ -84,8 +84,9 @@ its captured bytes. Mounted and socket source reads carry the same source origin
 and generated status views carry no physical source position.
 
 Card-owned scheduling is opt-in per lane: preview `c migrate-scheduling`,
-then apply with `--apply`. Existing projects keep their authored sequence until
-that explicit migration. Migrated `c next` shows pending selected work once under `next`, with
+then apply with `--apply`. Migration preserves card states, including sequenced
+TODO cards and existing NEXT selection. Existing projects keep their authored
+sequence until that explicit migration. Migrated `c next` shows pending selected work once under `next`, with
 blockers inline; `c list --state ready` filters work ready to start. `c 123 priority A`,
 `c 123 deps add 120`, `c 123 groups add 200` and `c 200 members` manage card
 properties and generated membership. DONE satisfies prerequisites; CANCELLED
@@ -94,11 +95,13 @@ states. The complete state model, guards and recovery are in `ORG-CARDS.org`.
 Migrated lanes retain `sequence.org` as historical context by default.
 Use `c --lane main sequence enable` to maintain an active authored plan alongside
 NEXT and groups; `c sequence` inspects its mode and `c sequence disable` makes it
-context again. Sequence entries select cards or TODO groups without changing
-states. Explicit order comes first, followed by other selected work in priority
-and numeric ID order. Unlisted members inherit their sequenced group's position;
-explicitly listed members retain their own position. Prerequisites and WAITING
-holds still apply. Removing a sequence entry leaves NEXT/group selection intact.
+context again. Sequencing is independent of selection: a sequenced TODO card or
+TODO group remains in the TODO backlog. NEXT/STARTED cards and their groups
+select work. Within each state section, explicit order comes first, followed by
+priority and numeric ID order. Unlisted members of selecting groups inherit the
+group's sequence position; explicitly listed members retain their own position.
+Prerequisites and WAITING holds still apply. Editing a sequence leaves card and
+group selection intact; demoting NEXT to TODO preserves sequence membership.
 Starting or closing a card removes its forward entry while preserving authored
 headings and execution rules. Existing preserved plans stay inert until enabled.
 

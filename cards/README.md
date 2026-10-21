@@ -83,9 +83,10 @@ includes an example and runs outside a project (`c help set`). The unused
 `--verbose` option has been removed; omit it from old invocations and run
 `c check` explicitly when needed. Default scheduling fields are
 omitted; default overviews show each card once, dividing started into active
-and stale. Active sequence entries select cards and TODO groups without changing
-states; NEXT and selected groups remain independent selection sources. Authored
-order comes first, followed by priority/CID order. Members nest beneath displayed
+and stale. Active sequence entries order cards independently of NEXT/group
+selection. Sequenced TODO cards and TODO groups stay in the TODO backlog unless
+selected by a NEXT/STARTED group. Within each state section, authored order comes
+first, followed by priority/CID order. Members nest beneath displayed
 selecting groups, except explicitly sequenced members retain their own position.
 Migrated sequences remain context until enabled; starting or closing removes
 active forward entries while retaining headings and prose. Status/next default to

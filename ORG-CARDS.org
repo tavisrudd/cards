@@ -26,9 +26,12 @@ Root Nix packaging installs the same Rust implementation.
 Scheduling is enabled per lane by =SCHEDULING_SCHEMA: 1= in the lane's
 COMMENT meta drawer. Upgrading c alone leaves existing lanes on their authored
 sequence model. Preview with =c --lane main migrate-scheduling=, then use
-=--apply= to activate that lane. Migration converts only explicitly sequenced
-TODO cards to NEXT, preserves WAITING holds, and retains sequence.org byte for
-byte as context. It infers no dependencies, priorities or group memberships.
+=--apply= to activate that lane. Migration preserves every card's state,
+including sequenced TODO cards, existing NEXT selection and WAITING holds, and
+retains sequence.org byte for byte as context. It infers no dependencies,
+priorities or group memberships. Earlier versions promoted sequenced TODO to
+NEXT; applying migration again is a no-op and does not undo those choices.
+Use =c set ID todo= to demote cards explicitly when needed.
 By default the retained outline is displayed under =Context :: sequence.org
 (preserved sequence)= and does not control ordering or change during closeout.
 Migrated lanes do not require sequence.org. To combine an active authored plan
@@ -41,24 +44,27 @@ sequence is an empty plan; enabling does not create or restore the file.
 Legacy lanes keep their authored sequence behavior until scheduling migration.
 
 An active sequence retains its execution rules, grouping headings, prose,
-card links and literal examples. Only visible column-zero card list entries
-select TODO/NEXT/WAITING cards in that lane; hidden metadata and literal blocks
-never select work. Duplicate, missing, cross-lane, started and closed entries
-fail activation/check. A human or supervisor can edit this plan without
-rewriting card lifecycle or GROUPS properties. Starting or closing a card
-removes its forward entry and owned continuation using the normal transaction;
-other prose and headings remain. Assigned checkout edits remain card-only,
-with inherited lane bookkeeping left to primary.
+card links and literal examples. Visible column-zero card list entries order
+TODO/NEXT/WAITING cards in that lane; hidden metadata and literal blocks never
+contribute sequence membership. Duplicate, missing, cross-lane, started and
+closed entries fail activation/check. A human or supervisor can edit this plan
+without rewriting card lifecycle or GROUPS properties. Starting or closing a
+card removes its forward entry and owned continuation using the normal
+transaction; other prose and headings remain. Assigned checkout edits remain
+card-only, with inherited lane bookkeeping left to primary.
 
-Selection is the union of active sequence entries, individual NEXT/STARTED
-states, and selection through groups. A sequenced TODO group selects its direct
-unfinished members just as a NEXT group does; a WAITING group retains its hold
-and does not select members merely by appearing in the plan. Members keep
-their own prerequisites and holds. Removing an entry or disabling the plan
-removes only that selection source; NEXT and group selection remain in effect.
-Sequence order expresses preference, never an implicit DEPENDS_ON edge.
+Sequenced is independent of NEXT and selection. Selection comes from a card's
+own NEXT/STARTED state or membership in a NEXT/STARTED group. A sequenced TODO
+stays unselected in the TODO backlog; sequencing a TODO group does not select
+its members. Enabling, editing or disabling a sequence changes ordering and its
+authored outline, without adding or removing selection sources. Members retain
+their own prerequisites and holds. Sequence order expresses preference, never
+an implicit DEPENDS_ON edge. =c set ID todo= removes individual NEXT selection
+while preserving its sequence entry; membership in a NEXT/STARTED group may
+still independently select it.
 
-Explicit sequence positions precede priority-only selection. Unlisted members
+Within each state section, explicit sequence positions precede priority-only
+ordering. Unlisted members
 of a sequenced selecting group inherit its position and use priority/CID order
 within that group. An explicitly sequenced member retains its own position and
 does not nest beneath a selecting group. Other selected work sorts by priority
@@ -67,7 +73,7 @@ sequenced selecting group, then CID. Default lifecycle rows show each card once;
 the authored plan remains separately visible as planning context.
 =c list --state sequenced= shows the complete active authored outline; =--state
 next= continues to filter actual NEXT lifecycle, and =--state selected= queries
-the union. Packets and scheduling property JSON expose zero-based
+individual and group selection. Packets and scheduling property JSON expose zero-based
 =sequence_position= (null when not directly sequenced).
 
 Each card's own COMMENT meta drawer may declare =CARD_PRIORITY= (A/B/C,
@@ -78,8 +84,7 @@ notes store are rejected. Literal blocks, heading cookies and reports never
 supply these values.
 
 Lifecycle remains TODO, NEXT, STARTED, WAITING, DONE and CANCELLED. NEXT and
-STARTED select an individual; an active sequence can also select it. A group
-in NEXT or STARTED, or a sequenced TODO group, selects its
+STARTED select an individual. A group in NEXT or STARTED selects its
 direct unfinished members without changing their states. Members retain their
 own priority and prerequisites. Multiple memberships are supported; nested
 groups are rejected. Ready means selected TODO/NEXT with every prerequisite

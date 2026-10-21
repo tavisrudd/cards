@@ -1533,8 +1533,8 @@ fn card_header(
     }
     if card.scheduling {
         let mut values = Vec::new();
-        if card.sequence_position.is_some() {
-            values.push("- Selected by :: sequence.org".into());
+        if let Some(position) = card.sequence_position {
+            values.push(format!("- Sequence position :: {}", position + 1));
         }
         if card.priority != crate::model::Priority::B {
             values.push(format!("- Priority :: [#{}]", card.priority));

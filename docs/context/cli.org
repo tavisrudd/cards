@@ -644,7 +644,10 @@ The ownership guard is repeated inside the critical section. Graph capture
 checks file size/mtime/ctime before and after reading and retries up to three
 times when outside editors change a generation. Viewers run after release.
 
-Migration activates only an explicit lane schema. Durable before-images live
+Migration activates only an explicit lane schema and preserves every card state;
+sequenced TODO cards are never promoted to NEXT. New plans edit only the lane
+entry. Recovery retains support for older journal receipts that also edited
+cards. Durable before-images live
 in the owning common-Git c-scheduling directory; activation is written last.
 Recovery validates destination bindings and restores atomically. Migrated
 lane checks require index/archive, not sequence. Existing sequence bytes are
@@ -654,14 +657,19 @@ provenance. =scheduling::active_sequence= preserves legacy semantics and default
 migrated lanes to context. Active plans participate in lifecycle pruning and
 strict sequence checks; missing files remain optional. =capture_graph= reads
 active sequence IDs once per lane and sets =Card::sequence_position= before
-annotation, so individual, group and sequence selection share one graph. Snapshot
+annotation. Sequence positions affect ordering only; =Graph::annotate= derives
+selection solely from individual NEXT/STARTED and NEXT/STARTED group membership.
+Sequenced TODO cards/groups remain backlog; packets and rows label sequence
+membership independently of selection. Snapshot
 generation checks include lane entries and sequence files. =overview= orders by
 explicit or inherited group position before priority/CID and keeps explicit
 members out of group nesting. =commands::card_record::SchedulingRecord= exposes
 the zero-based position in JSON. =cards/tests/sequence_contract.rs= exercises
-native enable/disable, all three selection sources, authored outline display,
+native enable/disable, independent sequence/NEXT/group semantics, authored outline display,
 manual precedence, blockers, lifecycle pruning, activation failures, shared
-notes and assigned-checkout boundaries.
+notes, assigned-checkout boundaries and NEXT-to-TODO demotion while retaining
+sequence membership in plain/rich state sections, plus migration preserving
+card bytes and existing NEXT/STARTED selection.
 Graph validation uses iterative cycle traversal over prerequisite and container
 completion edges; reverse membership is built once per graph snapshot.
 Legacy assigned next/status views retain their focused-card read boundary;

@@ -64,6 +64,8 @@ In a migrated lane, this overview shows pending selection once under next, with
 blockers inline, and STARTED work once under started, partitioned into active or stale; review each scope/gate before starting. Legacy projects
 retain authored sequence ordering until explicit scheduling migration. Migrated
 lanes can explicitly enable an active authored sequence alongside NEXT and groups
-with =c sequence enable=; existing preserved outlines remain context by default.
+with =c sequence enable=. Sequencing orders work independently of NEXT/group
+selection; listed TODO cards remain backlog unless a selected group selects them.
+Existing preserved outlines remain context by default.
 Shared notes attachment and installing an upgrade do not activate scheduling
 or reactivate a historical plan.

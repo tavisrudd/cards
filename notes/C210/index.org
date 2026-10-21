@@ -1,0 +1,75 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C210
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User correction: cards listed in sequence.org must remain TODO backlog unless NEXT or group selection selects them
+:CREATED_BY: gpt-6.1-sol-medium
+:SESSION_ID: 01a16081-7f16-7c51-b70d-ca3e40d7848e
+:ID: org:01a160a1-81f6-73b7-a358-ff26dfb6c0d5
+:ADDED: [2026-10-21 Wed 15:42]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-21 Wed 15:43]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a16081-7f16-7c51-b70d-ca3e40d7848e
+:END:
+#+title: C210 — Keep authored sequence ordering separate from card selection
+#+date: 2026-10-21
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a160a1-81f5-7009-bdee-e13a2a1b7caf
+:ADDED: [2026-10-21 Wed 15:42]
+:END:
+
+The user clarified that sequence.org and sequenced are independent of NEXT.
+C209 incorrectly made sequence entries select cards and TODO groups, leaving
+manually demoted cards in the default next section.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a160a1-81f5-7009-bdee-e1396b18cb7a
+:ADDED: [2026-10-21 Wed 15:42]
+:END:
+
+Allowed paths: cards/, ORG-CARDS.org, README.md, docs/context/, this card
+and its lifecycle files. Preserve existing user changes and do not edit org-view.
+
+Gate: sequenced TODO cards and TODO groups remain unselected, listed under TODO;
+NEXT and NEXT/STARTED group selection still work. Authored sequence views and
+ordering remain independent. Regression coverage, full native tests, fmt,
+Clippy, allocator check, c check and installed-command verification must pass.
+
+* TODO Keep authored sequence ordering separate from card selection
+:PROPERTIES:
+:ID: org:01a160a1-81f5-7009-bdee-e13827203e18
+:ADDED: [2026-10-21 Wed 15:42]
+:END:
+
+Remove sequence membership from selection derivation and selection-source labels.
+Preserve sequence positions and authored outlines for independent ordering.
+Migration must also preserve card states rather than promote sequenced TODO.
+Verify state demotion removes NEXT selection while retaining sequence membership,
+including groups, ready/blocked filters, plain/rich lists and shared notes.
+
+Corrected selection derivation: sequence membership supplies ordering only.
+A sequenced TODO card or TODO group remains unselected. NEXT/STARTED individuals
+and NEXT/STARTED groups remain the selection sources. Packets label sequence
+position, and overview suffixes mark sequenced membership without claiming it
+is a selection source. Authored outline rendering and order remain available.
+
+Scheduling migration now preserves every card byte and state rather than
+promoting sequenced TODO cards to NEXT. Recovery still accepts older journals
+that contain card before-images. Already migrated lanes remain a no-op; the
+correction does not rewrite user selection decisions.
+
+The reported demotion workflow passes for standalone cards and groups: sequence
+entries and pending symlinks remain, while list/next/status place unselected
+cards under TODO in plain and rich output. NEXT, selected, ready and blocked
+filters exclude them. Shared notes, group selection, blockers and assigned
+checkout boundaries also pass. All 192 native tests, formatting, strict Clippy,
+allocator check and c check passed. Installed-command verification follows the
+implementation commit. User changes and org-view remain untouched.

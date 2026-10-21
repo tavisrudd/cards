@@ -1,4 +1,4 @@
-//! C209: authored forward plans, NEXT and group selection coexist.
+//! C209/C210: authored sequence ordering is independent of NEXT/group selection.
 use anyhow::Result;
 use std::{
     fs,
@@ -145,10 +145,10 @@ fn record(f: &Fixture, id: u64) -> Result<serde_json::Value> {
     Ok(serde_json::from_str(&f.ok(&[&id.to_string(), "--json"])?)?)
 }
 #[test]
-fn three_independent_selection_sources_and_manual_order() -> Result<()> {
+fn sequence_orders_independently_selected_work() -> Result<()> {
     let f = Fixture::new(true)?;
     f.card(149, "TODO", ":CARD_PRIORITY: C\n:GROUPS: C150\n")?;
-    f.card(150, "TODO", "")?; // sequenced group, no NEXT promotion
+    f.card(150, "NEXT", "")?; // group selection is independent of sequencing
     f.card(151, "TODO", ":GROUPS: C150\n")?;
     f.card(152, "NEXT", ":CARD_PRIORITY: A\n")?;
     f.card(153, "TODO", "")?;
@@ -159,7 +159,7 @@ fn three_independent_selection_sources_and_manual_order() -> Result<()> {
         "- [[file:../C149/index.org][C149]] — manual first\n- [[file:../C150/index.org][C150]] — grouped fixes\n",
     )?;
     assert!(f.ok(&["sequence"])?.contains("context"));
-    assert_eq!(record(&f, 149)?["selected"], false);
+    assert_eq!(record(&f, 149)?["selected"], true);
     assert!(
         f.fails(&["list", "--state", "sequenced"])?
             .contains("sequence enable")
@@ -196,12 +196,12 @@ fn three_independent_selection_sources_and_manual_order() -> Result<()> {
     assert!(full.contains("- C999 literal example, never selected"));
     assert!(!full.contains("** next"));
     let next = f.ok(&["list", "--state", "next"])?;
-    // NEXT filter remains the lifecycle filter, not union selection.
+    // NEXT filter remains the lifecycle filter, excluding TODO group members.
     let next = next.split("** next").nth(1).unwrap();
     assert!(next.contains("C152"));
     assert!(!next.contains("C149"));
     f.ok(&["sequence", "disable"])?;
-    assert_eq!(record(&f, 149)?["selected"], false);
+    assert_eq!(record(&f, 149)?["selected"], true);
     assert_eq!(record(&f, 152)?["selected"], true);
     assert_eq!(record(&f, 155)?["selected"], true);
     assert_eq!(
@@ -214,9 +214,13 @@ fn three_independent_selection_sources_and_manual_order() -> Result<()> {
 #[test]
 fn holds_prerequisites_and_removal_do_not_rewrite_states() -> Result<()> {
     let f = Fixture::new(true)?;
-    f.card(149, "TODO", ":DEPENDS_ON: C150\n")?;
+    f.card(149, "NEXT", ":DEPENDS_ON: C150\n")?;
     f.card(150, "TODO", "")?;
-    f.card(151, "WAITING", ":WAITING_REASON: User decision\n")?;
+    f.card(
+        151,
+        "WAITING",
+        ":WAITING_REASON: User decision\n:GROUPS: C152\n",
+    )?;
     f.card(152, "NEXT", "")?;
     f.card(153, "TODO", ":GROUPS: C152\n")?;
     f.card(154, "TODO", "")?;
@@ -397,13 +401,153 @@ fn shared_notes_use_the_canonical_plan() -> Result<()> {
     git::run(&f.root, &["commit", "-qm", "Application fixture"])?;
     f.ok(&["worktree", "init"])?;
     f.ok(&["sequence", "enable"])?;
-    assert_eq!(record(&f, 149)?["selected"], true);
+    assert_eq!(record(&f, 149)?["selected"], false);
+    assert_eq!(record(&f, 149)?["sequence_position"], 0);
     f.ok(&["set", "149", "started"])?;
     assert_eq!(
         fs::read_to_string(f.notes.join("main/sequence.org"))?,
         original.replace("- C149 shared work\n", "")
     );
     assert!(!f.root.join("notes").exists());
+    f.ok(&["check"])?;
+    Ok(())
+}
+
+fn state_section<'a>(text: &'a str, label: &str) -> &'a str {
+    text.split_once(&format!("\n** {label} "))
+        .map(|(_, rest)| rest.split("\n** ").next().unwrap())
+        .unwrap_or("")
+}
+
+#[test]
+fn sequenced_todo_cards_and_groups_stay_in_backlog_after_demotion() -> Result<()> {
+    let f = Fixture::new(true)?;
+    f.card(149, "NEXT", "")?;
+    f.card(150, "NEXT", "")?;
+    f.card(151, "TODO", ":GROUPS: C150\n")?;
+    f.card(152, "NEXT", ":CARD_PRIORITY: A\n")?;
+    let original = plan(
+        &f,
+        "- C149 manual first\n- C150 manual group\n- C151 manual member\n",
+    )?;
+    f.ok(&["sequence", "enable"])?;
+    assert_eq!(record(&f, 149)?["selected"], true);
+    assert_eq!(record(&f, 151)?["selected"], true);
+    // This is the reported workflow: demote NEXT cards while keeping the plan.
+    f.ok(&["set", "149", "todo"])?;
+    f.ok(&["set", "150", "todo"])?;
+    assert_eq!(
+        fs::read_to_string(f.notes.join("main/sequence.org"))?,
+        original
+    );
+    for id in [149, 150, 151] {
+        let card = record(&f, id)?;
+        assert_eq!(card["todo"], "TODO");
+        assert_eq!(card["selected"], false);
+        assert_eq!(card["ready"], false);
+        assert_eq!(card["blocked"], false);
+        assert!(card["sequence_position"].is_number());
+        assert_eq!(card["selected_by"], serde_json::json!([]));
+        // TODO and NEXT share physical pending storage, independent of selection.
+        assert!(f.notes.join(format!("main/next/C{id}")).is_symlink());
+    }
+    for command in ["list", "next", "status"] {
+        let text = f.ok(&[command, "--limit", "20"])?;
+        let pending = state_section(&text, "next");
+        assert!(pending.contains("C152"), "{text}");
+        for id in [149, 150, 151] {
+            assert!(!pending.contains(&format!("C{id}")), "{text}");
+            assert!(
+                state_section(&text, "todo").contains(&format!("C{id}")),
+                "{text}"
+            );
+        }
+        assert!(text.contains("** sequenced 3"), "{text}");
+        assert!(!text.contains("via sequence.org"), "{text}");
+    }
+    for filter in ["selected", "ready", "blocked", "next"] {
+        let text = f.ok(&["list", "--state", filter])?;
+        for id in [149, 150, 151] {
+            assert!(
+                !state_section(&text, filter).contains(&format!("C{id}")),
+                "{text}"
+            );
+        }
+    }
+    let full = f.ok(&["list", "--state", "sequenced"])?;
+    for id in [149, 150, 151] {
+        assert!(full.contains(&format!("C{id}")));
+    }
+    // Plain and rich overview rendering share the separation.
+    let project = cards::project::Project::new(&f.root, None)?;
+    let graph = cards::scheduling::snapshot(&project)?;
+    let rich = cards::overview::render(
+        &project,
+        &graph,
+        &cards::overview::OverviewOptions {
+            pretty: true,
+            kind: cards::overview::OverviewKind::List,
+            limit: Some(20),
+            ..Default::default()
+        },
+    )?;
+    for id in [149, 150, 151] {
+        assert!(
+            !state_section(&rich, "next").contains(&format!("C{id}")),
+            "{rich}"
+        );
+        assert!(
+            state_section(&rich, "todo").contains(&format!("C{id}")),
+            "{rich}"
+        );
+    }
+    // Re-selecting a group still selects its TODO members without changing states.
+    f.ok(&["set", "150", "next"])?;
+    assert_eq!(record(&f, 151)?["selected"], true);
+    assert_eq!(record(&f, 151)?["todo"], "TODO");
+    assert_eq!(record(&f, 149)?["selected"], false);
+    Ok(())
+}
+
+#[test]
+fn migration_and_sequence_activation_preserve_card_states_and_selection() -> Result<()> {
+    let f = Fixture::new(false)?;
+    f.card(149, "TODO", "")?;
+    f.card(150, "NEXT", "")?;
+    f.card(151, "WAITING", ":WAITING_REASON: Review\n")?;
+    f.card(152, "STARTED", "")?;
+    let original = plan(
+        &f,
+        "- C149 sequenced TODO\n- C150 explicit NEXT\n- C151 held\n",
+    )?;
+    let paths = (149..=152)
+        .map(|id| f.notes.join(format!("C{id}/index.org")))
+        .collect::<Vec<_>>();
+    let before = paths
+        .iter()
+        .map(fs::read)
+        .collect::<std::io::Result<Vec<_>>>()?;
+    assert!(
+        f.ok(&["migrate-scheduling"])?
+            .contains("Keep sequenced TODO as TODO: C149")
+    );
+    for args in [
+        vec!["migrate-scheduling", "--apply"],
+        vec!["sequence", "enable"],
+    ] {
+        f.ok(&args)?;
+        for (path, original) in paths.iter().zip(&before) {
+            assert_eq!(&fs::read(path)?, original);
+        }
+        assert_eq!(
+            fs::read_to_string(f.notes.join("main/sequence.org"))?,
+            original
+        );
+        assert_eq!(record(&f, 149)?["selected"], false);
+        assert_eq!(record(&f, 150)?["selected"], true);
+        assert_eq!(record(&f, 151)?["selected"], false);
+        assert_eq!(record(&f, 152)?["selected"], true);
+    }
     f.ok(&["check"])?;
     Ok(())
 }

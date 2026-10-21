@@ -550,7 +550,7 @@ fn migration_preserves_sequence_and_native_property_edits_guard_the_graph() {
         vec![CardId(125)]
     );
     let preview = cards::scheduling::migrate(&project, "main", &graph, false, false, None).unwrap();
-    assert!(preview.contains("Select as NEXT: C125"));
+    assert!(preview.contains("Keep sequenced TODO as TODO: C125"));
     assert_eq!(
         model::load_card(&project.notes.join("C125/index.org"))
             .unwrap()
@@ -560,7 +560,7 @@ fn migration_preserves_sequence_and_native_property_edits_guard_the_graph() {
     cards::scheduling::migrate(&project, "main", &graph, true, false, Some(&caller())).unwrap();
     assert_eq!(fs::read_to_string(&sequence_path).unwrap(), sequence);
     let graph = cards::scheduling::snapshot(&project).unwrap();
-    assert_eq!(graph.get(CardId(125)).unwrap().todo, Lifecycle::Next);
+    assert_eq!(graph.get(CardId(125)).unwrap().todo, Lifecycle::Todo);
     assert_eq!(graph.get(CardId(126)).unwrap().todo, Lifecycle::Todo);
     cards::scheduling::property_edit(
         &project,
