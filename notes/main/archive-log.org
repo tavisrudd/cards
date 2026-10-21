@@ -74,6 +74,7 @@
 - [2026-10-16 Fri 22:21] [[file:../C206/index.org][C206]] — bc0c23d deployed; ID catalog avoids unrelated rich rendering; native and packaged checks pass; installed C600 pretty output verified.
 - [2026-10-16 Fri 22:33] [[file:../C207/index.org][C207]] — f6b8d25 deployed: omitted body work removed, Git discovery reused and L locators use source file/headline links. Packaged checks and installed socket startup verified at 0.356 seconds for C600.
 - [2026-10-17 Sat 11:58] [[file:../C208/index.org][C208]] — 5afc959 fixes macOS openpty pointer types; native Linux and packaged release checks pass; installed c upgraded and verified. Native macOS build requires retry.
+- [2026-10-21 Wed 15:19] [[file:../C209/index.org][C209]] — Delivered 8f094d2: active authored sequence alongside NEXT/groups; 190 tests, checks and installed Nix fixture passed
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

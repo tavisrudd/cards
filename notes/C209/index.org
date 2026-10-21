@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C209
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: support c groups and sequence.org together in one repository and lane
 :CREATED_BY: gpt-6.1-sol-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-21 Wed 15:10]
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a16081-7f16-7c51-b70d-ca3e40d7848e
+- Card state STARTED → DONE [2026-10-21 Wed 15:19]
+  Note: Delivered 8f094d2: active authored sequence alongside NEXT/groups; 190 tests, checks and installed Nix fixture passed
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a16081-7f16-7c51-b70d-ca3e40d7848e
 :END:
@@ -46,10 +50,15 @@ Start/closeout removes forward entries transactionally. Historical sequences
 remain inert by default. Exercise native commands in fixtures; pass Cargo
 tests, fmt, Clippy, allocator check and c check; commit and upgrade installed c.
 
-* TODO Support active authored sequences alongside card groups
+* DONE Support active authored sequences alongside card groups
 :PROPERTIES:
 :ID: org:01a16083-5edb-76f3-87e8-44df78284ff4
 :ADDED: [2026-10-21 Wed 15:09]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-21 Wed 15:19] \\
+  Agent: gpt-6.1-sol-medium
+  Session-ID: 01a16081-7f16-7c51-b70d-ca3e40d7848e
 :END:
 
 Implement explicit per-lane activation and combined selection/order semantics.
@@ -74,5 +83,9 @@ Validation: all 190 native tests passed (two retained-control comparisons remain
 intentionally ignored), including six new executable contracts. Formatting,
 strict all-feature/all-target Clippy, allocator check and c check passed. The
 org-view plan was read as an example only. The user’s AGENTS.md edit and deleted
-sequence.org/backup remain outside these commits. Installed-command verification
-follows the implementation commit.
+sequence.org/backup remain outside these commits. Implementation commit:
+8f094d2. The Nix profile upgrade passed its release build and checks. An isolated
+fixture using installed c verified combined sequence/NEXT/group selection,
+manual precedence, unchanged TODO states, lifecycle pruning, disable semantics
+and c check. Main retains context mode with the user’s sequence deletion
+untouched; enable an authored plan explicitly with =c sequence enable=.
