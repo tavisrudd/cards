@@ -625,3 +625,36 @@ fn branch_metrics_use_the_primary_checkouts_branch() -> Result<()> {
     assert!(output.contains("unknown behind primary"), "{output}");
     Ok(())
 }
+
+#[test]
+fn a_terminal_owners_worktree_is_reusable_with_a_fresh_branch() -> Result<()> {
+    let fixture = Fixture::new(3, &[1, 2], "main")?;
+    let task = assigned_done_branch(&fixture)?;
+    let path = task.to_str().context("path")?;
+    git(&task, &["switch", "-qc", "task-C2", "main"])?;
+    let held = fixture.run(&["worktree", "assign", "2", "--path", path])?;
+    assert!(!held.status.success(), "assigned owner's worktree reused");
+    assert!(text(&held).contains("already allocated"), "{}", text(&held));
+
+    git(&task, &["switch", "-q", "task-C1"])?;
+    success(fixture.run(&["--plain", "worktree", "complete", "1"])?)?;
+    let reused = fixture.run(&["worktree", "assign", "2", "--path", path])?;
+    assert!(!reused.status.success(), "completed owner's branch reused");
+    assert!(
+        text(&reused).contains("already allocated"),
+        "{}",
+        text(&reused)
+    );
+
+    git(&task, &["switch", "-q", "task-C2"])?;
+    success(fixture.run(&["worktree", "assign", "2", "--path", path])?)?;
+    let state: Value = serde_json::from_str(&success(fixture.run(&["worktree", "list"])?)?)?;
+    assert_eq!(state["owners"]["C1"]["phase"], "completed");
+    assert_eq!(state["owners"]["C2"]["phase"], "assigned");
+    assert_eq!(state["owners"]["C2"]["branch"], "task-C2");
+    assert_eq!(
+        state["owners"]["C2"]["worktree"],
+        state["owners"]["C1"]["worktree"]
+    );
+    Ok(())
+}

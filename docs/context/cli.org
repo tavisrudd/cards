@@ -204,7 +204,12 @@ valid; primary and outside-checkout callers use the target's normal ownership
 rules. Cross-root card reads remain unrestricted. Real-Git fixtures cover
 both notes modes and distinct applications sharing a notes store.
 
-Owner registration is primary-only. Retained completion receipts support
+Owner registration is primary-only. A branch is never reused across
+assignments in any phase; a worktree path conflicts only with owners still in
+the assigned phase, including their reassignment history, so a long-lived
+checkout can take a fresh branch for another card once its earlier owners are
+completed or integrated. Snapshot validation likewise requires unique worktrees
+only among assigned owners. Retained completion receipts support
 discovery even when primary lacks the card. Routing remains conditional on
 started/recent work or completion awaiting integration.
 =c worktree reassign CID --path PATH= moves an unfinished assignment through

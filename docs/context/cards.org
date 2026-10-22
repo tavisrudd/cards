@@ -368,7 +368,9 @@ high-water state live on orphan =_meta_c_state=, with no scheduling queue there.
 In checkout-local mode task-checkout =c set= edits only its card; primary
 owns link/sequence/archive bookkeeping. Completed committed branches remain routable until an explicit
 primary completion/integration receipt. Never dispatch another task from that
-checkout; return to primary for a fresh allocated branch/worktree.
+checkout; return to primary for a fresh allocated branch/worktree. Primary may
+assign that same checkout to another card on a fresh branch once its owner is completed or
+integrated.
 
 =c go CID= checks both the calling checkout and the explicit =--root= target.
 An assigned unfinished task caller can dispatch only its own card through

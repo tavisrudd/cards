@@ -150,7 +150,9 @@ pub fn snapshot(project: &Project) -> Result<Option<Value>> {
         }
         let owner = OwnershipRecord::read(item)
             .with_context(|| format!("invalid ownership record: {cid}"))?;
-        if !paths.insert(owner.worktree.clone())
+        // A worktree is unique among assigned owners; completed and integrated
+        // receipts may name a checkout that later moved to a fresh branch.
+        if (owner.phase == Phase::Assigned && !paths.insert(owner.worktree.clone()))
             || !branches.insert((owner.project().map(str::to_owned), owner.branch.clone()))
         {
             bail!("duplicate coordination branch/worktree allocation");
@@ -504,18 +506,31 @@ fn register(project: &Project, cid: &str, worktree: &Path, reassign: bool) -> Re
         } else if reassign {
             bail!("no existing assignment for {cid}")
         }
-        if owners(data)?.values().any(|i| {
-            (i["branch"] == branch && i["project"].as_str().unwrap_or("") == project.project_id)
-                || i["worktree"] == target.to_string_lossy().as_ref()
-        }) || owners(data)?.values().any(|i| {
-            i["history"].as_array().is_some_and(|history| {
-                history.iter().any(|old| {
-                    (old["branch"] == branch
-                        && old["project"].as_str().unwrap_or("") == project.project_id)
-                        || old["worktree"] == target.to_string_lossy().as_ref()
-                })
-            })
-        }) {
+        // Branches stay fresh per card in every phase. A worktree is held only
+        // while its owner is still assigned, so a long-lived checkout can move
+        // to a fresh branch once every earlier owner is completed or integrated.
+        let target_path = target.to_string_lossy();
+        let mut conflict = false;
+        for i in owners(data)?.values() {
+            // An unreadable phase is treated as still assigned.
+            let live = !matches!(Phase::read(i), Ok(Phase::Completed | Phase::Integrated));
+            let records = std::iter::once(i).chain(
+                i["history"]
+                    .as_array()
+                    .map(|history| history.iter())
+                    .into_iter()
+                    .flatten(),
+            );
+            for old in records {
+                if (old["branch"] == branch
+                    && old["project"].as_str().unwrap_or("") == project.project_id)
+                    || (live && old["worktree"] == target_path.as_ref())
+                {
+                    conflict = true;
+                }
+            }
+        }
+        if conflict {
             bail!("card, branch or worktree already allocated; use a fresh task branch/worktree")
         }
         let base = repo.run(&["rev-parse", &format!("refs/heads/{branch}")])?;
