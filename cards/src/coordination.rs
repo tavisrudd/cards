@@ -521,10 +521,14 @@ fn register(project: &Project, cid: &str, worktree: &Path, reassign: bool) -> Re
                     .into_iter()
                     .flatten(),
             );
+            if live && i["worktree"] == target_path.as_ref() {
+                conflict = true;
+            }
+            // History keeps every branch fresh, but a reassigned owner no
+            // longer holds the worktrees it left.
             for old in records {
-                if (old["branch"] == branch
-                    && old["project"].as_str().unwrap_or("") == project.project_id)
-                    || (live && old["worktree"] == target_path.as_ref())
+                if old["branch"] == branch
+                    && old["project"].as_str().unwrap_or("") == project.project_id
                 {
                     conflict = true;
                 }

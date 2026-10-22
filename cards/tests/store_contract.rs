@@ -160,6 +160,56 @@ fn reassign_keeps_the_old_checkout_and_routes_to_fresh_worktree() {
 }
 
 #[test]
+fn reassign_releases_the_old_worktree_for_another_card() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("primary");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    let project = Project::new(&root, None).unwrap();
+    coordination::initialize(&project).unwrap();
+    assert_eq!(
+        allocator::reserve(&project, 1, "main", "second card", true).unwrap()["first"],
+        2
+    );
+    fs::create_dir(root.join("notes/C2")).unwrap();
+    fs::write(
+        root.join("notes/C2/index.org"),
+        "* COMMENT meta\n:PROPERTIES:\n:CARD_ID: C2\n:LANE: main\n:TODO_STATE: TODO\n:END:\n* Context\n",
+    )
+    .unwrap();
+    git::run(&root, &["add", "notes/C2"]).unwrap();
+    git::run(&root, &["commit", "-qm", "C2"]).unwrap();
+    let old = t.path().join("old-task");
+    git::run(
+        &root,
+        &["worktree", "add", "-qb", "task-C1", old.to_str().unwrap()],
+    )
+    .unwrap();
+    coordination::assign(&project, "C1", &old).unwrap();
+    let replacement = t.path().join("replay-task");
+    git::run(
+        &root,
+        &[
+            "worktree",
+            "add",
+            "-qb",
+            "task-C1-replay",
+            replacement.to_str().unwrap(),
+        ],
+    )
+    .unwrap();
+    coordination::reassign(&project, "C1", &replacement).unwrap();
+    // C1 still holds its current worktree and both of its branches.
+    git::run(&replacement, &["switch", "-qc", "task-C2-replay"]).unwrap();
+    assert!(coordination::assign(&project, "C2", &replacement).is_err());
+    // The worktree C1 left behind is free for another card on a fresh branch.
+    git::run(&old, &["switch", "-qc", "task-C2"]).unwrap();
+    let owner = coordination::assign(&project, "C2", &old).unwrap();
+    assert_eq!(owner["branch"], "task-C2");
+    assert_eq!(owner["worktree"], old.to_string_lossy().as_ref());
+}
+
+#[test]
 fn reassign_rejects_terminal_card_without_completion_receipt() {
     let t = tempfile::tempdir().unwrap();
     let root = t.path().join("primary");
