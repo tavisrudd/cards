@@ -362,6 +362,38 @@ fn completion_and_integration_pin_terminal_card_commit() {
 }
 
 #[test]
+fn landed_work_with_a_deleted_branch_integrates_without_completion() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("primary");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    let project = Project::new(&root, None).unwrap();
+    coordination::initialize(&project).unwrap();
+    let wt = t.path().join("task");
+    git::run(
+        &root,
+        &["worktree", "add", "-qb", "task-C1", wt.to_str().unwrap()],
+    )
+    .unwrap();
+    coordination::assign(&project, "C1", &wt).unwrap();
+    let file = wt.join("notes/C1/index.org");
+    let text = fs::read_to_string(&file)
+        .unwrap()
+        .replace(":TODO_STATE: TODO", ":TODO_STATE: DONE");
+    fs::write(file, text).unwrap();
+    git::run(&wt, &["add", "notes/C1/index.org"]).unwrap();
+    git::run(&wt, &["commit", "-qm", "Complete C1"]).unwrap();
+    // While the branch exists, integration still needs a completion receipt.
+    git::run(&root, &["merge", "--ff-only", "task-C1"]).unwrap();
+    assert!(coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false).is_err());
+    git::run(&root, &["worktree", "remove", wt.to_str().unwrap()]).unwrap();
+    git::run(&root, &["branch", "-D", "task-C1"]).unwrap();
+    let integrated =
+        coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false).unwrap();
+    assert_eq!(integrated["phase"], "integrated");
+}
+
+#[test]
 fn nested_git_notes_require_shared_mode() {
     let t = tempfile::tempdir().unwrap();
     init(t.path());

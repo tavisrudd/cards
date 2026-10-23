@@ -723,12 +723,25 @@ fn integrate_local(
     owner: &mut Value,
     commit: Option<&str>,
 ) -> Result<()> {
-    require_phase(
-        owner,
-        Phase::Completed,
-        "integration requires completion receipt and --commit",
-    )?;
     let code = project.code_repo()?.context("code Git")?;
+    // Landed work whose task branch was deleted never got a completion
+    // receipt; the integration commit's terminal card is the evidence.
+    let branch_gone = Phase::read(owner)? == Phase::Assigned
+        && code
+            .try_run(&[
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                &format!("refs/heads/{}", owner_text(owner, "branch")?),
+            ])?
+            .is_none();
+    if !branch_gone {
+        require_phase(
+            owner,
+            Phase::Completed,
+            "integration requires completion receipt and --commit",
+        )?;
+    }
     let sha = integration_commit(code, commit)?;
     let path = project.notes.join(cid).join("index.org");
     let source = code.run(&[
