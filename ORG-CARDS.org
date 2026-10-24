@@ -905,7 +905,10 @@ Squash/cherry-pick integration is not supported for shared receipts yet.
 A notes-only result uses =c worktree complete CID --notes-only= and
 =c worktree integrate CID=, recording notes evidence without inventing an
 application commit. Completed/integrated task checkouts still cannot dispatch
-another card. These commands record receipts; they do not merge or push.
+another card. A card that stays open after its branch work landed (for example
+WAITING) releases its worktree with
+=c worktree release CID --commit SHA --note TEXT=; the card can later be assigned
+again to a fresh branch. These commands record receipts; they do not merge or push.
 
 Packets search IDs in application and canonical notes roots, deduplicating
 physical aliases; real duplicate IDs remain errors. Generated non-card

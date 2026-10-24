@@ -285,7 +285,7 @@ fn assigned_legacy_overview_ignores_unrelated_malformed_cards() {
     fs::write(&path, text).unwrap();
     cards::git::run(&worktree, &["add", "notes/C1/index.org"]).unwrap();
     cards::git::run(&worktree, &["commit", "-qm", "Complete C1"]).unwrap();
-    cards::coordination::receipt(&project, "C1", "complete", None, false).unwrap();
+    cards::coordination::receipt(&project, "C1", "complete", None, false, None).unwrap();
     fs::remove_dir_all(task.notes.join("C1")).unwrap();
     let text = overview::render_focused_legacy(&task, &options(OverviewKind::Status))
         .unwrap()

@@ -42,6 +42,7 @@ pub fn worktree(
     path: Option<&Path>,
     commit: Option<&str>,
     notes_only: bool,
+    note: Option<&str>,
 ) -> Result<PacketOutput> {
     match action {
         WorktreeAction::List => {
@@ -72,12 +73,30 @@ pub fn worktree(
                     &id,
                     path.context("reassignment requires --path")?,
                 )?,
-                WorktreeAction::Complete => {
-                    coordination::receipt(&context.project, &id, "complete", commit, notes_only)?
-                }
-                WorktreeAction::Integrate => {
-                    coordination::receipt(&context.project, &id, "integrate", commit, notes_only)?
-                }
+                WorktreeAction::Complete => coordination::receipt(
+                    &context.project,
+                    &id,
+                    "complete",
+                    commit,
+                    notes_only,
+                    note,
+                )?,
+                WorktreeAction::Integrate => coordination::receipt(
+                    &context.project,
+                    &id,
+                    "integrate",
+                    commit,
+                    notes_only,
+                    note,
+                )?,
+                WorktreeAction::Release => coordination::receipt(
+                    &context.project,
+                    &id,
+                    "release",
+                    commit,
+                    notes_only,
+                    note,
+                )?,
                 WorktreeAction::Init | WorktreeAction::List => unreachable!(),
             };
             Ok(text_packet(format!(

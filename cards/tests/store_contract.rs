@@ -343,7 +343,7 @@ fn completion_and_integration_pin_terminal_card_commit() {
     )
     .unwrap();
     coordination::assign(&project, "C1", &wt).unwrap();
-    assert!(coordination::receipt(&project, "C1", "complete", None, false).is_err());
+    assert!(coordination::receipt(&project, "C1", "complete", None, false, None).is_err());
     let file = wt.join("notes/C1/index.org");
     let text = fs::read_to_string(&file)
         .unwrap()
@@ -351,12 +351,12 @@ fn completion_and_integration_pin_terminal_card_commit() {
     fs::write(file, text).unwrap();
     git::run(&wt, &["add", "notes/C1/index.org"]).unwrap();
     git::run(&wt, &["commit", "-qm", "Complete C1"]).unwrap();
-    let completed = coordination::receipt(&project, "C1", "complete", None, false).unwrap();
+    let completed = coordination::receipt(&project, "C1", "complete", None, false, None).unwrap();
     assert_eq!(completed["phase"], "completed");
-    assert!(coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false).is_err());
+    assert!(coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false, None).is_err());
     git::run(&root, &["merge", "--ff-only", "task-C1"]).unwrap();
     let integrated =
-        coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false).unwrap();
+        coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false, None).unwrap();
     assert_eq!(integrated["phase"], "integrated");
     assert_eq!(integrated["integrated_commit"], completed["commit"]);
 }
@@ -385,11 +385,11 @@ fn landed_work_with_a_deleted_branch_integrates_without_completion() {
     git::run(&wt, &["commit", "-qm", "Complete C1"]).unwrap();
     // While the branch exists, integration still needs a completion receipt.
     git::run(&root, &["merge", "--ff-only", "task-C1"]).unwrap();
-    assert!(coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false).is_err());
+    assert!(coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false, None).is_err());
     git::run(&root, &["worktree", "remove", wt.to_str().unwrap()]).unwrap();
     git::run(&root, &["branch", "-D", "task-C1"]).unwrap();
     let integrated =
-        coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false).unwrap();
+        coordination::receipt(&project, "C1", "integrate", Some("HEAD"), false, None).unwrap();
     assert_eq!(integrated["phase"], "integrated");
 }
 
@@ -493,7 +493,7 @@ fn literal_done_metadata_cannot_complete_a_todo_branch() {
     )
     .unwrap();
     let before = coordination::snapshot(&project).unwrap().unwrap();
-    assert!(coordination::receipt(&project, "C1", "complete", None, false).is_err());
+    assert!(coordination::receipt(&project, "C1", "complete", None, false, None).is_err());
     assert_eq!(coordination::snapshot(&project).unwrap().unwrap(), before);
     assert_eq!(before["owners"]["C1"]["phase"], "assigned");
 }
@@ -618,4 +618,51 @@ fn shared_allocation_is_notes_owned_and_preserves_both_indexes() {
             heads[index]
         );
     }
+}
+
+#[test]
+fn release_frees_the_worktree_of_an_open_card_after_its_work_landed() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("primary");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    let project = Project::new(&root, None).unwrap();
+    coordination::initialize(&project).unwrap();
+    let wt = t.path().join("task");
+    git::run(
+        &root,
+        &["worktree", "add", "-qb", "task-C1", wt.to_str().unwrap()],
+    )
+    .unwrap();
+    coordination::assign(&project, "C1", &wt).unwrap();
+    fs::write(wt.join("work.txt"), "partial").unwrap();
+    git::run(&wt, &["add", "work.txt"]).unwrap();
+    git::run(&wt, &["commit", "-qm", "Partial C1"]).unwrap();
+    let release = |commit: Option<&str>, note: Option<&str>| {
+        coordination::receipt(&project, "C1", "release", commit, false, note)
+    };
+    // The note and landed work are both required; complete still needs DONE.
+    assert!(release(Some("HEAD"), None).is_err());
+    assert!(release(None, Some("parked")).is_err());
+    assert!(
+        release(Some("HEAD"), Some("parked")).is_err(),
+        "unlanded work"
+    );
+    assert!(coordination::receipt(&project, "C1", "complete", None, false, Some("n")).is_err());
+    git::run(&root, &["merge", "--ff-only", "task-C1"]).unwrap();
+    let released = release(Some("HEAD"), Some("parked, work landed")).unwrap();
+    assert_eq!(released["phase"], "released");
+    assert_eq!(released["release_note"], "parked, work landed");
+    // The released card no longer routes as awaiting integration.
+    let routes = coordination::routes(&project, &[]).unwrap();
+    assert!(!routes.contains_key("C1"));
+    // The worktree and the card can take a fresh branch; history keeps the old owner.
+    git::run(&wt, &["switch", "-qc", "task-C1-b"]).unwrap();
+    let again = coordination::assign(&project, "C1", &wt).unwrap();
+    assert_eq!(again["phase"], "assigned");
+    assert_eq!(again["history"][0]["phase"], "released");
+    assert!(release(Some("HEAD"), Some("again")).is_ok());
+    // The old branch name cannot be reused.
+    git::run(&wt, &["switch", "-q", "task-C1"]).unwrap();
+    assert!(coordination::assign(&project, "C1", &wt).is_err());
 }

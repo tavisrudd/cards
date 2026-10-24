@@ -26,6 +26,8 @@ pub enum Phase {
     Assigned,
     Completed,
     Integrated,
+    /// Branch work landed while the card stays open; the worktree is free again.
+    Released,
 }
 impl Phase {
     fn read(owner: &Value) -> Result<Self> {
@@ -33,6 +35,7 @@ impl Phase {
             Some("assigned") => Ok(Self::Assigned),
             Some("completed") => Ok(Self::Completed),
             Some("integrated") => Ok(Self::Integrated),
+            Some("released") => Ok(Self::Released),
             _ => bail!("invalid ownership phase"),
         }
     }
@@ -359,7 +362,7 @@ pub fn guard(
     let Some(owner) = ownership(project)? else {
         if project.mode == NotesMode::Shared {
             for (cid, item) in owners(data.as_ref().context("shared coordination missing")?)? {
-                if Phase::read(item)? != Phase::Integrated
+                if !matches!(Phase::read(item)?, Phase::Integrated | Phase::Released)
                     && (card_ids.contains(cid)
                         || files.iter().any(|p| {
                             resolve(p).is_ok_and(|p| p.starts_with(project.notes.join(cid)))
@@ -463,12 +466,15 @@ fn register(project: &Project, cid: &str, worktree: &Path, reassign: bool) -> Re
     update(project, &format!("{verb} {cid} to {branch}"), |data| {
         let previous = data["owners"].get(cid).cloned();
         if let Some(owner) = &previous {
-            if !reassign {
+            // A released card (open, branch work landed) may take a fresh
+            // branch with plain assign; its old owner moves into history.
+            let released = Phase::read(owner)? == Phase::Released;
+            if !reassign && !released {
                 bail!(
                     "card, branch or worktree already allocated; use a fresh task branch/worktree"
                 )
             }
-            if Phase::read(owner)? != Phase::Assigned {
+            if !released && Phase::read(owner)? != Phase::Assigned {
                 bail!("only an assigned card can be reassigned")
             }
             if project.mode == NotesMode::Shared
@@ -500,7 +506,9 @@ fn register(project: &Project, cid: &str, worktree: &Path, reassign: bool) -> Re
             ) {
                 bail!("terminal cards cannot be reassigned")
             }
-            if owner["branch"] == branch || owner["worktree"] == target.to_string_lossy().as_ref() {
+            if owner["branch"] == branch
+                || (!released && owner["worktree"] == target.to_string_lossy().as_ref())
+            {
                 bail!("reassignment requires a fresh branch and linked worktree")
             }
         } else if reassign {
@@ -513,7 +521,10 @@ fn register(project: &Project, cid: &str, worktree: &Path, reassign: bool) -> Re
         let mut conflict = false;
         for i in owners(data)?.values() {
             // An unreadable phase is treated as still assigned.
-            let live = !matches!(Phase::read(i), Ok(Phase::Completed | Phase::Integrated));
+            let live = !matches!(
+                Phase::read(i),
+                Ok(Phase::Completed | Phase::Integrated | Phase::Released)
+            );
             let records = std::iter::once(i).chain(
                 i["history"]
                     .as_array()
@@ -627,6 +638,7 @@ pub fn receipt(
     action: &str,
     commit: Option<&str>,
     notes_only: bool,
+    note: Option<&str>,
 ) -> Result<Value> {
     let action = ReceiptAction::parse(action)?;
     update(project, &format!("{} {cid}", action.title()), |data| {
@@ -641,6 +653,7 @@ pub fn receipt(
                 match action {
                     ReceiptAction::Complete => complete_shared(project, cid, item, notes_only)?,
                     ReceiptAction::Integrate => integrate_shared(project, item, commit)?,
+                    ReceiptAction::Release => release(project, cid, item, commit, note)?,
                 }
             }
             _ => {
@@ -650,6 +663,7 @@ pub fn receipt(
                 match action {
                     ReceiptAction::Complete => complete_local(project, cid, item)?,
                     ReceiptAction::Integrate => integrate_local(project, cid, item, commit)?,
+                    ReceiptAction::Release => release(project, cid, item, commit, note)?,
                 }
             }
         }
@@ -661,12 +675,14 @@ pub fn receipt(
 enum ReceiptAction {
     Complete,
     Integrate,
+    Release,
 }
 impl ReceiptAction {
     fn parse(value: &str) -> Result<Self> {
         match value {
             "complete" => Ok(Self::Complete),
             "integrate" => Ok(Self::Integrate),
+            "release" => Ok(Self::Release),
             _ => bail!("unknown worktree receipt action: {value}"),
         }
     }
@@ -674,6 +690,7 @@ impl ReceiptAction {
         match self {
             Self::Complete => "Complete",
             Self::Integrate => "Integrate",
+            Self::Release => "Release",
         }
     }
 }
@@ -714,6 +731,52 @@ fn complete_local(project: &Project, cid: &str, owner: &mut Value) -> Result<()>
     ])?;
     owner["phase"] = json!(Phase::Completed);
     owner["commit"] = json!(commit.trim());
+    Ok(())
+}
+
+/// Free the worktree of an open card whose branch work already landed on
+/// primary. Terminal cards use complete and integrate instead.
+fn release(
+    project: &Project,
+    cid: &str,
+    owner: &mut Value,
+    commit: Option<&str>,
+    note: Option<&str>,
+) -> Result<()> {
+    require_phase(owner, Phase::Assigned, "release requires assigned work")?;
+    if terminal(branch_card(project, cid, owner)?.as_deref()) {
+        bail!("{cid} is DONE or CANCELLED; use worktree complete and integrate");
+    }
+    let note = note
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .context("release requires --note stating why the card stays open")?;
+    let code = project.code_repo()?.context("code Git")?;
+    let sha = integration_commit(code, commit)?;
+    let branch = owner_text(owner, "branch")?;
+    if code
+        .try_run(&[
+            "merge-base",
+            "--is-ancestor",
+            &format!("refs/heads/{branch}"),
+            &sha,
+        ])?
+        .is_none()
+        && code
+            .try_run(&[
+                "rev-parse",
+                "--verify",
+                "--quiet",
+                &format!("refs/heads/{branch}"),
+            ])?
+            .is_some()
+    {
+        bail!("release requires the branch work to be contained in --commit");
+    }
+    owner["phase"] = json!(Phase::Released);
+    owner["released_commit"] = json!(sha);
+    owner["release_note"] = json!(note);
+    owner["released_at"] = json!(now());
     Ok(())
 }
 
@@ -1121,7 +1184,7 @@ pub fn routes(
         if project.mode.is_shared() && item["project"] != project.project_id {
             continue;
         }
-        if Phase::read(item)? == Phase::Integrated {
+        if matches!(Phase::read(item)?, Phase::Integrated | Phase::Released) {
             continue;
         }
         let pending = Phase::read(item)? == Phase::Completed
@@ -1279,7 +1342,9 @@ fn dispatch_primary(
     assignment: Option<&Value>,
 ) -> Result<DispatchTarget> {
     let assignment = match assignment {
-        Some(owner) if Phase::read(owner)? != Phase::Integrated => Some(owner),
+        Some(owner) if !matches!(Phase::read(owner)?, Phase::Integrated | Phase::Released) => {
+            Some(owner)
+        }
         _ => None,
     };
     let Some(owner) = assignment else {

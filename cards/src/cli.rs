@@ -77,6 +77,8 @@ pub enum WorktreeAction {
     Reassign,
     Complete,
     Integrate,
+    /// Free the worktree of an open card whose branch work landed (needs --commit and --note).
+    Release,
     List,
 }
 #[derive(Debug, Clone, ValueEnum)]
@@ -304,7 +306,9 @@ pub enum Command {
         recover: bool,
     },
     /// Manage shared coordination and worktree ownership.
-    #[command(after_help = "Example: c worktree assign 125 --path /path/to/fresh/worktree")]
+    #[command(
+        after_help = "Example: c worktree assign 125 --path /path/to/fresh/worktree; c worktree release 125 --commit SHA --note 'parked, work landed'"
+    )]
     Worktree {
         #[arg(value_enum)]
         action: WorktreeAction,
@@ -315,6 +319,9 @@ pub enum Command {
         commit: Option<String>,
         #[arg(long)]
         notes_only: bool,
+        /// Reason recorded by `release`.
+        #[arg(long)]
+        note: Option<String>,
     },
     /// Read the ownership-checked route for an explicit card.
     #[command(after_help = "Example: c go 125 --print")]

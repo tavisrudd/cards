@@ -357,6 +357,7 @@ fn execute(
             path,
             commit,
             notes_only,
+            note,
         } => {
             output.json = matches!(action, WorktreeAction::List);
             utility::worktree(
@@ -366,6 +367,7 @@ fn execute(
                 path.as_deref(),
                 commit.as_deref(),
                 *notes_only,
+                note.as_deref(),
             )?
         }
         Command::Allocate { count, purpose } => utility::allocate(context, *count, purpose)?,

@@ -557,17 +557,24 @@ fn cross_root_go_checks_caller_before_packets_and_preserves_completion_routes() 
             git::run(&task, &["add", "task-notes/C149/index.org"])?;
             git::run(&task, &["commit", "-qm", "Card result"])?;
         }
-        let receipt = coordination::receipt(&project, "C149", "complete", None, shared)?;
+        let receipt = coordination::receipt(&project, "C149", "complete", None, shared, None)?;
         stop()?;
         if shared {
-            coordination::receipt(&project, "C149", "integrate", None, true)?;
+            coordination::receipt(&project, "C149", "integrate", None, true, None)?;
         } else {
             git::run(
                 &fixture.root,
                 &["cherry-pick", receipt["commit"].as_str().unwrap()],
             )?;
             let head = git::run(&fixture.root, &["rev-parse", "HEAD"])?;
-            coordination::receipt(&project, "C149", "integrate", Some(head.trim()), false)?;
+            coordination::receipt(
+                &project,
+                "C149",
+                "integrate",
+                Some(head.trim()),
+                false,
+                None,
+            )?;
         }
         stop()?;
     }

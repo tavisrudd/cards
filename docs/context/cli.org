@@ -217,6 +217,14 @@ the same coordination transaction and retains the prior owner record as
 history. It requires a fresh linked checkout and rejects completed/integrated
 assignments, DONE/CANCELLED card state, cross-project ownership, and
 branch/worktree conflicts.
+=c worktree release CID --commit SHA --note TEXT= frees the worktree of an open
+(non-DONE, non-CANCELLED) card whose branch work already landed: SHA must be
+reachable from primary HEAD and contain the branch tip, and the note is
+required. The owner moves to the =released= phase (recording =released_commit=,
+=release_note=, =released_at=), which never routes as awaiting integration and
+no longer holds its worktree. Plain =c worktree assign= of the same card to a
+fresh branch then works, retaining the released owner in history, and may reuse
+the freed worktree path.
 
 * Validation and packaging
 :PROPERTIES:
