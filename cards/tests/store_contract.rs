@@ -108,6 +108,24 @@ fn unassigned_and_cross_card_mutations_fail() {
 }
 
 #[test]
+fn assign_to_detached_worktree_names_the_cause() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().join("primary");
+    fs::create_dir(&root).unwrap();
+    init(&root);
+    let p = Project::new(&root, None).unwrap();
+    coordination::initialize(&p).unwrap();
+    let wt = t.path().join("task");
+    git::run(
+        &root,
+        &["worktree", "add", "-q", "--detach", wt.to_str().unwrap()],
+    )
+    .unwrap();
+    let err = coordination::assign(&p, "C1", &wt).unwrap_err().to_string();
+    assert!(err.contains("HEAD is detached"), "{err}");
+}
+
+#[test]
 fn reassign_keeps_the_old_checkout_and_routes_to_fresh_worktree() {
     let t = tempfile::tempdir().unwrap();
     let root = t.path().join("primary");

@@ -438,7 +438,8 @@ fn register(project: &Project, cid: &str, worktree: &Path, reassign: bool) -> Re
         bail!("assignment needs a linked worktree in this Git repository")
     }
     let branch = other
-        .run(&["symbolic-ref", "--quiet", "--short", "HEAD"])?
+        .try_run(&["symbolic-ref", "--quiet", "--short", "HEAD"])?
+        .context("assignment needs a task branch checked out in the worktree; HEAD is detached")?
         .trim()
         .to_owned();
     let target_project = Project::new(&target, None)?;

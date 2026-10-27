@@ -140,7 +140,12 @@ pub fn run(root: &Path, args: &[&str]) -> Result<String> {
 }
 pub fn checked(output: std::process::Output) -> Result<String> {
     if !output.status.success() {
-        bail!("{}", String::from_utf8_lossy(&output.stderr).trim());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        // Quiet queries such as `symbolic-ref --quiet` fail without a message.
+        if stderr.trim().is_empty() {
+            bail!("git exited with {} and no message", output.status);
+        }
+        bail!("{}", stderr.trim());
     }
     Ok(String::from_utf8(output.stdout)?)
 }
