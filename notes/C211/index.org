@@ -1,0 +1,87 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C211
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User request 2026-10-27 (Tavis): add per project templates for new cards
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: cfa308e1-f029-4de4-bc49-ddc96bca1458
+:ID: org:01a17fe1-9fbb-7518-b432-7096d532a2c3
+:ADDED: [2026-10-27 Tue 17:20]
+:END:
+#+title: C211 — Per-project templates for new cards
+#+date: 2026-10-27
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a17fe1-9fbb-7518-b432-709523aafb6e
+:ADDED: [2026-10-27 Tue 17:20]
+:END:
+
+Where: the =c new= command (and =c allocate= followed by drafting), in every
+project that uses =c= cards, such as org-view and agentic-workflow itself.
+
+Today every project gets the same card skeleton. =create_card= in
+[[file-rev:94c3d24a:cards/src/lifecycle.rs][lifecycle.rs]] builds it from a
+fixed string: the meta drawer, =#+title=, a =* Context= section holding only
+the card's title, a =* Scope and gate= section with a fixed placeholder
+sentence, and one TODO task with another placeholder paragraph. Two of those
+placeholder sentences are also constants that =c set ... done= checks for,
+refusing to close a card that still contains them.
+
+Why it matters: projects have their own card rules, and the skeleton
+teaches none of them. In org-view a card's Context must read on its own
+(where, what happens today, why it matters, target, existing pieces to
+reuse, origin last; rule in org-view's =AGENTS.md=), and Scope and gate
+must name allowed paths, out of scope, Done when and stop rules. The
+generic skeleton leaves a title as the whole Context, and on 2026-10-27
+three org-view cards went out with context that could not be understood
+without reading other cards. A project template would put the project's
+expected sections and prompts in front of whoever writes the card.
+
+Target: a project can supply its own template for the body of a new card.
+=c= keeps generating what it owns (the meta drawer, =#+title=, =#+date=,
+=#+TODO= and heading IDs) and fills a small set of fields in the template
+(card ID, title, origin, date). Without a template, behaviour is unchanged.
+
+Existing pieces to reuse:
+- Project configuration: =.c.toml= and =.c.local.toml= at the project root,
+  read by =read_config= in
+  [[file-rev:94c3d24a:cards/src/project.rs][project.rs]]. The template path
+  belongs there, relative to the project root.
+- The placeholder check in =validate_completion= (lifecycle.rs): a template
+  needs a way to mark its prompt text as placeholder, so the DONE check
+  still refuses an unedited card.
+- =doc.stamp= already adds IDs and =ADDED= stamps to every heading, so a
+  template needs no property drawers.
+
+Open points: whether lanes can override the project template; how a
+template marks placeholder text (a marker such as =TODO-FILL:= lines, or
+"any line still identical to the template"); whether =c check= should flag
+cards that still hold template prompts.
+
+Origin: Tavis's request, 2026-10-27, after the org-view card-context rule
+was written.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a17fe1-9fbb-7518-b432-70945e367014
+:ADDED: [2026-10-27 Tue 17:20]
+:END:
+
+Define allowed paths and acceptance evidence before implementation.
+
+* TODO Per-project templates for new cards
+:PROPERTIES:
+:ID: org:01a17fe1-9fbb-7518-b432-70934f7a9032
+:ADDED: [2026-10-27 Tue 17:20]
+:END:
+
+Refine this headline into a short, concrete outcome or unit of work before
+dispatch. Put dependencies in Context and detailed steps and the stopping
+condition in this task body.
+
+Keep task notes under the relevant TODO heading. Add reports and pinned
+=file-rev:= links here as work proceeds.
