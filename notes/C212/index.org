@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C212
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request 2026-10-30 (org-view C979): rename the org-view lane to peregrine
 :CREATED_BY: opus-5.5-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-10-30 Fri 14:32]
+  Agent: opus-5.5-medium
+  Session-ID: 0c099097-862c-47d5-8231-ea0c1ca4ded6
+- Card state STARTED → DONE [2026-10-30 Fri 14:51]
+  Note: landed 1b22494..b95621c
   Agent: opus-5.5-medium
   Session-ID: 0c099097-862c-47d5-8231-ea0c1ca4ded6
 :END:
@@ -62,10 +66,15 @@ existing target, pending transaction journal, non-primary checkout), and
 =c check= passing afterwards; =cargo test --locked --manifest-path
 cards/Cargo.toml --all-features= and clippy pass.
 
-* TODO Add c lanes rename
+* DONE Add c lanes rename
 :PROPERTIES:
 :ID: org:01a18eba-a656-7244-8184-63e0819bd690
 :ADDED: [2026-10-30 Fri 14:32]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-10-30 Fri 14:51] \\
+  Agent: opus-5.5-medium
+  Session-ID: 0c099097-862c-47d5-8231-ea0c1ca4ded6
 :END:
 
 =c lanes rename OLD NEW [--dry-run | --recover]= renames a lane from the
