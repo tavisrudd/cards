@@ -140,7 +140,8 @@ which pipes synthetic documents to `pere -` instead.
 `cli` defines arguments; `app` and `commands` orchestrate one invocation.
 `command_context` captures caller and project facts lazily. `org`, `model`,
 `activity` and `scheduling` own parsing and the graph. `lifecycle`, `store`,
-`allocator` and `coordination` enforce mutation, ownership and recovery.
+`allocator` and `coordination` enforce mutation, ownership and recovery;
+`lane_rename` implements `c lanes rename`.
 `packet`, `overview`, `output` and provider modules own views and viewer protocols.
 `c check` fails with layout guidance when the notes store has no lanes;
 missing required files name their path and restoration action. Org writes are

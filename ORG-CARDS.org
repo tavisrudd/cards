@@ -663,7 +663,7 @@ leaves for their authors. The rename refuses an unknown OLD lane, an invalid
 NEW name, a NEW directory, card or coordination record that already exists, a
 pending lane transaction or scheduling journal for either name, an
 unmigrated coordination store, a status link whose card is absent from
-primary, and any linked worktree. It edits only the =:LANE:= values, logs
+primary, and a call from a linked worktree. It edits only the =:LANE:= values, logs
 =Lane name OLD → NEW= in the lane entry's metadata LOGBOOK, moves the
 directory and publishes one coordination commit, =Rename lane OLD to NEW=.
 It stages nothing; commit the notes changes afterwards.

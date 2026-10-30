@@ -138,7 +138,7 @@ fn recover(
     note: Option<&str>,
 ) -> Result<String> {
     coordination::primary_only(project)?;
-    project.mutation_ready()?;
+    coordination::guard(project, &[], &[], true)?;
     let journal_file =
         journal_path(project)?.context("lane rename requires a Git-backed notes store")?;
     if !journal_file.is_file() {

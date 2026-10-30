@@ -71,7 +71,7 @@ COMMENT and tags. =packet::sections= returns a Result and consumes those shared
 boundaries and complete property keys, retaining authored headings and excluding
 literal links from reference expansion. =model/activity/scheduling= own typed card
 state and command-scoped graphs. =project/git/store/allocator/coordination= own
-notes bindings, transactions and ownership. =packet/overview/output= render
+notes bindings, transactions and ownership; =lane_rename= renames a lane. =packet/overview/output= render
 views; =provider*= owns resources and viewer protocols. =clock_window= owns
 the bounded tmux adapter.
 
@@ -112,7 +112,8 @@ command exhaustively: anything that may write a card, lane file, journal,
 ledger, ref or =_meta_c_state= (including =allocator reserve= and any
 unrecognized allocator action) holds it exclusively; reads (views, packets,
 =check=, =go=, =route=, =related=, =worktree list=, =allocator
-peek/check/self-test=, scheduling queries and the migration preview) hold it
+peek/check/self-test=, scheduling queries, the migration preview and
+=lanes rename --dry-run=) hold it
 shared and run in parallel. =c fs= providers take no graph lock, so a
 long-lived mount or viewer never holds off writers; =c agent= and
 =c claude-hook= run before project discovery.
@@ -503,6 +504,25 @@ stdout/stderr and generated viewer stdin, so plain and rich views agree.
 =c lanes= always prints plain lane counts to stdout, including on terminals
 and with =--pretty=. It never opens =pere=; =--print= is implicit.
 
+=c lanes rename OLD NEW= (=lane_rename=, specified in =ORG-CARDS.org=,
+Renaming a lane) is the =lanes= command's only subcommand. =--dry-run= is a
+read and holds the graph lock shared; the rename and =--recover= are
+mutations. Under the coordination lock (=coordination::lock=, published with
+=coordination::update_locked=) and the lock files of both lane paths
+(=store::lane_paths_in=), it repeats its validation, writes
+=c-lane-rename.json= in the backend Git common directory, then rewrites each
+card's metadata =:LANE:= value through =OrgDocument::property_value_range=
+(keeping the line's alignment), rewrites the lane files' metadata, logs the
+lane entry, renames the directory and replaces every lane field equal to OLD
+(=coordination::rename_lane_records=: allocations, owners, owner history). The
+steps share one idempotent =apply= toward a target name, so an ordinary error
+rolls back by applying toward OLD and =--recover= applies toward whichever
+name the caller gives. =app::execute_coherent= refuses every other command
+while the journal exists. Lane lock files keyed by the old path stay behind as
+unused empty files; legacy allocation ledgers are historical and keep the old
+name. =cards/tests/lane_rename_contract.rs= covers the rename, preview,
+refusals, rollback and both recovery directions.
+
 =c next=, =c status= and =c list= omit activity/lifecycle section headings
 when their count is zero. Lane summary counts and authored sequence context
 remain visible; this applies to plain/rich output and selected state views.
@@ -739,7 +759,8 @@ Incomplete agent contexts and explicit integration overrides remain strict.
 identity, incomplete agent context and native shell mutations.
 
 Short receipts and reports print directly on terminals: set, new, allocate,
-clock-in/out, todo, stamp, worktree, repair, route and scheduling migration.
+clock-in/out, todo, stamp, worktree, repair, route, lane rename and scheduling
+migration.
 Group inspection (=c CID groups=) and group edits print directly.
 Priority/dependency edits also print; their read-only views retain viewer
 presentation. These direct commands ignore --pretty for viewer dispatch.
