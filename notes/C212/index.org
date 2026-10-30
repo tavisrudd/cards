@@ -68,4 +68,58 @@ cards/Cargo.toml --all-features= and clippy pass.
 :ADDED: [2026-10-30 Fri 14:32]
 :END:
 
-Design and implementation notes go here.
+=c lanes rename OLD NEW [--dry-run | --recover]= renames a lane from the
+primary checkout after =c worktree init=. It moves =notes/OLD/= to
+=notes/NEW/= (status links are relative, so they move unchanged), rewrites the
+=:LANE:= value in the metadata drawer of every card naming OLD and of the lane
+files that carry one (=index.org=, =sequence.org=, =archive-log.org=), logs
+=Lane name OLD → NEW= in the lane entry's metadata LOGBOOK, and publishes one
+=_meta_c_state= commit replacing every lane field equal to OLD: allocator
+receipts, current owners and owner history. Only the value text changes; the
+line's alignment and all other bytes stay. It stages nothing, like the other
+mutations, so the caller commits =notes/=. The spec is in
+[[file-rev:a985d02a:ORG-CARDS.org][ORG-CARDS.org, Renaming a lane]] and the
+implementation notes in [[file-rev:a985d02a:docs/context/cli.org][the CLI context]].
+
+Design decisions:
+- =lanes= keeps its diagnostic form; =rename= is an optional clap
+  subcommand of it. The dry run is a read; the rename and =--recover= are
+  mutations under the exclusive graph lock.
+- The whole operation runs under the coordination lock and the lock files of
+  both lane paths. =coordination::update= was split into =lock= and
+  =update_locked= so the store write happens inside that critical section.
+- Validation repeats under the locks: OLD is a lane and not a symlink, NEW is
+  a valid allocator lane name with no directory, card or store record, no
+  lane transaction or scheduling journal exists for either name, every status
+  link names a primary card of OLD, and every card's metadata is readable.
+- Org mentions of =notes/OLD/= and =../OLD/= are counted, not rewritten.
+- In a checkout-local store, assigned task checkouts of OLD still hold the
+  old directory and card metadata on their branches; the preview and receipt
+  name each one so it can be rebased after the rename commit.
+
+Failure handling: a journal, =c-lane-rename.json= in the backend Git common
+directory, is written before the first edit and lists the cards and lane
+files. Every step (cards, lane files, directory, store) moves records toward a
+target name and skips records already there. An ordinary error applies the
+steps toward OLD and removes the journal; if that rollback also fails the
+journal stays. While it exists every other command refuses with the recovery
+route: =c lanes rename OLD NEW --recover= finishes the rename and
+=c lanes rename NEW OLD --recover= rolls it back.
+
+Coverage in =cards/tests/lane_rename_contract.rs=: a rename of a lane with
+started, next, done and newly created cards, an assigned and reassigned
+owner with history and allocator receipts for three lanes, checking every
+byte of the notes tree and the store, then =c check=, =c next=, =c list=,
+=c lanes=, =c worktree list=, =c new= and =c set= on the new name; the dry
+run leaving the tree, store and Git status unchanged; refusals for an unknown
+lane, an existing directory, a store record or card already naming NEW, an
+invalid or equal name, a pending lane journal, a linked worktree caller and an
+unmigrated store; automatic rollback when the directory move fails; and a
+simulated crash recovered forward and rolled back.
+
+Not migrated: the retired legacy ledger =notes/codex-task-id-allocations.json=
+keeps OLD in its historical receipts; it is ignored after migration. Lane lock
+files keyed by the old path stay as unused empty files. The in-process
+contract suites that call =coordination::primary_only= fail when run from a
+linked worktree, because they check the test process's own checkout; they
+pass when the test binaries run outside any Git checkout.
