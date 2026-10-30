@@ -44,7 +44,7 @@ pub struct Cli {
     /// Print text directly, including on a terminal.
     #[arg(long = "print", visible_alias = "plain", global = true)]
     pub print: bool,
-    /// Present an Org view through ov.
+    /// Present an Org view through pere.
     #[arg(long, global = true)]
     pub pretty: bool,
     #[command(flatten)]
@@ -378,8 +378,8 @@ pub enum Command {
         action: FsAction,
         #[arg(required = true)]
         resources: Vec<String>,
-        #[arg(long, default_value = "ov")]
-        ov: String,
+        #[arg(long, default_value = "pere")]
+        pere: String,
         #[arg(long)]
         revision: Option<String>,
     },

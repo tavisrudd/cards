@@ -80,7 +80,7 @@ fn rich_id_lookup_does_not_resolve_unrelated_revision_links() -> anyhow::Result<
         &bin.join("git"),
         "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$C_TEST_GIT_LOG\"\nexec \"$C_TEST_REAL_GIT\" \"$@\"\n",
     )?;
-    install_script(&bin.join("ov"), "#!/bin/sh\ncat\n")?;
+    install_script(&bin.join("pere"), "#!/bin/sh\ncat\n")?;
     let log = root.join("git-queries");
     let output = Command::new(env!("CARGO_BIN_EXE_c"))
         .args(["149", "--pretty", "--tokens", "10000"])
@@ -162,7 +162,7 @@ fn generated_packets_keep_context_separate_and_resolve_their_original_base() -> 
             .contains(":CARD_ID: C149")
     );
     // Links leave the provider: the real file opens from disk, resolved
-    // against the packet's cwd exactly as `ov - --cwd` would.
+    // against the packet's cwd exactly as `pere - --cwd` would.
     assert_eq!(
         backend.resolve(&uri, "index.org")?["uri"],
         format!("file:{}", card.path.canonicalize()?.display())
@@ -310,7 +310,7 @@ fn socket_driver() -> anyhow::Result<()> {
     writeln!(
         socket,
         "{}",
-        json!({"jsonrpc":"2.0","id":"ov:test-read","method":"fs.read","params":{"provider":"cards","uri":uri}})
+        json!({"jsonrpc":"2.0","id":"pere:test-read","method":"fs.read","params":{"provider":"cards","uri":uri}})
     )?;
     line.clear();
     reader.read_line(&mut line)?;
@@ -335,7 +335,7 @@ fn socket_driver() -> anyhow::Result<()> {
     writeln!(
         socket,
         "{}",
-        json!({"jsonrpc":"2.0","id":"ov:context","method":"fs.read","params":{"provider":"cards","uri":source}})
+        json!({"jsonrpc":"2.0","id":"pere:context","method":"fs.read","params":{"provider":"cards","uri":source}})
     )?;
     line.clear();
     reader.read_line(&mut line)?;
@@ -361,7 +361,7 @@ fn socket_driver() -> anyhow::Result<()> {
         writeln!(
             socket,
             "{}",
-            json!({"jsonrpc":"2.0","id":format!("ov:list-{index}"),"method":"fs.list","params":{"provider":"cards","uri":scope,"recursive":recursive}})
+            json!({"jsonrpc":"2.0","id":format!("pere:list-{index}"),"method":"fs.list","params":{"provider":"cards","uri":scope,"recursive":recursive}})
         )?;
         line.clear();
         reader.read_line(&mut line)?;
@@ -369,7 +369,7 @@ fn socket_driver() -> anyhow::Result<()> {
         assert_eq!(listed["result"]["entries"], expected, "{line}");
     }
     // Following links out of the synthetic packet must open real files from
-    // disk, as ov does for the same packet on stdin with `--cwd` = root.
+    // disk, as pere does for the same packet on stdin with `--cwd` = root.
     for (index, target) in [
         "notes/C149/index.org",
         "file:notes/C149/index.org",
@@ -381,7 +381,7 @@ fn socket_driver() -> anyhow::Result<()> {
         writeln!(
             socket,
             "{}",
-            json!({"jsonrpc":"2.0","id":format!("ov:resolve-{index}"),"method":"fs.resolve","params":{"provider":"cards","uri":uri,"target":target}})
+            json!({"jsonrpc":"2.0","id":format!("pere:resolve-{index}"),"method":"fs.resolve","params":{"provider":"cards","uri":uri,"target":target}})
         )?;
         line.clear();
         reader.read_line(&mut line)?;
@@ -425,7 +425,7 @@ fn event_viewer_driver() -> anyhow::Result<()> {
     )?;
     let uri = std::env::var("CARDS_TEST_EVENT_URI")?;
     let root = std::path::PathBuf::from(std::env::var("CARDS_TEST_EVENT_ROOT")?);
-    let request = json!({"jsonrpc":"2.0", "id":"ov:read", "method":"fs.read", "params":{"provider":"cards", "uri":uri}});
+    let request = json!({"jsonrpc":"2.0", "id":"pere:read", "method":"fs.read", "params":{"provider":"cards", "uri":uri}});
     writeln!(socket, "{request}")?;
     line.clear();
     reader.read_line(&mut line)?;
@@ -484,7 +484,7 @@ fn event_viewer_driver() -> anyhow::Result<()> {
             line.clear();
             reader.read_line(&mut line)?;
             let response: serde_json::Value = serde_json::from_str(&line)?;
-            if response["id"] != "ov:read" {
+            if response["id"] != "pere:read" {
                 continue;
             }
             let text = response["result"]["text"].as_str().unwrap();
@@ -508,7 +508,7 @@ fn idle_socket_views_reload_on_atomic_saves_new_cards_and_deletion() -> anyhow::
     std::fs::create_dir_all(lane.join("active"))?;
     std::fs::create_dir_all(lane.join("next"))?;
     std::fs::write(lane.join("index.org"), "* Main\n")?;
-    let executable = project.root.join("mock-event-ov");
+    let executable = project.root.join("mock-event-pere");
     install_script(
         &executable,
         &format!(
@@ -537,7 +537,7 @@ fn idle_socket_views_reload_on_atomic_saves_new_cards_and_deletion() -> anyhow::
 #[test]
 fn socket_launch_delivers_packets_without_stdin_and_collects_print_output() -> anyhow::Result<()> {
     let (_directory, project, card) = fixture()?;
-    let executable = project.root.join("mock-ov");
+    let executable = project.root.join("mock-pere");
     let root = project.root.to_string_lossy().replace('\'', "'\\''");
     install_script(
         &executable,
@@ -684,7 +684,7 @@ fn generated_packet_labels_name_views_and_subject_cards() -> anyhow::Result<()> 
 #[test]
 fn socket_viewer_exiting_without_reading_returns_its_status() -> anyhow::Result<()> {
     let (_directory, project, _card) = fixture()?;
-    let executable = project.root.join("early-ov");
+    let executable = project.root.join("early-pere");
     // Exit before reading session.initialize: the controller then sees a
     // broken pipe, a reset connection or end of stream depending on timing.
     install_script(
@@ -996,12 +996,12 @@ fn socket_provider_serves_reads_and_rejects_mutation() -> anyhow::Result<()> {
     let (_directory, project, _card) = fixture()?;
     let (controller, _viewer) = std::os::unix::net::UnixStream::pair()?;
     let mut connection = ProviderConnection::new(controller, CardFilesystem::new(project))?;
-    connection.handle(json!({"jsonrpc":"2.0","id":"ov:1","method":"fs.read","params":{"provider":"cards","uri":"cards:C149"}}))?;
+    connection.handle(json!({"jsonrpc":"2.0","id":"pere:1","method":"fs.read","params":{"provider":"cards","uri":"cards:C149"}}))?;
     let reply: serde_json::Value = serde_json::from_slice(&connection.outgoing)?;
     assert_eq!(reply["result"]["canonical_uri"], "cards:C149/index.org");
     connection.outgoing.clear();
     connection.handle(
-        json!({"jsonrpc":"2.0","id":"ov:2","method":"fs.write","params":{"provider":"cards"}}),
+        json!({"jsonrpc":"2.0","id":"pere:2","method":"fs.write","params":{"provider":"cards"}}),
     )?;
     let reply: serde_json::Value = serde_json::from_slice(&connection.outgoing)?;
     assert_eq!(reply["error"]["code"], -32601);
@@ -1076,7 +1076,7 @@ fn pretty_full_keeps_source_link_bases_and_literal_examples() -> anyhow::Result<
 #[cfg(not(feature = "socket-viewer"))]
 fn pretty_cli_handoff_has_private_live_context_and_no_empty_banner() -> anyhow::Result<()> {
     let (directory, project, card) = fixture()?;
-    let viewer = directory.path().join("ov");
+    let viewer = directory.path().join("pere");
     install_script(
         &viewer,
         "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$C_TEST_ARGS\"\nprevious=''\nfor argument do\n  if [ \"$previous\" = '--source-context' ]; then\n    printf '%s' \"$argument\" > \"$C_TEST_CONTEXT_PATH\"\n    cp \"$argument\" \"$C_TEST_CONTEXT\"\n  fi\n  previous=\"$argument\"\ndone\ncat > \"$C_TEST_INPUT\"\nprintf '\\n\\n\\nrendered body\\n\\n  retained spacing\\n'\n",

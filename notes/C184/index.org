@@ -26,7 +26,7 @@ Python reference while Nix ships Rust. That instruction still remains, although
 cli.org now describes the Rust module map and cargo checks. The guidance should
 identify the working-tree binary and the environment required for Python parity.
 
-The mock-ov executable race is already fixed by C189: cli_contract and
+The mock-pere executable race is already fixed by C189: cli_contract and
 views_contract install scripts in a child process, with 100 clean repeats
 recorded. Native org_contract now covers graph cycles, reference/group rules,
 transitions and interrupted migration, and later cards added dedicated contract

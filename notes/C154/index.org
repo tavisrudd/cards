@@ -38,7 +38,7 @@ including a started member and members displayed in a different subsection.
 
 Children (queried from card GROUPS):
 
-#+BEGIN: ov-query :scope ".." :entries files :query "(contains GROUPS $CARD_ID)" :format list :columns "@title,TODO_STATE" :sort "CARD_ID" :limit 100
+#+BEGIN: pere-query :scope ".." :entries files :query "(contains GROUPS $CARD_ID)" :format list :columns "@title,TODO_STATE" :sort "CARD_ID" :limit 100
 #+END:
 
 * Scope and gate

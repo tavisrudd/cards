@@ -4,7 +4,7 @@
 :LANE:     main
 :TODO_STATE: STARTED
 :MODE:     CONTRACT
-:ORIGIN:   User report: c 1224 in ~/src/ergodis-private resolves a card-relative file link from cwd; support outline BASE-DIRECTORY in ov and inject it per card in c
+:ORIGIN:   User report: c 1224 in ~/src/ergodis-private resolves a card-relative file link from cwd; support outline BASE-DIRECTORY in pere and inject it per card in c
 :CREATED_BY: gpt-6.1-sol-medium
 :SESSION_ID: 01a0f90f-1cbe-7161-95d9-5c057e022f9f
 :ID: org:01a0f92d-d69c-723a-84c1-2c1ae1e6a506
@@ -17,7 +17,7 @@
   Agent: gpt-6.1-sol-medium
   Session-ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
 :END:
-#+title: C127 — Resolve card-relative links with per-node BASE-DIRECTORY in ov
+#+title: C127 — Resolve card-relative links with per-node BASE-DIRECTORY in pere
 #+date: 2026-10-01
 #+TODO: TODO STARTED WAITING | DONE
 
@@ -29,7 +29,7 @@
 
 User reproduction: c 1224 in ~/src/ergodis-private displayed a card-relative
 file link using the caller's directory. The user selected per-node
-BASE-DIRECTORY in ov because combined cards and linked excerpts can have
+BASE-DIRECTORY in pere because combined cards and linked excerpts can have
 different source directories in one generated document.
 
 A historical Python single-card launch fix passed --cwd with the card directory;
@@ -55,8 +55,8 @@ Allowed here: cards/src/packet.rs, cards/src/org.rs (file-level base parsing),
 cards/src/output.rs,
 cards/src/output_socket.rs and provider metadata only where required to carry
 source-node context; corresponding Python packet/output reference code, focused
-native/Python view contracts, affected Org/CLI docs and this card. Scope the ov
-link/property implementation and tests in an org-view card after reading that
+native/Python view contracts, affected Org/CLI docs and this card. Scope the pere
+link/property implementation and tests in an peregrine card after reading that
 repository's instructions and link/navigation context. No ergodis-private edits.
 
 Gate: a node's BASE-DIRECTORY supplies the base for descendant relative file
@@ -68,7 +68,7 @@ revision identity. c attaches the correct base to each card/excerpt source node
 without copying metadata into literal blocks or mutating originals. Test two
 cards and a linked excerpt with distinct bases, fallback and nested overrides
 through plain/rich, stdin/socket and installed viewer paths. Both repositories'
-required checks pass; commit, upgrade and verify compatible c/ov.
+required checks pass; commit, upgrade and verify compatible c/pere.
 
 * DONE Reproduce current links and define source-node base semantics
 :PROPERTIES:
@@ -81,7 +81,7 @@ required checks pass; commit, upgrade and verify compatible c/ov.
   Session-ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
 :END:
 
-Inspect current Rust packet generation, launch metadata and ov link resolution.
+Inspect current Rust packet generation, launch metadata and pere link resolution.
 Check the original C1224 read-only and a temporary multi-card/excerpt fixture.
 Document inheritance, override precedence, relative base values, absolute targets
 and file-rev repository lookup before implementation.
@@ -102,7 +102,7 @@ exact, while repository discovery and provider authority retain their owners.
 Physical/editor origins are unchanged. Empty or control-bearing declarations
 fail visibly. Literal examples do not declare bases.
 
-Viewer implementation is scoped in org-view C566. Generated c source headings
+Viewer implementation is scoped in peregrine C566. Generated c source headings
 will carry absolute effective bases to preserve inheritance when ancestors are
 omitted or sections are moved. Plain packets omit these generated drawers.
 
@@ -136,14 +136,14 @@ single-card fix is being committed separately before C126 implementation.
   Session-ID: 01a13bfc-a82f-7cf0-8c60-ae73c4ef8e4a
 :END:
 
-The viewer implementation is delivered in org-view C566: one mode-provided
+The viewer implementation is delivered in peregrine C566: one mode-provided
 link resolver serves following and passive preview. Immutable structural facts
 retain inherited bases across narrowed sections. Resource authority and physical
 origins remain distinct. Independent review resolved environment/cwd reads on
 the input path; home expansion is prepared cold. Required workspace checks and
 desktop/phone follow-and-return tests pass.
 
-Create or reuse a scoped org-view card. Resolve from the clicked node's nearest
+Create or reuse a scoped peregrine card. Resolve from the clicked node's nearest
 base property through ordinary link/resource APIs, preserving pinned revisions,
 source navigation and buffers without the property. Cover direct files, stdin,
 generated resources and nested excerpts at desktop and phone widths.
@@ -188,7 +188,7 @@ Compatibility review also covered separate notes/application Git repositories.
 Pinned-source discovery retains repository identity, bounds and caches lookups,
 and reports ambiguous matches. A focused regression covers all three cases.
 
-Run native checks, affected Python fixtures and org-view's required checks.
+Run native checks, affected Python fixtures and peregrine's required checks.
 Verify relative file and file-rev navigation, nested bases, absolute/fallback
 behavior and historical content in a temporary project. Commit and upgrade both
 tools, then record installed behavior and the read-only C1224 result here.

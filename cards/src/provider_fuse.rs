@@ -451,7 +451,7 @@ mod enabled {
             size: u32,
             reply: ReplyXattr,
         ) {
-            if name != "user.ov.origin" {
+            if name != "user.pere.origin" {
                 reply.error(Errno::ENODATA);
                 return;
             }
@@ -490,7 +490,7 @@ mod enabled {
                 .get(&inode)
                 .is_some_and(|n| !directory(&n.uri) && !alias(&n.uri))
             {
-                b"user.ov.origin\0".as_slice()
+                b"user.pere.origin\0".as_slice()
             } else {
                 b""
             };

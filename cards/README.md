@@ -2,11 +2,11 @@
 
 A standalone Rust implementation of `c`, using clap for arguments. Copy this
 directory into its own repository to build it; it does not depend on Python,
-the surrounding workflow repository, or org-view sources. Keep `Cargo.lock`.
+the surrounding workflow repository, or peregrine sources. Keep `Cargo.lock`.
 
 ## Build and use
 
-Requires Rust 1.89 or newer and Git. Install `ov` separately for interactive
+Requires Rust 1.89 or newer and Git. Install `pere` separately for interactive
 viewing; printing and card mutations work without it.
 
 ```sh
@@ -20,10 +20,10 @@ In the workflow repository, `nix profile add .#c` installs the CLI;
 `nix profile upgrade c` upgrades an existing profile. On macOS (Apple Silicon or
 Intel), build with `nix build .#c` or `nix build` for the same default package.
 These builds need no FUSE and keep the default `socket-viewer` feature enabled
-for socket control of `ov`. The Cargo commands above also build without FUSE;
+for socket control of `pere`. The Cargo commands above also build without FUSE;
 do not use `--no-default-features` to disable FUSE, since that disables the
 interactive socket handoff instead. Interactive viewing requires a compatible
-`ov` installed separately.
+`pere` installed separately.
 
 The Linux-only `c-fuse` Nix package builds the same crate with the optional FUSE
 feature and installs it as `c-fuse`. Intel macOS uses a separate Nixpkgs 26.05
@@ -58,7 +58,7 @@ c allocator self-test
 c next                       # status overview
 c list --state started --print
 c 123                        # brief card
-c show-full 123 124           # one ov invocation for multiple files
+c show-full 123 124           # one pere invocation for multiple files
 c new "Investigate a failure" # human origin defaults to User request
 c set 123 next
 c set 123 started
@@ -78,7 +78,7 @@ c check
 
 Agents require observed harness/session provenance and a new-card origin.
 Humans use account identity. Short mutation receipts print directly on a TTY;
-larger Org views use `ov`. `--print` forces text; `--plain` is its visible alias. Every command's help
+larger Org views use `pere`. `--print` forces text; `--plain` is its visible alias. Every command's help
 includes an example and runs outside a project (`c help set`). The unused
 `--verbose` option has been removed; omit it from old invocations and run
 `c check` explicitly when needed. Default scheduling fields are
@@ -110,7 +110,7 @@ macOS. Optional Linux FUSE support builds with
 `cargo build --release --features fuse`; mounting requires
 accessible `/dev/fuse` and `fusermount3`. Ordinary CLI and socket use need no FUSE.
 
-The default `socket-viewer` feature hands synthetic viewer documents to ov
+The default `socket-viewer` feature hands synthetic viewer documents to pere
 with the initial immutable resource in socket initialization, avoiding initial
 resolution/read round trips. Published live overviews use their launch text
 once, then refresh from cards for watches and reloads. Synthetic URI resolution
@@ -121,19 +121,19 @@ the socket and notification descriptor. Live overviews also refresh once per
 minute for time-dependent values; other platforms use minute polling.
 The inherited socket is used for the interactive TUI only; the `c` and `c-fuse`
 Nix packages both include it. `--pretty` renders (including
-`show-full --pretty`) pipe to `ov -` on stdin, raw full-card viewing and plain
+`show-full --pretty`) pipe to `pere -` on stdin, raw full-card viewing and plain
 full output keep ordinary file handoff, and receipts, `--print` packets and
 JSON stay direct, so agents never touch the socket. A
 viewer that exits before reading reports its own exit status. Generated
-documents appear in ov as `cards:<project>/<label>.org` (for example
+documents appear in pere as `cards:<project>/<label>.org` (for example
 `cards:agentic-workflow/next.org` or `cards:agentic-workflow/C170-C171-full.org`);
 links followed out of them open the real file from disk, as with stdin packets.
-This requires ov with socket print initialization, `producer_context` support,
+This requires pere with socket print initialization, `producer_context` support,
 and originless generated-resource `navigation` metadata support.
 Synthetic packets and their query originals have a 4 MiB limit; larger ones
 fail explicitly. Raw full-card file handoff keeps its ordinary input limits. Retained content remains bounded to 16 MiB/128 snapshots.
 `cargo build --release --no-default-features` builds the older stdin handoff,
-which pipes synthetic documents to `ov -` instead.
+which pipes synthetic documents to `pere -` instead.
 
 ## Structure and verification
 

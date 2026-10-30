@@ -45,7 +45,7 @@ immediate viewer wakes. Preserve both contracts. [[file:../C190/index.org][C190]
 Allowed: cards/src/provider.rs, cards/src/provider_socket.rs, shared URI
 helpers if needed, views_contract.rs and cli_contract.rs under cards/tests,
 and resource documentation in ORG-CARDS.org and docs/context/cli.org.
-Any viewer protocol extension needs a scoped org-view card and its own checks.
+Any viewer protocol extension needs a scoped peregrine card and its own checks.
 
 Gate: navigation beyond the watch limit does not permanently poison a session;
 watch retention is bounded with an explicit retirement/eviction policy that
@@ -98,6 +98,6 @@ verify listing, read and resolve agree and traversal stays rejected.
 :END:
 
 Run native feature-appropriate suites, formatting, strict Clippy, allocator
-check and c check. Use fake-ov protocol fixtures plus real installed ov for
+check and c check. Use fake-pere protocol fixtures plus real installed pere for
 watch/update/revisit and navigation. Compare the affected poll work and verify
 first-launch rendering remains single-pass before committing and deploying.

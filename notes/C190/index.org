@@ -5,7 +5,7 @@
 :TODO_STATE: TODO
 :CARD_PRIORITY: B
 :MODE:     CONTRACT
-:ORIGIN:   C189 follow-up: real files still reach ov as cards: URIs for context sources, c fs view and the file picker; ov must accept real paths
+:ORIGIN:   C189 follow-up: real files still reach pere as cards: URIs for context sources, c fs view and the file picker; pere must accept real paths
 :CREATED_BY: opus-5.5-medium
 :SESSION_ID: 16b5acbb-d4ec-4460-aa2c-45b591df48e7
 :ID: org:01a10e69-3e7e-73ea-885c-0eea68d63932
@@ -22,7 +22,7 @@
 :END:
 
 User rule: only synthetic views belong to the socket viewer's cards: namespace.
-Real files should reach ov through physical file paths, with ordinary editing
+Real files should reach pere through physical file paths, with ordinary editing
 and link behavior. FUSE may continue presenting its virtual real-file namespace.
 C189 already names generated views and resolves their links to real file paths.
 
@@ -49,17 +49,17 @@ Allowed here: cards/src/provider.rs, cards/src/provider_socket.rs,
 cards/src/output_socket.rs, affected native contracts, bin/card_fs.py and
 bin/card_fs_socket.py with their tests, and resource sections of ORG-CARDS.org
 and docs/context/cli.org. No clock-window production change or FUSE namespace
-removal. Scope the viewer work in an org-view card after reading its instructions
+removal. Scope the viewer work in an peregrine card after reading its instructions
 and resource/navigation context; link its implementation and validation here.
 
 Gate: with both compatible tools deployed, context originals, explicit real-file
-view/open operations and real entries handed to ov use physical paths, while
+view/open operations and real entries handed to pere use physical paths, while
 generated resources retain socket URIs, revision authority, watches and bootstrap.
 Native source queries read the intended original and reject mixed/historical
 context as before. Ordinary command listing remains synthetic-only; general
 filesystem browsing is explicit. Real-file opening and editor handoff preserve
 origin/navigation and link bases. Fake and real viewer cases, Rust checks,
-affected Python parity and installed c/ov checks pass.
+affected Python parity and installed c/pere checks pass.
 
 * TODO Agree the viewer contract for physical source context and opening
 :PROPERTIES:
@@ -67,7 +67,7 @@ affected Python parity and installed c/ov checks pass.
 :ADDED: [2026-10-05 Mon 16:32]
 :END:
 
-Recheck current frontend support before opening the scoped org-view follow-up.
+Recheck current frontend support before opening the scoped peregrine follow-up.
 Define physical context/open metadata, path validation and ownership, and how
 source snapshots enter the ordinary resource loader. Do not bypass producer
 context authority or serialize fictitious source origins for generated text.
@@ -100,7 +100,7 @@ required viewer version and retain explicit failure for unsupported capabilities
 :ADDED: [2026-10-08 Thu 20:13]
 :END:
 
-Run native checks and relevant Python fixtures, then org-view's required tests
+Run native checks and relevant Python fixtures, then peregrine's required tests
 and UI checks through its card. Commit and upgrade both tools in the required
-order. Verify installed c/ov, including C198 startup and live refresh, at desktop
+order. Verify installed c/pere, including C198 startup and live refresh, at desktop
 and phone widths; report the physical paths observed for each real-file route.

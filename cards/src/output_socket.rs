@@ -1,4 +1,4 @@
-//! Socket-backed presentation for the interactive ov TUI only. Static output
+//! Socket-backed presentation for the interactive pere TUI only. Static output
 //! (--print, --json, plain and --pretty renders) never opens the socket; see
 //! output::emit and output::full.
 use crate::{

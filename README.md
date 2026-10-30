@@ -42,7 +42,7 @@ c list --state TODO              # queued cards excluding waiting
 c 123 124 --plain --tokens 1500  # lean Org for agents or a saved file
 c peek id:org:example             # destination context from the project
 c show-brief 123 --json         # metadata
-c show-full 123                 # complete card through ov
+c show-full 123                 # complete card through pere
 c stamp notes/C123/index.org     # missing ID and ADDED on every heading
 c todo notes/C123/index.org org:HEADING-ID DONE  # logged heading transition
 ```
@@ -61,19 +61,19 @@ overrides it. `show-full --pretty` combines cards with file-linked card headings
 nests content beneath each card and carries per-source `BASE-DIRECTORY`
 properties so relative links resolve correctly.
 
-Install `org-view` separately; `c` uses the `ov` found on `PATH` for every viewer command.
+Install `peregrine` separately; `c` uses the `pere` found on `PATH` for every viewer command.
 The standalone Rust implementation is in [cards/](cards/README.md). Build with
 `cargo build --locked --release --manifest-path cards/Cargo.toml`, or extract
 that directory. Nix `c` and default packages install Rust;
 `nix profile upgrade c` updates an existing installation.
 On macOS, `nix build .#c` (or `nix build`) builds without FUSE and retains
-socket control of `ov`; both Apple Silicon and Intel Macs have Nix package
+socket control of `pere`; both Apple Silicon and Intel Macs have Nix package
 definitions. See the [build instructions](cards/README.md) for Cargo builds.
 `c fs view cards:C149 cards:waiting/` launches the viewer with a read-only socket
 provider, without a mount. `cards:C149` aliases `cards:C149/index.org`; report
 files use `cards:C149/report--name.org`. `c fs read URI`, `c fs list URI` and
 `c fs resolve URI TARGET` expose JSON for inspection. Mutations remain ordinary
-`c` commands. The viewer needs the frontend protocol support from org-view.
+`c` commands. The viewer needs the frontend protocol support from peregrine.
 
 For an optional filesystem mount on Linux, install the `c-fuse` Nix package and run
 `c-fuse fs mount MOUNTPOINT` in the foreground. The normal user needs an accessible
@@ -106,8 +106,8 @@ Starting or closing a card removes its forward entry while preserving authored
 headings and execution rules. Existing preserved plans stay inert until enabled.
 
 Short mutation receipts print directly, including on a TTY.
-Default interactive generated views use ov's socket provider; explicit
-`--pretty` uses `ov -` on stdin. Raw full-card viewing opens original files.
+Default interactive generated views use pere's socket provider; explicit
+`--pretty` uses `pere -` on stdin. Raw full-card viewing opens original files.
 `--plain` is the visible alias for `--print`; both emit Org text directly,
 including on a TTY. Rust no longer accepts the unused `--verbose` flag;
 remove it from old commands and run `c check` explicitly when needed.

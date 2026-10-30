@@ -124,7 +124,7 @@ Omit the priority value or deps/groups action to inspect it. These commands
 also support =--json=. Members are generated from GROUPS and include closed
 members; they never persist a second membership list. Viewer/plain behavior
 matches other c views. Native member output supplies canonical membership;
-optional authored ov queries remain generic property queries.
+optional authored pere queries remain generic property queries.
 
 Starting or clocking into unmet prerequisites or a manual WAITING hold fails
 without editing the card. A reopened prerequisite may block STARTED work;
@@ -257,19 +257,18 @@ development tools. =c --help= shows the work loop and command overview.
 explains when to use a command and gives an example. Help works outside a project.
 Provenance integration overrides are accepted but hidden from ordinary help;
 they are listed in the provenance section below.
-Install =org-view= separately. Every viewer command resolves =ov= from =PATH=,
+Install =peregrine= separately. Every viewer command resolves =pere= from =PATH=,
 so upgrading the installed viewer also upgrades the viewer used by =c=.
-=org-view FILE= or
-=ov FILE= opens the interactive Org explorer on a TTY from any directory,
+=pere FILE= opens the interactive Org explorer on a TTY from any directory,
 including outside a =c= project; without a TTY its output is plain.
 =--print= writes to stdout instead of opening the viewer. =--plain= selects
 lean uncolored output; =--pretty= selects decorated output and explicit link
-presentation. =ov -= reads an Org document from stdin; =--cwd DIR= supplies
+presentation. =pere -= reads an Org document from stdin; =--cwd DIR= supplies
 its relative-link base. =--jump N= opens at raw source
 line N, =--jump org:UUID= opens at an Org ID, and =--jump "heading words"=
 opens at the first matching heading using the explorer's Orderless matching.
 Use =--jump '<<anchor>>'= to jump to a named Org target.
-Given a directory, =ov DIR --jump 'id:ORG-ID'= uses =rg= to find the owning
+Given a directory, =pere DIR --jump 'id:ORG-ID'= uses =rg= to find the owning
 Org file and checks for duplicate IDs.
 Use =line:=, =id:=, or =heading:= prefixes to disambiguate a target.
 =heading: * words= matches level one, =heading: ** words= level two,
@@ -284,8 +283,8 @@ subtree (including from the tree), and =w= widens it. In the tree, =/=, =C-s=,
 and =C-r= search headings without leaving tree mode.
 
 #+begin_src sh
-ov notes/C1222/index.org --tree
-ov notes/C1222/index.org --jump 'id:org:df000234-e59d-4ebf-a5ce-014ec721d294' --zoom --print | rg Proof
+pere notes/C1222/index.org --tree
+pere notes/C1222/index.org --jump 'id:org:df000234-e59d-4ebf-a5ce-014ec721d294' --zoom --print | rg Proof
 #+end_src
 
 =--search "words"= opens with C-s search active and the query entered.
@@ -340,7 +339,7 @@ with no network access; other model tokenizers may differ. The default cap
 is 1500 for =show-brief= and 1500 for =peek=.
 =--json= retains the metadata output and
 =--no-links= disables automatic one-level local Org reference expansion.
-Generated stdin views pass =--name= to =ov=, so buffers are named for the
+Generated stdin views pass =--name= to =pere=, so buffers are named for the
 command, such as =*c list*=, =*c show-brief*= or =*c peek*=. Full card views
 open the original files and retain their filenames.
 Linked excerpts show the destination body and child outline, deduplicated
@@ -393,9 +392,9 @@ followed by state sections and sequence context. Started partitions into active
 and stale subsections; empty subsections and parents are omitted. Cards appear
 once, with =- ...= when more remain. =--lane= restricts this overview.
 Only =c check= emits a =PASS= validation receipt (under =* Check ::=).
-PASS always prints plain text, bypasses =ov=, and exits 0.
+PASS always prints plain text, bypasses =pere=, and exits 0.
 Validation failure exits 1 and writes FAIL plus repair guidance to stderr.
-On a terminal it also opens the failure report in =ov=; =--plain=/=--print=
+On a terminal it also opens the failure report in =pere=; =--plain=/=--print=
 keeps failures in text. Viewer errors preserve the validation failure status. Fix the reported issue and rerun to discover any further issues.
 A project without discoverable lanes fails with its notes path and lane
 creation/adoption guidance. Missing required Org files name their path and
@@ -420,7 +419,7 @@ Mutation receipts print directly as one Org list item, including on a TTY. =path
 outputs and the Claude hook retain JSON.
 On a TTY, generated card packets and Org collections use the default socket
 viewer, retaining synthetic resource identity, bootstrap and live overview
-updates. =--pretty= explicitly uses =ov -= on stdin, including off a TTY;
+updates. =--pretty= explicitly uses =pere -= on stdin, including off a TTY;
 the no-default-features build also uses stdin. The stdin path uses the project
 root as =--cwd=, except a single-card brief uses its card directory. Raw full
 card viewing opens physical files directly. Non-TTY output is lean Org text.
@@ -430,7 +429,7 @@ always prints. Plain values, JSON and mutation receipts bypass the viewer.
 Pass =--lane NAME= for lane-wide commands when several lanes exist.
 
 For the stdin path, generated brief, peek and pretty full viewer packets from
-exactly one live original pass =ov --source-context PATH= with a temporary JSON sidecar:
+exactly one live original pass =pere --source-context PATH= with a temporary JSON sidecar:
 ={"version":1,"document":"/absolute/path/to/original.org"}=. It remains
 available until the viewer exits, including failure, then is removed. The
 original supplies native query metadata and scopes; displayed packet text,
@@ -440,7 +439,7 @@ Eligibility follows packet construction, not the requested CID count. Linked
 excerpts from other files, multi-card batches and historical excerpts cannot
 claim one live original; conservatively, even an excerpt later truncated by
 the packet budget excludes it. Native queries in those stdin packets receive
-ov's explicit missing-context diagnostic. =show-brief CID --no-links= keeps
+pere's explicit missing-context diagnostic. =show-brief CID --no-links= keeps
 one original, or =show-full CID= opens it directly. Literal query examples and
 mixed packets without native queries continue to render. Plain brief/peek
 output keeps its existing serialization and does not invoke query evaluation.
@@ -460,7 +459,7 @@ preserved. Agents must supply =--origin= and complete caller provenance.
 :ADDED:    [2026-09-25 Fri 14:55]
 :END:
 
-=c show-full 123= opens the complete card file in =ov= on a terminal. It
+=c show-full 123= opens the complete card file in =pere= on a terminal. It
 includes completed task bodies; drawer visibility and folds belong to the
 viewer. =--plain= or non-TTY output renders the complete card to stdout with
 Org metadata hidden. Plain output defaults to a 5000 estimated-token cap
@@ -469,9 +468,9 @@ and a blank line, with source heading levels preserved. Blank lines separate
 cards in batches and ranges. =--pretty= combines cards into a decorated
 stdin render; card headings link to their files, and content nests beneath
 each card heading with inherited source-node base directories. Default TTY file views
-pass all original paths to one =ov FILE...= invocation without =--cwd=;
-ov resolves relative links from their source files. Several cards or ranges
-open or print in C-ID order after deduplication. Use =ov PATH= directly for
+pass all original paths to one =pere FILE...= invocation without =--cwd=;
+pere resolves relative links from their source files. Several cards or ranges
+open or print in C-ID order after deduplication. Use =pere PATH= directly for
 other files.
 
 =c related 123 sessions|commits|files --json= exposes project-scoped records
@@ -636,7 +635,7 @@ card IDs, statuses, symlinks, and backlinks have been checked.
 
 Packets are Org documents: cards are top-level headings, their selected sections
 are nested beneath them, and bodies retain Org links, tables and block markers.
-Save output to a .org file to view it with ov. Whole-file trees do not add a
+Save output to a .org file to view it with pere. Whole-file trees do not add a
 heading level for the unnamed document root.
 
 * Activity and stale started work
@@ -916,7 +915,7 @@ physical aliases; real duplicate IDs remain errors. Generated non-card
 uses the source repository first, then other explicitly declared roots, and
 keeps historical content pinned. Combined shared/relocated rich packets rebase
 =file:= links against each source while preserving literal blocks. Viewer
-working-file behavior remains delegated to =ov=. Optional =context.roots= and
+working-file behavior remains delegated to =pere=. Optional =context.roots= and
 =related.repositories= arrays in configuration declare extra search/history
 roots relative to the application. c does not scan neighboring repositories.
 Related commit/file JSON includes =repository= so paths and hashes from notes
@@ -933,14 +932,14 @@ their card rows, retaining the trailing Branch work section.
 
 Generated c output uses =~= for the current user's home directory in printed
 paths, including file links, JSON path values, worktree routing and errors.
-Operational paths passed to Git/ov and persisted coordination stay canonical;
+Operational paths passed to Git/pere and persisted coordination stay canonical;
 consumers of printed JSON paths should expand =~= before filesystem use.
 Substrings belonging to another home name or an unrelated path remain exact.
 Authored literal blocks remain verbatim. The display formatter is applied to
 stdout/stderr and generated viewer stdin, so plain and rich views agree.
 
 =c lanes= always prints plain lane counts to stdout, including on terminals
-and with =--pretty=. It never opens =ov=; =--print= is implicit.
+and with =--pretty=. It never opens =pere=; =--print= is implicit.
 
 =c next=, =c status= and =c list= omit activity/lifecycle section headings
 when their count is zero. Lane summary counts and authored sequence context
@@ -1018,7 +1017,7 @@ each read re-renders it, watchers see card changes, and its links open the
 real card files. Source bytes are not rewritten.
 
 #+begin_src sh
-# Launch ov through its inherited Unix socket controller.
+# Launch pere through its inherited Unix socket controller.
 c fs view cards:list cards:C149 cards:waiting/
 # Inspect current content, directory entries or relative link resolution.
 c fs read cards:C149
@@ -1033,10 +1032,10 @@ fusermount3 -u /path/to/empty/mountpoint
 #+end_src
 
 The standard =c= build (default =socket-viewer= feature, also in =c-fuse=)
-hands synthetic ov documents to this provider instead of viewer stdin only
+hands synthetic pere documents to this provider instead of viewer stdin only
 when it opens the interactive TUI; command arguments and output choices are
 unchanged. =--pretty= renders, including =show-full --pretty=, still pipe to
-=ov -=, and =--print=, plain and JSON output never launch the socket. Raw full
+=pere -=, and =--print=, plain and JSON output never launch the socket. Raw full
 reads keep ordinary file handoff. A viewer that exits or closes the socket early returns its own exit
 status. Generated packets are named =cards:<project>/<label>.org=: the
 project segment is the root's basename sanitized to =[A-Za-z0-9._-]=
@@ -1058,8 +1057,8 @@ directory rows, include optional generic =navigation= metadata with absolute
 is independent of packet =cwd=, which remains the relative-link base; it does
 not create a physical =origin= or change explicit provider browsing.
 Static rendering uses resource-only initialization, with no window registry;
-raw interactive full batches keep ordinary ov file arguments.
-It requires ov socket print/context support. This feature raises the resource
+raw interactive full batches keep ordinary pere file arguments.
+It requires pere socket print/context support. This feature raises the resource
 ceiling to 4 MiB, including original context, and negotiates a 32 MiB JSONL
 ceiling to cover escaping. Retained content stays 16 MiB. Synthetic packets or their originals above 4 MiB
 fail explicitly; raw full files keep ordinary handoff.
@@ -1079,7 +1078,7 @@ identifies configured project Git for link fallback independently of physical
 source ownership. =fs.resolve= follows Org IDs and relative card/project links
 through the logical mounted namespace, independently of physical source origin,
 and answers every existing real file with its real path (=file:/abs/path=), so
-ov opens and edits it from disk as for a stdin packet; only synthetic
+pere opens and edits it from disk as for a stdin packet; only synthetic
 resources (generated packets, the root and directory views) keep =cards:=
 URIs. A generated packet's relative links resolve against the same cwd the
 stdin handoff passes as =--cwd=. Destinations must be regular files inside the
@@ -1098,7 +1097,7 @@ project identity; changing cwd does not retarget it.
 The FUSE adapter mirrors project files and canonical notes beneath =notes/=;
 root C names and status members are internal symlinks. File inodes and open
 handles retain one version's bytes, size and timestamp. New lookup sees the
-current version. The =user.ov.origin= xattr contains the same raw-source
+current version. The =user.pere.origin= xattr contains the same raw-source
 descriptor used by the socket adapter. All writes fail on the read-only mount;
 changes remain native =c= mutations in the authoritative store.
 
@@ -1115,7 +1114,7 @@ Group inspection (=c CID groups=) and group edits print directly.
 Priority/dependency edits also print; their read-only views retain viewer
 presentation. These direct commands ignore --pretty for viewer dispatch.
 Card reads, list/status/next, nonempty stale reports, members and related
-collections retain normal ov navigation. Existing check failure diagnostics
+collections retain normal pere navigation. Existing check failure diagnostics
 retain their explicit viewer behavior.
 
 List/status/next lane headlines omit zero state counts. Migrated default views
@@ -1137,7 +1136,7 @@ default B/no/none fields and redundant selection sources are omitted. JSON
 retains the complete scheduling data.
 
 Member inspection (c CID members) prints directly for zero or one members.
-With more than one, it uses ov --pretty automatically on a TTY; --print/--plain
+With more than one, it uses pere --pretty automatically on a TTY; --print/--plain
 and non-TTY output remain direct.
 
 Pretty viewer output omits synthetic command banners such as *c show-brief*

@@ -39,7 +39,7 @@ N/2N differencing. A small delta needs inspection across paths and the control's
 own spread.
 
 These cases measure plain CLI output through a pipe at fixed 100×30 dimensions.
-They do not measure `ov` rendering, input latency, frame budgets, coloured output,
+They do not measure `pere` rendering, input latency, frame budgets, coloured output,
 mutation commits, allocations, or peak RSS. `c --pretty` delegates presentation
 to the separately installed viewer and is a different experiment. Run
 `--parity-only` to validate fixtures without measurement rounds.
@@ -48,7 +48,7 @@ Receipts and output dumps are disposable. Keep the measured conclusion,
 restrictions, exact revisions, and useful reproduction instructions in a dated
 task report. Do not commit bulk observations or temporary executables.
 
-`startup_ab.py` compares retained `c`/`ov` pairs through the first complete,
+`startup_ab.py` compares retained `c`/`pere` pairs through the first complete,
 populated synchronized terminal frame at desktop and phone widths. It uses
 one warm-up per arm, rotates control/candidate/A-A order, pins runs to one
 core, checks ANSI-stripped first-frame parity, and records binary hashes and
@@ -57,10 +57,10 @@ and quitting is excluded. This is PTY wall latency, not CPU-counter evidence
 or terminal-emulator painting time. Run after builds finish:
 
 ```sh
-flock -w 3600 ~/.cache/org-view/measurement.lock choom -n 1000 -- \
+flock -w 3600 ~/.cache/peregrine/measurement.lock choom -n 1000 -- \
   python3 cards/bench/startup_ab.py \
   --control-c /path/to/retained/c --candidate-c /path/to/candidate/c \
-  --control-ov /path/to/retained/org-view --candidate-ov /path/to/candidate/org-view \
+  --control-pere /path/to/retained/peregrine --candidate-pere /path/to/candidate/peregrine \
   --root /path/to/project --marker C154 --cpu 18 \
   --receipt /path/to/disposable/startup.json
 ```

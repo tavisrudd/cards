@@ -1,4 +1,4 @@
-//! Mount-free provider transport. ov owns the terminal; this loop owns the socket.
+//! Mount-free provider transport. pere owns the terminal; this loop owns the socket.
 use crate::provider::CardFilesystem;
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
@@ -76,8 +76,8 @@ impl ProviderConnection {
         if method == "request.cancel" {
             return Ok(());
         }
-        if !id.starts_with("ov:") {
-            bail!("provider request requires ov: identity");
+        if !id.starts_with("pere:") {
+            bail!("provider request requires pere: identity");
         }
         let id = id.to_owned();
         let result = self.provider_request(method, &message["params"]);
@@ -335,7 +335,7 @@ fn launch_resources(
     if flags < 0 {
         return Err(std::io::Error::last_os_error().into());
     }
-    // SAFETY: clear close-on-exec on the one descriptor explicitly passed to ov.
+    // SAFETY: clear close-on-exec on the one descriptor explicitly passed to pere.
     if unsafe { libc::fcntl(descriptor, libc::F_SETFD, flags & !libc::FD_CLOEXEC) } < 0 {
         return Err(std::io::Error::last_os_error().into());
     }
@@ -373,7 +373,7 @@ fn launch_resources(
     let result = (|| {
         let mut snapshot = connection.call("session.initialize", initialization)?;
         if !interactive && snapshot["mode"] != "print" {
-            bail!("ov lacks socket printing support; upgrade org-view");
+            bail!("pere lacks socket printing support; upgrade peregrine");
         }
         if interactive && uris.len() > 1 {
             let canonical = connection.backend.canonical(&uris[0])?;

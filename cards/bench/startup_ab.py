@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare c/ov pairs through the first complete populated terminal frame."""
+"""Compare c/pere pairs through the first complete populated terminal frame."""
 import argparse
 import fcntl
 import hashlib
@@ -25,15 +25,15 @@ BEGIN, END = b'\x1b[?2026h', b'\x1b[?2026l'
 def observe(binary, viewer, root, width, marker, core, directory):
     bindir = directory / 'bin'
     bindir.mkdir(exist_ok=True)
-    ov = bindir / 'ov'
-    ov.unlink(missing_ok=True)
-    ov.symlink_to(viewer)
+    pere = bindir / 'pere'
+    pere.unlink(missing_ok=True)
+    pere.symlink_to(viewer)
     env = dict(os.environ, PATH=str(bindir) + os.pathsep + os.environ['PATH'],
                TERM='xterm-256color')
     # Stable default faces make the terminal comparison independent of a live theme.
     faces = directory / 'faces.toml'
     faces.write_text('# Built-in defaults for the retained startup comparison.\n')
-    env['OV_FACES'] = str(faces)
+    env['PERE_FACES'] = str(faces)
     env.pop('LD_PRELOAD', None)
     master, slave = pty.openpty()
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 40, width, 0, 0))
@@ -89,7 +89,7 @@ def observe(binary, viewer, root, width, marker, core, directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ('control-c', 'candidate-c', 'control-ov', 'candidate-ov', 'receipt'):
+    for name in ('control-c', 'candidate-c', 'control-pere', 'candidate-pere', 'receipt'):
         parser.add_argument('--' + name, required=True, type=Path)
     parser.add_argument('--root', type=Path, default=Path.cwd())
     parser.add_argument('--marker', required=True,

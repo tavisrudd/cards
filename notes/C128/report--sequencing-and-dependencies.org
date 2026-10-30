@@ -215,7 +215,7 @@ Example syntax remains illustrative, not a supported grammar:
 
 #+begin_example
 * Members
-#+BEGIN: ov-query :scope project :query "GROUPS contains $CARD_ID" :format table
+#+BEGIN: pere-query :scope project :query "GROUPS contains $CARD_ID" :format table
 #+END:
 #+end_example
 

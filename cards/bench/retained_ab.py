@@ -214,7 +214,7 @@ def main():
                "cpu": args.cpu, "probes": probes, "load_before": os.getloadavg(),
                "recorded_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ",time.gmtime()),
                "kernel": platform.release(), "terminal": {"columns": 100, "lines": 30},
-               "policy": "plain --print, stdout pipe; ov/TUI not measured", "rows": [], "fixtures": []}
+               "policy": "plain --print, stdout pipe; pere/TUI not measured", "rows": [], "fixtures": []}
     with tempfile.TemporaryDirectory(prefix="cards-retained-bench-") as temporary:
         base = Path(temporary)
         retained = base / "candidate"

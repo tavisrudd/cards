@@ -244,7 +244,7 @@ fn read_commands() -> Vec<(Vec<&'static str>, bool)> {
         read(&["--plain", "stale"], true),
         read(&["--plain", "lanes"], true),
         read(&["--plain", "show-brief", "1"], true),
-        // show-full renders through ov, which the Nix sandbox lacks; the lock
+        // show-full renders through pere, which the Nix sandbox lacks; the lock
         // timing is still checked, its exit status is not.
         read(&["--plain", "show-full", "1"], false),
         read(&["--plain", "peek", "C1"], false),

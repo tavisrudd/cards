@@ -401,11 +401,11 @@ fn execute(
         Command::Fs {
             action,
             resources,
-            ov,
+            pere,
             revision,
         } => {
             output.json = true;
-            match utility::provider(context, action, resources, ov, revision.as_deref())? {
+            match utility::provider(context, action, resources, pere, revision.as_deref())? {
                 utility::ProviderOutcome::Receipt(packet) => packet,
                 utility::ProviderOutcome::Exit(code) => return Ok(Presentation::Exit(code)),
             }

@@ -1,4 +1,4 @@
-//! Delegate Org presentation to ov while keeping receipts and JSON direct.
+//! Delegate Org presentation to pere while keeping receipts and JSON direct.
 use crate::{display, model::Card, packet::PacketOutput, project::Project};
 use anyhow::{Result, bail};
 use std::{io::IsTerminal, path::PathBuf};
@@ -31,12 +31,12 @@ impl OutputOptions {
 pub(crate) fn viewer() -> Result<PathBuf> {
     let paths = std::env::var_os("PATH").unwrap_or_default();
     for directory in std::env::split_paths(&paths) {
-        let candidate = directory.join("ov");
+        let candidate = directory.join("pere");
         if candidate.is_file() {
             return Ok(candidate);
         }
     }
-    bail!("ov unavailable; install org-view")
+    bail!("pere unavailable; install peregrine")
 }
 fn source_context(packet: &PacketOutput) -> Result<Option<(tempfile::TempDir, PathBuf)>> {
     if packet.sources.len() != 1 {
@@ -63,7 +63,7 @@ fn run_input(command: &mut Command, text: &str, capture: bool) -> Result<(i32, V
     if capture {
         command.stdout(Stdio::piped());
     }
-    let mut child = command.spawn().context("launch ov")?;
+    let mut child = command.spawn().context("launch pere")?;
     let input = display::text(text);
     let write = child
         .stdin
@@ -140,7 +140,7 @@ pub fn emit(project: &Project, options: &OutputOptions, packet: PacketOutput) ->
     let static_pretty =
         options.pretty || (options.command == "members" && std::io::stdout().is_terminal());
     // Only the interactive TUI uses the socket viewer; static renders go
-    // through ov's stdin like --print goes direct.
+    // through pere's stdin like --print goes direct.
     #[cfg(feature = "socket-viewer")]
     if !static_pretty {
         return super::output_socket::packet(project, options, packet);

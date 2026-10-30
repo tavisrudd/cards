@@ -36,7 +36,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='c-socket-ab-') as temporary:
         faces = Path(temporary) / 'faces.toml'
         faces.write_text('# Retained transport benchmark uses built-in default faces.\n')
-        env['OV_FACES'] = str(faces)
+        env['PERE_FACES'] = str(faces)
         faces_hash = hashlib.sha256(faces.read_bytes()).hexdigest()
         for length in (1, 17, 41):
             for size in (8, 16):

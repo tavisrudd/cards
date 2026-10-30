@@ -158,7 +158,7 @@ fn raw_full_reads_keep_file_handoff_in_every_build() -> Result<()> {
     let bin = fixture.directory.path().join("bin");
     fs::create_dir(&bin)?;
     let arguments = fixture.directory.path().join("viewer-arguments");
-    let viewer = bin.join("ov");
+    let viewer = bin.join("pere");
     install_script(
         &viewer,
         "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$VIEWER_ARGUMENTS\"\nprintf 'Full card body\\n'\n",
@@ -189,7 +189,7 @@ fn human_mutation_receipts_never_launch_the_viewer() -> Result<()> {
     let bin = fixture.directory.path().join("bin");
     fs::create_dir(&bin)?;
     let marker = fixture.directory.path().join("viewer-launched");
-    let viewer = bin.join("ov");
+    let viewer = bin.join("pere");
     install_script(&viewer, "#!/bin/sh\ntouch \"$VIEWER_MARKER\"\nexit 98\n")?;
     for arguments in [
         vec!["--pretty", "set", "149", "next"],
@@ -207,7 +207,7 @@ fn human_mutation_receipts_never_launch_the_viewer() -> Result<()> {
                 .args(arguments)
                 .output()?,
         )?;
-        assert!(!marker.exists(), "mutation launched ov");
+        assert!(!marker.exists(), "mutation launched pere");
     }
     Ok(())
 }
@@ -243,7 +243,7 @@ fn command_listing_driver() -> Result<()> {
         writeln!(
             socket,
             "{}",
-            serde_json::json!({"jsonrpc":"2.0","id":"ov:list","method":"fs.list","params":{"provider":"cards","uri":"cards:","recursive":recursive}})
+            serde_json::json!({"jsonrpc":"2.0","id":"pere:list","method":"fs.list","params":{"provider":"cards","uri":"cards:","recursive":recursive}})
         )?;
         line.clear();
         reader.read_line(&mut line)?;
@@ -268,7 +268,7 @@ fn socket_viewer_receives_project_named_generated_uris() -> Result<()> {
     let recorded = fixture.directory.path().join("viewer-uri");
     // The viewer child checks listings from the real interactive command path.
     install_script(
-        &bin.join("ov"),
+        &bin.join("pere"),
         &format!(
             "#!/bin/sh\nexport VIEWER_FD=\"$2\" VIEWER_RESOURCE=\"$3\"\nexec '{}' --exact command_listing_driver --nocapture\n",
             std::env::current_exe()?
@@ -311,7 +311,7 @@ fn static_output_never_uses_the_socket_viewer() -> Result<()> {
     let recorded = fixture.directory.path().join("viewer-args");
     // Record every viewer invocation's arguments, then exit successfully.
     install_script(
-        &bin.join("ov"),
+        &bin.join("pere"),
         "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$VIEWER_ARGS\"\ncat > /dev/null\n",
     )?;
     let run = |arguments: &[&str], terminal: bool| -> Result<String> {
@@ -340,7 +340,7 @@ fn static_output_never_uses_the_socket_viewer() -> Result<()> {
             &["show-brief", "149", "--json"],
         ] {
             let calls = run(arguments, terminal)?;
-            assert!(calls.is_empty(), "{arguments:?} launched ov: {calls}");
+            assert!(calls.is_empty(), "{arguments:?} launched pere: {calls}");
         }
         for arguments in [&["--pretty", "next"][..], &["--pretty", "149"]] {
             let calls = run(arguments, terminal)?;
@@ -512,7 +512,7 @@ fn cross_root_go_checks_caller_before_packets_and_preserves_completion_routes() 
         assert!(successful(route(&fixture.root, &task, "149")?)?.contains("Continue C149"));
         let bin = fixture.directory.path().join("viewer-bin");
         fs::create_dir(&bin)?;
-        install_script(&bin.join("ov"), "#!/bin/sh\ncat \"$1\"\n")?;
+        install_script(&bin.join("pere"), "#!/bin/sh\ncat \"$1\"\n")?;
         for command in ["show-brief", "show-full"] {
             let text = successful(
                 native_command(&subdir, fixture.directory.path())
@@ -637,7 +637,7 @@ fn failed_check_uses_a_terminal_viewer_but_keeps_failure_status() -> Result<()> 
     let bin = fixture.directory.path().join("viewer bin");
     fs::create_dir(&bin)?;
     let marker = fixture.directory.path().join("check-viewed");
-    let viewer = bin.join("ov");
+    let viewer = bin.join("pere");
     install_script(&viewer, "#!/bin/sh\ntouch \"$VIEWER_MARKER\"\nexit 42\n")?;
     let mut command = fixture.command();
     command
@@ -665,7 +665,7 @@ fn failed_check_uses_a_terminal_viewer_but_keeps_failure_status() -> Result<()> 
         .args(["--print", "check"]);
     let output = terminal_command(command)?;
     assert_eq!(output.status.code(), Some(1));
-    assert!(!marker.exists(), "explicit print launched ov");
+    assert!(!marker.exists(), "explicit print launched pere");
     Ok(())
 }
 

@@ -149,7 +149,7 @@ skip re-rendering any period entirely before the last modification time of
 ** Why the minor mode
 - ov already has both shapes: Org-derived major modes for its own special
   buffers (=*log*=, =*help*=, =*files*=) and a buffer minor mode turned on by
-  an in-text keyword (survey mode, =#+ov_survey: t=). The minor-mode route
+  an in-text keyword (survey mode, =#+pere_survey: t=). The minor-mode route
   follows the survey precedent exactly.
 - ov's rule is that a mode answers questions about its text while shared code
   does the work, and that cards belong to c. A calendar major mode would put

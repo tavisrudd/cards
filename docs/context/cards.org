@@ -136,7 +136,7 @@ Omit the priority value or deps/groups action to inspect it. These commands
 also support =--json=. Members are generated from GROUPS and include closed
 members; they never persist a second membership list. Viewer/plain behavior
 matches other c views. Native member output supplies canonical membership;
-optional authored ov queries remain generic property queries.
+optional authored pere queries remain generic property queries.
 
 Starting or clocking into unmet prerequisites or a manual WAITING hold fails
 without editing the card. A reopened prerequisite may block STARTED work;
@@ -217,10 +217,10 @@ line. It requires a result note and rejects an open clock. =c clock-in= and
 
 Bare =c= lists cards. =c status= shows non-overlapping state sections and nonzero counts; =c next= is an alias for the same status view. =c <ID>= loads a bounded packet; cards under 50 lines show
 all content. =c show-full= loads the whole card; =c peek= follows content
-IDs and CUSTOM_IDs. Agent output is plain implicitly; TTY output uses =ov=.
+IDs and CUSTOM_IDs. Agent output is plain implicitly; TTY output uses =pere=.
 
 Generated viewer packets from one live original pass its identity separately
-to ov, allowing native queries to read hidden card metadata without restoring
+to pere, allowing native queries to read hidden card metadata without restoring
 that metadata in the displayed packet. Linked excerpts can make even a
 single-card brief a mixed-document packet. Native queries in mixed or
 historical packets receive an explicit missing-context error; =--no-links=
@@ -472,7 +472,7 @@ Group inspection (=c CID groups=) and group edits print directly.
 Priority/dependency edits also print; their read-only views retain viewer
 presentation. These direct commands ignore --pretty for viewer dispatch.
 Card reads, list/status/next, nonempty stale reports, members and related
-collections retain normal ov navigation. Existing check failure diagnostics
+collections retain normal pere navigation. Existing check failure diagnostics
 retain their explicit viewer behavior.
 
 List/status/next lane headlines omit zero state counts. Migrated default views
@@ -494,7 +494,7 @@ default B/no/none fields and redundant selection sources are omitted. JSON
 retains the complete scheduling data.
 
 Member inspection (c CID members) prints directly for zero or one members.
-With more than one, it uses ov --pretty automatically on a TTY; --print/--plain
+With more than one, it uses pere --pretty automatically on a TTY; --print/--plain
 and non-TTY output remain direct.
 
 Pretty viewer output omits synthetic command banners such as *c show-brief*

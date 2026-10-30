@@ -4,7 +4,7 @@
 :LANE:     main
 :TODO_STATE: TODO
 :MODE:     CONTRACT
-:ORIGIN:   User request: review MODE GATED, EXPLORATORY, CONTRACT and LEGACY across agentic-workflow, org-view and ergodis-private; reduce leading defaults and improve explicit control and guidance
+:ORIGIN:   User request: review MODE GATED, EXPLORATORY, CONTRACT and LEGACY across agentic-workflow, peregrine and ergodis-private; reduce leading defaults and improve explicit control and guidance
 :CREATED_BY: gpt-6.1-sol-medium
 :SESSION_ID: 01a0fe2e-7c5d-7910-9f53-da394c236876
 :ID: org:01a103a2-e397-7e1c-b561-83e2e6e943e3
@@ -42,7 +42,7 @@ this review supplies the mode decision and any resulting implementation scope.
 
 Allowed writes: this card and report--card-modes.org in this directory.
 Read creation code, Org/Python templates, README, ORG-CARDS.org and the three
-context documents. Inspect relevant org-view and ergodis-private guides,
+context documents. Inspect relevant peregrine and ergodis-private guides,
 migration tooling and representative cards read-only. Implementation, mode
 migration and sibling-repository edits need their own follow-up scope.
 

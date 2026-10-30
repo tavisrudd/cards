@@ -21,7 +21,7 @@
 :END:
 
 Where: the =c new= command (and =c allocate= followed by drafting), in every
-project that uses =c= cards, such as org-view and agentic-workflow itself.
+project that uses =c= cards, such as peregrine and agentic-workflow itself.
 
 Today every project gets the same card skeleton. =create_card= in
 [[file-rev:94c3d24a:cards/src/lifecycle.rs][lifecycle.rs]] builds it from a
@@ -32,12 +32,12 @@ placeholder sentences are also constants that =c set ... done= checks for,
 refusing to close a card that still contains them.
 
 Why it matters: projects have their own card rules, and the skeleton
-teaches none of them. In org-view a card's Context must read on its own
+teaches none of them. In peregrine a card's Context must read on its own
 (where, what happens today, why it matters, target, existing pieces to
-reuse, origin last; rule in org-view's =AGENTS.md=), and Scope and gate
+reuse, origin last; rule in peregrine's =AGENTS.md=), and Scope and gate
 must name allowed paths, out of scope, Done when and stop rules. The
 generic skeleton leaves a title as the whole Context, and on 2026-10-27
-three org-view cards went out with context that could not be understood
+three peregrine cards went out with context that could not be understood
 without reading other cards. A project template would put the project's
 expected sections and prompts in front of whoever writes the card.
 
@@ -62,7 +62,7 @@ template marks placeholder text (a marker such as =TODO-FILL:= lines, or
 "any line still identical to the template"); whether =c check= should flag
 cards that still hold template prompts.
 
-Origin: Tavis's request, 2026-10-27, after the org-view card-context rule
+Origin: Tavis's request, 2026-10-27, after the peregrine card-context rule
 was written.
 
 * Scope and gate

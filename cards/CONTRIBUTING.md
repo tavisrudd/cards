@@ -1,7 +1,7 @@
 # Rust implementation standards
 
 Keep the crate self-contained: building or running it must not require the
-workflow repository or a sibling checkout. Git and `ov` are external
+workflow repository or a sibling checkout. Git and `pere` are external
 tools with explicit process boundaries.
 
 Code should be readable before formatting. Give functions one responsibility,

@@ -123,12 +123,12 @@ upgrade and verify the installed command. The Nix Rust build does not use
 `guarded-cargo`; serialize it with the host-wide lock and cap it:
 
 ```sh
-flock -w 3600 ~/.cache/org-view/build.lock choom -n 1000 -- \
+flock -w 3600 ~/.cache/peregrine/build.lock choom -n 1000 -- \
   nix profile upgrade c --cores 6 --max-jobs 1
 ```
 
 Keep native Org edits serialized and atomic, preserve user content and literal
 blocks, and test the observable behavior that changed. Add no dependencies
-without a concrete need. Keep viewer behavior delegated to the `ov` on PATH;
+without a concrete need. Keep viewer behavior delegated to the `pere` on PATH;
 this repo does not implement the viewer. Stage explicit paths, keep commits
 focused, and retain unrelated user changes.
