@@ -338,9 +338,12 @@ pub enum Command {
     /// Print the current branch and worktree route.
     #[command(after_help = "Example: c route 125")]
     Route { card_id: String },
-    /// Print lane diagnostics.
-    #[command(after_help = "Example: c lanes")]
-    Lanes,
+    /// Print lane diagnostics, or rename a lane.
+    #[command(after_help = "Example: c lanes; c lanes rename old-name new-name --dry-run")]
+    Lanes {
+        #[command(subcommand)]
+        action: Option<LanesAction>,
+    },
     /// List related commits, files or sessions.
     #[command(after_help = "Example: c related 125 commits --json")]
     Related {
@@ -416,7 +419,7 @@ impl Command {
             Self::Repair => "repair",
             Self::Path { .. } => "path",
             Self::Route { .. } => "route",
-            Self::Lanes => "lanes",
+            Self::Lanes { .. } => "lanes",
             Self::Related { .. } => "related",
             Self::Agent { .. } => "agent",
             Self::Allocate { .. } => "allocate",
@@ -485,6 +488,26 @@ fn is_list_option(argument: &str) -> bool {
         || argument == "--limit"
         || argument.starts_with("--state=")
         || argument.starts_with("--limit=")
+}
+
+#[derive(Debug, Clone, Subcommand)]
+pub enum LanesAction {
+    /// Rename a lane: its notes directory, card metadata and coordination records.
+    #[command(
+        after_help = "Example: c lanes rename org-view peregrine --dry-run. Run from the primary checkout; commit the notes changes afterwards. After an interruption, --recover finishes the rename; swapping the names with --recover rolls it back."
+    )]
+    Rename {
+        /// Current lane name.
+        old: String,
+        /// New lane name: lowercase letters, digits and internal hyphens.
+        new: String,
+        /// Print what would change and change nothing.
+        #[arg(long)]
+        dry_run: bool,
+        /// Finish (or, with the names swapped, roll back) an interrupted rename.
+        #[arg(long, conflicts_with = "dry_run")]
+        recover: bool,
+    },
 }
 
 #[derive(Debug, Clone, ValueEnum)]

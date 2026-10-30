@@ -849,6 +849,11 @@ fn journal(project: &Project, lane: &str) -> Result<std::path::PathBuf> {
         store::stable_key(&project.notes.join(lane))?
     )))
 }
+/// Whether a scheduling migration journal exists for the lane path
+/// `notes/<lane>`, even when that directory does not exist.
+pub fn journal_pending(project: &Project, lane: &str) -> Result<bool> {
+    Ok(journal(project, lane)?.is_file())
+}
 pub fn assert_clean(project: &Project) -> Result<()> {
     for e in fs::read_dir(&project.notes)? {
         let e = e?;

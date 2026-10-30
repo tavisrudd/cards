@@ -201,11 +201,77 @@ pub fn update<T>(
 ) -> Result<T> {
     primary_only(project)?;
     project.mutation_ready()?;
-    let _lock = store::lock_file(&backend(project)?.common.join("c-coordination.lock"), true)?;
+    let held = lock(project)?;
+    update_locked(project, &held, message, change)
+}
+/// The coordination write lock. Hold it across a multi-step operation that
+/// must see no other store write, then publish with `update_locked`.
+pub fn lock(project: &Project) -> Result<store::Lock> {
+    store::lock_file(&backend(project)?.common.join("c-coordination.lock"), true)
+}
+/// `update` for a caller that already holds `lock`.
+pub fn update_locked<T>(
+    project: &Project,
+    _held: &store::Lock,
+    message: &str,
+    change: impl FnOnce(&mut Value) -> Result<T>,
+) -> Result<T> {
     let mut data=snapshot(project)?.context("coordination not migrated; upgrade all checkout tools, then run c worktree init in primary")?;
     let result = change(&mut data)?;
     write(project, &data, message)?;
     Ok(result)
+}
+/// Lane-name records in a coordination snapshot: allocator receipts, current
+/// owners and owner history.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct LaneRecords {
+    pub allocations: usize,
+    pub owners: usize,
+    pub history: usize,
+}
+impl LaneRecords {
+    pub fn total(self) -> usize {
+        self.allocations + self.owners + self.history
+    }
+}
+/// Rename every lane field equal to `from`; returns how many changed. Other
+/// fields, including worktree paths and purposes that mention the name, stay.
+pub fn rename_lane_records(data: &mut Value, from: &str, to: &str) -> Result<LaneRecords> {
+    let mut counts = LaneRecords::default();
+    let rename = |record: &mut Value| -> bool {
+        if record["lane"] == from {
+            record["lane"] = json!(to);
+            true
+        } else {
+            false
+        }
+    };
+    for allocation in data["allocator"]["allocations"]
+        .as_array_mut()
+        .context("coordination allocations must be an array")?
+    {
+        counts.allocations += usize::from(rename(allocation));
+    }
+    for owner in data["owners"]
+        .as_object_mut()
+        .context("coordination owners must be an object")?
+        .values_mut()
+    {
+        counts.owners += usize::from(rename(owner));
+        if let Some(history) = owner.get_mut("history").and_then(Value::as_array_mut) {
+            for record in history {
+                counts.history += usize::from(rename(record));
+            }
+        }
+    }
+    Ok(counts)
+}
+pub(crate) fn backend_repo(project: &Project) -> Result<Option<&GitRepo>> {
+    if project.mode.is_shared() {
+        project.notes_repo()
+    } else {
+        project.code_repo()
+    }
 }
 pub fn initialize(project: &Project) -> Result<()> {
     let code = primary_only(project)?;

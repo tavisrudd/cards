@@ -67,6 +67,16 @@ pub fn lane_paths(lane: &Path) -> Result<(PathBuf, PathBuf)> {
         base.join(format!("{key}.json")),
     ))
 }
+/// Lock and journal paths a lane at `lane` would use in the Git common
+/// directory `common`, without requiring the lane directory to exist.
+pub fn lane_paths_in(common: &Path, lane: &Path) -> Result<(PathBuf, PathBuf)> {
+    let key = stable_key(lane)?;
+    let base = common.join("c-lanes");
+    Ok((
+        base.join(format!("{key}.lock")),
+        base.join(format!("{key}.json")),
+    ))
+}
 pub fn lane_lock(lane: &Path) -> Result<Lock> {
     lock_file(&lane_paths(lane)?.0, true)
 }

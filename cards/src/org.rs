@@ -252,6 +252,24 @@ impl OrgDocument {
         }
         Ok(out)
     }
+    /// Byte range of `key`'s trimmed value in `h`'s property drawer, so an
+    /// edit can replace the value alone and keep the line's alignment.
+    pub fn property_value_range(&self, h: &Heading, key: &str) -> Result<Option<Range<usize>>> {
+        let Some(r) = self.drawer(h, "PROPERTIES")? else {
+            return Ok(None);
+        };
+        for i in r.start + 1..r.end - 1 {
+            let line = self.line(i);
+            if let Some((name, value)) = property(line)
+                && name.eq_ignore_ascii_case(key)
+            {
+                let start =
+                    self.lines[i].start + (value.as_ptr() as usize - line.as_ptr() as usize);
+                return Ok(Some(start..start + value.len()));
+            }
+        }
+        Ok(None)
+    }
     /// The file's own property drawer, before its first heading.
     pub fn preamble_properties(&self) -> Result<BTreeMap<String, String>> {
         let end = self

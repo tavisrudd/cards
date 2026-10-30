@@ -10,6 +10,7 @@ pub mod commands;
 pub mod coordination;
 pub mod display;
 pub mod git;
+pub mod lane_rename;
 pub mod lifecycle;
 pub mod model;
 pub mod org;

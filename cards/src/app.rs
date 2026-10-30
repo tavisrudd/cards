@@ -2,10 +2,10 @@
 
 use crate::{
     Result,
-    cli::{Cli, Command, Relation, State, WorktreeAction},
+    cli::{Cli, Command, LanesAction, Relation, State, WorktreeAction},
     command_context::CommandContext,
     commands::{allocator_cli, mutation, query, utility},
-    coordination, lifecycle,
+    coordination, lane_rename, lifecycle,
     model::{self, Card, CardId},
     output::{self, OutputOptions},
     overview::{self, OverviewKind, OverviewOptions},
@@ -69,7 +69,7 @@ fn output_options(context: &CommandContext, command: &Command) -> OutputOptions 
     OutputOptions {
         command: command.name().into(),
         pretty: context.arguments.pretty,
-        print: context.arguments.print || matches!(command, Command::Lanes),
+        print: context.arguments.print || matches!(command, Command::Lanes { .. }),
         json: false,
         cwd: context.project.root.clone(),
         members_count: None,
@@ -98,6 +98,9 @@ fn is_mutation(command: &Command) -> bool {
         Command::Priority { value, .. } => value.is_some(),
         Command::Deps { action, .. } | Command::Groups { action, .. } => action.is_some(),
         Command::Sequence { action } => action.is_some(),
+        Command::Lanes { action } => {
+            matches!(action, Some(LanesAction::Rename { dry_run: false, .. }))
+        }
         Command::MigrateScheduling { apply, recover } => *apply || *recover,
         // Only the known read actions share; reserve and anything clap
         // would reject are treated as writes.
@@ -108,7 +111,6 @@ fn is_mutation(command: &Command) -> bool {
         Command::Status { .. }
         | Command::List { .. }
         | Command::Stale { .. }
-        | Command::Lanes
         | Command::ShowBrief { .. }
         | Command::ShowFull { .. }
         | Command::Peek { .. }
@@ -152,6 +154,14 @@ fn execute_coherent(
     if !matches!(command, Command::MigrateScheduling { recover: true, .. }) {
         scheduling::assert_clean(&context.project)?;
     }
+    if !matches!(
+        command,
+        Command::Lanes {
+            action: Some(LanesAction::Rename { recover: true, .. })
+        }
+    ) {
+        lane_rename::assert_clean(&context.project)?;
+    }
     execute(context, command, output)
 }
 
@@ -176,7 +186,35 @@ fn execute(
             ));
             overview_packet(context, output, OverviewKind::Stale, "stale", *limit)?
         }
-        Command::Lanes => overview_packet(context, output, OverviewKind::Lanes, "all", None)?,
+        Command::Lanes { action: None } => {
+            overview_packet(context, output, OverviewKind::Lanes, "all", None)?
+        }
+        Command::Lanes {
+            action:
+                Some(LanesAction::Rename {
+                    old,
+                    new,
+                    dry_run,
+                    recover,
+                }),
+        } => {
+            let identity = if *dry_run {
+                None
+            } else {
+                Some(context.identity()?)
+            };
+            query::text_packet(lane_rename::run(
+                &context.project,
+                &lane_rename::Request {
+                    old,
+                    new,
+                    dry_run: *dry_run,
+                    recover: *recover,
+                },
+                identity,
+                context.arguments.context.note.as_deref(),
+            )?)
+        }
         Command::ShowBrief {
             card_ids,
             tokens,
