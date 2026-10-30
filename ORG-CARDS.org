@@ -638,6 +638,49 @@ are nested beneath them, and bodies retain Org links, tables and block markers.
 Save output to a .org file to view it with pere. Whole-file trees do not add a
 heading level for the unnamed document root.
 
+* Renaming a lane
+:PROPERTIES:
+:ID:       org:01a18ec6-ee05-7b5d-bd37-c9ce5c61f2a0
+:ADDED:    [2026-10-30 Fri 14:46]
+:END:
+
+A lane's name appears in its =notes/<lane>/= directory, in the =:LANE:=
+property of every card's metadata drawer and of the lane files' own metadata
+(=index.org=, =sequence.org=, =archive-log.org= when they carry one), and in
+the coordination store: allocator receipts and current and historical owner
+records on =_meta_c_state=. =c lanes rename OLD NEW= changes all of them
+from the primary checkout, after =c worktree init=.
+
+#+begin_src sh
+c lanes rename org-view peregrine --dry-run   # counts only; changes nothing
+c lanes rename org-view peregrine             # rename, then commit notes/
+#+end_src
+
+The preview lists the directory entries and status links that move, the
+cards and lane files whose metadata changes, the coordination records by kind,
+and the Org mentions of =notes/OLD/= or =../OLD/= in prose, which the rename
+leaves for their authors. The rename refuses an unknown OLD lane, an invalid
+NEW name, a NEW directory, card or coordination record that already exists, a
+pending lane transaction or scheduling journal for either name, an
+unmigrated coordination store, a status link whose card is absent from
+primary, and any linked worktree. It edits only the =:LANE:= values, logs
+=Lane name OLD → NEW= in the lane entry's metadata LOGBOOK, moves the
+directory and publishes one coordination commit, =Rename lane OLD to NEW=.
+It stages nothing; commit the notes changes afterwards.
+
+The rename holds the coordination lock and both lane locks and records a
+journal in the Git common directory, =c-lane-rename.json=, before its first
+write. An ordinary error rolls the completed steps back to OLD. While the
+journal exists every command refuses to run; after a crash,
+=c lanes rename OLD NEW --recover= completes the rename and
+=c lanes rename NEW OLD --recover= rolls it back. Each step is idempotent, so
+either can be repeated.
+
+In a checkout-local store an assigned task checkout still holds the old lane
+directory and card metadata on its branch; the preview and receipt name it.
+Rebase it after committing the rename; a conflict in its card's metadata
+drawer keeps the new =:LANE:= value.
+
 * Activity and stale started work
 :PROPERTIES:
 :ID: org:01a0f949-f453-75e7-9170-c817ed55f0aa

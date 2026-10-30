@@ -88,6 +88,7 @@ pub fn run(
         }
         return recover(project, request.old, request.new, context, note);
     }
+    validate_names(request.old, request.new)?;
     coordination::primary_only(project)?;
     if request.dry_run {
         let plan = preflight(project, request.old, request.new)?;
@@ -314,13 +315,20 @@ struct Plan {
     mention_files: usize,
 }
 
-fn preflight(project: &Project, old: &str, new: &str) -> Result<Plan> {
+/// Argument checks that need no store; distinct names also keep the two
+/// lane locks distinct.
+fn validate_names(old: &str, new: &str) -> Result<()> {
     if old == new {
         bail!("the new lane name equals the old one");
     }
     if !allocator::valid_lane(new) {
         bail!("invalid lane name {new}: use lowercase letters, digits and internal hyphens");
     }
+    Ok(())
+}
+
+fn preflight(project: &Project, old: &str, new: &str) -> Result<Plan> {
+    validate_names(old, new)?;
     if !lifecycle::lane_names(project)?
         .iter()
         .any(|name| name == old)
