@@ -1,0 +1,71 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C212
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request 2026-10-30 (org-view C979): rename the org-view lane to peregrine
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 0c099097-862c-47d5-8231-ea0c1ca4ded6
+:ID: org:01a18eba-a656-7244-8184-63e346159670
+:ADDED: [2026-10-30 Fri 14:32]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-10-30 Fri 14:32]
+  Agent: opus-5.5-medium
+  Session-ID: 0c099097-862c-47d5-8231-ea0c1ca4ded6
+:END:
+#+title: C212 — Rename a lane
+#+date: 2026-10-30
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a18eba-a656-7244-8184-63e20dc29bc7
+:ADDED: [2026-10-30 Fri 14:32]
+:END:
+
+Global: the =c= card tool's lane model.
+
+A lane is a name used in several places at once: the =notes/<lane>/=
+directory (index, sequence, rules, archive log and the =active/= and
+=next/= links), the =:LANE:= property in every card's meta drawer, and the
+shared coordination store on the =_meta_c_state= branch, whose allocator
+receipts and worktree owner records (current and history) carry the lane
+name. Today =c= has no way to change a lane's name, so renaming one by hand
+means editing its own records under its schema and locks; a mistake breaks
+card numbering or worktree ownership for every session in that repository.
+
+The org-view project is being renamed to peregrine (org-view C979), and the
+user wants its lane renamed from =org-view= to =peregrine= after the code.
+That lane has close to a thousand cards and over a thousand coordination
+records.
+
+Target: =c lanes rename OLD NEW= renames a lane in one locked, recoverable
+operation from the primary checkout, with a preview mode, so every =c=
+command afterwards sees only the new name.
+
+Origin: user request, 2026-10-30.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a18eba-a656-7244-8184-63e1337a4e7d
+:ADDED: [2026-10-30 Fri 14:32]
+:END:
+
+Allowed paths: =cards/src/=, =cards/tests/=, =ORG-CARDS.org=,
+=docs/context/cli.org=, =docs/context/cards.org=, =cards/README.md= and this card.
+
+Gate: contract tests cover a rename of a lane with cards, an allocator
+history and owner records, the preview output, refusal cases (unknown lane,
+existing target, pending transaction journal, non-primary checkout), and
+=c check= passing afterwards; =cargo test --locked --manifest-path
+cards/Cargo.toml --all-features= and clippy pass.
+
+* TODO Add c lanes rename
+:PROPERTIES:
+:ID: org:01a18eba-a656-7244-8184-63e0819bd690
+:ADDED: [2026-10-30 Fri 14:32]
+:END:
+
+Design and implementation notes go here.
