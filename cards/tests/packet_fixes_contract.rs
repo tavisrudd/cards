@@ -793,3 +793,23 @@ fn pinned_source_identity_survives_a_separate_notes_repository() -> anyhow::Resu
     assert!(error.contains("matches multiple"), "{error}");
     Ok(())
 }
+
+#[test]
+fn dedicated_target_in_a_list_item_resolves_an_anchor_link() -> anyhow::Result<()> {
+    let card = meta(200, "STARTED", "")
+        + &section(
+            "Context",
+            "ctx",
+            "See [[file:../C201/index.org::spot-rule][the rule]].",
+        )
+        + &section("Scope and gate", "gate", "Gate.");
+    let (_directory, project, path) = fixture(&card)?;
+    let target = path.parent().unwrap().join("../C201/index.org");
+    let mut text = std::fs::read_to_string(&target)?;
+    text.push_str("* Rules\n:PROPERTIES:\n:ID: org:rules\n:ADDED: [2026-10-04 Sun]\n:END:\n- item <<spot-rule>> anchored marker text\n");
+    std::fs::write(&target, text)?;
+    let text = brief(&project, &path, BriefOptions::default())?;
+    assert!(text.contains("anchored marker text"), "{text}");
+    assert!(!text.contains("missing or ambiguous"), "{text}");
+    Ok(())
+}

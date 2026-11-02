@@ -957,8 +957,8 @@ impl<'a> Builder<'a> {
             ));
         }
         let query = jump.trim_start_matches('*').trim();
-        let matches = rows
-            .into_iter()
+        let mut matches = rows
+            .iter()
             .filter(|s| {
                 if let Some(anchor) = jump.strip_prefix('#') {
                     s.custom_id.as_deref() == Some(anchor)
@@ -966,7 +966,17 @@ impl<'a> Builder<'a> {
                     s.name == query || s.title == query
                 }
             })
+            .cloned()
             .collect::<Vec<_>>();
+        if matches.is_empty() && !jump.starts_with('#') {
+            // Org dedicated target `<<name>>`: the section holding it.
+            let target = format!("<<{query}>>");
+            matches = rows
+                .iter()
+                .filter(|s| s.body.iter().any(|l| l.contains(&target)))
+                .cloned()
+                .collect();
+        }
         if matches.len() != 1 {
             bail!("heading destination missing or ambiguous");
         }

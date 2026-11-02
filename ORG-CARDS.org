@@ -356,6 +356,8 @@ the heading and its clickable locator on one line. Locator paths are absolute
 and name the physical source file, independently of inherited link bases.
 Historical excerpts retain =file-rev:REV:PATH::*Title= locators. Empty headings
 or headings containing brackets use a direct =::LINE= selector instead.
+A =::name= selector that matches no heading resolves to the section holding the
+Org dedicated target =<<name>>=.
 Plain links to C card entries (=C<ID>/index.org=) print only the CID,
 including bare relative links without a =file:= prefix. Readers use =c CID=
 to open the card; labels, paths, revision pins and heading selectors are omitted. Other
