@@ -681,6 +681,124 @@ fn generated_packet_labels_name_views_and_subject_cards() -> anyhow::Result<()> 
     Ok(())
 }
 
+/// A viewer that installs the initial URI under the address fs.resolve gives
+/// it, then expects one ui.open for the second URI.
+#[test]
+#[cfg(target_os = "linux")]
+fn two_uri_viewer_driver() -> anyhow::Result<()> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::fd::FromRawFd;
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+    let Ok(fd) = std::env::var("CARDS_TEST_TWO_URI_FD") else {
+        return Ok(());
+    };
+    let first = std::env::var("CARDS_TEST_TWO_URI_FIRST")?;
+    let second = std::env::var("CARDS_TEST_TWO_URI_SECOND")?;
+    // SAFETY: the launcher transfers this inherited descriptor to the child.
+    let mut socket = unsafe { UnixStream::from_raw_fd(fd.parse()?) };
+    socket.set_read_timeout(Some(Duration::from_secs(5)))?;
+    let mut reader = BufReader::new(socket.try_clone()?);
+    let mut next = || -> anyhow::Result<serde_json::Value> {
+        let mut line = String::new();
+        anyhow::ensure!(reader.read_line(&mut line)? > 0, "controller closed");
+        Ok(serde_json::from_str(&line)?)
+    };
+    let snapshot = |buffer: serde_json::Value, uri: &str, busy: bool| {
+        json!({"session":"s1","connection":"e1",
+            "frames":[{"id":"f0","windows":[{"id":"w0","buffer":buffer}]}],
+            "buffers":[{"id":buffer,"uri":uri}],"busy":busy})
+    };
+    let initialization = next()?;
+    anyhow::ensure!(initialization["method"] == "session.initialize");
+    writeln!(
+        socket,
+        "{}",
+        json!({"jsonrpc":"2.0","id":initialization["id"],"result":snapshot(json!(null), "", true)})
+    )?;
+    writeln!(
+        socket,
+        "{}",
+        json!({"jsonrpc":"2.0","id":"pere:1","method":"fs.resolve",
+            "params":{"provider":"cards","uri":first,"target":first}})
+    )?;
+    let mut installed = None;
+    let mut opened = false;
+    loop {
+        let message = next()?;
+        if message["id"] == "pere:1" {
+            let uri = message["result"]["uri"].as_str().unwrap().to_owned();
+            anyhow::ensure!(uri.starts_with("file:"), "card resolved to {uri}");
+            installed = Some(uri);
+            continue;
+        }
+        let Some(uri) = installed.as_deref() else {
+            anyhow::bail!("request before the initial resource was installed: {message}");
+        };
+        match message["method"].as_str() {
+            Some("session.snapshot") if opened => {
+                writeln!(
+                    socket,
+                    "{}",
+                    json!({"jsonrpc":"2.0","id":message["id"],"result":snapshot(json!("b2"), &second, false)})
+                )?;
+                println!("TWO_URIS_OPENED");
+                return Ok(());
+            }
+            Some("session.snapshot") => writeln!(
+                socket,
+                "{}",
+                json!({"jsonrpc":"2.0","id":message["id"],"result":snapshot(json!("b1"), uri, false)})
+            )?,
+            Some("ui.open") => {
+                anyhow::ensure!(message["params"]["uri"] == second.as_str());
+                anyhow::ensure!(message["params"]["buffer"] == "b1");
+                opened = true;
+                writeln!(
+                    socket,
+                    "{}",
+                    json!({"jsonrpc":"2.0","id":message["id"],"result":snapshot(json!("b2"), &second, false)})
+                )?;
+            }
+            _ => anyhow::bail!("unexpected controller message: {message}"),
+        }
+    }
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn interactive_view_opens_a_second_uri_after_a_card_resolved_to_its_file() -> anyhow::Result<()> {
+    let (_directory, project, _card) = fixture()?;
+    let second = project.root.join("notes/C150/index.org");
+    std::fs::create_dir_all(second.parent().unwrap())?;
+    std::fs::write(&second, "#+title: C150 — Second\n")?;
+    let marker = project.root.join("driver.out");
+    let executable = project.root.join("two-uri-pere");
+    install_script(
+        &executable,
+        &format!(
+            "#!/bin/sh\nexport CARDS_TEST_TWO_URI_FD=\"$2\" CARDS_TEST_TWO_URI_FIRST=\"$3\" CARDS_TEST_TWO_URI_SECOND=cards:C150\nexec '{}' --exact two_uri_viewer_driver --nocapture > '{}' 2>&1 </dev/null\n",
+            std::env::current_exe()?
+                .to_string_lossy()
+                .replace('\'', "'\\''"),
+            marker.to_string_lossy().replace('\'', "'\\''"),
+        ),
+    )?;
+    let started = std::time::Instant::now();
+    let code = cards::provider_socket::launch_viewer(
+        CardFilesystem::new(project),
+        vec!["cards:C149".into(), "cards:C150".into()],
+        executable.to_str().unwrap(),
+    )?;
+    let output = std::fs::read_to_string(&marker)?;
+    assert_eq!(code, 0, "{output}");
+    assert!(output.contains("TWO_URIS_OPENED"), "{output}");
+    // The client's controller deadline is ten seconds; reaching it means
+    // the initial-resource wait never matched.
+    assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    Ok(())
+}
+
 #[test]
 fn socket_viewer_exiting_without_reading_returns_its_status() -> anyhow::Result<()> {
     let (_directory, project, _card) = fixture()?;

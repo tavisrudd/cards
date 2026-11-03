@@ -627,7 +627,11 @@ metadata, target, node_modules and __pycache__ directories, and never traverses
 symlinks. Source capture compares size/mtime/ctime before and after the bounded
 read on the same descriptor; concurrent in-place changes reject that capture.
 The controller startup barrier polls bounded session snapshots until the
-selected buffer names the initial requested/canonical resource and =busy=false=.
+selected buffer names the initial resource and =busy=false=. The resource may be
+named by its requested URI, its canonical URI, or the URI that =fs.resolve=
+returns for it: a card source resolves to its physical =file:= URI, and the
+viewer reports that address. Only after this barrier does a multi-URI view send
+=ui.open= for each later URI.
 Initialization alone registers transport and may still report an inert buffer.
 Known Org and generated card resources identify themselves as =text/org=. Other
 raw resources omit MIME and preserve their canonical filename for pere's single

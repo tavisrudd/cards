@@ -376,11 +376,21 @@ fn launch_resources(
             bail!("pere lacks socket printing support; upgrade peregrine");
         }
         if interactive && uris.len() > 1 {
-            let canonical = connection.backend.canonical(&uris[0])?;
+            // The viewer installs what fs.resolve answers: a card source
+            // resolves to its physical file: URI, so the snapshot names it.
+            let mut expected = vec![uris[0].clone(), connection.backend.canonical(&uris[0])?];
+            if let Some(resolved) = connection
+                .backend
+                .resolve(&uris[0], &uris[0])
+                .ok()
+                .and_then(|resolved| resolved["uri"].as_str().map(str::to_owned))
+            {
+                expected.push(resolved);
+            }
             snapshot = await_initial_resource(
                 &mut connection,
                 snapshot,
-                &[uris[0].clone(), canonical],
+                &expected,
                 Instant::now() + REQUEST_TIMEOUT,
             )?;
         }
