@@ -1,5 +1,5 @@
 #+title: Repository documentation and examples
-#+routes: AGENTS.md docs/context/* README.md ORG-CARDS.org CONTRIBUTING.md LICENSE notes/research-workflow/*
+#+routes: AGENTS.md docs/context/* docs/guide.md docs/agents.md README.md CHANGELOG.md ORG-CARDS.org CONTRIBUTING.md LICENSE notes/research-workflow/*
 
 * Purpose and sources
 :PROPERTIES:
@@ -8,10 +8,17 @@
 :END:
 
 This repository is the =c= card CLI, published as =tavisrudd/cards= under the
-MIT license. =README.md= is the user-facing overview: build, install, a command
-tour and the code structure. =ORG-CARDS.org= is the full specification of the
-card layout and CLI behavior. =CONTRIBUTING.md= holds implementation standards.
-Implementation routes are in =docs/context/cli.org=.
+MIT license. Public documentation has three layers: =README.md= introduces
+the tool, install and quick start; =docs/guide.md= explains concepts and
+everyday use; =docs/agents.md= covers agent instructions, provenance setup and
+worktrees. =ORG-CARDS.org= is the complete reference for layout and command
+behavior. =CHANGELOG.md= records user-visible changes; =CONTRIBUTING.md= holds
+implementation standards. =docs/context/= is contributor and agent context,
+not user documentation. Implementation routes are in =docs/context/cli.org=.
+
+When behavior changes, update the reference, then any guide or README passage
+that describes it, and add a changelog entry. User docs explain and link to
+the reference rather than duplicating its detail.
 
 * Live work versus archived material
 :PROPERTIES:

@@ -1,4 +1,4 @@
-#+title: agentic-workflow main lane
+#+title: cards main lane
 
 * Lane
 :PROPERTIES:
@@ -6,8 +6,8 @@
 :ADDED: [2026-10-01 Thu 13:07]
 :END:
 
-The sole live lane owns this repository's CLI, workflow documentation, and
-context guides. Read =AGENTS.md= and the context doc for the paths a card touches.
+The sole live lane owns the =c= CLI, its documentation and the context
+guides. Read =AGENTS.md= and the context doc for the paths a card touches.
 
 Cards live at =notes/C<ID>/index.org=. =active/C<ID>= is the legacy storage symlink for durable STARTED work; =next/C<ID>= is a symlink to open TODO/NEXT/WAITING work. DONE or CANCELLED cards
 have no status link. Use =c set <ID> started= to start work (=active= remains
@@ -19,7 +19,7 @@ individual; a NEXT/STARTED group selects its members without changing their
 states. Priority and prerequisites belong to each card. =sequence.org= is
 preserved authored context and no longer controls dispatch. Scope and gates
 belong in cards. =archive-log.org= receives one completion line through =c set=.
-The Markdown cards and lanes elsewhere in =notes/= are synthetic examples.
+The archived research workflow in =notes/research-workflow/= is not live work.
 
 * Routing
 :PROPERTIES:
@@ -34,7 +34,7 @@ query changes selection or starts a card.
 
 - =docs/context/cards.org=: card lifecycle and link conventions.
 - =docs/context/cli.org=: tool implementation and validation.
-- =docs/context/repository.org=: prose, templates, and example boundaries.
+- =docs/context/repository.org=: README, user docs, spec prose and the archive.
 
 * COMMENT meta
 :PROPERTIES:

@@ -24,7 +24,7 @@ change makes it inaccurate. Org context files declare their paths with
 | ---------------------------------------------------------------------------------------- | --------------------------- |
 | Cards, lane files, task lifecycle, Org links                                             | docs/context/cards.org      |
 | Rust CLI, packets, mutations, provenance, related records, tests, Nix package, allocator | docs/context/cli.org        |
-| README, spec prose, license, archived research workflow                                  | docs/context/repository.org |
+| README, user docs, changelog, spec prose, license, archived research workflow           | docs/context/repository.org |
 | This guide or context routing                                                            | All three context docs      |
 
 ## Session workflow
@@ -127,9 +127,10 @@ c check
 For allocator changes, also run `target/debug/c allocator self-test`.
 For CLI changes, exercise the affected command against a temporary project or fixture; avoid
 mutating unrelated real cards. Use `target/debug/c ...` after building to test the
-working tree: installed `c` runs a Nix snapshot. After committed tool changes,
-upgrade and verify the installed command. The Nix Rust build does not use
-`guarded-cargo`; serialize it with the host-wide lock and cap it:
+working tree: an installed `c` may be an older snapshot. After committed tool
+changes on a host that installs `c` from this checkout, upgrade and verify the
+installed command. On the maintainer's shared build host, serialize Nix builds
+with the host-wide lock and cap them; skip this elsewhere:
 
 ```sh
 flock -w 3600 ~/.cache/peregrine/build.lock choom -n 1000 -- \

@@ -1,0 +1,68 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C215
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request 2026-11-08: continue getting c ready for public consumption: readme, docs, etc
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+:ID: org:01a1be91-5117-7616-ac37-f611f230cdd2
+:ADDED: [2026-11-08 Sun 21:29]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-11-08 Sun 21:36]
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+:END:
+#+title: C215 — Prepare README and user docs for public release
+#+date: 2026-11-08
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1be91-5117-7616-ac37-f610fa60fe43
+:ADDED: [2026-11-08 Sun 21:29]
+:END:
+
+After C213 made the repository the standalone =c= tool, its README was a
+reworked internal build note and the only other documentation was the dense
+agent-facing reference =ORG-CARDS.org=. A newcomer had no tour, no concepts
+guide and no agent setup instructions. Bootstrapping depended on C214.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1be91-5117-7616-ac37-f60fc36384e4
+:ADDED: [2026-11-08 Sun 21:29]
+:END:
+
+Allowed: README.md, new docs/guide.md and docs/agents.md, CHANGELOG.md,
+CONTRIBUTING.md, Cargo.toml metadata, AGENTS.md, docs/context/repository.org
+and the main lane description. No CLI behavior changes.
+
+Gate: every command shown in the docs runs against a fresh =c init= project,
+relative links resolve, and checks pass.
+
+* DONE Write the README, user guide and agent guide
+:PROPERTIES:
+:ID: org:01a1be91-5117-7616-ac37-f60e16abf40c
+:ADDED: [2026-11-08 Sun 21:29]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-11-08 Sun 21:36] \\
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+:END:
+
+Rewrote README.md as the public front page (pitch, install, quick start with
+=c init=, sample output, docs index, status). Added docs/guide.md (concepts,
+states, scheduling, linking, Git and =_meta_c_state=, shared stores) and
+docs/agents.md (AGENTS.md section, Claude Code hook, Codex, other harnesses,
+worktrees), CHANGELOG.md, a contributor intro, crate keywords, and marked the
+maintainer's host build lock in AGENTS.md as host-specific.
+
+Evidence: every documented card, scheduling, clock, park, waiting, related,
+lanes, sequence, agent, check and worktree command ran in a fresh human-mode
+=c init= project; Markdown relative links resolve. Running the worktree flow
+found the integration bookkeeping gap now filed as C216 and noted as a known
+limitation in docs/agents.md.
