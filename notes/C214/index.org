@@ -2,13 +2,18 @@
 :PROPERTIES:
 :CARD_ID:  C214
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   Found during C213 release prep 2026-11-08: a fresh repo has no supported path to a working lane and ledger
 :CREATED_BY: opus-5.5-medium
 :SESSION_ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
 :ID: org:01a1be88-4f4d-7276-8169-751a587827a3
 :ADDED: [2026-11-08 Sun 21:19]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-11-08 Sun 21:29]
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
 :END:
 #+title: C214 — Add c init to bootstrap a new project
 #+date: 2026-11-08
@@ -38,15 +43,29 @@ stamped =notes/main/= lane and the allocator state, and leaves the repo so
 =c check= passes and =c new= works. Gate: a contract test from an empty Git
 repo through =c new= and =c check=; README and ORG-CARDS.org document it.
 
-* TODO Add c init to bootstrap a new project
+* DONE Add c init to bootstrap a new project
 :PROPERTIES:
 :ID: org:01a1be88-4f4d-7276-8169-75171fb38fdc
 :ADDED: [2026-11-08 Sun 21:19]
 :END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-11-08 Sun 21:36] \\
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+:END:
 
-Refine this headline into a short, concrete outcome or unit of work before
-dispatch. Put dependencies in Context and detailed steps and the stopping
-condition in this task body.
+=c init [--lane NAME]= (=src/init.rs=) creates a scheduling-enabled lane with
+stamped =index.org= and =archive-log.org= (both with meta headings), committed
+=active/= and =next/= placeholders, a starter =AGENTS.md= when absent, and a
+fresh =_meta_c_state= whose allocator has =next_id= 1 and no allocations, so
+the first card is C1. =allocator::validate= now accepts an empty allocation
+list only while =next_id= is 1. Init commits nothing on the user's branch and
+refuses before writing outside Git, in a linked worktree, with =--notes-dir=,
+or when a store already exists.
 
-Keep task notes under the relevant TODO heading. Add reports and pinned
-=file-rev:= links here as work proceeds.
+Evidence: =tests/init_contract.rs= covers empty repo → init → check → C1 →
+start, finish task, close DONE with archive line → C2; preserved AGENTS.md and
+unrelated staged/unstaged/untracked changes; refusals without writes. Full
+suite 212 passed; fmt, clippy, allocator self-test and c check pass. Manual
+human-mode smoke in a fresh unborn-HEAD repo matched. Shared/=.c.toml= stores
+are refused rather than set up.

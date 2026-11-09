@@ -29,7 +29,7 @@ pub struct ContextArgs {
     name = "c",
     version,
     about = "Work with project-local Org cards",
-    after_help = "Bare c lists cards; c 125 reads a work packet. Work loop: c next, c ID, c set ID started, work and check, c set ID done --note RESULT. Read the project's AGENTS.md before starting. Mutations require observed caller provenance; --print (alias --plain) avoids viewer dispatch."
+    after_help = "Bare c lists cards; c 125 reads a work packet. Work loop: c next, c ID, c set ID started, work and check, c set ID done --note RESULT. Read the project's AGENTS.md before starting; start a new project with c init. Mutations require observed caller provenance; --print (alias --plain) avoids viewer dispatch."
 )]
 pub struct Cli {
     /// Select an explicit application checkout.
@@ -102,6 +102,11 @@ pub enum FsAction {
 }
 #[derive(Debug, Clone, Subcommand)]
 pub enum Command {
+    /// Bootstrap c in this Git repository: a lane, allocator state and AGENTS.md.
+    #[command(
+        after_help = "Example: c init --lane main. Run in the primary checkout of a Git repository that has no notes/ yet; then commit AGENTS.md and notes/ and create the first card with c new TITLE --origin TEXT."
+    )]
+    Init,
     #[command(
         visible_alias = "next",
         about = "Inspect open work and sequence context"
@@ -393,6 +398,7 @@ pub enum Command {
 impl Command {
     pub fn name(&self) -> &'static str {
         match self {
+            Self::Init => "init",
             Self::Status { .. } => "status",
             Self::List { .. } => "list",
             Self::Stale { .. } => "stale",

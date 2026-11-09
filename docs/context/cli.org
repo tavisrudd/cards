@@ -71,7 +71,9 @@ COMMENT and tags. =packet::sections= returns a Result and consumes those shared
 boundaries and complete property keys, retaining authored headings and excluding
 literal links from reference expansion. =model/activity/scheduling= own typed card
 state and command-scoped graphs. =project/git/store/allocator/coordination= own
-notes bindings, transactions and ownership; =lane_rename= renames a lane. =packet/overview/output= render
+notes bindings, transactions and ownership; =lane_rename= renames a lane; =init=
+bootstraps a new project before discovery (lane, starter AGENTS.md and fresh
+=_meta_c_state= via =coordination::initialize_fresh=; =tests/init_contract.rs=). =packet/overview/output= render
 views; =provider*= owns resources and viewer protocols. =clock_window= owns
 the bounded tmux adapter.
 

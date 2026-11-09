@@ -89,14 +89,24 @@ pub fn valid_lane(lane: &str) -> bool {
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
+/// Allocator state for a project that has issued no IDs: `c init` publishes
+/// it so the first reservation is C1.
+pub fn empty_state() -> Value {
+    json!({"schema": SCHEMA, "next_id": 1, "allocations": []})
+}
+/// Validate allocator state. Allocations must be contiguous from C1; an empty
+/// list is valid only while `next_id` is 1, so any state that has issued an
+/// ID keeps its receipts.
 pub fn validate(state: &Value) -> Result<()> {
     if state["schema"] != SCHEMA {
         bail!("state must use schema {SCHEMA}")
     }
     let allocations = state["allocations"]
         .as_array()
-        .filter(|a| !a.is_empty())
-        .context("state must contain at least the legacy bootstrap allocation")?;
+        .context("state must contain an allocations list")?;
+    if allocations.is_empty() && state["next_id"].as_u64() != Some(1) {
+        bail!("state must contain at least the legacy bootstrap allocation")
+    }
     let mut first = 1u64;
     for (index, item) in allocations.iter().enumerate() {
         let object = item.as_object().context("allocation is not an object")?;
@@ -488,6 +498,16 @@ pub fn self_test() -> Result<()> {
     match reserve_legacy(&state, &lock, 1, "test", "retired") {
         Err(error) if error.to_string() == MIGRATED_MISSING => {}
         _ => bail!("migrated ledger accepted a reservation"),
+    }
+    // A fresh state issues C1 first; an empty list that skipped IDs is invalid.
+    let mut fresh = empty_state();
+    if record(&mut fresh, 1, "test", "first")?["first"] != 1 {
+        bail!("fresh allocator state did not issue C1")
+    }
+    let mut skipped = empty_state();
+    skipped["next_id"] = json!(5);
+    if validate(&skipped).is_ok() {
+        bail!("empty allocator state accepted a skipped next ID")
     }
     Ok(())
 }

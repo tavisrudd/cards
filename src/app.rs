@@ -5,7 +5,7 @@ use crate::{
     cli::{Cli, Command, LanesAction, Relation, State, WorktreeAction},
     command_context::CommandContext,
     commands::{allocator_cli, mutation, query, utility},
-    coordination, lane_rename, lifecycle,
+    coordination, init, lane_rename, lifecycle,
     model::{self, Card, CardId},
     output::{self, OutputOptions},
     overview::{self, OverviewKind, OverviewOptions},
@@ -52,6 +52,18 @@ fn run_without_project(arguments: &Cli) -> Result<Option<i32>> {
             } else {
                 println!("{}", identity.agent);
             }
+            Ok(Some(0))
+        }
+        Some(Command::Init) => {
+            let start = match &arguments.root {
+                Some(root) => root.clone(),
+                None => std::env::current_dir()?,
+            };
+            if arguments.notes_dir.is_some() {
+                bail!("c init always creates notes/ in the repository root; omit --notes-dir");
+            }
+            let lane = arguments.lane.as_deref().unwrap_or(init::DEFAULT_LANE);
+            println!("{}", init::receipt(&init::run(&start, lane)?));
             Ok(Some(0))
         }
         Some(Command::ClaudeHook) => {
@@ -122,7 +134,7 @@ fn is_mutation(command: &Command) -> bool {
         | Command::Related { .. } => false,
         // Never locked: handled before discovery, or a provider that reads
         // each resource on demand (see execute_coherent).
-        Command::Agent { .. } | Command::ClaudeHook | Command::Fs { .. } => false,
+        Command::Agent { .. } | Command::ClaudeHook | Command::Init | Command::Fs { .. } => false,
     }
 }
 
@@ -448,7 +460,9 @@ fn execute(
                 utility::ProviderOutcome::Exit(code) => return Ok(Presentation::Exit(code)),
             }
         }
-        Command::Agent { .. } | Command::ClaudeHook => unreachable!("handled before discovery"),
+        Command::Agent { .. } | Command::ClaudeHook | Command::Init => {
+            unreachable!("handled before discovery")
+        }
     };
     Ok(Presentation::Packet(packet))
 }

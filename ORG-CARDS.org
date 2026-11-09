@@ -5,7 +5,7 @@
 :ID:       org:01a0da6b-ce5a-7794-9c3a-31fd0ec75187
 :ADDED:    [2026-09-25 Fri 14:14]
 :END:
-#+title: Org C cards and lane queues
+#+title: c reference: Org cards and lanes
 #+date: 2026-09-25
 
 This document specifies =c=, the CLI for project-local Org cards, and the
@@ -238,6 +238,37 @@ displaying canonical cards. They do not repair the entries or read cards
 through invalid targets. =c check= still fails on invalid status links;
 independent =c new= and explicit =c go CID= remain available.
 
+* Initializing a project
+:PROPERTIES:
+:ID: org:01a1be95-1e2a-73f3-b216-cafcf194d01b
+:ADDED: [2026-11-08 Sun 21:33]
+:END:
+
+=c init= bootstraps the primary checkout of a Git repository that has no
+=notes/=, =.c.toml= or =_meta_c_state=. It creates a scheduling-enabled lane
+(=main=, or =--lane NAME=) as =notes/<lane>/index.org= with a =KIND: lane-entry=
+and =SCHEDULING_SCHEMA: 1= meta drawer, =archive-log.org= with a
+=KIND: lane-archive= meta heading, and =active/= and =next/= each holding a
+=.gitignore= so the empty directories can be committed. No =sequence.org= is
+created. Every heading is stamped. When =AGENTS.md= is absent, a starter guide
+gives the work loop; an existing =AGENTS.md= is never changed.
+
+Allocation starts on =_meta_c_state= directly: init publishes coordination
+whose allocator has no allocations and =next_id= 1, so the first =c new= is C1.
+An empty allocation list is valid only while =next_id= is 1; once any ID is
+issued its receipts are required. No legacy ledger is written.
+
+Init writes only the new files and the =_meta_c_state= ref. It does not commit
+on the checked-out branch, stage anything or change other user changes; review
+and commit =AGENTS.md= and =notes/= afterwards. =c check= passes immediately.
+It refuses outside Git, in a linked worktree, with =--notes-dir=, or when a
+store already exists, before writing anything; a later failure removes what it
+created.
+
+#+begin_src sh
+git init && c init && c new "First feature" --origin "User request" && c next
+#+end_src
+
 * CLI and allocation
 :PROPERTIES:
 :ID:       org:01a0da6b-ce4c-7557-8b5e-ebb36f15e4d7
@@ -258,39 +289,11 @@ development tools. =c --help= shows the work loop and command overview.
 explains when to use a command and gives an example. Help works outside a project.
 Provenance integration overrides are accepted but hidden from ordinary help;
 they are listed in the provenance section below.
-Install =peregrine= separately. Every viewer command resolves =pere= from =PATH=,
-so upgrading the installed viewer also upgrades the viewer used by =c=.
-=pere FILE= opens the interactive Org explorer on a TTY from any directory,
-including outside a =c= project; without a TTY its output is plain.
-=--print= writes to stdout instead of opening the viewer. =--plain= selects
-lean uncolored output; =--pretty= selects decorated output and explicit link
-presentation. =pere -= reads an Org document from stdin; =--cwd DIR= supplies
-its relative-link base. =--jump N= opens at raw source
-line N, =--jump org:UUID= opens at an Org ID, and =--jump "heading words"=
-opens at the first matching heading using the explorer's Orderless matching.
-Use =--jump '<<anchor>>'= to jump to a named Org target.
-Given a directory, =pere DIR --jump 'id:ORG-ID'= uses =rg= to find the owning
-Org file and checks for duplicate IDs.
-Use =line:=, =id:=, or =heading:= prefixes to disambiguate a target.
-=heading: * words= matches level one, =heading: ** words= level two,
-=heading: >** words= levels deeper than two, and =heading: <*** words=
-levels shallower than three. Depth-qualified matching uses the heading's own
-text. =--tree= prints the full outline with Org IDs and exits; it is plain text
-by default. =--jump TARGET --zoom= opens the selected heading's subtree in the
-interactive contents view. Add =--print= to print the subtree contents instead;
-piped output is plain text for tools such as =rg=. In the interactive explorer,
-=t= shows the full heading tree, =z= narrows the contents view to the selected
-subtree (including from the tree), and =w= widens it. In the tree, =/=, =C-s=,
-and =C-r= search headings without leaving tree mode.
-
-#+begin_src sh
-pere notes/C1222/index.org --tree
-pere notes/C1222/index.org --jump 'id:org:df000234-e59d-4ebf-a5ce-014ec721d294' --zoom --print | rg Proof
-#+end_src
-
-=--search "words"= opens with C-s search active and the query entered.
-=--jump= and =--search= also make =c-org-preview= interactive, and are mutually
-exclusive. Org mutations run natively in =c= and do not require Emacs.
+Interactive views use the =pere= Org viewer from peregrine, installed
+separately. Every viewer command resolves =pere= from =PATH=, so upgrading the
+installed viewer also upgrades the viewer used by =c=. The viewer is optional:
+=--print= and non-terminal output never invoke it. Its own options and key
+bindings are documented with peregrine. Org mutations run natively in =c= and do not require Emacs.
 A project supplies its own =AGENTS.md=,
 =notes/= layout or an explicit notes attachment. The packaged =c allocator=
 provides reservations and validation directly.

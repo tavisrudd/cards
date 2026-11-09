@@ -337,6 +337,24 @@ pub fn initialize(project: &Project) -> Result<()> {
     }
     Ok(())
 }
+/// Publish fresh checkout-local coordination with no allocations, for a
+/// project that never had a legacy ledger (`c init`).
+pub fn initialize_fresh(project: &Project) -> Result<()> {
+    primary_only(project)?;
+    if project.mode != NotesMode::CheckoutLocal {
+        bail!("fresh coordination supports checkout-local notes only")
+    }
+    let _coord = lock(project)?;
+    if snapshot(project)?.is_some() {
+        bail!("{REF} already exists; this repository already has C coordination")
+    }
+    let data = json!({
+        "schema": "c-coordination-v1",
+        "allocator": allocator::empty_state(),
+        "owners": {},
+    });
+    write(project, &data, "Initialize C coordination")
+}
 pub fn reserve(project: &Project, count: u64, lane: &str, purpose: &str) -> Result<Value> {
     update(project, &format!("Reserve {count} C IDs for {lane}"), |d| {
         allocator::ensure_allocatable(
