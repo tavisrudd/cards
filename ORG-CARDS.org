@@ -289,8 +289,8 @@ development tools. =c --help= shows the work loop and command overview.
 explains when to use a command and gives an example. Help works outside a project.
 Provenance integration overrides are accepted but hidden from ordinary help;
 they are listed in the provenance section below.
-Interactive views use the =pere= Org viewer from peregrine, installed
-separately. Every viewer command resolves =pere= from =PATH=, so upgrading the
+Interactive views use the =pere= Org viewer from peregrine
+(https://github.com/tavisrudd/peregrine), installed separately. Every viewer command resolves =pere= from =PATH=, so upgrading the
 installed viewer also upgrades the viewer used by =c=. The viewer is optional:
 =--print= and non-terminal output never invoke it. Its own options and key
 bindings are documented with peregrine. Org mutations run natively in =c= and do not require Emacs.

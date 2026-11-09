@@ -373,7 +373,9 @@ fn launch_resources(
     let result = (|| {
         let mut snapshot = connection.call("session.initialize", initialization)?;
         if !interactive && snapshot["mode"] != "print" {
-            bail!("pere lacks socket printing support; upgrade peregrine");
+            bail!(
+                "pere lacks socket printing support; upgrade peregrine from https://github.com/tavisrudd/peregrine"
+            );
         }
         if interactive && uris.len() > 1 {
             // The viewer installs what fs.resolve answers: a card source

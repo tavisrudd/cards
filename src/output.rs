@@ -36,7 +36,7 @@ pub(crate) fn viewer() -> Result<PathBuf> {
             return Ok(candidate);
         }
     }
-    bail!("pere unavailable; install peregrine")
+    bail!("pere unavailable; install peregrine from https://github.com/tavisrudd/peregrine")
 }
 fn source_context(packet: &PacketOutput) -> Result<Option<(tempfile::TempDir, PathBuf)>> {
     if packet.sources.len() != 1 {
