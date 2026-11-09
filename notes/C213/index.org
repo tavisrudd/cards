@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C213
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request 2026-11-08: repo becomes just the c tool (GitHub tavisrudd/cards); move workflow and math docs under notes/
 :CREATED_BY: opus-5.5-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-11-08 Sun 21:19]
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+- Card state STARTED → DONE [2026-11-08 Sun 21:24]
+  Note: Repository reorganized as the standalone c tool in 962d090 and d82a3d8; tests, fmt, clippy, allocator check, c check and nix build .#c pass
   Agent: opus-5.5-medium
   Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
 :END:
@@ -45,10 +49,15 @@ context docs and the flake for the new paths. No CLI behavior changes.
 Gate: tests, fmt, clippy, allocator check, =c check= and =nix build .#c= pass
 from the new layout.
 
-* TODO Hoist the crate, archive the workflow material and license the tool
+* DONE Hoist the crate, archive the workflow material and license the tool
 :PROPERTIES:
 :ID: org:01a1be84-fa12-70b8-9e25-7bf27b59dfe9
 :ADDED: [2026-11-08 Sun 21:15]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-11-08 Sun 21:24] \\
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
 :END:
 
 Test binaries embed =CARGO_BIN_EXE_c= at compile time, so moving =target/=
