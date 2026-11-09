@@ -18,11 +18,11 @@ struct Fixture {
     notes: PathBuf,
 }
 
-const LANE_META: &str = "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:END:\n* Main\n:PROPERTIES:\n:ID: org:main\n:ADDED: [2026-10-04 Sun]\n:END:\n";
+const UNSCHEDULED_META: &str = "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:END:\n* Main\n:PROPERTIES:\n:ID: org:main\n:ADDED: [2026-10-04 Sun]\n:END:\n";
 const SCHEDULED_META: &str = "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:SCHEDULING_SCHEMA: 1\n:END:\n* Main\n:PROPERTIES:\n:ID: org:main\n:ADDED: [2026-10-04 Sun]\n:END:\n";
 
 impl Fixture {
-    fn new(scheduled: bool) -> Result<Self> {
+    fn new() -> Result<Self> {
         let directory = tempfile::tempdir()?;
         let root = directory.path().join("application");
         let notes = root.join("notes");
@@ -30,10 +30,7 @@ impl Fixture {
         fs::create_dir_all(notes.join("main/next"))?;
         fs::write(root.join("AGENTS.md"), "Snapshot fixture\n")?;
         let lane = notes.join("main");
-        fs::write(
-            lane.join("index.org"),
-            if scheduled { SCHEDULED_META } else { LANE_META },
-        )?;
+        fs::write(lane.join("index.org"), SCHEDULED_META)?;
         for (name, title) in [("sequence.org", "Sequence"), ("archive-log.org", "Archive")] {
             fs::write(
                 lane.join(name),
@@ -157,8 +154,8 @@ fn read_views_succeed(fixture: &Fixture, expected: &[&str]) -> Result<()> {
 }
 
 #[test]
-fn missing_prerequisite_in_legacy_lane_is_reported_and_removable() -> Result<()> {
-    let fixture = Fixture::new(false)?;
+fn missing_prerequisite_on_an_unselected_card_is_reported_and_removable() -> Result<()> {
+    let fixture = Fixture::new()?;
     fixture.card(1, "TODO", "")?;
     let path = fixture.card(2, "TODO", ":DEPENDS_ON: C99\n")?;
     fixture.ok(&["--lane", "main", "check"]).unwrap_err();
@@ -190,19 +187,51 @@ fn missing_prerequisite_in_legacy_lane_is_reported_and_removable() -> Result<()>
     // Edits to the damaged card that leave the problem are refused.
     let refused = fixture.fails(&["set", "2", "done", "--note", "Result"])?;
     assert!(refused.contains("missing deps card C99"), "{refused}");
-    // The repair is allowed even though the lane is not migrated.
+    // Removing the reference repairs the card.
     fixture.ok(&["2", "deps", "remove", "99"])?;
     assert!(!fs::read_to_string(&path)?.contains(":DEPENDS_ON:"));
     assert!(!fixture.ok(&["--print", "next"])?.contains("* Problems"));
     fixture.ok(&["check"])?;
-    // Additions in a legacy lane remain refused.
-    fixture.fails(&["2", "deps", "add", "1"])?;
+    // Re-adding the missing reference is refused.
+    let refused = fixture.fails(&["2", "deps", "add", "99"])?;
+    assert!(refused.contains("unknown card: C99"), "{refused}");
+    Ok(())
+}
+
+#[test]
+fn lanes_without_scheduling_schema_one_are_refused_by_reads_checks_and_new() -> Result<()> {
+    let fixture = Fixture::new()?;
+    fixture.card(1, "TODO", "")?;
+    let index = fixture.notes.join("main/index.org");
+    for (meta, expected) in [
+        (
+            UNSCHEDULED_META.to_owned(),
+            "lane main is not a scheduling lane; this version of c supports only SCHEDULING_SCHEMA 1",
+        ),
+        (
+            SCHEDULED_META.replace(":SCHEDULING_SCHEMA: 1", ":SCHEDULING_SCHEMA: 2"),
+            "lane main: unsupported SCHEDULING_SCHEMA: 2",
+        ),
+    ] {
+        fs::write(&index, &meta)?;
+        for arguments in [
+            vec!["check"],
+            vec!["--print", "list"],
+            vec!["--print", "next"],
+            vec!["--print", "1"],
+            vec!["new", "Another card", "--origin", "Fixture"],
+        ] {
+            let error = fixture.fails(&arguments)?;
+            assert!(error.contains(expected), "{arguments:?}: {error}");
+        }
+        assert!(!fixture.notes.join("C2").exists());
+    }
     Ok(())
 }
 
 #[test]
 fn missing_prerequisite_blocks_a_selected_card() -> Result<()> {
-    let fixture = Fixture::new(true)?;
+    let fixture = Fixture::new()?;
     fixture.card(1, "NEXT", ":DEPENDS_ON: C99\n")?;
     let blocked = fixture.ok(&["--print", "list", "--state", "blocked"])?;
     assert!(blocked.contains("- C1 Card 1"), "{blocked}");
@@ -221,7 +250,7 @@ fn closed_group_with_open_member_can_be_repaired_either_way() -> Result<()> {
         vec!["2", "groups", "remove", "1"],
         vec!["set", "1", "started", "--reopen", "--note", "More work"],
     ] {
-        let fixture = Fixture::new(true)?;
+        let fixture = Fixture::new()?;
         // Reopening is a primary-checkout operation.
         fixture.git_init()?;
         let group = fixture.card(1, "DONE", "")?;
@@ -248,7 +277,7 @@ fn closed_group_with_open_member_can_be_repaired_either_way() -> Result<()> {
 
 #[test]
 fn new_violations_are_still_rejected_in_a_damaged_project() -> Result<()> {
-    let fixture = Fixture::new(true)?;
+    let fixture = Fixture::new()?;
     fixture.card(1, "TODO", ":DEPENDS_ON: C2\n")?;
     let path = fixture.card(2, "TODO", "")?;
     fixture.card(3, "TODO", ":DEPENDS_ON: C99\n")?;
@@ -271,7 +300,7 @@ fn new_violations_are_still_rejected_in_a_damaged_project() -> Result<()> {
 
 #[test]
 fn stray_card_directory_is_a_problem_not_a_fatal_error() -> Result<()> {
-    let fixture = Fixture::new(false)?;
+    let fixture = Fixture::new()?;
     fixture.card(1, "TODO", "")?;
     fs::create_dir(fixture.notes.join("C500"))?;
     let missing = fixture.notes.join("C500/index.org");
@@ -286,7 +315,7 @@ fn stray_card_directory_is_a_problem_not_a_fatal_error() -> Result<()> {
 
 #[test]
 fn unstamped_heading_is_reported_and_blocks_only_its_own_edits() -> Result<()> {
-    let fixture = Fixture::new(false)?;
+    let fixture = Fixture::new()?;
     fixture.card(1, "TODO", "")?;
     let path = fixture.card(2, "TODO", "")?;
     fs::write(
@@ -321,7 +350,7 @@ fn unstamped_heading_is_reported_and_blocks_only_its_own_edits() -> Result<()> {
 
 #[test]
 fn unparseable_card_is_listed_and_named_by_every_strict_path() -> Result<()> {
-    let fixture = Fixture::new(false)?;
+    let fixture = Fixture::new()?;
     fixture.card(1, "TODO", "")?;
     let path = fixture.card(2, "TODO", "")?;
     fs::write(
@@ -351,7 +380,7 @@ fn unparseable_card_is_listed_and_named_by_every_strict_path() -> Result<()> {
 
 #[test]
 fn every_card_parse_error_names_its_file() -> Result<()> {
-    let fixture = Fixture::new(false)?;
+    let fixture = Fixture::new()?;
     let path = fixture.card(7, "TODO", "")?;
     let good = fs::read_to_string(&path)?;
     let broken = [
@@ -389,7 +418,7 @@ fn every_card_parse_error_names_its_file() -> Result<()> {
 
 #[test]
 fn provider_catalog_skips_broken_cards() -> Result<()> {
-    let fixture = Fixture::new(false)?;
+    let fixture = Fixture::new()?;
     fixture.card(1, "TODO", "")?;
     let path = fixture.card(2, "TODO", "")?;
     fs::write(
@@ -411,9 +440,7 @@ fn parsed(path: &Path, id: u64, state: &str, properties: &str) -> model::Card {
     let text = format!(
         "* COMMENT meta\n:PROPERTIES:\n:CARD_ID: C{id}\n:LANE: main\n:TODO_STATE: {state}\n:ID: org:m{id}\n:ADDED: [2026-10-04 Sun]\n{properties}:END:\n#+title: C{id} — Card\n* Context\n:PROPERTIES:\n:ID: org:c{id}\n:ADDED: [2026-10-04 Sun]\n:END:\nText\n"
     );
-    let mut card = model::parse_card(&path.join(format!("C{id}/index.org")), text).unwrap();
-    card.scheduling = true;
-    card
+    model::parse_card(&path.join(format!("C{id}/index.org")), text).unwrap()
 }
 
 #[test]

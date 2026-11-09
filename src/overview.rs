@@ -71,7 +71,6 @@ struct Sequence {
 struct LaneSnapshot {
     name: String,
     path: PathBuf,
-    scheduled: bool,
     active_sequence: bool,
     sequence: Sequence,
     sequence_exists: bool,
@@ -162,7 +161,7 @@ fn render_views(project: &Project, graph: &Graph, options: &OverviewOptions) -> 
         if !path.join("index.org").is_file() {
             bail!("no lane entry: {}", path.join("index.org").display());
         }
-        let scheduled = scheduling::enabled_lane(&path)?;
+        scheduling::ensure_lane(&path)?;
         let active_sequence = scheduling::active_sequence(&path)?;
         let mut sequence = capture_sequence(&path.join("sequence.org"), active_sequence)?;
         drop_parked(&mut sequence, graph);
@@ -177,7 +176,6 @@ fn render_views(project: &Project, graph: &Graph, options: &OverviewOptions) -> 
         lanes.push(LaneSnapshot {
             name,
             path,
-            scheduled,
             active_sequence,
             sequence,
             sequence_exists,
@@ -211,48 +209,25 @@ fn render_views(project: &Project, graph: &Graph, options: &OverviewOptions) -> 
 /// Live provider views re-run this on every read.
 pub fn render_current(project: &Project, options: &OverviewOptions) -> Result<String> {
     if options.kind == OverviewKind::Status
-        && let Some(text) = render_focused_legacy(project, options)?
+        && let Some(text) = render_focused(project, options)?
     {
         return Ok(text);
     }
     render(project, &scheduling::snapshot(project)?, options)
 }
 
-/// Legacy task checkouts must inspect their assigned card before touching the
-/// branch-local queue. The partial graph is a presentation snapshot only: no
-/// scheduling or mutation decision may use it.
-pub fn render_focused_legacy(
-    project: &Project,
-    options: &OverviewOptions,
-) -> Result<Option<String>> {
+/// A task checkout whose assignment is completed, integrated or released
+/// sees only its return-to-primary route, never the branch-local queue.
+pub fn render_focused(project: &Project, options: &OverviewOptions) -> Result<Option<String>> {
     let Some(owner) = coordination::ownership(project)? else {
         return Ok(None);
     };
-    if owner["phase"] != "assigned" {
-        let empty = Graph::default();
-        return Ok(Some(render_owned(
-            project,
-            &empty,
-            options,
-            &owner,
-            options.now(),
-        )?));
-    }
-    let lane = owner["lane"].as_str().context("owner lane")?;
-    if scheduling::enabled_lane(&project.notes.join(lane))? {
+    if owner["phase"] == "assigned" {
         return Ok(None);
     }
-    let cid: CardId = owner["card"].as_str().context("owned card")?.parse()?;
-    let card = crate::model::load_card(&project.notes.join(cid.to_string()).join("index.org"))?;
-    let partial = Graph {
-        cards: vec![card],
-        index: HashMap::from([(cid, 0)]),
-        reverse_members: vec![Vec::new()],
-        problems: Vec::new(),
-    };
     Ok(Some(render_owned(
         project,
-        &partial,
+        &Graph::default(),
         options,
         &owner,
         options.now(),
@@ -279,25 +254,23 @@ fn lane_sections(graph: &Graph, lane: &LaneSnapshot, now: NaiveDateTime) -> Vec<
         label: "active",
         cards: cards.iter().filter(active).map(|c| c.id).collect(),
     }];
-    if lane.scheduled {
-        for label in ["selected", "ready", "blocked"] {
-            let members = cards
-                .iter()
-                .filter(|c| {
-                    !parked.contains(&c.id)
-                        && match label {
-                            "selected" => c.selected,
-                            "ready" => c.ready,
-                            _ => c.blocked,
-                        }
-                })
-                .map(|c| c.id)
-                .collect();
-            sections.push(Section {
-                label,
-                cards: members,
-            });
-        }
+    for label in ["selected", "ready", "blocked"] {
+        let members = cards
+            .iter()
+            .filter(|c| {
+                !parked.contains(&c.id)
+                    && match label {
+                        "selected" => c.selected,
+                        "ready" => c.ready,
+                        _ => c.blocked,
+                    }
+            })
+            .map(|c| c.id)
+            .collect();
+        sections.push(Section {
+            label,
+            cards: members,
+        });
     }
     for (label, state) in [
         ("next", Lifecycle::Next),
@@ -328,34 +301,21 @@ fn lane_sections(graph: &Graph, lane: &LaneSnapshot, now: NaiveDateTime) -> Vec<
         });
     }
     for section in &mut sections {
-        if lane.scheduled {
-            section.cards.sort_by_key(|id| {
-                let c = &graph.cards[graph.index[id]];
-                let position = c.sequence_position.or_else(|| {
-                    c.selected_by
-                        .iter()
-                        .filter_map(|group| {
-                            let group = &graph.cards[graph.index[group]];
-                            (group.lane == lane.name)
-                                .then_some(group.sequence_position)
-                                .flatten()
-                        })
-                        .min()
-                });
-                (position.unwrap_or(usize::MAX), c.priority, c.id)
+        section.cards.sort_by_key(|id| {
+            let c = &graph.cards[graph.index[id]];
+            let position = c.sequence_position.or_else(|| {
+                c.selected_by
+                    .iter()
+                    .filter_map(|group| {
+                        let group = &graph.cards[graph.index[group]];
+                        (group.lane == lane.name)
+                            .then_some(group.sequence_position)
+                            .flatten()
+                    })
+                    .min()
             });
-        } else if matches!(section.label, "todo" | "next") {
-            let positions: HashMap<_, _> = lane
-                .sequence
-                .entries
-                .iter()
-                .enumerate()
-                .map(|(i, (_, id))| (*id, i))
-                .collect();
-            section
-                .cards
-                .sort_by_key(|id| (positions.get(id).copied().unwrap_or(usize::MAX), *id));
-        }
+            (position.unwrap_or(usize::MAX), c.priority, c.id)
+        });
     }
     sections
 }
@@ -630,11 +590,7 @@ fn render_card_row(
 ) -> Result<()> {
     let card = graph.get(id)?;
     let indent = if parent.is_some() { "  " } else { "" };
-    let mut summary = if card.scheduling {
-        graph.row_summary(id, parent, options.pretty)?
-    } else {
-        String::new()
-    };
+    let mut summary = graph.row_summary(id, parent, options.pretty)?;
     if graph.card_problems(id).next().is_some() {
         summary.push_str(" [problem: see Problems]");
     }
@@ -728,7 +684,7 @@ fn sequence_header(lane: &LaneSnapshot) -> String {
         lane.path.join("sequence.org").display()
     );
     if !lane.active_sequence {
-        format!("** Context :: {link} (preserved sequence)")
+        format!("** Context :: {link} (authored context)")
     } else {
         format!("** sequenced {} :: {link}", lane.sequence.entries.len())
     }
@@ -1209,12 +1165,7 @@ fn select_sections(
             vec![
                 raw.into_iter()
                     .find(|s| s.label == options.state)
-                    .with_context(|| {
-                        format!(
-                            "{}: migrate scheduling before querying {}",
-                            lane.name, options.state
-                        )
-                    })?,
+                    .with_context(|| format!("{}: unknown state {}", lane.name, options.state))?,
             ]
         }
     } else {

@@ -1,4 +1,6 @@
 //! Observable view and provider contracts independent of a viewer installation.
+mod common;
+
 use cards::{
     display,
     model::{Card, load_card},
@@ -507,7 +509,10 @@ fn idle_socket_views_reload_on_atomic_saves_new_cards_and_deletion() -> anyhow::
     let lane = project.notes.join("main");
     std::fs::create_dir_all(lane.join("active"))?;
     std::fs::create_dir_all(lane.join("next"))?;
-    std::fs::write(lane.join("index.org"), "* Main\n")?;
+    std::fs::write(
+        lane.join("index.org"),
+        common::lane_index("main", "* Main\n"),
+    )?;
     let executable = project.root.join("mock-event-pere");
     install_script(
         &executable,
@@ -845,7 +850,6 @@ fn only_card_entry_links_are_simplified_and_literals_stay_exact() {
 #[test]
 fn brief_retains_one_live_origin_and_omits_default_scheduling() -> anyhow::Result<()> {
     let (_directory, project, mut card) = fixture()?;
-    card.scheduling = true;
     card.todo = cards::model::Lifecycle::Todo;
     let output = packet::brief(&project, &[card], BriefOptions::default())?;
     assert!(!output.text.contains("Scheduling"));
@@ -958,7 +962,10 @@ fn list_view_renders_c_list_live_and_links_open_real_files() -> anyhow::Result<(
     let lane = project.notes.join("main");
     std::fs::create_dir_all(lane.join("active"))?;
     std::fs::create_dir_all(lane.join("next"))?;
-    std::fs::write(lane.join("index.org"), "* Main\n")?;
+    std::fs::write(
+        lane.join("index.org"),
+        common::lane_index("main", "* Main\n"),
+    )?;
     std::fs::write(lane.join("sequence.org"), "* Sequence\n")?;
     std::fs::write(lane.join("archive-log.org"), "* Archive\n")?;
     let mut backend = CardFilesystem::new(project.clone());
@@ -1033,7 +1040,10 @@ fn live_overview_packets_rerender_on_card_changes() -> anyhow::Result<()> {
     let lane = project.notes.join("main");
     std::fs::create_dir_all(lane.join("active"))?;
     std::fs::create_dir_all(lane.join("next"))?;
-    std::fs::write(lane.join("index.org"), "* Main\n")?;
+    std::fs::write(
+        lane.join("index.org"),
+        common::lane_index("main", "* Main\n"),
+    )?;
     std::fs::write(lane.join("sequence.org"), "* Sequence\n")?;
     std::fs::write(lane.join("archive-log.org"), "* Archive\n")?;
     let options = cards::overview::OverviewOptions {
@@ -1129,7 +1139,6 @@ fn socket_provider_serves_reads_and_rejects_mutation() -> anyhow::Result<()> {
 #[test]
 fn brief_nondefault_scheduling_is_valid_org_and_compact() -> anyhow::Result<()> {
     let (_directory, project, mut card) = fixture()?;
-    card.scheduling = true;
     card.todo = cards::model::Lifecycle::Todo;
     card.groups = vec![cards::model::CardId(154)];
     let output = packet::brief(&project, &[card], BriefOptions::default())?;
@@ -1338,7 +1347,7 @@ fn retained_control_packet_and_provider_output_parity() -> anyhow::Result<()> {
     std::fs::create_dir_all(lane.join("next"))?;
     std::fs::write(
         lane.join("index.org"),
-        "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:LANE: main\n:END:\n",
+        "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:LANE: main\n:SCHEDULING_SCHEMA: 1\n:END:\n",
     )?;
     let base = card.document.text.clone();
     let mut cases = vec![
@@ -1464,7 +1473,6 @@ fn rich_brief_references_pin_noncard_history_and_keep_card_entries_live() -> any
 #[test]
 fn brief_scheduling_uses_typed_blocker_states_without_selection_noise() -> anyhow::Result<()> {
     let (_directory, project, mut card) = fixture()?;
-    card.scheduling = true;
     card.priority = cards::model::Priority::A;
     card.selected = true;
     card.selected_by = vec![cards::model::CardId(154)];

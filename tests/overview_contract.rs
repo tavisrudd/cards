@@ -1,3 +1,5 @@
+mod common;
+
 use cards::{
     activity::Activity,
     model::{self, Card, CardId},
@@ -20,11 +22,19 @@ fn fixture() -> (tempfile::TempDir, Project) {
     fs::create_dir(lane.join("next")).unwrap();
     fs::write(
         lane.join("index.org"),
-        "* Main\n* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:END:\n",
+        common::lane_index("main", "* Main\n"),
     )
     .unwrap();
     let project = Project::new(temp.path(), None).unwrap();
     (temp, project)
+}
+/// Make the lane's `sequence.org` an active dispatch plan.
+fn activate_sequence(project: &Project) {
+    fs::write(
+        project.notes.join("main/index.org"),
+        common::active_sequence_lane_index("main", "* Main\n"),
+    )
+    .unwrap();
 }
 fn card(project: &Project, id: u64, state: &str) -> Card {
     let directory = project.notes.join(format!("C{id}"));
@@ -64,6 +74,7 @@ fn started_partition_precedes_context_and_hides_empty_subgroups() {
     let mut second = card(&project, 2, "STARTED");
     second.activity.last_work = Some(date("2026-10-01 10:00"));
     let third = card(&project, 3, "TODO");
+    activate_sequence(&project);
     fs::write(
         project.notes.join("main/sequence.org"),
         "* Group\nHelpful context\n- C3 Card 3\n  child detail\n",
@@ -86,18 +97,10 @@ fn started_partition_precedes_context_and_hides_empty_subgroups() {
 #[test]
 fn selected_group_members_nest_once_with_compact_metadata() {
     let (_temp, project) = fixture();
-    let mut group = card(&project, 1, "NEXT");
-    group.scheduling = true;
+    let group = card(&project, 1, "NEXT");
     let mut member = card(&project, 2, "TODO");
-    member.scheduling = true;
     member.groups = vec![CardId(1)];
     let graph = Graph::new(vec![group, member]).unwrap();
-    // Lane migration marker is a metadata property, matching the native detector.
-    fs::write(
-        project.notes.join("main/index.org"),
-        "* COMMENT meta\n:PROPERTIES:\n:SCHEDULING_SCHEMA: 1\n:END:\n",
-    )
-    .unwrap();
     let text = overview::render(&project, &graph, &options(OverviewKind::List)).unwrap();
     assert!(
         text.contains("** next 2\n- C1 Card 1\n  - C2 Card 2"),
@@ -114,19 +117,11 @@ fn via_suffix_links_each_group_and_preserves_nesting_and_plain_output() {
     for group_state in ["NEXT", "STARTED"] {
         let (_temp, project) = fixture();
         let mut member = card(&project, 1, "TODO");
-        member.scheduling = true;
         member.priority = model::Priority::A;
         member.groups = vec![CardId(3), CardId(4)];
-        let mut first = card(&project, 3, group_state);
-        first.scheduling = true;
-        let mut second = card(&project, 4, "STARTED");
-        second.scheduling = true;
+        let first = card(&project, 3, group_state);
+        let second = card(&project, 4, "STARTED");
         let graph = Graph::new(vec![member, first, second]).unwrap();
-        fs::write(
-            project.notes.join("main/index.org"),
-            "* COMMENT meta\n:PROPERTIES:\n:SCHEDULING_SCHEMA: 1\n:END:\n",
-        )
-        .unwrap();
         let link = |id| {
             format!(
                 "[[file:{}][C{id}]]",
@@ -170,6 +165,7 @@ fn sequence_shortlist_preserves_group_context_and_literal_blocks() {
     let (_temp, project) = fixture();
     let graph = Graph::new(vec![card(&project, 1, "TODO"), card(&project, 2, "TODO")]).unwrap();
     let sequence = "Preamble [[https://example.test][context]]\n* First\n- C1 Card 1\n  details\n#+begin_example\n- C99 literal\n#+end_example\n* Second\n- C2 Card 2\n";
+    activate_sequence(&project);
     fs::write(project.notes.join("main/sequence.org"), sequence).unwrap();
     let mut opts = options(OverviewKind::Status);
     opts.limit = Some(1);
@@ -229,23 +225,9 @@ fn stale_dates_are_oldest_first_with_unknown_last() {
 }
 
 #[test]
-fn assigned_legacy_overview_ignores_unrelated_malformed_cards() {
+fn completed_assignment_checkout_sees_only_the_return_route() {
     let (temp, project) = fixture();
     card(&project, 1, "TODO");
-    fs::create_dir(project.notes.join("C2")).unwrap();
-    fs::write(
-        project.notes.join("C2/index.org"),
-        "malformed unrelated queue card",
-    )
-    .unwrap();
-    let ledger = serde_json::json!({"schema":"codex-task-id-allocations-v1", "next_id":3,
-        "allocations":[{"sequence":1,"kind":"legacy-bootstrap","first":1,"last":2,
-        "count":2,"lane":"legacy","purpose":"fixture"}]});
-    fs::write(
-        project.notes.join("codex-task-id-allocations.json"),
-        serde_json::to_string(&ledger).unwrap(),
-    )
-    .unwrap();
     for args in [
         &["init", "-q"][..],
         &["config", "user.name", "Test"][..],
@@ -256,9 +238,9 @@ fn assigned_legacy_overview_ignores_unrelated_malformed_cards() {
     ] {
         cards::git::run(&project.root, args).unwrap();
     }
+    common::publish_coordination(&project.root, 2);
     // Git discovery occurs before registration; reconstruct the command snapshot.
     let project = Project::new(&project.root, None).unwrap();
-    cards::coordination::initialize(&project).unwrap();
     let worktree = temp.path().join("task");
     cards::git::run(
         &project.root,
@@ -273,11 +255,12 @@ fn assigned_legacy_overview_ignores_unrelated_malformed_cards() {
     .unwrap();
     cards::coordination::assign(&project, "C1", &worktree).unwrap();
     let task = Project::new(&worktree, None).unwrap();
-    let text = overview::render_focused_legacy(&task, &options(OverviewKind::Status))
-        .unwrap()
-        .unwrap();
-    assert!(text.contains("- C1 Card 1"));
-    assert!(!text.contains("C2"));
+    // An assigned checkout renders its card through the normal snapshot.
+    assert!(
+        overview::render_focused(&task, &options(OverviewKind::Status))
+            .unwrap()
+            .is_none()
+    );
     let path = task.notes.join("C1/index.org");
     let text = fs::read_to_string(&path)
         .unwrap()
@@ -287,7 +270,7 @@ fn assigned_legacy_overview_ignores_unrelated_malformed_cards() {
     cards::git::run(&worktree, &["commit", "-qm", "Complete C1"]).unwrap();
     cards::coordination::receipt(&project, "C1", "complete", None, false, None).unwrap();
     fs::remove_dir_all(task.notes.join("C1")).unwrap();
-    let text = overview::render_focused_legacy(&task, &options(OverviewKind::Status))
+    let text = overview::render_focused(&task, &options(OverviewKind::Status))
         .unwrap()
         .unwrap();
     assert!(text.contains("complete/completed"));

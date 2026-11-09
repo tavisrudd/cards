@@ -18,7 +18,7 @@ use std::path::Path;
 pub fn allocate(context: &CommandContext, count: u64, purpose: &str) -> Result<PacketOutput> {
     coordination::guard(&context.project, &[], &[], true)?;
     let (lane, _) = lifecycle::lane_from(&context.project, context.arguments.lane.as_deref())?;
-    let reservation = allocator::reserve(&context.project, count, &lane, purpose, true)?;
+    let reservation = allocator::reserve(&context.project, count, &lane, purpose)?;
     let first = reservation["first"]
         .as_u64()
         .context("reservation lacks first ID")?;
@@ -31,7 +31,7 @@ pub fn allocate(context: &CommandContext, count: u64, purpose: &str) -> Result<P
         String::new()
     };
     Ok(text_packet(format!(
-        "- RESERVED C{first}{suffix} (ledger committed)"
+        "- RESERVED C{first}{suffix} on _meta_c_state"
     )))
 }
 
@@ -53,7 +53,7 @@ pub fn worktree(
         WorktreeAction::Init => {
             coordination::initialize(&context.project)?;
             Ok(text_packet(
-                "- Shared coordination initialized on _meta_c_state".into(),
+                "- Shared notes store attached on _meta_c_state".into(),
             ))
         }
         _ => {

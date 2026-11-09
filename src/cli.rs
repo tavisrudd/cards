@@ -72,6 +72,7 @@ pub enum State {
 }
 #[derive(Debug, Clone, ValueEnum)]
 pub enum WorktreeAction {
+    /// Create or attach a shared notes store's _meta_c_state (shared notes mode only).
     Init,
     Assign,
     Reassign,
@@ -201,7 +202,7 @@ pub enum Command {
         /// Allocation receipt description (default: title).
         purpose: Option<String>,
         #[arg(long, value_parser = ["A", "B", "C"])]
-        /// Initial priority; requires a migrated scheduling lane.
+        /// Initial priority (default B).
         priority: Option<String>,
     },
     /// Change card lifecycle state with a logged receipt.
@@ -301,14 +302,6 @@ pub enum Command {
     Sequence {
         #[arg(value_enum)]
         action: Option<SequenceAction>,
-    },
-    /// Preview, apply or recover lane scheduling migration.
-    #[command(after_help = "Example: c --lane main migrate-scheduling")]
-    MigrateScheduling {
-        #[arg(long)]
-        apply: bool,
-        #[arg(long)]
-        recover: bool,
     },
     /// Manage shared coordination and worktree ownership.
     #[command(
@@ -418,7 +411,6 @@ impl Command {
             Self::Groups { .. } => "groups",
             Self::Members { .. } => "members",
             Self::Sequence { .. } => "sequence",
-            Self::MigrateScheduling { .. } => "migrate-scheduling",
             Self::Worktree { .. } => "worktree",
             Self::Go { .. } => "go",
             Self::Check => "check",

@@ -1,6 +1,8 @@
 //! Native executable acceptance tests. Fixtures do not depend on Python or an
 //! installed viewer, and mutations remain confined to temporary directories.
 
+mod common;
+
 use anyhow::{Context, Result};
 use cards::org::OrgDocument;
 use serde_json::Value;
@@ -28,7 +30,10 @@ impl Fixture {
                 format!("[notes]\npath = \"{notes_name}\"\nmode = \"checkout-local\"\n"),
             )?;
         }
-        fs::write(notes.join("main/index.org"), "* Main\n")?;
+        fs::write(
+            notes.join("main/index.org"),
+            common::lane_index("main", "* Main\n"),
+        )?;
         fs::write(notes.join("main/sequence.org"), "* Sequence\n")?;
         fs::write(notes.join("main/archive-log.org"), "* Archive\n")?;
         let fixture = Self {
@@ -59,7 +64,10 @@ impl Fixture {
     fn scheduled_group(&self) -> Result<()> {
         fs::write(
             self.notes.join("main/index.org"),
-            "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:SCHEDULING_SCHEMA: 1\n:END:\n* Main\n:PROPERTIES:\n:ID: org:main\n:ADDED: [2026-10-04 Sun]\n:END:\n",
+            common::lane_index(
+                "main",
+                "* Main\n:PROPERTIES:\n:ID: org:main\n:ADDED: [2026-10-04 Sun]\n:END:\n",
+            ),
         )?;
         let path = self.notes.join("C149/index.org");
         fs::write(
@@ -434,6 +442,24 @@ fn initialize_git(root: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Attach a fresh shared store with `c worktree init`, then reserve every ID
+/// up to its existing fixture cards so allocation continues after them.
+fn adopt_shared_store(project: &cards::project::Project, store: &Path, ids: &[u64]) -> Result<()> {
+    let hidden = store.with_file_name("hidden-cards");
+    fs::create_dir(&hidden)?;
+    for id in ids {
+        fs::rename(store.join(format!("C{id}")), hidden.join(format!("C{id}")))?;
+    }
+    cards::coordination::initialize(project)?;
+    let last = *ids.iter().max().context("fixture card IDs")?;
+    cards::allocator::reserve(project, last, "main", "fixture cards")?;
+    for id in ids {
+        fs::rename(hidden.join(format!("C{id}")), store.join(format!("C{id}")))?;
+    }
+    fs::remove_dir(&hidden)?;
+    Ok(())
+}
+
 #[test]
 fn cross_root_go_checks_caller_before_packets_and_preserves_completion_routes() -> Result<()> {
     use cards::{coordination, git, project::Project};
@@ -443,14 +469,6 @@ fn cross_root_go_checks_caller_before_packets_and_preserves_completion_routes() 
         fs::write(
             fixture.notes.join("main/archive-log.org"),
             "* COMMENT meta\n:PROPERTIES:\n:ID: org:archive\n:ADDED: [2026-10-04 Sun]\n:END:\n* Archive\n:PROPERTIES:\n:ID: org:archive-body\n:ADDED: [2026-10-04 Sun]\n:END:\n",
-        )?;
-        fs::write(
-            fixture.notes.join("codex-task-id-allocations.json"),
-            serde_json::to_string(&serde_json::json!({
-                "schema": "codex-task-id-allocations-v1", "next_id": 151,
-                "allocations": [{"sequence":1,"kind":"legacy-bootstrap","first":1,
-                    "last":150,"count":150,"lane":"legacy","purpose":"fixture"}]
-            }))?,
         )?;
         let store = if shared {
             let store = fixture.directory.path().join("notes store");
@@ -467,7 +485,11 @@ fn cross_root_go_checks_caller_before_packets_and_preserves_completion_routes() 
         };
         initialize_git(&fixture.root)?;
         let project = Project::new(&fixture.root, None)?;
-        coordination::initialize(&project)?;
+        if shared {
+            adopt_shared_store(&project, &store, &[149, 150])?;
+        } else {
+            common::publish_coordination(&fixture.root, 151);
+        }
         let task = fixture.directory.path().join("task");
         git::run(
             &fixture.root,
@@ -697,6 +719,8 @@ fn bare_go_requires_a_subject_and_does_not_dispatch_work() -> Result<()> {
 #[test]
 fn malformed_new_card_fields_fail_before_permanent_reservation() -> Result<()> {
     let fixture = Fixture::new("notes")?;
+    initialize_git(&fixture.root)?;
+    common::publish_coordination(&fixture.root, 150);
     let card_before = fs::read(fixture.notes.join("C149/index.org"))?;
     for fields in [
         ["new", "Invalid\nheading", "--origin", "Human request"],
@@ -705,11 +729,9 @@ fn malformed_new_card_fields_fail_before_permanent_reservation() -> Result<()> {
         let output = fixture.run(&fields)?;
         assert_eq!(output.status.code(), Some(1));
         assert!(String::from_utf8_lossy(&output.stderr).contains("must be one line"));
-        assert!(
-            !fixture
-                .notes
-                .join("codex-task-id-allocations.json")
-                .exists()
+        assert_eq!(
+            successful(fixture.run(&["allocator", "peek"])?)?.trim(),
+            "C150"
         );
         assert_eq!(fs::read(fixture.notes.join("C149/index.org"))?, card_before);
     }
@@ -769,11 +791,11 @@ fn check_without_lanes_and_missing_required_files_names_the_fix() -> Result<()> 
     let mut doc = OrgDocument::parse(fs::read_to_string(lane.join("index.org"))?)?;
     doc.stamp(None, chrono::Local::now().naive_local())?;
     fs::write(lane.join("index.org"), doc.text)?;
-    fs::remove_file(lane.join("sequence.org"))?;
+    fs::remove_file(lane.join("archive-log.org"))?;
     let output = fixture.run(&["--print", "check"])?;
     assert_eq!(output.status.code(), Some(1));
     let error = String::from_utf8_lossy(&output.stderr);
-    assert!(error.contains("notes/main/sequence.org"), "{error}");
+    assert!(error.contains("notes/main/archive-log.org"), "{error}");
     assert!(error.contains("restore it"), "{error}");
     // No lane and no cards must not produce a misleading empty PASS.
     fs::remove_dir_all(fixture.notes.join("C149"))?;
@@ -783,7 +805,12 @@ fn check_without_lanes_and_missing_required_files_names_the_fix() -> Result<()> 
     let error = String::from_utf8_lossy(&output.stderr);
     assert!(error.contains("no lanes found in"), "{error}");
     assert!(error.contains("/notes"), "{error}");
-    assert!(error.contains("create or adopt a lane"), "{error}");
+    assert!(
+        error.contains(
+            "create a lane with c init, or one with index.org, active/, next/ and archive-log.org"
+        ),
+        "{error}"
+    );
     Ok(())
 }
 
@@ -798,14 +825,8 @@ fn invalid_status_entries_warn_without_blocking_overviews_or_new_go() -> Result<
             doc.stamp(None, chrono::Local::now().naive_local())?;
             fs::write(path, doc.text)?;
         }
-        let ledger = serde_json::json!({"schema":"codex-task-id-allocations-v1", "next_id":151,
-            "allocations":[{"sequence":1,"kind":"legacy-bootstrap","first":1,"last":150,
-            "count":150,"lane":"legacy","purpose":"fixture"}]});
-        fs::write(
-            fixture.notes.join("codex-task-id-allocations.json"),
-            serde_json::to_string(&ledger)?,
-        )?;
         initialize_git(&fixture.root)?;
+        common::publish_coordination(&fixture.root, 151);
         let link = fixture.notes.join("main/next/C149");
         fs::remove_file(&link)?;
         match kind {

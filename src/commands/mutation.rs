@@ -38,13 +38,9 @@ pub fn create(
         bail!("card fields must be one line");
     }
     let (lane, _) = lifecycle::lane_from(&context.project, context.arguments.lane.as_deref())?;
-    if priority.is_some() && !scheduling::enabled_lane(&context.project.notes.join(&lane))? {
-        bail!("migrate scheduling before creating cards with --priority");
-    }
     let priority = priority.map(str::parse::<Priority>).transpose()?;
     coordination::guard(&context.project, &[], &[], true)?;
-    let reservation =
-        allocator::reserve(&context.project, 1, &lane, purpose.unwrap_or(title), true)?;
+    let reservation = allocator::reserve(&context.project, 1, &lane, purpose.unwrap_or(title))?;
     let number = reservation["first"]
         .as_u64()
         .context("reservation lacks first ID")?;

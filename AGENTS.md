@@ -39,8 +39,7 @@ optional explicit ownership-checked route; bare `c go` is not supported.
    its branch-local queue. An unassigned worktree returns the primary-checkout
    assignment route. In primary, read the lane entry and resume started work;
    otherwise choose ready selected work by priority and review its scope/gate.
-   In a legacy lane, review the authored sequence instead. Inspect TODO backlog
-   when no selected work is ready;
+   Inspect TODO backlog when no selected work is ready;
    if no work is available, report that the queue is empty.
 2. Read `c <ID>`, its scope and gate, and each applicable context doc.
    Start selected work with `c set <ID> started`.
@@ -66,12 +65,11 @@ instruction. End a work session with its outcome and the next route, usually
 - `_meta_c_state` is an orphan Git branch containing only ID reservations and
   card-to-branch/worktree ownership/integration receipts. No queue, lane order,
   card contract, task notes or full lifecycle belongs there.
-- Upgrade installed `c` in every checkout before migration. Pause
-  allocations while upgrading; do not run old allocators afterward. From the
-  primary checkout run `c worktree init` once. It imports the committed legacy
-  ledger under both legacy locks without switching branches or touching the
-  index. Future reservations commit only `_meta_c_state`; stale checkout
-  ledgers are ignored. `c worktree list` and allocator `check` inspect it.
+- `c init` creates `_meta_c_state`; a shared notes store gets it from
+  `c worktree init` in the primary application checkout. Reservations commit
+  only that branch, never switching branches or touching the index. A clone
+  without it must fetch `_meta_c_state` before allocating. `c worktree list`
+  and `c allocator check` inspect it.
 - From primary, create a fresh task branch/worktree containing the card, then
   `c worktree assign <ID> --path PATH`. To move an unfinished assignment,
   create another fresh checkout and use `c worktree reassign <ID> --path PATH`;
@@ -92,13 +90,15 @@ instruction. End a work session with its outcome and the next route, usually
 ## Cards and state
 
 - Create tasks with `c new TITLE --origin TEXT`; never choose or reuse an ID.
-  `c new` commits shared reservations automatically after migration (the legacy
-  ledger before migration) and leaves the card
+  `c new` commits its reservation to `_meta_c_state` automatically and leaves
+  the card
   uncommitted so its scope and gate can be filled before dispatch.
-- Live cards are `notes/C<ID>/index.org`. Lane `active/` (legacy storage for STARTED) and `next/` symlinks
-  plus card metadata own lifecycle state. Migrated lanes use card-local priority,
-  prerequisites and groups; `sequence.org` remains authored context. Legacy
-  lanes retain sequence ordering. `archive-log.org` records closeouts. Do not maintain another status list.
+- Live cards are `notes/C<ID>/index.org`. Lane `active/` (STARTED) and `next/`
+  (TODO/NEXT/WAITING) symlinks plus card metadata own lifecycle state. Every
+  lane declares `SCHEDULING_SCHEMA: 1`; priority, prerequisites and groups are
+  card-local. An optional `sequence.org` is authored context unless
+  `c sequence enable` makes it an active plan. `archive-log.org` records
+  closeouts. Do not maintain another status list.
 - Activity is separate: an open clock or recorded work within the last 24
   hours makes an unfinished card active. `c list --state started` shows durable
   started work; `c list --state active` shows recent activity; `c stale` lists
@@ -112,7 +112,7 @@ instruction. End a work session with its outcome and the next route, usually
   a substantial report would bury the task. Link to content, never metadata.
 - `notes/research-workflow/` (including its C123 and C124 examples and Markdown
   lanes) is archived synthetic documentation, not live tasks. The allocator
-  ledger keeps those IDs reserved.
+  keeps those IDs reserved.
 
 ## Checks and implementation
 

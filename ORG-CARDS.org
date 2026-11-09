@@ -24,25 +24,22 @@ installs the same Rust implementation.
 :ADDED: [2026-10-04 Sun 18:01]
 :END:
 
-Scheduling is enabled per lane by =SCHEDULING_SCHEMA: 1= in the lane's
-COMMENT meta drawer. Upgrading c alone leaves existing lanes on their authored
-sequence model. Preview with =c --lane main migrate-scheduling=, then use
-=--apply= to activate that lane. Migration preserves every card's state,
-including sequenced TODO cards, existing NEXT selection and WAITING holds, and
-retains sequence.org byte for byte as context. It infers no dependencies,
-priorities or group memberships. Earlier versions promoted sequenced TODO to
-NEXT; applying migration again is a no-op and does not undo those choices.
-Use =c set ID todo= to demote cards explicitly when needed.
-By default the retained outline is displayed under =Context :: sequence.org
-(preserved sequence)= and does not control ordering or change during closeout.
-Migrated lanes do not require sequence.org. To combine an active authored plan
-with groups and NEXT, use =c --lane main sequence enable= from primary.
-=c sequence= inspects the mode; =c sequence disable= returns to context mode.
-These commands set =SEQUENCE_MODE: active|context= in lane metadata and log
-provenance. Missing mode means context in migrated lanes. Upgrades and
-migration never activate a preserved plan automatically. A missing active
-sequence is an empty plan; enabling does not create or restore the file.
-Legacy lanes keep their authored sequence behavior until scheduling migration.
+Every lane declares =SCHEDULING_SCHEMA: 1= in its COMMENT meta drawer. The
+marker is the lane format version: =c= refuses a lane without it, or with
+another value, with "lane NAME is not a scheduling lane; this version of c
+supports only SCHEDULING_SCHEMA 1", and reads, mutations and =c check= stop
+until the lane is corrected. =c init= writes the marker.
+
+Selection, priority, prerequisites and groups belong to cards. A lane may also
+keep an authored =sequence.org=. By default it is context: overviews display
+it under =Context :: sequence.org (authored context)=, and it neither controls
+ordering nor changes during closeout. =sequence.org= is optional. To combine an
+active authored plan with groups and NEXT, use =c --lane main sequence enable=
+from primary. =c sequence= inspects the mode; =c sequence disable= returns to
+context mode. These commands set =SEQUENCE_MODE: active|context= in lane
+metadata and log provenance. A missing mode means context; =c= never activates
+a sequence on its own. A missing active sequence is an empty plan; enabling
+does not create or restore the file.
 
 An active sequence retains its execution rules, grouping headings, prose,
 card links and literal examples. Visible column-zero card list entries order
@@ -130,7 +127,7 @@ optional authored pere queries remain generic property queries.
 Starting or clocking into unmet prerequisites or a manual WAITING hold fails
 without editing the card. A reopened prerequisite may block STARTED work;
 its lifecycle is retained and clock-out and corrective graph edits remain
-possible. New WAITING transitions require a reason in migrated lanes. Existing
+possible. New WAITING transitions require a reason. Existing
 =c set= and heading =c todo= commands remain; graph properties belong to the
 card, not its task headings.
 
@@ -163,27 +160,21 @@ names a card counts once; other tokens are ignored; the value is a problem
 quoting the property and raw value. Any =deps= or =groups= edit rewrites the
 whole property canonically, so the fix is =c 3 deps remove junk= (naming
 the non-ID tokens verbatim) or, when only spelling or repetition is wrong,
-an idempotent =c 3 deps add 2=. Both count as repairs, needing neither a
-migrated lane nor an open card. Adding a non-ID value is still refused.
+an idempotent =c 3 deps add 2=. Both count as repairs and work on a closed
+card. Adding a non-ID value is still refused.
 
-=c check= and migration stay strict and list every problem with its card file.
+=c check= stays strict and lists every problem with its card file.
 Edits are validated against the post-edit graph: an edit is refused when it
 introduces any graph problem or leaves one on the edited card, and allowed
 otherwise. Repairs therefore always work: =c 2 deps remove 99=, =c 2 groups
 remove 1= and =c set 1 started --reopen --note REASON= are accepted, and
-removing a reference needs neither a migrated lane nor an open card. Adding a
+removing a reference works on a closed card. Adding a
 reference still requires a readable target. Editing a card that fails to
 parse, or that has unstamped headings, fails naming its file; run =c stamp=
 on that file first. Every card parse error names the file.
 
-Migration preflights the complete graph and native lane checks before writes,
-journals before-images in notes Git, and publishes lane activation last.
-Ordinary failures restore before-images. After interruption, reads and edits
-stop with guidance to run =c --lane main migrate-scheduling --recover= from
-primary. Recovery restores the old model; rerun the preview before applying.
-An already applied migration is a no-op. Shared and relocated notes use the
-same commands; scheduling locks and recovery live with their canonical notes
-store. No queue is added to _meta_c_state.
+Shared and relocated notes use the same commands; scheduling locks live with
+their canonical notes store. No queue is added to _meta_c_state.
 
 * Layout
 :PROPERTIES:
@@ -193,8 +184,8 @@ store. No queue is added to _meta_c_state.
 
 Each project has =notes/C<ID>/index.org= as the canonical C-card entry and
 =notes/<lane>/index.org= as the stable lane entry. New cards put their file
-settings and properties in a top =* COMMENT meta= heading. Legacy bottom
-=* meta= headings remain readable. The metadata properties
+settings and properties in a top =* COMMENT meta= heading. A card's
+metadata may also be a bottom =* meta= heading, which remains readable. The metadata properties
 contain =CARD_ID=, =LANE=, =TODO_STATE=, =MODE=, and origin properties. The
 metadata =TODO_STATE= is the card's state. The title is a file keyword; a
 non-task =* Context= heading precedes top-level TODO task headings. Avoid a
@@ -227,11 +218,11 @@ documents with =file-rev:=, pinned to a commit that contains the target.
 Use heading IDs only for content headings.
 
 Lane =active/= and =next/= contain Git-tracked symlinks to card directories.
-The card's metadata =TODO_STATE= agrees with the symlink: =STARTED= in the legacy =active/= storage directory,
-=TODO=, =NEXT= or =WAITING= in =next/=, and =DONE= or =CANCELLED= with no status link. In legacy lanes,
-=sequence.org= names only explicitly sequenced TODO/NEXT/WAITING cards in forward order.
-Unsequenced TODO/NEXT/WAITING cards remain open. =sequence.org= never records prior orders or
-completed work; task reports and the lane =archive-log.org= do that.
+The card's metadata =TODO_STATE= agrees with the symlink: =STARTED= in =active/=,
+=TODO=, =NEXT= or =WAITING= in =next/=, and =DONE= or =CANCELLED= with no status link.
+An active =sequence.org= names only explicitly sequenced TODO/NEXT/WAITING cards in
+forward order; unsequenced open cards remain open. =sequence.org= never records prior
+orders or completed work; task reports and the lane =archive-log.org= do that.
 
 Overviews report invalid =next/= status entries on stderr and continue
 displaying canonical cards. They do not repair the entries or read cards
@@ -256,7 +247,7 @@ gives the work loop; an existing =AGENTS.md= is never changed.
 Allocation starts on =_meta_c_state= directly: init publishes coordination
 whose allocator has no allocations and =next_id= 1, so the first =c new= is C1.
 An empty allocation list is valid only while =next_id= is 1; once any ID is
-issued its receipts are required. No legacy ledger is written.
+issued its receipts are required.
 
 Init writes only the new files and the =_meta_c_state= ref. It does not commit
 on the checked-out branch, stage anything or change other user changes; review
@@ -403,7 +394,7 @@ Validation failure exits 1 and writes FAIL plus repair guidance to stderr.
 On a terminal it also opens the failure report in =pere=; =--plain=/=--print=
 keeps failures in text. Viewer errors preserve the validation failure status. Fix the reported issue and rerun to discover any further issues.
 A project without discoverable lanes fails with its notes path and lane
-creation/adoption guidance. Missing required Org files name their path and
+creation guidance. Missing required Org files name their path and
 instruct restoration; missing heading stamps name the file for =c stamp=.
 Invalid arguments exit 2.
 Human-facing =lanes=, =next=, =list=, =route= and =related= outputs use Org
@@ -450,10 +441,10 @@ one original, or =show-full CID= opens it directly. Literal query examples and
 mixed packets without native queries continue to render. Plain brief/peek
 output keeps its existing serialization and does not invoke query evaluation.
 
-=c allocate --purpose TEXT= calls the packaged atomic allocator and
-commits only its ledger before migration, or only =_meta_c_state= afterward.
-Both refuse a stale or retired ledger before reserving (see Shared allocation
-and task worktrees). =c new TITLE --origin TEXT= reserves an ID, commits the ledger, creates a stamped Org card,
+=c allocate --purpose TEXT= reserves IDs from the atomic allocator, which
+commits only =_meta_c_state=. It refuses stale allocator state before
+reserving (see Shared allocation and task worktrees). =c new TITLE --origin
+TEXT= reserves an ID the same way, creates a stamped Org card,
 and adds a =next/= symlink. The new contract remains uncommitted so the
 operator can fill its gate and commit the card before dispatch. For human
 callers, omitted =--origin= defaults to =User request=; explicit values are
@@ -485,6 +476,11 @@ history. File results include the card files, existing linked targets and
 files touched by those commits. Session results are exact C-ID mentions
 from =asg= in the current project. A lane's =ASG_IMPORTED_PROJECTS= metadata
 can name former project paths; the CLI resolves them through =asg +projects=.
+
+Packets are Org documents: cards are top-level headings, their selected sections
+are nested beneath them, and bodies retain Org links, tables and block markers.
+Save output to a .org file to view it with pere. Whole-file trees do not add a
+heading level for the unnamed document root.
 
 * Logged transitions and clocks
 :PROPERTIES:
@@ -626,24 +622,6 @@ For a pinned link use the user's =file-rev:= form, with =~= in the path:
 [[file-rev:<revision>:~/src/project/notes/C123/report.org][report]]
 #+end_example
 
-* Migration
-:PROPERTIES:
-:ID:       org:01a0da6b-ce55-72c8-9ede-230dc4268b1b
-:ADDED:    [2026-09-25 Fri 14:14]
-:END:
-
-Move legacy files into card or lane folders in a pure-move commit so
-=git log --follow= retains their provenance. Keep an old-to-new path map and
-temporary compatibility symlinks where current links require them. Create
-Org cards from existing task records without treating an old queue snapshot
-as a new completion. Route sessions to the new card/lane entry only after
-card IDs, statuses, symlinks, and backlinks have been checked.
-
-Packets are Org documents: cards are top-level headings, their selected sections
-are nested beneath them, and bodies retain Org links, tables and block markers.
-Save output to a .org file to view it with pere. Whole-file trees do not add a
-heading level for the unnamed document root.
-
 * Renaming a lane
 :PROPERTIES:
 :ID:       org:01a18ec6-ee05-7b5d-bd37-c9ce5c61f2a0
@@ -655,7 +633,7 @@ property of every card's metadata drawer and of the lane files' own metadata
 (=index.org=, =sequence.org=, =archive-log.org= when they carry one), and in
 the coordination store: allocator receipts and current and historical owner
 records on =_meta_c_state=. =c lanes rename OLD NEW= changes all of them
-from the primary checkout, after =c worktree init=.
+from the primary checkout.
 
 #+begin_src sh
 c lanes rename org-view peregrine --dry-run   # counts only; changes nothing
@@ -667,8 +645,8 @@ cards and lane files whose metadata changes, the coordination records by kind,
 and the Org mentions of =notes/OLD/= or =../OLD/= in prose, which the rename
 leaves for their authors. The rename refuses an unknown OLD lane, an invalid
 NEW name, a NEW directory, card or coordination record that already exists, a
-pending lane transaction or scheduling journal for either name, an
-unmigrated coordination store, a status link whose card is absent from
+pending lane transaction for either name, a project without =_meta_c_state=,
+a status link whose card is absent from
 primary, and a call from a linked worktree. It edits only the =:LANE:= values, logs
 =Lane name OLD → NEW= in the lane entry's metadata LOGBOOK, moves the
 directory and publishes one coordination commit, =Rename lane OLD to NEW=.
@@ -761,9 +739,11 @@ the complete authored sequence outline outside their card limits. Sequences
 with context but no cards retain that context; an empty outline is omitted
 from list while status keeps its sequence link.
 
-The sequence heading in list/status/next is =** sequenced N :: sequence.org=
-(with the live file link when linked). N is the full number of authored
-sequence entries, including entries hidden by status's shortlist.
+For an active sequence, the heading in list/status/next is
+=** sequenced N :: sequence.org= (with the live file link when linked). N is
+the full number of authored sequence entries, including entries hidden by
+status's shortlist. A context sequence uses
+=** Context :: sequence.org (authored context)= instead.
 
 Plain and rich status/list/next preserve the =file:= link to the live
 =sequence.org= in the sequenced heading. Plain authored sequence context
@@ -802,36 +782,25 @@ These checks also apply to separate applications sharing a notes store.
 Ordinary card reads, including cross-root =show-brief= and =show-full=,
 remain available. Dispatch never changes an assignment or lifecycle state.
 
-Upgrade installed c in every checkout before migrating;
-pause allocation during the switch. Run =c worktree init= in primary to import
-the committed ledger onto orphan =_meta_c_state=. Updates create Git objects
-and change only that ref, under the common lock and compare-and-swap; they
-never switch checkout or rewrite its index. Old branch-local ledgers become
-bootstrap history. Old tools must not reserve after migration.
-
-Init then retires the ledger: it adds =migrated_to: "_meta_c_state"= and
-commits only that file (no hooks or signing), the one commit init makes on the
-checkout branch. Init is idempotent; rerunning it in primary marks the ledger
-of a repository migrated before the marker existed. A checkout without
-=_meta_c_state= (a clone of =main=) whose ledger is marked refuses =new=,
-=allocate= and =c allocator= with "coordination migrated to _meta_c_state,
-which is missing here; fetch _meta_c_state or allocate from the primary
-checkout"; init there refuses to seed a second orphan branch. A retired ledger
-is not authoritative, so =c check= ignores its frozen =next_id=.
+Allocator state and ownership live on the orphan branch =_meta_c_state=,
+which =c init= creates (=c worktree init= for a shared notes store). Updates
+create Git objects and change only that ref, under the common lock and
+compare-and-swap; they never switch checkout or rewrite its index. A project
+without =_meta_c_state= stays readable, but =new=, =allocate= and
+=c allocator= refuse with "no _meta_c_state branch in this repository; run
+c init to start a new project, or fetch _meta_c_state from the repository that
+issued its cards". A clone recovers by fetching the branch. Allocator state may
+open with a =legacy-bootstrap= allocation covering IDs issued before
+per-reservation receipts; it is valid data like any reservation.
 
 Allocation refuses state whose next ID is not above every =C<number>=
 directory in the notes store (the protected synthetic C123/C124 included),
-and refuses before publishing when a target card directory already exists.
-=c allocator check=, =c allocator peek= and =c check= fail on such a stale
-authoritative ledger or =_meta_c_state= allocator, and init will not import
-one. The legacy reserve re-checks for =_meta_c_state= after taking the
-allocator lock and refuses if migration completed while it waited. Its ledger
-commit disables hooks and signing like the orphan write; if the commit still
-fails, the ledger's before-image is restored under the lock, so nothing is
-burned and later allocation is not blocked by a dirty ledger.
+and refuses before publishing when a target card directory already exists, so
+no ID is burned. =c allocator check=, =c allocator peek= and =c check= fail on
+such a stale =_meta_c_state= allocator. =c allocator self-test= runs concurrent
+reservations through the real lock and publish path in a scratch repository.
 
 #+begin_src sh
-c worktree init
 # Create a fresh linked worktree containing the card using Git, then register it
 c worktree assign 129 --path ../task-C129
 c worktree list
@@ -903,14 +872,12 @@ directory. It does not authorize switching a registered store. From external
 notes, pass =--root APPLICATION=; c does not infer an application from siblings.
 
 Shared mode requires a stable project ID and =c worktree init= in application
-primary. Upgrade all allocation tools and pause allocations before adoption.
-Init imports the tracked, committed =codex-task-id-allocations.json= from
-notes Git and registers the project/store binding. An existing C1-only store
-can use a validated =legacy-bootstrap= record for C1 and =next_id= 2;
-do not copy this repository's protected C1–C124 bootstrap into another store.
-Use =c allocator check= to validate the prepared ledger, then commit it in
-notes Git before init. Initialization preserves the application index; in
-notes Git it commits only the ledger's migration marker.
+primary. On a notes store without =_meta_c_state=, init publishes fresh
+coordination whose first reservation is C1, so adopt a store before it holds
+cards. On a store that already has it, init registers the project/store
+binding for another application. Initialization preserves both indexes and
+makes no commit on either checked-out branch. =c worktree init= applies only
+to shared mode; in a checkout-local project it refuses and points at =c init=.
 One notes store per notes Git repository is currently supported, including a
 store beneath a larger repository. Several explicitly registered application
 projects may share that store and one allocator; their ownership records are
@@ -1158,7 +1125,7 @@ resource work has byte/count bounds but does not promise interruption inside an
 individual operating-system read on a stalled filesystem.
 
 Short receipts and reports print directly on terminals: set, new, allocate,
-clock-in/out, todo, stamp, worktree, repair, route and scheduling migration.
+clock-in/out, todo, stamp, worktree, repair, route and sequence mode changes.
 Group inspection (=c CID groups=) and group edits print directly.
 Priority/dependency edits also print; their read-only views retain viewer
 presentation. These direct commands ignore --pretty for viewer dispatch.
@@ -1166,7 +1133,7 @@ Card reads, list/status/next, nonempty stale reports, members and related
 collections retain normal pere navigation. Existing check failure diagnostics
 retain their explicit viewer behavior.
 
-List/status/next lane headlines omit zero state counts. Migrated default views
+List/status/next lane headlines omit zero state counts. Default views
 use next for pending selection and omit selected/ready/blocked projections from
 both headings and counts. Explicit list --state selected/ready/blocked/next
 filters remain available; --state next still means the stored NEXT keyword.

@@ -4,6 +4,8 @@
 //! unsafe states and recovers or rolls back after an interruption. Every
 //! fixture is a temporary checkout-local Git project.
 
+mod common;
+
 use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -29,7 +31,8 @@ fn card_text(id: u64, lane: &str, state: &str, body: &str) -> String {
 
 impl Fixture {
     /// Lane `old-lane` holds C1-C4 (C1 sequenced, C3 done) and lane `other`
-    /// holds C5. With `init`, coordination is migrated, C6 is created in the
+    /// holds C5; `sequence.org` is authored context. With `init`, the project
+    /// has `_meta_c_state` issuing C6, C6 is created in the
     /// old lane, one ID is reserved for `other`, C2 is started and C4 is
     /// assigned and then reassigned to fresh task worktrees.
     fn new(init: bool) -> Result<Self> {
@@ -46,7 +49,7 @@ impl Fixture {
             fs::write(
                 notes.join(lane).join("index.org"),
                 format!(
-                    "#+title: {lane} lane\n\n* Lane\n:PROPERTIES:\n:ID: org:{lane}-entry\n:ADDED: [2026-10-05 Mon]\n:END:\nRouting for {lane}.\n\n* meta\n:PROPERTIES:\n:LANE:     {lane}\n:KIND:     lane-entry\n:ID:       org:{lane}-meta\n:ADDED:    [2026-10-05 Mon]\n:END:\n"
+                    "#+title: {lane} lane\n\n* Lane\n:PROPERTIES:\n:ID: org:{lane}-entry\n:ADDED: [2026-10-05 Mon]\n:END:\nRouting for {lane}.\n\n* meta\n:PROPERTIES:\n:LANE:     {lane}\n:KIND:     lane-entry\n:ID:       org:{lane}-meta\n:ADDED:    [2026-10-05 Mon]\n:SCHEDULING_SCHEMA: 1\n:END:\n"
                 ),
             )?;
             let entries = if lane == OLD { "- C1 First\n" } else { "" };
@@ -74,17 +77,6 @@ impl Fixture {
         fixture.card(3, OLD, "DONE", "Closed.")?;
         fixture.card(4, OLD, "TODO", "Fourth.")?;
         fixture.card(5, "other", "TODO", "Other lane.")?;
-        fs::write(
-            notes.join("codex-task-id-allocations.json"),
-            serde_json::to_string_pretty(&json!({
-                "schema": "codex-task-id-allocations-v1",
-                "next_id": 6,
-                "allocations": [{
-                    "sequence": 1, "kind": "legacy-bootstrap", "first": 1, "last": 5,
-                    "count": 5, "lane": "legacy", "purpose": "fixture bootstrap",
-                }],
-            }))? + "\n",
-        )?;
         git(&fixture.root, &["init", "-q", "-b", "main"])?;
         for (key, value) in [
             ("commit.gpgsign", "false"),
@@ -97,7 +89,7 @@ impl Fixture {
         fixture.git(&["add", "."])?;
         fixture.git(&["commit", "-qm", "Fixture baseline"])?;
         if init {
-            fixture.ok(&["worktree", "init"])?;
+            common::publish_coordination(&fixture.root, 6);
             fixture.ok(&["--lane", OLD, "new", "Fresh", "--origin", "test"])?;
             fixture.ok(&[
                 "--lane",
@@ -341,7 +333,8 @@ fn rename_moves_directory_metadata_and_coordination_records() -> Result<()> {
     let lanes = lanes_of(&store);
     assert!(!lanes.iter().any(|lane| lane == OLD), "{lanes:?}");
     assert_eq!(lanes.iter().filter(|lane| *lane == NEW).count(), 3);
-    assert!(lanes.iter().any(|lane| lane == "legacy"));
+    // The fixture bootstrap allocation names lane main.
+    assert!(lanes.iter().any(|lane| lane == "main"));
     assert!(lanes.iter().any(|lane| lane == "other"));
     // Everything except lane values is preserved.
     let mut expected = store_before.clone();
@@ -458,7 +451,10 @@ fn refusals_leave_everything_unchanged() -> Result<()> {
     for status in ["active", "next"] {
         fs::create_dir_all(third.join(status))?;
     }
-    fs::write(third.join("index.org"), "* Lane\n")?;
+    fs::write(
+        third.join("index.org"),
+        common::lane_index("third", "* Lane\n"),
+    )?;
     f.ok(&[
         "--lane",
         "third",
@@ -514,11 +510,14 @@ fn refusals_leave_everything_unchanged() -> Result<()> {
 }
 
 #[test]
-fn unmigrated_coordination_is_refused() -> Result<()> {
+fn missing_coordination_is_refused() -> Result<()> {
     let f = Fixture::new(false)?;
     let tree = f.tree()?;
     let error = f.fails(&["lanes", "rename", OLD, NEW])?;
-    assert!(error.contains("coordination not migrated"), "{error}");
+    assert!(
+        error.contains("no _meta_c_state branch in this repository; run c init"),
+        "{error}"
+    );
     assert_eq!(f.tree()?, tree);
     Ok(())
 }

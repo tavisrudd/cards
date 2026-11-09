@@ -9,15 +9,14 @@
 The sole live lane owns the =c= CLI, its documentation and the context
 guides. Read =AGENTS.md= and the context doc for the paths a card touches.
 
-Cards live at =notes/C<ID>/index.org=. =active/C<ID>= is the legacy storage symlink for durable STARTED work; =next/C<ID>= is a symlink to open TODO/NEXT/WAITING work. DONE or CANCELLED cards
+Cards live at =notes/C<ID>/index.org=. =active/C<ID>= is the symlink for durable STARTED work; =next/C<ID>= is a symlink to open TODO/NEXT/WAITING work. DONE or CANCELLED cards
 have no status link. Use =c set <ID> started= to start work (=active= remains
 an alias). Activity is derived from clock/work records over the last 24 hours,
 not from these symlinks. =c stale= reports started cards without recent work.
 
 This lane uses card-owned scheduling (SCHEDULING_SCHEMA=1). NEXT selects an
 individual; a NEXT/STARTED group selects its members without changing their
-states. Priority and prerequisites belong to each card. =sequence.org= is
-preserved authored context and no longer controls dispatch. Scope and gates
+states. Priority and prerequisites belong to each card. Scope and gates
 belong in cards. =archive-log.org= receives one completion line through =c set=.
 The archived research workflow in =notes/research-workflow/= is not live work.
 

@@ -386,6 +386,12 @@ fn serde_ids_and_states_preserve_persistent_contract() {
 }
 
 fn project_fixture() -> (tempfile::TempDir, cards::project::Project) {
+    project_fixture_with("")
+}
+
+/// A Git project with one scheduling lane; `lane_properties` adds lane
+/// metadata such as `:SEQUENCE_MODE: active`.
+fn project_fixture_with(lane_properties: &str) -> (tempfile::TempDir, cards::project::Project) {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();
     assert!(
@@ -400,13 +406,16 @@ fn project_fixture() -> (tempfile::TempDir, cards::project::Project) {
     let lane = root.join("notes/main");
     fs::create_dir_all(lane.join("next")).unwrap();
     fs::create_dir_all(lane.join("active")).unwrap();
-    for (name, body) in [
-        ("index.org", "* Main\n"),
-        ("sequence.org", "* Sequence\n"),
-        ("archive-log.org", "* Archive\n"),
+    let index_properties = format!(":SCHEDULING_SCHEMA: 1\n{lane_properties}");
+    for (name, properties, body) in [
+        ("index.org", index_properties.as_str(), "* Main\n"),
+        ("sequence.org", "", "* Sequence\n"),
+        ("archive-log.org", "", "* Archive\n"),
     ] {
-        let mut document =
-            OrgDocument::parse(format!("* COMMENT meta\n:PROPERTIES:\n:END:\n{body}")).unwrap();
+        let mut document = OrgDocument::parse(format!(
+            "* COMMENT meta\n:PROPERTIES:\n{properties}:END:\n{body}"
+        ))
+        .unwrap();
         document.stamp(None, now()).unwrap();
         fs::write(lane.join(name), document.text).unwrap();
     }
@@ -526,7 +535,7 @@ fn lifecycle_create_start_close_reopen_and_clock_receipts_preserve_lane_contract
 }
 
 #[test]
-fn migration_preserves_sequence_and_native_property_edits_guard_the_graph() {
+fn literal_sequence_entries_and_native_property_edits_guard_the_graph() {
     let (_directory, project) = project_fixture();
     for number in [125, 126] {
         lifecycle::create_card(
@@ -544,22 +553,12 @@ fn migration_preserves_sequence_and_native_property_edits_guard_the_graph() {
     let mut sequence = fs::read_to_string(&sequence_path).unwrap();
     sequence.push_str("- [[file:../C125/index.org][C125]] selected\n#+begin_src org\n- C126 not selected\n:PROPERTIES:\n:END:\n- C126 still literal\n#+end_src\n");
     fs::write(&sequence_path, &sequence).unwrap();
-    let graph = cards::scheduling::snapshot(&project).unwrap();
     assert_eq!(
         lifecycle::sequence_ids(&project.notes.join("main"), true).unwrap(),
         vec![CardId(125)]
     );
-    let preview = cards::scheduling::migrate(&project, "main", &graph, false, false, None).unwrap();
-    assert!(preview.contains("Keep sequenced TODO as TODO: C125"));
-    assert_eq!(
-        model::load_card(&project.notes.join("C125/index.org"))
-            .unwrap()
-            .todo,
-        Lifecycle::Todo
-    );
-    cards::scheduling::migrate(&project, "main", &graph, true, false, Some(&caller())).unwrap();
-    assert_eq!(fs::read_to_string(&sequence_path).unwrap(), sequence);
     let graph = cards::scheduling::snapshot(&project).unwrap();
+    assert_eq!(fs::read_to_string(&sequence_path).unwrap(), sequence);
     assert_eq!(graph.get(CardId(125)).unwrap().todo, Lifecycle::Todo);
     assert_eq!(graph.get(CardId(126)).unwrap().todo, Lifecycle::Todo);
     cards::scheduling::property_edit(
@@ -595,55 +594,6 @@ fn migration_preserves_sequence_and_native_property_edits_guard_the_graph() {
 }
 
 #[test]
-fn interrupted_migration_blocks_reads_and_recovery_checks_destination_binding() {
-    let (_directory, project) = project_fixture();
-    let path = lifecycle::create_card(
-        &project,
-        "main",
-        CardId(125),
-        "Fixture",
-        "Request",
-        &caller(),
-        None,
-    )
-    .unwrap();
-    let lane = project.notes.join("main");
-    let before = fs::read_to_string(&path).unwrap();
-    let directory = project
-        .notes_repo()
-        .unwrap()
-        .unwrap()
-        .common
-        .join("c-scheduling");
-    fs::create_dir_all(&directory).unwrap();
-    let journal = directory.join(format!("{}.json", cards::store::stable_key(&lane).unwrap()));
-    let receipt = serde_json::json!({"lane": lane, "cards": ["C125"], "files": {path.to_string_lossy().as_ref(): before}});
-    fs::write(&journal, serde_json::to_vec(&receipt).unwrap()).unwrap();
-    assert!(cards::scheduling::snapshot(&project).is_err());
-    fs::write(&path, "Interrupted intermediate state\n").unwrap();
-    assert!(
-        cards::scheduling::recover(&project, "main")
-            .unwrap()
-            .contains("Restored pre-migration")
-    );
-    assert_eq!(fs::read_to_string(&path).unwrap(), before);
-    assert!(cards::scheduling::snapshot(&project).is_ok());
-    let bad = serde_json::json!({
-        "lane": lane,
-        "cards": ["C125"],
-        "files": {
-            project.root.join("AGENTS.md").to_string_lossy().as_ref(): "Malicious replacement",
-        },
-    });
-    fs::write(&journal, serde_json::to_vec(&bad).unwrap()).unwrap();
-    assert!(cards::scheduling::recover(&project, "main").is_err());
-    assert_eq!(
-        fs::read_to_string(project.root.join("AGENTS.md")).unwrap(),
-        "Fixture\n"
-    );
-}
-
-#[test]
 fn native_mutations_reject_card_changes_after_snapshot_preflight() {
     let (_directory, project) = project_fixture();
     let path = lifecycle::create_card(
@@ -676,8 +626,8 @@ fn native_mutations_reject_card_changes_after_snapshot_preflight() {
 }
 
 #[test]
-fn legacy_closeout_removes_only_the_real_sequence_item_and_its_continuations() {
-    let (_directory, project) = project_fixture();
+fn active_sequence_closeout_removes_only_the_real_item_and_its_continuations() {
+    let (_directory, project) = project_fixture_with(":SEQUENCE_MODE: active\n");
     for id in [125, 126] {
         lifecycle::create_card(
             &project,
@@ -738,31 +688,47 @@ fn legacy_closeout_removes_only_the_real_sequence_item_and_its_continuations() {
 }
 
 #[test]
-fn legacy_lanes_without_metadata_do_not_activate_scheduling() {
+fn lanes_without_scheduling_schema_one_are_rejected() {
     let directory = tempfile::tempdir().unwrap();
-    let path = directory.path().join("index.org");
+    let lane = directory.path().join("main");
+    fs::create_dir(&lane).unwrap();
+    let path = lane.join("index.org");
     for text in [
         "* Main\n",
         "* COMMENT meta\n* Main\n",
         "* COMMENT meta\n:PROPERTIES:\n:ID: existing\n:END:\n* Main\n",
     ] {
         fs::write(&path, text).unwrap();
-        assert!(!cards::scheduling::enabled_lane(directory.path()).unwrap());
+        let error = cards::scheduling::ensure_lane(&lane)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains(
+                "lane main is not a scheduling lane; this version of c supports only SCHEDULING_SCHEMA 1"
+            ),
+            "{error}"
+        );
     }
     fs::write(
         &path,
         "* COMMENT meta\n:PROPERTIES:\n:SCHEDULING_SCHEMA: 1\n:END:\n* Main\n",
     )
     .unwrap();
-    assert!(cards::scheduling::enabled_lane(directory.path()).unwrap());
+    cards::scheduling::ensure_lane(&lane).unwrap();
     fs::write(
         &path,
         "* COMMENT meta\n:PROPERTIES:\n:SCHEDULING_SCHEMA: 2\n:END:\n* Main\n",
     )
     .unwrap();
-    assert!(cards::scheduling::enabled_lane(directory.path()).is_err());
+    let error = cards::scheduling::ensure_lane(&lane)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("unsupported SCHEDULING_SCHEMA: 2"),
+        "{error}"
+    );
     fs::write(&path, "* meta\n* COMMENT meta\n").unwrap();
-    assert!(cards::scheduling::enabled_lane(directory.path()).is_err());
+    assert!(cards::scheduling::ensure_lane(&lane).is_err());
 }
 
 #[test]

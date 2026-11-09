@@ -1,26 +1,12 @@
-//! Permanent contiguous ID reservations with persistent ledger validation.
-//! Migrated stores publish reservations on the coordination orphan branch;
-//! legacy creation optionally commits only the ledger, preserving staged work.
-use crate::{
-    coordination,
-    project::{NotesMode, Project},
-    store,
-};
+//! Permanent contiguous ID reservations. Allocator state lives in the
+//! `_meta_c_state` coordination branch; this module validates it and records
+//! reservations, and the coordination module publishes them.
+use crate::{coordination, project::Project};
 use anyhow::{Context, Result, bail};
 use serde_json::{Value, json};
 use std::{fs, path::Path};
 pub const SCHEMA: &str = "codex-task-id-allocations-v1";
-/// Optional ledger field written by `c worktree init`. Older readers ignore
-/// unknown top-level fields, so a marked ledger still validates everywhere.
-pub const MIGRATED_FIELD: &str = "migrated_to";
-pub const MIGRATED_TARGET: &str = "_meta_c_state";
-pub const MIGRATED_MISSING: &str = "coordination migrated to _meta_c_state, which is missing here; fetch _meta_c_state or allocate from the primary checkout";
-pub const LEDGER: &str = "codex-task-id-allocations.json";
-
-/// True when the legacy ledger has been retired in favour of `_meta_c_state`.
-pub fn migrated(state: &Value) -> bool {
-    !state[MIGRATED_FIELD].is_null()
-}
+const SOURCE: &str = "_meta_c_state allocator";
 
 /// Highest `C<number>` directory directly under the notes store.
 pub fn max_card(notes: &Path) -> Result<Option<u64>> {
@@ -50,34 +36,35 @@ pub fn max_card(notes: &Path) -> Result<Option<u64>> {
 
 /// Refuse allocation state whose next ID does not exceed every existing card
 /// directory (which include the protected synthetic examples).
-pub fn ensure_ahead(notes: &Path, state: &Value, source: &str) -> Result<()> {
-    let next = state["next_id"].as_u64().context("ledger lacks next ID")?;
+pub fn ensure_ahead(notes: &Path, state: &Value) -> Result<()> {
+    let next = state["next_id"]
+        .as_u64()
+        .context("allocator state lacks next ID")?;
     if let Some(max) = max_card(notes)?
         && max >= next
     {
         bail!(
-            "{source} is stale: next ID C{next} is not above existing card C{max}; \
-             if this checkout lacks _meta_c_state, fetch _meta_c_state or allocate from the primary checkout"
+            "{SOURCE} is stale: next ID C{next} is not above existing card C{max}; \
+             fetch the latest _meta_c_state or allocate from the primary checkout"
         )
     }
     Ok(())
 }
 
 /// Every allocation guard that must hold before a reservation is published.
-pub fn ensure_allocatable(notes: &Path, state: &Value, count: u64, source: &str) -> Result<()> {
-    if migrated(state) {
-        bail!("{MIGRATED_MISSING}")
-    }
-    let first = state["next_id"].as_u64().context("ledger lacks next ID")?;
+pub fn ensure_allocatable(notes: &Path, state: &Value, count: u64) -> Result<()> {
+    let first = state["next_id"]
+        .as_u64()
+        .context("allocator state lacks next ID")?;
     for id in first..first.saturating_add(count) {
         if notes.join(format!("C{id}")).exists() {
             bail!(
-                "card directory C{id} already exists; refusing to reserve it from the {source}; \
-                 if this checkout lacks _meta_c_state, fetch _meta_c_state or allocate from the primary checkout"
+                "card directory C{id} already exists; refusing to reserve it from the {SOURCE}; \
+                 fetch the latest _meta_c_state or allocate from the primary checkout"
             )
         }
     }
-    ensure_ahead(notes, state, source)
+    ensure_ahead(notes, state)
 }
 pub fn valid_lane(lane: &str) -> bool {
     !lane.is_empty()
@@ -96,7 +83,8 @@ pub fn empty_state() -> Value {
 }
 /// Validate allocator state. Allocations must be contiguous from C1; an empty
 /// list is valid only while `next_id` is 1, so any state that has issued an
-/// ID keeps its receipts.
+/// ID keeps its receipts. A `legacy-bootstrap` allocation records IDs issued
+/// before the store kept per-reservation receipts and stays valid data.
 pub fn validate(state: &Value) -> Result<()> {
     if state["schema"] != SCHEMA {
         bail!("state must use schema {SCHEMA}")
@@ -105,7 +93,7 @@ pub fn validate(state: &Value) -> Result<()> {
         .as_array()
         .context("state must contain an allocations list")?;
     if allocations.is_empty() && state["next_id"].as_u64() != Some(1) {
-        bail!("state must contain at least the legacy bootstrap allocation")
+        bail!("state that has issued IDs must keep their allocations")
     }
     let mut first = 1u64;
     for (index, item) in allocations.iter().enumerate() {
@@ -152,11 +140,6 @@ pub fn validate(state: &Value) -> Result<()> {
     if state["next_id"].as_u64() != Some(first) {
         bail!("next_id must be {first}")
     }
-    if let Some(target) = state.get(MIGRATED_FIELD)
-        && target != MIGRATED_TARGET
-    {
-        bail!("{MIGRATED_FIELD} must be {MIGRATED_TARGET}")
-    }
     Ok(())
 }
 pub fn record(state: &mut Value, count: u64, lane: &str, purpose: &str) -> Result<Value> {
@@ -192,237 +175,22 @@ pub fn record(state: &mut Value, count: u64, lane: &str, purpose: &str) -> Resul
     validate(state)?;
     Ok(allocation)
 }
-pub fn reserve_legacy(
-    state_path: &Path,
-    lock: &Path,
-    count: u64,
-    lane: &str,
-    purpose: &str,
-) -> Result<Value> {
-    reserve_legacy_with(
-        state_path,
-        lock,
-        count,
-        lane,
-        purpose,
-        |state| {
-            ensure_allocatable(
-                state_path.parent().context("ledger has no directory")?,
-                state,
-                count,
-                "allocation ledger",
-            )
-        },
-        |_| Ok(()),
-    )
-}
-/// Reserve under the allocator lock. `guard` sees the state before recording;
-/// `publish` runs after the ledger write while the lock is still held, and a
-/// publish failure restores the ledger's before-image.
-pub fn reserve_legacy_with(
-    state_path: &Path,
-    lock: &Path,
-    count: u64,
-    lane: &str,
-    purpose: &str,
-    guard: impl FnOnce(&Value) -> Result<()>,
-    publish: impl FnOnce(&Value) -> Result<()>,
-) -> Result<Value> {
-    let _lock = store::lock_file(lock, true)?;
-    let before = fs::read_to_string(state_path)?;
-    let mut state: Value = serde_json::from_str(&before)?;
-    validate(&state)?;
-    guard(&state)?;
-    let result = record(&mut state, count, lane, purpose)?;
-    store::atomic_text(state_path, &(serde_json::to_string_pretty(&state)? + "\n"))?;
-    if let Err(error) = publish(&result) {
-        store::atomic_text(state_path, &before)
-            .context("restore allocation ledger after failed publication")?;
-        return Err(error);
-    }
-    Ok(result)
-}
-/// Validate the authoritative allocation state for `c check`. A retired
-/// (migrated) ledger is not authoritative; allocation refuses it instead.
+/// Validate the allocator state for `c check`. A project without
+/// `_meta_c_state` stays readable; allocation reports how to create it.
 pub fn check(project: &Project) -> Result<()> {
-    if let Some(state) = coordination::snapshot(project)? {
-        return ensure_ahead(
-            &project.notes,
-            &state["allocator"],
-            "_meta_c_state allocator",
-        );
+    match coordination::snapshot(project)? {
+        Some(state) => ensure_ahead(&project.notes, &state["allocator"]),
+        None => Ok(()),
     }
-    let path = project.notes.join(LEDGER);
-    if !path.is_file() {
-        return Ok(());
-    }
-    let state = read_ledger(project, &path)?;
-    if migrated(&state) {
-        return Ok(());
-    }
-    ensure_ahead(&project.notes, &state, "allocation ledger")
 }
-fn read_ledger(project: &Project, path: &Path) -> Result<Value> {
-    let lock = project
-        .notes_repo()?
-        .map(|r| r.common.join("codex-task-id-allocations.lock"))
-        .unwrap_or_else(|| path.with_extension("lock"));
-    let _lock = store::lock_file(&lock, false)?;
-    let state = serde_json::from_str(&fs::read_to_string(path)?)?;
-    validate(&state)?;
-    Ok(state)
-}
+/// The current allocator state, which must exist on `_meta_c_state`.
 pub fn read(project: &Project) -> Result<Value> {
-    if let Some(state) = coordination::snapshot(project)? {
-        ensure_ahead(
-            &project.notes,
-            &state["allocator"],
-            "_meta_c_state allocator",
-        )?;
-        return Ok(state["allocator"].clone());
-    }
-    let state = read_ledger(project, &project.notes.join(LEDGER))?;
-    if migrated(&state) {
-        bail!("{MIGRATED_MISSING}")
-    }
-    ensure_ahead(&project.notes, &state, "allocation ledger")?;
-    Ok(state)
+    let state = coordination::require(project)?;
+    ensure_ahead(&project.notes, &state["allocator"])?;
+    Ok(state["allocator"].clone())
 }
-pub fn reserve(
-    project: &Project,
-    count: u64,
-    lane: &str,
-    purpose: &str,
-    commit_legacy: bool,
-) -> Result<Value> {
-    coordination::primary_only(project)?;
-    project.mutation_ready()?;
-    if coordination::snapshot(project)?.is_some() {
-        return coordination::reserve(project, count, lane, purpose);
-    }
-    if project.mode == NotesMode::Shared {
-        bail!("shared coordination not initialized; run c worktree init")
-    }
-    let repo = project
-        .notes_repo()?
-        .context("project has no C allocation ledger or Git repository")?;
-    let ledger = project.notes.join(LEDGER);
-    let relative = ledger.strip_prefix(&repo.root)?.to_string_lossy();
-    let _commit_lock = if commit_legacy {
-        Some(store::lock_file(
-            &repo.common.join("c-allocate-commit.lock"),
-            true,
-        )?)
-    } else {
-        None
-    };
-    if commit_legacy {
-        if !repo
-            .run(&["status", "--porcelain", "--", &relative])?
-            .trim()
-            .is_empty()
-        {
-            bail!("allocation ledger is dirty; commit or resolve it first")
-        }
-        if repo
-            .try_run(&["cat-file", "-e", &format!("HEAD:{relative}")])?
-            .is_none()
-        {
-            bail!("allocation ledger must be tracked and committed")
-        }
-    }
-    reserve_legacy_with(
-        &ledger,
-        &repo.common.join("codex-task-id-allocations.lock"),
-        count,
-        lane,
-        purpose,
-        |state| {
-            // `c worktree init` holds this lock while it migrates; a reserve
-            // that waited for it must not issue IDs from the retired ledger.
-            if coordination::snapshot(project)?.is_some() {
-                bail!(
-                    "coordination migrated to _meta_c_state while this reservation waited; retry the command"
-                )
-            }
-            ensure_allocatable(&project.notes, state, count, "allocation ledger")
-        },
-        |result| {
-            if !commit_legacy {
-                return Ok(());
-            }
-            let message = format!(
-                "Reserve {} for {lane}",
-                display_range(
-                    result["first"]
-                        .as_u64()
-                        .context("reservation lacks first ID")?,
-                    result["last"]
-                        .as_u64()
-                        .context("reservation lacks last ID")?
-                )
-            );
-            commit_only(repo, &relative, &message)
-                .context("commit allocation ledger; the reservation was rolled back")
-        },
-    )
-}
-/// Commit one ledger path without signing or hooks, like the orphan write.
-pub fn commit_only(repo: &crate::git::GitRepo, relative: &str, message: &str) -> Result<()> {
-    repo.run(&[
-        "-c",
-        "commit.gpgsign=false",
-        "commit",
-        "--no-verify",
-        "--only",
-        "-m",
-        message,
-        "--",
-        relative,
-    ])?;
-    Ok(())
-}
-/// Mark a tracked legacy ledger as migrated and commit only that file, so
-/// checkouts without `_meta_c_state` refuse it. Idempotent; a failed commit
-/// restores the ledger. Callers hold the allocator locks.
-pub fn mark_migrated(repo: &crate::git::GitRepo, ledger: &Path) -> Result<bool> {
-    if !ledger.is_file() {
-        return Ok(false);
-    }
-    let relative = ledger.strip_prefix(&repo.root)?.to_string_lossy();
-    let before = fs::read_to_string(ledger)?;
-    let mut state: Value = serde_json::from_str(&before)?;
-    validate(&state)?;
-    if migrated(&state) {
-        return Ok(false);
-    }
-    if repo
-        .try_run(&["cat-file", "-e", &format!("HEAD:{relative}")])?
-        .is_none()
-    {
-        // An untracked ledger never reaches another checkout.
-        return Ok(false);
-    }
-    if !repo
-        .run(&["status", "--porcelain", "--", &relative])?
-        .trim()
-        .is_empty()
-    {
-        bail!("commit the legacy allocation ledger, then rerun c worktree init to mark it migrated")
-    }
-    state[MIGRATED_FIELD] = json!(MIGRATED_TARGET);
-    validate(&state)?;
-    store::atomic_text(ledger, &(serde_json::to_string_pretty(&state)? + "\n"))?;
-    if let Err(error) = commit_only(
-        repo,
-        &relative,
-        "Mark allocation ledger migrated to _meta_c_state",
-    ) {
-        store::atomic_text(ledger, &before)
-            .context("restore allocation ledger after failed migration mark")?;
-        return Err(error.context("commit migrated allocation ledger marker"));
-    }
-    Ok(true)
+pub fn reserve(project: &Project, count: u64, lane: &str, purpose: &str) -> Result<Value> {
+    coordination::reserve(project, count, lane, purpose)
 }
 pub fn display_range(first: u64, last: u64) -> String {
     if first == last {
@@ -431,32 +199,29 @@ pub fn display_range(first: u64, last: u64) -> String {
         format!("C{first}-C{last}")
     }
 }
+/// Exercise the real reservation path in a scratch repository: concurrent
+/// reservations under the coordination lock and compare-and-swap publish,
+/// the stale-state guards, and allocator-state validation.
 pub fn self_test() -> Result<()> {
     let temp = tempfile::tempdir()?;
-    let state = temp.path().join("state.json");
-    let lock = temp.path().join("state.lock");
-    store::atomic_text(
-        &state,
-        &serde_json::to_string(&json!({
-            "schema": SCHEMA,
-            "next_id": 2,
-            "allocations": [{
-                "sequence": 1,
-                "kind": "legacy-bootstrap",
-                "first": 1,
-                "last": 1,
-                "count": 1,
-                "lane": "legacy",
-                "purpose": "test bootstrap",
-            }],
-        }))?,
-    )?;
+    let root = temp.path();
+    for args in [
+        &["init", "--quiet"][..],
+        &["config", "user.name", "c allocator self-test"],
+        &["config", "user.email", "self-test@localhost"],
+        &["config", "commit.gpgsign", "false"],
+    ] {
+        crate::git::run(root, args).context("prepare self-test repository")?;
+    }
+    fs::create_dir(root.join("notes"))?;
+    coordination::publish_fresh(&Project::new(root, None)?)?;
     let mut handles = Vec::new();
     for (index, count) in [1, 3, 2, 4, 1, 2, 3, 1].into_iter().enumerate() {
-        let s = state.clone();
-        let l = lock.clone();
-        handles.push(std::thread::spawn(move || {
-            reserve_legacy(&s, &l, count, "test", &format!("worker {index}"))
+        let root = root.to_path_buf();
+        handles.push(std::thread::spawn(move || -> Result<Value> {
+            let project = Project::new(&root, None)?;
+            let held = coordination::lock(&project)?;
+            coordination::reserve_locked(&project, &held, count, "test", &format!("worker {index}"))
         }));
     }
     let mut ranges = Vec::new();
@@ -470,34 +235,32 @@ pub fn self_test() -> Result<()> {
         ));
     }
     ranges.sort();
-    let mut next = 2;
+    let mut next = 1;
     for (first, last) in ranges {
         if first != next {
             bail!("concurrent reservation gap")
         }
         next = last + 1;
     }
-    let final_state: Value = serde_json::from_str(&fs::read_to_string(&state)?)?;
+    let project = Project::new(root, None)?;
+    let final_state = read(&project)?;
     validate(&final_state)?;
-    if next != 19 || final_state["next_id"] != 19 {
+    if next != 18 || final_state["next_id"] != 18 {
         bail!("concurrent reservation count mismatch")
     }
-    // A card directory at or beyond next_id means the ledger is stale.
-    for (id, message) in [(19, "already exists"), (24, "is stale")] {
-        let card = temp.path().join(format!("C{id}"));
+    // A card directory at or beyond next_id means the state is stale.
+    for (id, message) in [(18, "already exists"), (23, "is stale")] {
+        let card = project.notes.join(format!("C{id}"));
         fs::create_dir(&card)?;
-        match reserve_legacy(&state, &lock, 1, "test", "stale") {
+        let held = coordination::lock(&project)?;
+        match coordination::reserve_locked(&project, &held, 1, "test", "stale") {
             Err(error) if error.to_string().contains(message) => {}
-            _ => bail!("stale ledger reserved an existing card ID"),
+            _ => bail!("stale allocator state reserved an existing card ID"),
         }
         fs::remove_dir(card)?;
     }
-    let mut retired = final_state;
-    retired[MIGRATED_FIELD] = json!(MIGRATED_TARGET);
-    store::atomic_text(&state, &serde_json::to_string(&retired)?)?;
-    match reserve_legacy(&state, &lock, 1, "test", "retired") {
-        Err(error) if error.to_string() == MIGRATED_MISSING => {}
-        _ => bail!("migrated ledger accepted a reservation"),
+    if read(&project)?["next_id"] != 18 {
+        bail!("a refused reservation changed the allocator state")
     }
     // A fresh state issues C1 first; an empty list that skipped IDs is invalid.
     let mut fresh = empty_state();
@@ -508,6 +271,18 @@ pub fn self_test() -> Result<()> {
     skipped["next_id"] = json!(5);
     if validate(&skipped).is_ok() {
         bail!("empty allocator state accepted a skipped next ID")
+    }
+    // Stores that predate per-reservation receipts open with a bootstrap range.
+    let mut bootstrapped = json!({
+        "schema": SCHEMA,
+        "next_id": 4,
+        "allocations": [{
+            "sequence": 1, "kind": "legacy-bootstrap", "first": 1, "last": 3,
+            "count": 3, "lane": "main", "purpose": "bootstrap",
+        }],
+    });
+    if record(&mut bootstrapped, 1, "test", "after bootstrap")?["first"] != 4 {
+        bail!("bootstrap allocation state did not continue after its range")
     }
     Ok(())
 }

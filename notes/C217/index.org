@@ -1,0 +1,70 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C217
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request 2026-11-08: only the current card-owned scheduling for the public release; no legacy and no mention of migration
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+:ID: org:01a1beb4-4943-7101-8679-d3ca77ee8f94
+:ADDED: [2026-11-08 Sun 22:07]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-11-08 Sun 22:20]
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+:END:
+#+title: C217 — Remove legacy lane scheduling, migration and ledger allocation
+#+date: 2026-11-08
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1beb4-4943-7101-8679-d3c9bcf6ab62
+:ADDED: [2026-11-08 Sun 22:07]
+:END:
+
+For the public release the tool supports only card-owned scheduling. Before
+removal, a read-only survey on 2026-11-08 found agentic-workflow, tavis-nix and
+peregrine already on SCHEDULING_SCHEMA 1 with _meta_c_state; bt-keyboard2,
+sessions, ergodis-private and dentalle still had legacy lanes (clean migration
+previews, allocation already on _meta_c_state); othello is a retired Markdown
+project. The installed c must migrate those four before this build is installed.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1beb4-4943-7101-8679-d3c839ee23b0
+:ADDED: [2026-11-08 Sun 22:07]
+:END:
+
+Remove legacy lanes, migrate-scheduling and ledger allocation/import from src,
+tests, the reference, context docs, AGENTS.md and help. Keep the optional
+active sequence, status directories, legacy-bootstrap allocation data and
+bottom * meta card compatibility. Gate: full checks pass and migrated real
+projects read identically with read-only commands.
+
+* DONE Remove legacy scheduling, migration and ledger code paths
+:PROPERTIES:
+:ID: org:01a1beb4-4943-7101-8679-d3c7a56b1202
+:ADDED: [2026-11-08 Sun 22:07]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-11-08 Sun 22:20] \\
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+:END:
+
+Removed migrate-scheduling with its journal and recovery guard, the legacy
+lane model (enabled_lane, Card.scheduling and legacy overview/lifecycle
+branches) and ledger reserve/import/marking. Lanes without SCHEDULING_SCHEMA 1
+are refused; allocation without _meta_c_state points to c init. c worktree
+init now only creates or attaches shared-store coordination. Allocator
+self-test exercises a scratch repository through the real publish path.
+Tests share fixtures in tests/common/mod.rs.
+
+Evidence: 209 passed (2 pre-existing ignores); fmt, clippy, allocator
+self-test and c check pass. Read-only next/list/lanes/check/allocator against
+agentic-workflow, tavis-nix and peregrine match the installed c except the
+renamed "(authored context)" sequence header. Limitation: a shared store with
+cards but no _meta_c_state can no longer be adopted.

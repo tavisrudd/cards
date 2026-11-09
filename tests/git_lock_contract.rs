@@ -4,8 +4,10 @@
 //! revisions are fully qualified and the primary branch is derived from the
 //! primary checkout. Every fixture lives in a temporary Git repository.
 
+mod common;
+
 use anyhow::{Context, Result};
-use serde_json::{Value, json};
+use serde_json::Value;
 use std::fs;
 #[cfg(target_os = "linux")]
 use std::os::unix::fs::MetadataExt;
@@ -13,7 +15,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
-const LEDGER: &str = "notes/codex-task-id-allocations.json";
 const META: &str = "refs/heads/_meta_c_state";
 
 struct Fixture {
@@ -22,7 +23,8 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A committed legacy lane on `branch` whose ledger issues `next_id` next.
+    /// A committed scheduling lane on `branch` whose `_meta_c_state` issues
+    /// `next_id` next.
     fn new(next_id: u64, cards: &[u64], branch: &str) -> Result<Self> {
         let directory = tempfile::tempdir()?;
         let root = directory.path().join("primary");
@@ -34,24 +36,16 @@ impl Fixture {
         fs::write(root.join("AGENTS.md"), "Git and lock fixture\n")?;
         fs::write(
             notes.join("main/index.org"),
-            "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane-meta\n:ADDED: [2026-10-05 Mon]\n:END:\n#+title: Main\n* Main\n:PROPERTIES:\n:ID: org:lane-index\n:ADDED: [2026-10-05 Mon]\n:END:\n",
+            "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane-meta\n:ADDED: [2026-10-05 Mon]\n:SCHEDULING_SCHEMA: 1\n:END:\n#+title: Main\n* Main\n:PROPERTIES:\n:ID: org:lane-index\n:ADDED: [2026-10-05 Mon]\n:END:\n",
         )?;
-        for name in ["sequence", "archive-log"] {
-            fs::write(
-                notes.join(format!("main/{name}.org")),
-                format!(
-                    "* {name}\n:PROPERTIES:\n:ID: org:lane-{name}\n:ADDED: [2026-10-05 Mon]\n:END:\n"
-                ),
-            )?;
-        }
+        fs::write(
+            notes.join("main/archive-log.org"),
+            "* archive-log\n:PROPERTIES:\n:ID: org:lane-archive-log\n:ADDED: [2026-10-05 Mon]\n:END:\n",
+        )?;
         let fixture = Self { directory, root };
         for id in cards {
             fixture.card(*id)?;
         }
-        fs::write(
-            fixture.root.join(LEDGER),
-            serde_json::to_string_pretty(&ledger(next_id))? + "\n",
-        )?;
         git(&fixture.root, &["init", "-q", "-b", branch])?;
         for (key, value) in [
             ("commit.gpgsign", "false"),
@@ -63,6 +57,7 @@ impl Fixture {
         }
         fixture.git(&["add", "."])?;
         fixture.git(&["commit", "-qm", "Fixture baseline"])?;
+        common::publish_coordination(&fixture.root, next_id);
         Ok(fixture)
     }
 
@@ -135,22 +130,6 @@ impl Fixture {
         git(&path, &["config", "commit.gpgsign", "false"])?;
         Ok(path)
     }
-}
-
-fn ledger(next_id: u64) -> Value {
-    json!({
-        "schema": "codex-task-id-allocations-v1",
-        "next_id": next_id,
-        "allocations": [{
-            "sequence": 1,
-            "kind": "legacy-bootstrap",
-            "first": 1,
-            "last": next_id - 1,
-            "count": next_id - 1,
-            "lane": "legacy",
-            "purpose": "fixture bootstrap",
-        }],
-    })
 }
 
 fn git(root: &Path, arguments: &[&str]) -> Result<String> {
@@ -232,7 +211,7 @@ const READ_LIMIT: Duration = Duration::from_secs(15);
 
 /// Every read-only project command; each must complete while a shared
 /// holder keeps the graph lock. `true` marks commands that must succeed in
-/// this legacy fixture; the others may report a usage error but not wait.
+/// this fixture; the others may fail (pere is absent) but not wait.
 fn read_commands() -> Vec<(Vec<&'static str>, bool)> {
     let read = |arguments: &[&'static str], ok| (arguments.to_vec(), ok);
     vec![
@@ -240,7 +219,7 @@ fn read_commands() -> Vec<(Vec<&'static str>, bool)> {
         read(&["--plain", "next"], true),
         read(&["--plain", "status"], true),
         read(&["--plain", "list"], true),
-        read(&["--plain", "list", "--state", "ready"], false),
+        read(&["--plain", "list", "--state", "ready"], true),
         read(&["--plain", "stale"], true),
         read(&["--plain", "lanes"], true),
         read(&["--plain", "show-brief", "1"], true),
@@ -250,14 +229,13 @@ fn read_commands() -> Vec<(Vec<&'static str>, bool)> {
         read(&["--plain", "peek", "C1"], false),
         read(&["--plain", "check"], true),
         read(&["--plain", "go", "1"], true),
-        read(&["--plain", "route", "1"], false),
+        read(&["--plain", "route", "1"], true),
         read(&["--plain", "path", "1"], true),
         read(&["--plain", "related", "1", "commits"], true),
-        read(&["--plain", "priority", "1"], false),
-        read(&["--plain", "deps", "1"], false),
-        read(&["--plain", "groups", "1"], false),
-        read(&["--plain", "members", "1"], false),
-        read(&["--plain", "migrate-scheduling"], false),
+        read(&["--plain", "priority", "1"], true),
+        read(&["--plain", "deps", "1"], true),
+        read(&["--plain", "groups", "1"], true),
+        read(&["--plain", "members", "1"], true),
         read(&["--plain", "worktree", "list"], true),
         read(&["--plain", "allocator", "peek"], true),
         read(&["--plain", "allocator", "check"], true),
@@ -291,8 +269,6 @@ fn mutation_commands() -> Vec<Vec<&'static str>> {
         vec!["deps", "1", "add", "2"],
         vec!["groups", "1", "add", "2"],
         vec!["repair"],
-        vec!["migrate-scheduling", "--apply"],
-        vec!["migrate-scheduling", "--recover"],
         vec!["worktree", "init"],
         vec!["worktree", "assign", "1", "--path", "/nonexistent"],
         vec!["worktree", "complete", "1"],
@@ -304,9 +280,7 @@ fn mutation_commands() -> Vec<Vec<&'static str>> {
 fn inherited_git_environment_does_not_redirect_the_repository() -> Result<()> {
     // The cwd repository issues C3; the foreign one is stale for it (next C2).
     let local = Fixture::new(3, &[1, 2], "main")?;
-    success(local.run(&["worktree", "init"])?)?;
     let foreign = Fixture::new(2, &[1], "main")?;
-    success(foreign.run(&["worktree", "init"])?)?;
     let foreign_git = foreign.root.join(".git");
     let foreign_meta = foreign.git(&["rev-parse", META])?;
     let alien_index = local.directory.path().join("alien-index");
@@ -337,54 +311,16 @@ fn inherited_git_environment_does_not_redirect_the_repository() -> Result<()> {
 }
 
 #[test]
-fn inherited_index_file_cannot_capture_the_legacy_ledger_commit() -> Result<()> {
-    // A hook exports GIT_INDEX_FILE; the legacy commit --only path must still
-    // commit against the repository's own index and keep the rest of HEAD.
-    let fixture = Fixture::new(3, &[1, 2], "main")?;
-    let alien_index = fixture.directory.path().join("hook-index");
-    let output = fixture
-        .command(&fixture.root)
-        .env("GIT_INDEX_FILE", &alien_index)
-        .args(["new", "Hooked", "--origin", "test"])
-        .output()?;
-    assert!(success(output)?.contains("C3"));
-    assert!(
-        !alien_index.exists(),
-        "the hook's index must stay untouched"
-    );
-    let tree = fixture.git(&["ls-tree", "-r", "--name-only", "HEAD"])?;
-    assert!(tree.lines().any(|line| line == "AGENTS.md"), "{tree}");
-    assert!(tree.lines().any(|line| line == LEDGER), "{tree}");
-    assert!(
-        fixture
-            .git(&["status", "--porcelain", "--", LEDGER])?
-            .is_empty()
-    );
-    Ok(())
-}
-
-#[test]
 fn reads_share_the_graph_lock() -> Result<()> {
     let fixture = Fixture::new(3, &[1, 2], "main")?;
-    success(fixture.run(&["worktree", "init"])?)?;
     let lock = fixture.graph_lock()?;
-    for migrated in [false, true] {
-        if migrated {
-            success(fixture.run(&["migrate-scheduling", "--apply"])?)?;
-        }
-        let _reader = cards::store::lock_file(&lock, false)?;
-        for (arguments, must_succeed) in read_commands() {
-            let child = fixture.spawn(&arguments)?;
-            let output = finish_within(child, READ_LIMIT)?
-                .with_context(|| format!("{arguments:?} waited behind a shared reader"))?;
-            // A migrated lane answers every scheduling query.
-            if must_succeed || (migrated && !["peek", "show-full"].contains(&arguments[1])) {
-                assert!(
-                    output.status.success(),
-                    "{arguments:?} (migrated={migrated}): {}",
-                    text(&output)
-                );
-            }
+    let _reader = cards::store::lock_file(&lock, false)?;
+    for (arguments, must_succeed) in read_commands() {
+        let child = fixture.spawn(&arguments)?;
+        let output = finish_within(child, READ_LIMIT)?
+            .with_context(|| format!("{arguments:?} waited behind a shared reader"))?;
+        if must_succeed {
+            assert!(output.status.success(), "{arguments:?}: {}", text(&output));
         }
     }
     Ok(())
@@ -417,7 +353,6 @@ fn mutations_wait_for_shared_readers() -> Result<()> {
 #[cfg(target_os = "linux")]
 fn an_exclusive_writer_blocks_reads_and_other_writers() -> Result<()> {
     let fixture = Fixture::new(3, &[1, 2], "main")?;
-    success(fixture.run(&["worktree", "init"])?)?;
     let lock = fixture.graph_lock()?;
     let writer = cards::store::lock_file(&lock, true)?;
     let mut read = fixture.spawn(&["--plain", "list"])?;
@@ -439,7 +374,6 @@ fn an_exclusive_writer_blocks_reads_and_other_writers() -> Result<()> {
 #[test]
 fn concurrent_meta_writers_and_readers_stay_consistent() -> Result<()> {
     let fixture = Fixture::new(3, &[1, 2], "main")?;
-    success(fixture.run(&["worktree", "init"])?)?;
     let before = fixture
         .git(&["rev-list", "--count", META])?
         .parse::<u64>()?;
@@ -546,7 +480,6 @@ fn concurrent_meta_writers_and_readers_stay_consistent() -> Result<()> {
 
 /// Assign C1 to a fresh `task-C1` worktree and commit its terminal card there.
 fn assigned_done_branch(fixture: &Fixture) -> Result<PathBuf> {
-    success(fixture.run(&["worktree", "init"])?)?;
     let task = fixture.worktree("task-C1")?;
     success(fixture.run(&[
         "worktree",
@@ -587,7 +520,6 @@ fn branch_metrics_use_the_primary_checkouts_branch() -> Result<()> {
     success(fixture.run(&["set", "1", "started"])?)?;
     fixture.git(&["add", "-A"])?;
     fixture.git(&["commit", "-qm", "Start C1"])?;
-    success(fixture.run(&["worktree", "init"])?)?;
     let task = fixture.worktree("task-C1")?;
     success(fixture.run(&[
         "worktree",

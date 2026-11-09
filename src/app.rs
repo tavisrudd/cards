@@ -90,7 +90,7 @@ fn output_options(context: &CommandContext, command: &Command) -> OutputOptions 
     }
 }
 
-/// Whether a command may write a card, lane file, journal, ledger, ref or
+/// Whether a command may write a card, lane file, journal, ref or
 /// coordination state. Mutations hold the graph lock exclusively; every other
 /// command holds it shared. The match is exhaustive so a new command must be
 /// classified; when in doubt, classify it as a mutation.
@@ -113,7 +113,6 @@ fn is_mutation(command: &Command) -> bool {
         Command::Lanes { action } => {
             matches!(action, Some(LanesAction::Rename { dry_run: false, .. }))
         }
-        Command::MigrateScheduling { apply, recover } => *apply || *recover,
         // Only the known read actions share; reserve and anything clap
         // would reject are treated as writes.
         Command::Allocator { arguments } => !matches!(
@@ -163,9 +162,7 @@ fn execute_coherent(
     if mutating {
         context.project.verify_binding()?;
     }
-    if !matches!(command, Command::MigrateScheduling { recover: true, .. }) {
-        scheduling::assert_clean(&context.project)?;
-    }
+    scheduling::ensure_lanes(&context.project)?;
     if !matches!(
         command,
         Command::Lanes {
@@ -377,30 +374,6 @@ fn execute(
                 identity,
             )?)
         }
-        Command::MigrateScheduling { apply, recover } => {
-            if *apply && *recover {
-                bail!("--apply conflicts with --recover");
-            }
-            let (lane, _) =
-                lifecycle::lane_from(&context.project, context.arguments.lane.as_deref())?;
-            if *recover {
-                query::text_packet(scheduling::recover(&context.project, &lane)?)
-            } else {
-                let identity = if *apply {
-                    Some(context.identity()?)
-                } else {
-                    None
-                };
-                query::text_packet(scheduling::migrate(
-                    &context.project,
-                    &lane,
-                    context.graph()?,
-                    *apply,
-                    false,
-                    identity,
-                )?)
-            }
-        }
         Command::Worktree {
             action,
             card_id,
@@ -484,7 +457,7 @@ fn overview_packet(
     };
     output.overview = Some(options.clone());
     if kind == OverviewKind::Status
-        && let Some(text) = overview::render_focused_legacy(&context.project, &options)?
+        && let Some(text) = overview::render_focused(&context.project, &options)?
     {
         return Ok(query::text_packet(text));
     }

@@ -34,7 +34,7 @@ itself and double as a working example of the layout.
 performance, export), templates, Markdown lanes and the synthetic C123 and
 C124 examples. It mirrors that guide's former repository layout so its relative
 links still resolve. C123 and C124 are fictional, not verified results or live
-tasks; do not migrate or relabel them. The allocator ledger keeps their IDs
+tasks; do not move or relabel them. The allocator keeps their IDs
 reserved. Update archived prose only to repair links; CLI behavior belongs in
 =ORG-CARDS.org= and =README.md=.
 
@@ -59,12 +59,10 @@ The agent entry loop is =c next= for the ownership-aware overview, followed
 by =c CID= for chosen work. Bare =c go= is unsupported; explicit =c go CID=
 remains optional. Help and AGENTS.md follow this same manual-selection flow.
 
-In a migrated lane, this overview shows pending selection once under next, with
-blockers inline, and STARTED work once under started, partitioned into active or stale; review each scope/gate before starting. Legacy projects
-retain authored sequence ordering until explicit scheduling migration. Migrated
-lanes can explicitly enable an active authored sequence alongside NEXT and groups
-with =c sequence enable=. Sequencing orders work independently of NEXT/group
-selection; listed TODO cards remain backlog unless a selected group selects them.
-Existing preserved outlines remain context by default.
-Shared notes attachment and installing an upgrade do not activate scheduling
-or reactivate a historical plan.
+This overview shows pending selection once under next, with blockers inline,
+and STARTED work once under started, partitioned into active or stale; review
+each scope/gate before starting. A lane can explicitly enable an active
+authored sequence alongside NEXT and groups with =c sequence enable=.
+Sequencing orders work independently of NEXT/group selection; listed TODO cards
+remain backlog unless a selected group selects them. An optional =sequence.org=
+is shown as context unless enabled.

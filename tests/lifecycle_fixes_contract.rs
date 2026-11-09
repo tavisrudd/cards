@@ -2,6 +2,8 @@
 //! in c todo (C172) and atomic checkout-local transitions (C173). Every
 //! fixture lives in a temporary directory.
 
+mod common;
+
 use anyhow::Result;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -24,9 +26,13 @@ impl Fixture {
         fs::create_dir_all(notes.join("main/active"))?;
         fs::create_dir_all(notes.join("main/next"))?;
         fs::write(root.join("AGENTS.md"), "Lifecycle fixture\n")?;
+        // The fixture's sequence is an active plan, so transitions prune it.
         fs::write(
             notes.join("main/index.org"),
-            "* Main\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:END:\n",
+            common::active_sequence_lane_index(
+                "main",
+                "* Main\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:END:\n",
+            ),
         )?;
         fs::write(
             notes.join("main/sequence.org"),
@@ -445,9 +451,29 @@ fn finish(fixture: &Fixture) -> Result<()> {
     Ok(())
 }
 
+/// Attach a fresh shared store through `c worktree init`, then reserve the
+/// IDs its existing fixture card uses so allocation continues after C149.
+fn adopt_shared_store(fixture: &Fixture, store: &Path) -> Result<()> {
+    let card = store.join("C149");
+    let hidden = fixture.directory.path().join("C149-hidden");
+    fs::rename(&card, &hidden)?;
+    succeeded(&fixture.run(&["worktree", "init"])?);
+    succeeded(&fixture.run(&[
+        "--lane",
+        "main",
+        "allocate",
+        "--count",
+        "149",
+        "--purpose",
+        "fixture cards",
+    ])?);
+    fs::rename(&hidden, &card)?;
+    Ok(())
+}
+
 #[test]
 fn closeouts_ignore_incidental_links_and_preserve_reopened_history() -> Result<()> {
-    for (scheduled, shared) in [(false, false), (true, false), (false, true), (true, true)] {
+    for shared in [false, true] {
         let fixture = Fixture::new()?;
         if shared {
             let store = fixture.directory.path().join("notes-store");
@@ -457,25 +483,12 @@ fn closeouts_ignore_incidental_links_and_preserve_reopened_history() -> Result<(
                 fixture.root.join(".c.toml"),
                 "[project]\nid=\"fixture\"\n[notes]\npath=\"notes\"\nmode=\"shared\"\n",
             )?;
-            fs::write(
-                store.join("codex-task-id-allocations.json"),
-                serde_json::to_string(&serde_json::json!({
-                    "schema": "codex-task-id-allocations-v1", "next_id": 150,
-                    "allocations": [{"sequence": 1, "kind": "legacy-bootstrap", "first": 1,
-                        "last": 149, "count": 149, "lane": "legacy", "purpose": "fixture"}]
-                }))?,
-            )?;
             initialize_fixture_git(&fixture.root)?;
             initialize_fixture_git(&store)?;
-            succeeded(&fixture.run(&["worktree", "init"])?);
+            adopt_shared_store(&fixture, &store)?;
         } else {
             initialize_fixture_git(&fixture.root)?;
-        }
-        if scheduled {
-            fs::write(
-                fixture.notes.join("main/index.org"),
-                "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane-meta\n:ADDED: [2026-10-09 Fri]\n:SCHEDULING_SCHEMA: 1\n:END:\n* Main\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-09 Fri]\n:END:\n",
-            )?;
+            common::publish_coordination(&fixture.root, 150);
         }
         let archive = fixture.notes.join("main/archive-log.org");
         let history = format!(
@@ -638,21 +651,9 @@ fn done_respects_custom_declared_task_completion_keywords() -> Result<()> {
 /// contract. This never makes an arbitrary broken status link acceptable.
 #[test]
 fn check_resolves_only_registered_foreign_card_status_links() -> Result<()> {
-    use cards::{allocator, coordination, git, project::Project};
+    use cards::{coordination, git, project::Project};
     let fixture = Fixture::new()?;
     fixture.card(150)?;
-    let ledger = serde_json::json!({
-        "schema": allocator::SCHEMA,
-        "next_id": 151,
-        "allocations": [{
-            "sequence": 1, "kind": "legacy-bootstrap", "first": 1,
-            "last": 150, "count": 150, "lane": "main", "purpose": "fixture"
-        }]
-    });
-    fs::write(
-        fixture.notes.join(allocator::LEDGER),
-        serde_json::to_string(&ledger)?,
-    )?;
     git::run(&fixture.root, &["init", "-q"])?;
     git::run(&fixture.root, &["config", "user.name", "Test"])?;
     git::run(
@@ -662,8 +663,8 @@ fn check_resolves_only_registered_foreign_card_status_links() -> Result<()> {
     git::run(&fixture.root, &["config", "commit.gpgsign", "false"])?;
     git::run(&fixture.root, &["add", "."])?;
     git::run(&fixture.root, &["commit", "-qm", "Base"])?;
+    common::publish_coordination(&fixture.root, 151);
     let project = Project::new(&fixture.root, None)?;
-    coordination::initialize(&project)?;
     let worktree = fixture.directory.path().join("task");
     git::run(
         &fixture.root,

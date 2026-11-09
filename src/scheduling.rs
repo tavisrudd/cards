@@ -160,7 +160,7 @@ impl Graph {
         self.analyse();
         self.ensure_valid()
     }
-    /// Strict gate for `c check` and migration: fail naming every problem.
+    /// Strict gate for `c check`: fail naming every problem.
     pub fn ensure_valid(&self) -> Result<()> {
         match self.problems.as_slice() {
             [] => Ok(()),
@@ -709,44 +709,57 @@ fn shell_word(word: &str) -> String {
         format!("'{}'", word.replace('\'', r"'\''"))
     }
 }
-pub fn enabled_lane(lane: &Path) -> Result<bool> {
+/// Every lane declares `SCHEDULING_SCHEMA: 1` in its `* COMMENT meta`
+/// drawer. The marker is the lane format version; a lane without it, or with
+/// another version, is refused rather than read under different rules.
+pub fn ensure_lane(lane: &Path) -> Result<()> {
     let path = lane.join("index.org");
-    if !path.is_file() {
-        return Ok(false);
-    }
     let doc = fs::read_to_string(&path)
         .map_err(anyhow::Error::from)
         .and_then(OrgDocument::parse)
         .with_context(|| path.display().to_string())?;
-    // Older lane entries can be plain authored Org without a metadata drawer.
-    // Missing opt-in remains legacy; only an actual declaration activates or
-    // rejects a scheduling schema. Card metadata itself stays strict.
+    let name = lane.file_name().map_or_else(
+        || lane.display().to_string(),
+        |n| n.to_string_lossy().into(),
+    );
     let mut metadata = doc.headings.iter().filter(|heading| {
         heading.level == 1 && ["meta", "COMMENT meta"].contains(&doc.title(heading))
     });
-    let Some(meta) = metadata.next() else {
-        return Ok(false);
-    };
+    let meta = metadata.next();
     if metadata.next().is_some() {
         bail!("{}: ambiguous lane metadata", lane.display());
     }
-    if doc.drawer(meta, "PROPERTIES")?.is_none() {
-        return Ok(false);
-    }
-    let props = doc.properties(meta)?;
-    match props.get("SCHEDULING_SCHEMA").map(String::as_str) {
-        None => Ok(false),
-        Some("1") => Ok(true),
-        Some(v) => bail!("unsupported SCHEDULING_SCHEMA: {v}"),
+    let schema = match meta {
+        Some(meta) if doc.drawer(meta, "PROPERTIES")?.is_some() => {
+            doc.properties(meta)?.get("SCHEDULING_SCHEMA").cloned()
+        }
+        _ => None,
+    };
+    match schema.as_deref() {
+        Some("1") => Ok(()),
+        None => bail!(
+            "lane {name} is not a scheduling lane; this version of c supports only SCHEDULING_SCHEMA 1 ({})",
+            path.display()
+        ),
+        Some(v) => bail!("lane {name}: unsupported SCHEDULING_SCHEMA: {v}"),
     }
 }
-/// Legacy sequences remain active. Migrated lanes opt in explicitly, so
-/// sequences retained by migration never silently become dispatch sources.
-pub fn active_sequence(lane: &Path) -> Result<bool> {
-    if !enabled_lane(lane)? {
-        return Ok(true);
+/// Refuse a notes store containing any lane that `ensure_lane` rejects.
+pub fn ensure_lanes(project: &Project) -> Result<()> {
+    for name in crate::lifecycle::lane_names(project)? {
+        ensure_lane(&project.notes.join(name))?;
     }
-    let doc = OrgDocument::parse(fs::read_to_string(lane.join("index.org"))?)?;
+    Ok(())
+}
+/// Whether the lane's optional `sequence.org` is an active dispatch plan
+/// (`SEQUENCE_MODE: active`) rather than authored context (the default).
+pub fn active_sequence(lane: &Path) -> Result<bool> {
+    let path = lane.join("index.org");
+    if !path.is_file() {
+        return Ok(false);
+    }
+    ensure_lane(lane)?;
+    let doc = OrgDocument::parse(fs::read_to_string(path)?)?;
     let props = meta_properties(&doc)?;
     match props.get("SEQUENCE_MODE").map(String::as_str) {
         None | Some("context") => Ok(false),
@@ -782,9 +795,6 @@ pub fn sequence_mode(
     if let Some(active) = enabled {
         crate::coordination::guard(project, &[], &[], true)?;
         crate::coordination::primary_only(project)?;
-        if !enabled_lane(&lane_path)? {
-            bail!("{lane}: migrate scheduling before configuring a combined sequence");
-        }
         let _lane = store::lane_lock(&lane_path)?;
         if active {
             graph.ensure_valid()?;
@@ -843,37 +853,11 @@ fn scheduling_directory(project: &Project) -> Result<std::path::PathBuf> {
         |repo| repo.common.join("c-scheduling"),
     ))
 }
-fn journal(project: &Project, lane: &str) -> Result<std::path::PathBuf> {
-    Ok(scheduling_directory(project)?.join(format!(
-        "{}.json",
-        store::stable_key(&project.notes.join(lane))?
-    )))
-}
-/// Whether a scheduling migration journal exists for the lane path
-/// `notes/<lane>`, even when that directory does not exist.
-pub fn journal_pending(project: &Project, lane: &str) -> Result<bool> {
-    Ok(journal(project, lane)?.is_file())
-}
-pub fn assert_clean(project: &Project) -> Result<()> {
-    for e in fs::read_dir(&project.notes)? {
-        let e = e?;
-        if e.path().join("index.org").is_file()
-            && journal(project, &e.file_name().to_string_lossy())?.is_file()
-        {
-            bail!(
-                "{}: interrupted scheduling migration; run c --lane {} migrate-scheduling --recover from primary",
-                e.file_name().to_string_lossy(),
-                e.file_name().to_string_lossy()
-            );
-        }
-    }
-    Ok(())
-}
 /// Tolerant command snapshot. Unreadable cards, stray card directories,
 /// unstamped headings and invalid references become `Graph::problems`
 /// instead of failing every read; `c check` and edits apply strictness.
 pub fn snapshot(project: &Project) -> Result<Graph> {
-    assert_clean(project)?;
+    ensure_lanes(project)?;
     for _ in 0..3 {
         let before = stamps(&project.notes)?;
         let result = capture_graph(project, &before);
@@ -953,8 +937,7 @@ fn capture_graph(project: &Project, sources: &SourceGenerations) -> Result<Graph
         }
         if !lanes.contains_key(&card.lane) {
             let lane = project.notes.join(&card.lane);
-            let scheduled = enabled_lane(&lane)?;
-            let sequence = if scheduled && active_sequence(&lane)? {
+            let sequence = if active_sequence(&lane)? {
                 crate::lifecycle::sequence_ids(&lane, false)?
                     .into_iter()
                     .enumerate()
@@ -964,10 +947,9 @@ fn capture_graph(project: &Project, sources: &SourceGenerations) -> Result<Graph
             } else {
                 HashMap::new()
             };
-            lanes.insert(card.lane.clone(), (scheduled, sequence));
+            lanes.insert(card.lane.clone(), sequence);
         }
-        let (scheduled, sequence) = &lanes[&card.lane];
-        card.scheduling = *scheduled;
+        let sequence = &lanes[&card.lane];
         if matches!(
             card.todo,
             Lifecycle::Todo | Lifecycle::Next | Lifecycle::Waiting
@@ -1061,20 +1043,13 @@ pub fn property_edit(
     {
         bail!("{id}: {key} requires unique canonical C IDs");
     }
-    // Removing references repairs a card, so it needs neither a migrated
-    // lane nor an open card; anything else does.
+    // Removing references repairs a card, so a closed card allows it.
     let current = match key {
         "DEPENDS_ON" => &card.deps,
         "GROUPS" => &card.groups,
         _ => &Vec::new(),
     };
     let removal_only = key != "CARD_PRIORITY" && targets.iter().all(|t| current.contains(t));
-    if !card.scheduling && !removal_only {
-        bail!(
-            "{}: migrate scheduling before editing graph properties",
-            card.lane
-        );
-    }
     match key {
         "CARD_PRIORITY" => changed.get_mut(id)?.priority = value.parse()?,
         "DEPENDS_ON" => changed.get_mut(id)?.deps = targets,
@@ -1143,9 +1118,6 @@ fn validate_property_change(
             .filter(|group| !old.groups.contains(group))
         {
             let target = after.get(*group)?;
-            if !target.scheduling {
-                bail!("{group}: migrate its lane before selecting through this group");
-            }
             if target.todo.terminal() && !old.todo.terminal() {
                 bail!("cannot add open {id} to closed container {group}");
             }
@@ -1178,187 +1150,5 @@ pub fn validate_project_references(project: &Project, graph: &Graph) -> Result<(
             }
         }
     }
-    Ok(())
-}
-
-#[derive(serde::Serialize, serde::Deserialize)]
-struct MigrationJournal {
-    lane: String,
-    cards: Vec<String>,
-    files: BTreeMap<String, String>,
-}
-
-struct MigrationPlan {
-    staged: Vec<(std::path::PathBuf, String)>,
-    before: BTreeMap<String, String>,
-}
-
-pub fn recover(project: &Project, lane: &str) -> Result<String> {
-    crate::coordination::primary_only(project)?;
-    let path = journal(project, lane)?;
-    if !path.is_file() {
-        return Ok("- No interrupted scheduling migration".into());
-    }
-    let receipt: MigrationJournal = serde_json::from_str(&fs::read_to_string(&path)?)?;
-    let lane_path = project.notes.join(lane);
-    if receipt.lane != lane_path.canonicalize()?.to_string_lossy() {
-        bail!("scheduling recovery lane binding mismatch");
-    }
-    for name in receipt.files.keys() {
-        let destination = Path::new(name);
-        let card_allowed = destination
-            .file_name()
-            .is_some_and(|name| name == "index.org")
-            && destination.parent().and_then(Path::parent) == Some(project.notes.as_path())
-            && destination
-                .parent()
-                .and_then(Path::file_name)
-                .is_some_and(|name| receipt.cards.iter().any(|card| name == card.as_str()));
-        if !(destination == lane_path.join("index.org") || card_allowed)
-            || destination.is_symlink()
-            || destination.canonicalize()? != destination
-        {
-            bail!("invalid scheduling recovery destination");
-        }
-    }
-    for (name, text) in &receipt.files {
-        store::atomic_text(Path::new(name), text)?;
-    }
-    fs::remove_file(path)?;
-    Ok("- Restored pre-migration scheduling state; rerun the preview".into())
-}
-
-pub fn migrate(
-    project: &Project,
-    lane: &str,
-    graph: &Graph,
-    apply: bool,
-    recovery: bool,
-    context: Option<&crate::provenance::AgentContext>,
-) -> Result<String> {
-    crate::coordination::primary_only(project)?;
-    if apply && recovery {
-        bail!("--apply conflicts with --recover");
-    }
-    if recovery {
-        return recover(project, lane);
-    }
-    assert_clean(project)?;
-    let lane_path = project.notes.join(lane);
-    if enabled_lane(&lane_path)? {
-        return Ok(format!(
-            "* Migration :: {lane}\n- Scheduling schema 1 already applied; no changes"
-        ));
-    }
-    validate_project_references(project, graph)?;
-    crate::lifecycle::check(project, graph, Some(lane))?;
-    let sequence = crate::lifecycle::sequence_ids(&lane_path, true)?;
-    let sequenced_todo = sequence
-        .iter()
-        .filter(|id| graph.get(**id).is_ok_and(|c| c.todo == Lifecycle::Todo))
-        .copied()
-        .collect::<Vec<_>>();
-    let held = sequence
-        .iter()
-        .filter(|id| graph.get(**id).is_ok_and(|c| c.todo == Lifecycle::Waiting))
-        .copied()
-        .collect::<Vec<_>>();
-    let report = format!(
-        "* Migration :: {lane}\n- Keep sequenced TODO as TODO: {}\n- Preserve WAITING holds: {}\n- Preserve all card states and existing NEXT/STARTED selection; default priority B\n- Preserve the complete sequence.org as authored context; infer no dependencies\n",
-        if sequenced_todo.is_empty() {
-            "none".into()
-        } else {
-            join(&sequenced_todo)
-        },
-        if held.is_empty() {
-            "none".into()
-        } else {
-            join(&held)
-        }
-    );
-    if !apply {
-        return Ok(report + "- Preview only; use --apply to convert this lane");
-    }
-    let context = context.context("migration apply requires caller context")?;
-    let plan = stage_migration(project, lane, context)?;
-    let receipt = MigrationJournal {
-        lane: lane_path.canonicalize()?.to_string_lossy().into_owned(),
-        // Retain the journal field for recovery of older migrations that edited cards.
-        cards: Vec::new(),
-        files: plan.before,
-    };
-    let journal_path = journal(project, lane)?;
-    fs::create_dir_all(
-        journal_path
-            .parent()
-            .context("missing migration directory")?,
-    )?;
-    store::atomic_text(&journal_path, &serde_json::to_string(&receipt)?)?;
-    let result = publish_migration(project, &plan.staged, &receipt.files);
-    if let Err(error) = result {
-        recover(project, lane)?;
-        return Err(error);
-    }
-    fs::remove_file(journal_path)?;
-    Ok(report + "- Applied scheduling schema 1")
-}
-
-fn stage_migration(
-    project: &Project,
-    lane: &str,
-    context: &crate::provenance::AgentContext,
-) -> Result<MigrationPlan> {
-    let mut staged = Vec::with_capacity(1);
-    let mut before = BTreeMap::new();
-    let path = project.notes.join(lane).join("index.org");
-    let text = fs::read_to_string(&path)?;
-    let mut document = OrgDocument::parse(text.clone())?;
-    let id = meta_properties(&document)?
-        .get("ID")
-        .context("lane metadata lacks ID")?
-        .clone();
-    document.put(&id, "SCHEDULING_SCHEMA", Some("1"))?;
-    crate::lifecycle::log(
-        &mut document,
-        &id,
-        "- Scheduling schema → 1; sequence retained as context",
-        context,
-        None,
-        false,
-        chrono::Local::now().naive_local(),
-    )?;
-    before.insert(path.to_string_lossy().into_owned(), text);
-    // Activation must be the final published file.
-    staged.push((path, document.text));
-    for (path, _) in &staged {
-        if path.is_symlink() || path.canonicalize()? != *path {
-            bail!("migration cannot write aliased card/lane paths");
-        }
-    }
-    Ok(MigrationPlan { staged, before })
-}
-
-fn publish_migration(
-    project: &Project,
-    staged: &[(std::path::PathBuf, String)],
-    before: &BTreeMap<String, String>,
-) -> Result<()> {
-    for (path, text) in staged {
-        let expected = &before[&path.to_string_lossy().into_owned()];
-        crate::org::modify(
-            path,
-            &crate::lifecycle::lock_directory(project, path)?,
-            |document| {
-                if &document.text != expected {
-                    bail!("{}: changed after migration preview", path.display());
-                }
-                *document = OrgDocument::parse(text.clone())?;
-                Ok(())
-            },
-        )?;
-    }
-    let graph = capture_graph(project, &stamps(&project.notes)?)?;
-    graph.ensure_valid()?;
-    validate_project_references(project, &graph)?;
     Ok(())
 }

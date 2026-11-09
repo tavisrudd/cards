@@ -6,7 +6,16 @@ use cards::{
 use serde_json::json;
 use std::{fs, path::Path};
 
+mod common;
+
+/// A committed checkout-local project with card C1 and `_meta_c_state`.
 fn init(root: &Path) {
+    init_repository(root);
+    // C1 exists, so _meta_c_state issues C2 next.
+    common::publish_coordination(root, 2);
+}
+/// The same project without coordination, for shared-store fixtures.
+fn init_repository(root: &Path) {
     fs::create_dir_all(root.join("notes/main/active")).unwrap();
     fs::create_dir_all(root.join("notes/main/next")).unwrap();
     fs::write(root.join("AGENTS.md"), "Fixture").unwrap();
@@ -14,24 +23,6 @@ fn init(root: &Path) {
     git::run(root, &["config", "user.name", "Test"]).unwrap();
     git::run(root, &["config", "user.email", "test@example.invalid"]).unwrap();
     git::run(root, &["config", "commit.gpgsign", "false"]).unwrap();
-    let state = json!({
-        "schema": allocator::SCHEMA,
-        "next_id": 2,
-        "allocations": [{
-            "sequence": 1,
-            "kind": "legacy-bootstrap",
-            "first": 1,
-            "last": 1,
-            "count": 1,
-            "lane": "legacy",
-            "purpose": "fixture",
-        }],
-    });
-    fs::write(
-        root.join("notes/codex-task-id-allocations.json"),
-        serde_json::to_string(&state).unwrap(),
-    )
-    .unwrap();
     fs::create_dir(root.join("notes/C1")).unwrap();
     fs::write(root.join("notes/C1/index.org"),"* COMMENT meta\n:PROPERTIES:\n:CARD_ID: C1\n:LANE: main\n:TODO_STATE: TODO\n:END:\n* Context\n").unwrap();
     git::run(root, &["add", "."]).unwrap();
@@ -42,31 +33,21 @@ fn allocation_does_not_change_checkout_or_index() {
     let t = tempfile::tempdir().unwrap();
     init(t.path());
     let p = Project::new(t.path(), None).unwrap();
-    // Init commits only the ledger's migration marker; later reservations
-    // must leave HEAD and the index untouched.
-    coordination::initialize(&p).unwrap();
+    // Reservations publish only _meta_c_state: HEAD and the index stay.
     let head = git::run(t.path(), &["rev-parse", "HEAD"]).unwrap();
     fs::write(t.path().join("staged"), "leave me").unwrap();
     git::run(t.path(), &["add", "staged"]).unwrap();
     let index = fs::read(t.path().join(".git/index")).unwrap();
-    let a = allocator::reserve(&p, 2, "main", "native test", true).unwrap();
+    let a = allocator::reserve(&p, 2, "main", "native test").unwrap();
     assert_eq!(a["first"], 2);
     assert_eq!(a["last"], 3);
     assert_eq!(allocator::read(&p).unwrap()["next_id"], 4);
     assert_eq!(head, git::run(t.path(), &["rev-parse", "HEAD"]).unwrap());
     assert_eq!(index, fs::read(t.path().join(".git/index")).unwrap());
     assert!(
-        !git::run(
-            t.path(),
-            &[
-                "status",
-                "--porcelain",
-                "--",
-                "notes/codex-task-id-allocations.json"
-            ]
-        )
-        .unwrap()
-        .contains("M ")
+        git::run(t.path(), &["status", "--porcelain", "--", "notes"])
+            .unwrap()
+            .is_empty()
     );
 }
 #[test]
@@ -80,7 +61,6 @@ fn unassigned_and_cross_card_mutations_fail() {
     fs::create_dir(&root).unwrap();
     init(&root);
     let p = Project::new(&root, None).unwrap();
-    coordination::initialize(&p).unwrap();
     let wt = t.path().join("task");
     git::run(
         &root,
@@ -114,7 +94,6 @@ fn assign_to_detached_worktree_names_the_cause() {
     fs::create_dir(&root).unwrap();
     init(&root);
     let p = Project::new(&root, None).unwrap();
-    coordination::initialize(&p).unwrap();
     let wt = t.path().join("task");
     git::run(
         &root,
@@ -132,7 +111,6 @@ fn reassign_keeps_the_old_checkout_and_routes_to_fresh_worktree() {
     fs::create_dir(&root).unwrap();
     init(&root);
     let project = Project::new(&root, None).unwrap();
-    coordination::initialize(&project).unwrap();
     let old = t.path().join("old-task");
     git::run(
         &root,
@@ -184,9 +162,8 @@ fn reassign_releases_the_old_worktree_for_another_card() {
     fs::create_dir(&root).unwrap();
     init(&root);
     let project = Project::new(&root, None).unwrap();
-    coordination::initialize(&project).unwrap();
     assert_eq!(
-        allocator::reserve(&project, 1, "main", "second card", true).unwrap()["first"],
+        allocator::reserve(&project, 1, "main", "second card").unwrap()["first"],
         2
     );
     fs::create_dir(root.join("notes/C2")).unwrap();
@@ -234,7 +211,6 @@ fn reassign_rejects_terminal_card_without_completion_receipt() {
     fs::create_dir(&root).unwrap();
     init(&root);
     let project = Project::new(&root, None).unwrap();
-    coordination::initialize(&project).unwrap();
     let old = t.path().join("old-task");
     git::run(
         &root,
@@ -272,7 +248,7 @@ fn shared_transaction_rolls_back_and_recovers() {
     let t = tempfile::tempdir().unwrap();
     let root = t.path().join("application");
     fs::create_dir(&root).unwrap();
-    init(&root);
+    init_repository(&root);
     let notes = t.path().join("notes");
     fs::rename(root.join("notes"), &notes).unwrap();
     git::run(&notes, &["init", "-q"]).unwrap();
@@ -325,7 +301,7 @@ fn config_override_paths_and_attachment_binding() {
     assert!(Project::new(t.path(), None).is_err());
 }
 #[test]
-fn invalid_ledgers_and_journal_destinations_are_rejected() {
+fn invalid_allocator_state_and_journal_destinations_are_rejected() {
     let t = tempfile::tempdir().unwrap();
     init(t.path());
     let mut state = allocator::read(&Project::new(t.path(), None).unwrap()).unwrap();
@@ -353,7 +329,6 @@ fn completion_and_integration_pin_terminal_card_commit() {
     fs::create_dir(&root).unwrap();
     init(&root);
     let project = Project::new(&root, None).unwrap();
-    coordination::initialize(&project).unwrap();
     let wt = t.path().join("task");
     git::run(
         &root,
@@ -386,7 +361,6 @@ fn landed_work_with_a_deleted_branch_integrates_without_completion() {
     fs::create_dir(&root).unwrap();
     init(&root);
     let project = Project::new(&root, None).unwrap();
-    coordination::initialize(&project).unwrap();
     let wt = t.path().join("task");
     git::run(
         &root,
@@ -486,7 +460,6 @@ fn literal_done_metadata_cannot_complete_a_todo_branch() {
     fs::create_dir(&root).unwrap();
     init(&root);
     let project = Project::new(&root, None).unwrap();
-    coordination::initialize(&project).unwrap();
     let worktree = temp.path().join("task");
     git::run(
         &root,
@@ -532,8 +505,7 @@ fn rebase_baseline_accepts_receipts_in_the_assignment_second() {
     fs::create_dir(&root).unwrap();
     init(&root);
     let project = Project::new(&root, None).unwrap();
-    coordination::initialize(&project).unwrap();
-    // Initialization commits the ledger marker on HEAD, which may not be main.
+    // The fixture's default branch may not be named main.
     git::run(&root, &["update-ref", "refs/heads/main", "HEAD"]).unwrap();
     let worktree = temp.path().join("task");
     git::run(
@@ -595,9 +567,16 @@ fn shared_allocation_is_notes_owned_and_preserves_both_indexes() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("application");
     fs::create_dir(&root).unwrap();
-    init(&root);
+    init_repository(&root);
     let notes = temp.path().join("shared-notes");
     fs::rename(root.join("notes"), &notes).unwrap();
+    // A fresh shared store: c worktree init starts its allocator at C1.
+    fs::remove_dir_all(notes.join("C1")).unwrap();
+    fs::write(
+        notes.join("main/index.org"),
+        common::lane_index("main", "* Main\n"),
+    )
+    .unwrap();
     git::run(&notes, &["init", "-q"]).unwrap();
     git::run(&notes, &["config", "user.name", "Test"]).unwrap();
     git::run(&notes, &["config", "user.email", "test@example.invalid"]).unwrap();
@@ -619,10 +598,10 @@ fn shared_allocation_is_notes_owned_and_preserves_both_indexes() {
     coordination::initialize(&project).unwrap();
     let heads =
         [&root, &notes].map(|repository| git::run(repository, &["rev-parse", "HEAD"]).unwrap());
-    let reservation = allocator::reserve(&project, 1, "main", "native fixture", true).unwrap();
-    assert_eq!(reservation["first"], 2);
+    let reservation = allocator::reserve(&project, 1, "main", "native fixture").unwrap();
+    assert_eq!(reservation["first"], 1);
     let state = coordination::snapshot(&project).unwrap().unwrap();
-    assert_eq!(state["allocator"]["next_id"], 3);
+    assert_eq!(state["allocator"]["next_id"], 2);
     assert_eq!(state["schema"], "c-coordination-v2");
     assert!(git::run(&notes, &["rev-parse", "--verify", coordination::REF]).is_ok());
     assert!(git::run(&root, &["rev-parse", "--verify", coordination::REF]).is_err());
@@ -636,8 +615,36 @@ fn shared_allocation_is_notes_owned_and_preserves_both_indexes() {
             heads[index]
         );
     }
+    // A second application project attaches to the same store and allocator.
+    let second = temp.path().join("second-application");
+    fs::create_dir(&second).unwrap();
+    for args in [
+        &["init", "-q"][..],
+        &["config", "user.name", "Test"],
+        &["config", "user.email", "test@example.invalid"],
+        &["config", "commit.gpgsign", "false"],
+        &["commit", "-q", "--allow-empty", "-m", "Second base"],
+    ] {
+        git::run(&second, args).unwrap();
+    }
+    fs::write(
+        second.join(".c.toml"),
+        "[project]\nid='second'\n[notes]\npath='../shared-notes'\nmode='shared'\n",
+    )
+    .unwrap();
+    let attached = Project::new(&second, None).unwrap();
+    coordination::initialize(&attached).unwrap();
+    let state = coordination::snapshot(&attached).unwrap().unwrap();
+    assert_eq!(state["schema"], "c-coordination-v2");
+    assert_eq!(state["allocator"]["next_id"], 2);
+    assert!(state["projects"].get("fixture").is_some());
+    assert!(state["projects"].get("second").is_some());
+    assert!(second.join(".git/c-notes-binding.json").is_file());
+    assert_eq!(
+        allocator::reserve(&attached, 1, "main", "second project").unwrap()["first"],
+        2
+    );
 }
-
 #[test]
 fn release_frees_the_worktree_of_an_open_card_after_its_work_landed() {
     let t = tempfile::tempdir().unwrap();
@@ -645,7 +652,6 @@ fn release_frees_the_worktree_of_an_open_card_after_its_work_landed() {
     fs::create_dir(&root).unwrap();
     init(&root);
     let project = Project::new(&root, None).unwrap();
-    coordination::initialize(&project).unwrap();
     let wt = t.path().join("task");
     git::run(
         &root,

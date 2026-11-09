@@ -129,6 +129,16 @@ fn fresh_repository_initializes_and_closes_its_first_card() -> Result<()> {
             .join("notes/codex-task-id-allocations.json")
             .exists()
     );
+    // `c worktree init` adopts shared notes stores only; c init already
+    // published this checkout-local project's coordination.
+    let refused = fixture.run(&["worktree", "init"])?;
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr)
+            .contains("checkout-local projects get _meta_c_state from c init"),
+        "{}",
+        String::from_utf8_lossy(&refused.stderr)
+    );
     for keep in ["notes/main/active/.gitignore", "notes/main/next/.gitignore"] {
         assert!(fixture.root.join(keep).is_file(), "{keep}");
     }

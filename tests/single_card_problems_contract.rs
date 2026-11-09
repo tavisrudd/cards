@@ -14,11 +14,10 @@ struct Fixture {
     notes: PathBuf,
 }
 
-const LANE_META: &str = "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:END:\n* Main\n:PROPERTIES:\n:ID: org:main\n:ADDED: [2026-10-04 Sun]\n:END:\n";
 const SCHEDULED_META: &str = "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:SCHEDULING_SCHEMA: 1\n:END:\n* Main\n:PROPERTIES:\n:ID: org:main\n:ADDED: [2026-10-04 Sun]\n:END:\n";
 
 impl Fixture {
-    fn new(scheduled: bool) -> Result<Self> {
+    fn new() -> Result<Self> {
         let directory = tempfile::tempdir()?;
         let root = directory.path().join("application");
         let notes = root.join("notes");
@@ -26,10 +25,7 @@ impl Fixture {
         fs::create_dir_all(notes.join("main/next"))?;
         fs::write(root.join("AGENTS.md"), "Single-card fixture\n")?;
         let lane = notes.join("main");
-        fs::write(
-            lane.join("index.org"),
-            if scheduled { SCHEDULED_META } else { LANE_META },
-        )?;
+        fs::write(lane.join("index.org"), SCHEDULED_META)?;
         for (name, title) in [("sequence.org", "Sequence"), ("archive-log.org", "Archive")] {
             fs::write(
                 lane.join(name),
@@ -123,7 +119,7 @@ fn property(path: &Path, key: &str) -> Result<Option<String>> {
 
 #[test]
 fn brief_packet_lists_missing_prerequisite_as_blocker_and_problem() -> Result<()> {
-    let fixture = Fixture::new(true)?;
+    let fixture = Fixture::new()?;
     fixture.card(1, "DONE", "")?;
     fixture.card(2, "NEXT", ":DEPENDS_ON: C1 C99\n")?;
     let packet = fixture.ok(&["--print", "2"])?;
@@ -143,8 +139,8 @@ fn brief_packet_lists_missing_prerequisite_as_blocker_and_problem() -> Result<()
 }
 
 #[test]
-fn brief_packet_shows_problems_in_a_legacy_lane() -> Result<()> {
-    let fixture = Fixture::new(false)?;
+fn brief_packet_shows_problems_on_an_unselected_card() -> Result<()> {
+    let fixture = Fixture::new()?;
     fixture.card(2, "TODO", ":DEPENDS_ON: C99\n")?;
     let packet = fixture.ok(&["--print", "2"])?;
     assert!(packet.contains("Context evidence 2"), "{packet}");
@@ -158,7 +154,7 @@ fn brief_packet_shows_problems_in_a_legacy_lane() -> Result<()> {
 
 #[test]
 fn unreadable_prerequisite_is_a_blocker_with_a_problem_line() -> Result<()> {
-    let fixture = Fixture::new(true)?;
+    let fixture = Fixture::new()?;
     let broken = fixture.card(5, "TODO", "")?;
     fs::write(&broken, "not an org card\n")?;
     fixture.card(2, "NEXT", ":DEPENDS_ON: C5\n")?;
@@ -179,7 +175,7 @@ fn unreadable_prerequisite_is_a_blocker_with_a_problem_line() -> Result<()> {
 
 #[test]
 fn problem_line_survives_a_tight_packet_budget() -> Result<()> {
-    let fixture = Fixture::new(true)?;
+    let fixture = Fixture::new()?;
     let long = "Long context sentence that fills the budget. ".repeat(200);
     fixture.card_with_context(2, "NEXT", ":DEPENDS_ON: C99\n", &long)?;
     let packet = fixture.ok(&["--print", "2", "--tokens", "250"])?;
@@ -196,7 +192,7 @@ fn problem_line_survives_a_tight_packet_budget() -> Result<()> {
 
 #[test]
 fn malformed_depends_on_reads_normally_and_is_repaired_by_removing_junk() -> Result<()> {
-    let fixture = Fixture::new(true)?;
+    let fixture = Fixture::new()?;
     fixture.card(1, "TODO", "")?;
     let path = fixture.card(3, "NEXT", ":DEPENDS_ON: C1 C1 junk\n")?;
     let packet = fixture.ok(&["--print", "3"])?;
@@ -231,7 +227,7 @@ fn malformed_depends_on_reads_normally_and_is_repaired_by_removing_junk() -> Res
 
 #[test]
 fn duplicate_and_lowercase_ids_are_normalised_by_an_idempotent_add() -> Result<()> {
-    let fixture = Fixture::new(true)?;
+    let fixture = Fixture::new()?;
     fixture.card(1, "TODO", "")?;
     fixture.card(2, "DONE", "")?;
     let path = fixture.card(3, "NEXT", ":DEPENDS_ON: C1 C1 c2\n")?;
@@ -246,27 +242,8 @@ fn duplicate_and_lowercase_ids_are_normalised_by_an_idempotent_add() -> Result<(
 }
 
 #[test]
-fn malformed_value_in_a_legacy_lane_can_be_repaired() -> Result<()> {
-    let fixture = Fixture::new(false)?;
-    fixture.card(1, "TODO", "")?;
-    let path = fixture.card(3, "TODO", ":DEPENDS_ON: C1 C1\n")?;
-    assert!(
-        fixture
-            .ok(&["--print", "3"])?
-            .contains("fix: c 3 deps add 1")
-    );
-    fixture.ok(&["3", "deps", "add", "1"])?;
-    assert_eq!(property(&path, "DEPENDS_ON")?.as_deref(), Some("C1"));
-    fixture.ok(&["check"])?;
-    // A real addition in a legacy lane is still refused.
-    fixture.card(4, "TODO", "")?;
-    fixture.fails(&["3", "deps", "add", "4"])?;
-    Ok(())
-}
-
-#[test]
 fn malformed_groups_property_is_repaired_by_groups_remove() -> Result<()> {
-    let fixture = Fixture::new(true)?;
+    let fixture = Fixture::new()?;
     fixture.card(10, "NEXT", "")?;
     let path = fixture.card(3, "TODO", ":GROUPS: C10 bogus!\n")?;
     let groups = fixture.ok(&["--print", "3", "groups"])?;
@@ -290,7 +267,7 @@ fn malformed_groups_property_is_repaired_by_groups_remove() -> Result<()> {
 
 #[test]
 fn each_printed_fix_works_when_a_card_has_several_problems() -> Result<()> {
-    let fixture = Fixture::new(true)?;
+    let fixture = Fixture::new()?;
     fixture.card(1, "TODO", "")?;
     let path = fixture.card(3, "NEXT", ":DEPENDS_ON: C1 C1 junk C99\n")?;
     let deps = fixture.ok(&["--print", "3", "deps"])?;
@@ -310,7 +287,7 @@ fn each_printed_fix_works_when_a_card_has_several_problems() -> Result<()> {
 
 #[test]
 fn malformed_values_are_still_refused_as_new_edits() -> Result<()> {
-    let fixture = Fixture::new(true)?;
+    let fixture = Fixture::new()?;
     fixture.card(1, "TODO", "")?;
     fixture.card(3, "NEXT", ":DEPENDS_ON: C1 junk\n")?;
     fixture.card(4, "NEXT", "")?;
@@ -325,7 +302,7 @@ fn malformed_values_are_still_refused_as_new_edits() -> Result<()> {
 
 #[test]
 fn strict_graph_rejects_a_malformed_property() -> Result<()> {
-    let fixture = Fixture::new(true)?;
+    let fixture = Fixture::new()?;
     let path = fixture.card(3, "TODO", ":DEPENDS_ON: C3x\n")?;
     let card = model::parse_card(&path, fs::read_to_string(&path)?)?;
     assert!(card.deps.is_empty());

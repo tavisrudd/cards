@@ -1541,44 +1541,42 @@ fn card_header(
             crate::coordination::route_lines(project, route)?.join("\n")
         ));
     }
-    if card.scheduling {
-        let mut values = Vec::new();
-        if let Some(position) = card.sequence_position {
-            values.push(format!("- Sequence position :: {}", position + 1));
-        }
-        if card.priority != crate::model::Priority::B {
-            values.push(format!("- Priority :: [#{}]", card.priority));
-        }
-        for (label, ids) in [("Prerequisites", &card.deps), ("Groups", &card.groups)] {
-            if !ids.is_empty() {
-                values.push(format!(
-                    "- {label} :: {}",
-                    ids.iter()
-                        .map(ToString::to_string)
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ));
-            }
-        }
-        let mut blockers = card
-            .unmet_labels
-            .iter()
-            .map(|(id, label)| format!("{id} ({label})"))
-            .collect::<Vec<_>>();
-        if card.todo == crate::model::Lifecycle::Waiting {
-            blockers.push(format!(
-                "manual hold: {}",
-                card.waiting_reason
-                    .as_deref()
-                    .unwrap_or("reason not recorded")
+    let mut values = Vec::new();
+    if let Some(position) = card.sequence_position {
+        values.push(format!("- Sequence position :: {}", position + 1));
+    }
+    if card.priority != crate::model::Priority::B {
+        values.push(format!("- Priority :: [#{}]", card.priority));
+    }
+    for (label, ids) in [("Prerequisites", &card.deps), ("Groups", &card.groups)] {
+        if !ids.is_empty() {
+            values.push(format!(
+                "- {label} :: {}",
+                ids.iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ));
         }
-        if !blockers.is_empty() {
-            values.push(format!("- Blocked by :: {}", blockers.join(", ")));
-        }
-        if !values.is_empty() {
-            parts.push(format!("** Scheduling\n{}", values.join("\n")));
-        }
+    }
+    let mut blockers = card
+        .unmet_labels
+        .iter()
+        .map(|(id, label)| format!("{id} ({label})"))
+        .collect::<Vec<_>>();
+    if card.todo == crate::model::Lifecycle::Waiting {
+        blockers.push(format!(
+            "manual hold: {}",
+            card.waiting_reason
+                .as_deref()
+                .unwrap_or("reason not recorded")
+        ));
+    }
+    if !blockers.is_empty() {
+        values.push(format!("- Blocked by :: {}", blockers.join(", ")));
+    }
+    if !values.is_empty() {
+        parts.push(format!("** Scheduling\n{}", values.join("\n")));
     }
     // Header parts are fixed-tier, so problem lines survive any budget.
     if !card.problems.is_empty() {

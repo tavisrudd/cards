@@ -159,7 +159,6 @@ pub struct Card {
     pub members: Vec<CardId>,
     pub ready: bool,
     pub blocked: bool,
-    pub scheduling: bool,
     pub routing: Option<serde_json::Value>,
 }
 pub const PARKED_TAG: &str = "parked";
@@ -316,7 +315,6 @@ fn parse_card_lenient(path: &Path, text: String) -> Result<(Card, Vec<String>)> 
             members: Vec::new(),
             ready: false,
             blocked: false,
-            scheduling: false,
             routing: None,
         },
         unstamped,

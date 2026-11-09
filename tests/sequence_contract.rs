@@ -1,4 +1,6 @@
 //! C209/C210: authored sequence ordering is independent of NEXT/group selection.
+mod common;
+
 use anyhow::Result;
 use std::{
     fs,
@@ -12,11 +14,10 @@ struct Fixture {
     notes: PathBuf,
 }
 
-const LANE_META: &str = "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:END:\n* Main\n:PROPERTIES:\n:ID: org:main\n:ADDED: [2026-10-04 Sun]\n:END:\n";
 const SCHEDULED_META: &str = "* COMMENT meta\n:PROPERTIES:\n:ID: org:lane\n:ADDED: [2026-10-04 Sun]\n:SCHEDULING_SCHEMA: 1\n:END:\n* Main\n:PROPERTIES:\n:ID: org:main\n:ADDED: [2026-10-04 Sun]\n:END:\n";
 
 impl Fixture {
-    fn new(scheduled: bool) -> Result<Self> {
+    fn new() -> Result<Self> {
         let directory = tempfile::tempdir()?;
         let root = directory.path().join("application");
         let notes = root.join("notes");
@@ -30,10 +31,7 @@ impl Fixture {
         }
         fs::write(root.join("AGENTS.md"), "Combined sequence fixture\n")?;
         let lane = notes.join("main");
-        fs::write(
-            lane.join("index.org"),
-            if scheduled { SCHEDULED_META } else { LANE_META },
-        )?;
+        fs::write(lane.join("index.org"), SCHEDULED_META)?;
         for (name, title) in [("sequence.org", "Sequence"), ("archive-log.org", "Archive")] {
             fs::write(
                 lane.join(name),
@@ -146,7 +144,7 @@ fn record(f: &Fixture, id: u64) -> Result<serde_json::Value> {
 }
 #[test]
 fn sequence_orders_independently_selected_work() -> Result<()> {
-    let f = Fixture::new(true)?;
+    let f = Fixture::new()?;
     f.card(149, "TODO", ":CARD_PRIORITY: C\n:GROUPS: C150\n")?;
     f.card(150, "NEXT", "")?; // group selection is independent of sequencing
     f.card(151, "TODO", ":GROUPS: C150\n")?;
@@ -213,7 +211,7 @@ fn sequence_orders_independently_selected_work() -> Result<()> {
 
 #[test]
 fn holds_prerequisites_and_removal_do_not_rewrite_states() -> Result<()> {
-    let f = Fixture::new(true)?;
+    let f = Fixture::new()?;
     f.card(149, "NEXT", ":DEPENDS_ON: C150\n")?;
     f.card(150, "TODO", "")?;
     f.card(
@@ -259,7 +257,7 @@ fn holds_prerequisites_and_removal_do_not_rewrite_states() -> Result<()> {
 
 #[test]
 fn lifecycle_prunes_forward_entries_and_preserves_authored_context() -> Result<()> {
-    let f = Fixture::new(true)?;
+    let f = Fixture::new()?;
     for id in [149, 150, 151] {
         f.card(id, "TODO", "")?;
     }
@@ -285,7 +283,7 @@ fn lifecycle_prunes_forward_entries_and_preserves_authored_context() -> Result<(
 
 #[test]
 fn activation_preflights_and_missing_sequences_remain_optional() -> Result<()> {
-    let f = Fixture::new(true)?;
+    let f = Fixture::new()?;
     f.card(149, "DONE", "")?;
     let lane = f.notes.join("main/index.org");
     let before = fs::read(&lane)?;
@@ -318,20 +316,13 @@ fn activation_preflights_and_missing_sequences_remain_optional() -> Result<()> {
 #[test]
 fn assigned_checkout_keeps_lane_bookkeeping_and_cannot_change_mode() -> Result<()> {
     use cards::git;
-    let f = Fixture::new(true)?;
+    let f = Fixture::new()?;
     f.card(1, "TODO", "")?;
     let original = plan(&f, "- C1 assigned work\n")?;
     f.ok(&["sequence", "enable"])?;
-    fs::write(
-        f.notes.join("codex-task-id-allocations.json"),
-        serde_json::to_string(&serde_json::json!({
-            "schema": cards::allocator::SCHEMA, "next_id": 2,
-            "allocations": [{"sequence":1,"kind":"legacy-bootstrap","first":1,"last":1,"count":1,"lane":"legacy","purpose":"fixture"}]
-        }))?,
-    )?;
+    common::publish_coordination(&f.root, 2);
     git::run(&f.root, &["add", "."])?;
     git::run(&f.root, &["commit", "-qm", "Fixture"])?;
-    f.ok(&["worktree", "init"])?;
     let task = f.directory.path().join("task");
     git::run(
         &f.root,
@@ -370,7 +361,7 @@ fn assigned_checkout_keeps_lane_bookkeeping_and_cannot_change_mode() -> Result<(
 #[test]
 fn shared_notes_use_the_canonical_plan() -> Result<()> {
     use cards::git;
-    let mut f = Fixture::new(true)?;
+    let mut f = Fixture::new()?;
     f.card(149, "TODO", "")?;
     let original = plan(&f, "- C149 shared work\n")?;
     let shared = f.directory.path().join("shared-notes");
@@ -380,13 +371,6 @@ fn shared_notes_use_the_canonical_plan() -> Result<()> {
     fs::write(
         f.root.join(".c.toml"),
         "[project]\nid='fixture'\n[notes]\npath='../shared-notes'\nmode='shared'\n",
-    )?;
-    fs::write(
-        f.notes.join("codex-task-id-allocations.json"),
-        serde_json::to_string(&serde_json::json!({
-            "schema": cards::allocator::SCHEMA, "next_id": 150,
-            "allocations": [{"sequence":1,"kind":"legacy-bootstrap","first":1,"last":149,"count":149,"lane":"legacy","purpose":"fixture"}]
-        }))?,
     )?;
     for args in [
         vec!["config", "user.name", "Fixture"],
@@ -399,6 +383,7 @@ fn shared_notes_use_the_canonical_plan() -> Result<()> {
     }
     git::run(&f.root, &["add", "."])?;
     git::run(&f.root, &["commit", "-qm", "Application fixture"])?;
+    publish_shared_coordination(&f.notes, 150)?;
     f.ok(&["worktree", "init"])?;
     f.ok(&["sequence", "enable"])?;
     assert_eq!(record(&f, 149)?["selected"], false);
@@ -413,6 +398,31 @@ fn shared_notes_use_the_canonical_plan() -> Result<()> {
     Ok(())
 }
 
+/// Shared-store coordination with existing cards and no attached project;
+/// `c worktree init` then registers the application.
+fn publish_shared_coordination(notes: &Path, next_id: u64) -> Result<()> {
+    let repo = cards::git::GitRepo::discover(notes)?.expect("notes repository");
+    let data = serde_json::json!({
+        "schema": "c-coordination-v2",
+        "allocator": common::allocator_state(next_id),
+        "owners": {},
+        "store_id": "fixture-store",
+        "notes_prefix": "",
+        "projects": {},
+    });
+    let blob = repo.run_input(
+        &["hash-object", "-w", "--stdin"],
+        serde_json::to_string_pretty(&data)?.as_bytes(),
+    )?;
+    let tree = repo.run_input(
+        &["mktree"],
+        format!("100644 blob {}\tcoordination.json\n", blob.trim()).as_bytes(),
+    )?;
+    let commit = repo.run_input(&["commit-tree", tree.trim()], b"Fixture coordination\n")?;
+    repo.run(&["update-ref", "refs/heads/_meta_c_state", commit.trim()])?;
+    Ok(())
+}
+
 fn state_section<'a>(text: &'a str, label: &str) -> &'a str {
     text.split_once(&format!("\n** {label} "))
         .map(|(_, rest)| rest.split("\n** ").next().unwrap())
@@ -421,7 +431,7 @@ fn state_section<'a>(text: &'a str, label: &str) -> &'a str {
 
 #[test]
 fn sequenced_todo_cards_and_groups_stay_in_backlog_after_demotion() -> Result<()> {
-    let f = Fixture::new(true)?;
+    let f = Fixture::new()?;
     f.card(149, "NEXT", "")?;
     f.card(150, "NEXT", "")?;
     f.card(151, "TODO", ":GROUPS: C150\n")?;
@@ -510,8 +520,8 @@ fn sequenced_todo_cards_and_groups_stay_in_backlog_after_demotion() -> Result<()
 }
 
 #[test]
-fn migration_and_sequence_activation_preserve_card_states_and_selection() -> Result<()> {
-    let f = Fixture::new(false)?;
+fn sequence_activation_preserves_card_states_and_selection() -> Result<()> {
+    let f = Fixture::new()?;
     f.card(149, "TODO", "")?;
     f.card(150, "NEXT", "")?;
     f.card(151, "WAITING", ":WAITING_REASON: Review\n")?;
@@ -527,14 +537,7 @@ fn migration_and_sequence_activation_preserve_card_states_and_selection() -> Res
         .iter()
         .map(fs::read)
         .collect::<std::io::Result<Vec<_>>>()?;
-    assert!(
-        f.ok(&["migrate-scheduling"])?
-            .contains("Keep sequenced TODO as TODO: C149")
-    );
-    for args in [
-        vec!["migrate-scheduling", "--apply"],
-        vec!["sequence", "enable"],
-    ] {
+    for args in [vec!["sequence"], vec!["sequence", "enable"]] {
         f.ok(&args)?;
         for (path, original) in paths.iter().zip(&before) {
             assert_eq!(&fs::read(path)?, original);

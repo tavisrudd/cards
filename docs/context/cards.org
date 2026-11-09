@@ -23,10 +23,11 @@ body. Avoid generic labels such as =First action= and =Next step=. New cards
 seed the first task headline from the supplied title; refine it before dispatch.
 Renaming a headline preserves its Org ID, properties and state keyword.
 
-Card metadata and lane symlinks agree: STARTED in the legacy =active/= directory, TODO/NEXT/WAITING
-in =next/=, DONE without a link. The lane entry holds stable routing only;
-in legacy lanes =sequence.org= sequences TODO/NEXT/WAITING cards, and =archive-log.org= holds closeouts and requires a =COMMENT meta= heading
-for the native archive writer.
+Card metadata and lane symlinks agree: STARTED in =active/=, TODO/NEXT/WAITING
+in =next/=, DONE without a link. The lane entry holds stable routing and the
+=SCHEDULING_SCHEMA: 1= lane format marker; an optional =sequence.org= holds an
+authored plan, and =archive-log.org= holds closeouts and requires a =COMMENT
+meta= heading for the native archive writer.
 Tracked =.gitignore= files preserve empty =active/= and =next/= directories
 on a fresh checkout; the CLI ignores those files when validating status links.
 
@@ -37,25 +38,17 @@ on a fresh checkout; the CLI ignores those files when validating status links.
 :ADDED: [2026-10-04 Sun 18:01]
 :END:
 
-Scheduling is enabled per lane by =SCHEDULING_SCHEMA: 1= in the lane's
-COMMENT meta drawer. Upgrading c alone leaves existing lanes on their authored
-sequence model. Preview with =c --lane main migrate-scheduling=, then use
-=--apply= to activate that lane. Migration preserves every card's state,
-including sequenced TODO cards, existing NEXT selection and WAITING holds, and
-retains sequence.org byte for byte as context. It infers no dependencies,
-priorities or group memberships. Earlier versions promoted sequenced TODO to
-NEXT; applying migration again is a no-op and does not undo those choices.
-Use =c set ID todo= to demote cards explicitly when needed.
-By default the retained outline is displayed under =Context :: sequence.org
-(preserved sequence)= and does not control ordering or change during closeout.
-Migrated lanes do not require sequence.org. To combine an active authored plan
+Every lane declares =SCHEDULING_SCHEMA: 1= in its COMMENT meta drawer; =c=
+refuses a lane without it, or with another value, in reads, mutations and
+=c check=. Selection, priority, prerequisites and groups belong to cards.
+An optional =sequence.org= is authored context by default: overviews show it
+under =Context :: sequence.org (authored context)=, and it neither controls
+ordering nor changes during closeout. To combine an active authored plan
 with groups and NEXT, use =c --lane main sequence enable= from primary.
 =c sequence= inspects the mode; =c sequence disable= returns to context mode.
 These commands set =SEQUENCE_MODE: active|context= in lane metadata and log
-provenance. Missing mode means context in migrated lanes. Upgrades and
-migration never activate a preserved plan automatically. A missing active
-sequence is an empty plan; enabling does not create or restore the file.
-Legacy lanes keep their authored sequence behavior until scheduling migration.
+provenance. A missing mode means context. A missing active sequence is an
+empty plan; enabling does not create or restore the file.
 
 An active sequence retains its execution rules, grouping headings, prose,
 card links and literal examples. Visible column-zero card list entries order
@@ -142,7 +135,7 @@ optional authored pere queries remain generic property queries.
 Starting or clocking into unmet prerequisites or a manual WAITING hold fails
 without editing the card. A reopened prerequisite may block STARTED work;
 its lifecycle is retained and clock-out and corrective graph edits remain
-possible. New WAITING transitions require a reason in migrated lanes. Existing
+possible. New WAITING transitions require a reason. Existing
 =c set= and heading =c todo= commands remain; graph properties belong to the
 card, not its task headings.
 
@@ -153,14 +146,8 @@ before reopening its closed member. Missing/self/duplicate references, nested
 groups and dependency cycles including group completion edges are rejected.
 Native mutations retain provenance and assigned-card ownership restrictions.
 
-Migration preflights the complete graph and native lane checks before writes,
-journals before-images in notes Git, and publishes lane activation last.
-Ordinary failures restore before-images. After interruption, reads and edits
-stop with guidance to run =c --lane main migrate-scheduling --recover= from
-primary. Recovery restores the old model; rerun the preview before applying.
-An already applied migration is a no-op. Shared and relocated notes use the
-same commands; scheduling locks and recovery live with their canonical notes
-store. No queue is added to _meta_c_state.
+Shared and relocated notes use the same commands; scheduling locks live with
+their canonical notes store. No queue is added to _meta_c_state.
 
 * Native commands
 :PROPERTIES:
@@ -179,10 +166,10 @@ c check
 #+end_src
 
 Fill allowed paths and an acceptance gate before implementation. =c new=
-reserves an ID and commits only its ledger, then creates the card and next
-symlink. Allocation refuses a ledger whose next ID is not above every existing
-card directory, and a checkout lacking =_meta_c_state= whose ledger init marked
-migrated; fetch =_meta_c_state= or allocate from the primary checkout. Use =c set= for card state and =c todo= for content headings; both
+reserves an ID on =_meta_c_state=, then creates the card and next symlink.
+Allocation refuses allocator state whose next ID is not above every existing
+card directory, and a project without =_meta_c_state= (=c init= creates it; a
+clone fetches it). Use =c set= for card state and =c todo= for content headings; both
 log observed caller provenance. Do not hand-edit existing states. =c stamp=
 adds missing heading properties with time-v7 IDs without replacing old values.
 
@@ -287,8 +274,8 @@ card-state and clock events in LOGBOOK drawers of the card or task-owned
 mtimes and read queries do not count. Timestamps use local time, as stored by
 native Org mutations. Other lifecycle states are excluded from active views.
 
-=c set <ID> started= sets STARTED; the old =active= state argument remains an alias.
-No other projects need their symlink directories migrated. =c list --state
+=c set <ID> started= sets STARTED; =active= is accepted as an alias.
+=c list --state
 started= includes all started cards, while =--state active= includes STARTED
 cards with recent activity. WAITING cards are shown
 separately by =--state waiting=, even when they have recent activity.
@@ -389,7 +376,7 @@ transitions update that one card and its lane transaction; unrelated cards
 remain forbidden. Completion pins committed notes evidence separately from
 application implementation. See =ORG-CARDS.org= for configuration, adoption,
 notes-only receipts and interrupted-lane repair. This repository remains
-checkout-local and needs no configuration or migration for these defaults.
+checkout-local and needs no configuration for these defaults.
 
 =c list= starts with its lane heading, never an unlabelled routing dump.
 Assigned started work and pending completion show compact branch/worktree
@@ -468,7 +455,7 @@ STARTED. =c next= remains the alias for the status overview. New cards declare
 file's declared keywords. No existing cards are automatically promoted.
 
 Short receipts and reports print directly on terminals: set, new, allocate,
-clock-in/out, todo, stamp, worktree, repair, route and scheduling migration.
+clock-in/out, todo, stamp, worktree, repair, route and sequence mode changes.
 Group inspection (=c CID groups=) and group edits print directly.
 Priority/dependency edits also print; their read-only views retain viewer
 presentation. These direct commands ignore --pretty for viewer dispatch.
@@ -476,7 +463,7 @@ Card reads, list/status/next, nonempty stale reports, members and related
 collections retain normal pere navigation. Existing check failure diagnostics
 retain their explicit viewer behavior.
 
-List/status/next lane headlines omit zero state counts. Migrated default views
+List/status/next lane headlines omit zero state counts. Default views
 use next for pending selection and omit selected/ready/blocked projections from
 both headings and counts. Explicit list --state selected/ready/blocked/next
 filters remain available; --state next still means the stored NEXT keyword.

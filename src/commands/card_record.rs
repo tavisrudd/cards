@@ -91,10 +91,9 @@ pub struct BriefRecord<'a> {
     #[serde(flatten)]
     pub card: CardRecord<'a>,
     #[serde(flatten)]
-    pub annotations: Option<SchedulingRecord<'a>>,
+    pub annotations: SchedulingRecord<'a>,
     pub state: &'static str,
     pub active: bool,
     pub routing: Option<&'a Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub scheduling: Option<String>,
+    pub scheduling: String,
 }

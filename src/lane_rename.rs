@@ -15,7 +15,7 @@ use crate::{
     org::{self, OrgDocument},
     project::{NotesMode, Project, resolve},
     provenance::AgentContext,
-    scheduling, store,
+    store,
 };
 use anyhow::{Context, Result, bail};
 use serde::{Deserialize, Serialize};
@@ -357,16 +357,9 @@ fn preflight(project: &Project, old: &str, new: &str) -> Result<Plan> {
                 journal.display()
             );
         }
-        if scheduling::journal_pending(project, lane)? {
-            bail!(
-                "interrupted scheduling migration for {lane}; run c --lane {lane} migrate-scheduling --recover first"
-            );
-        }
     }
     assert_clean(project)?;
-    let data = coordination::snapshot(project)?.context(
-        "coordination not migrated; run c worktree init in the primary checkout before renaming a lane",
-    )?;
+    let data = coordination::require(project)?;
     let mut probe = data.clone();
     if coordination::rename_lane_records(&mut probe, new, old)?.total() > 0 {
         bail!("the coordination store already has records for lane {new}");

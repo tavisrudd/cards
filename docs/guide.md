@@ -21,15 +21,17 @@ directory. IDs come from the allocator and are never chosen or reused by hand.
 **Lane.** A queue of cards, stored in `notes/<lane>/`. Most projects need only
 the `main` lane that `c init` creates. A lane holds:
 
-| File               | Purpose                                                  |
-| ------------------ | -------------------------------------------------------- |
-| `index.org`        | Lane description and routing guidance for readers.       |
-| `next/`, `active/` | Symlinks to open cards, kept in step with card state.    |
-| `archive-log.org`  | One dated line per completed or cancelled card.          |
+| File               | Purpose                                                          |
+| ------------------ | ---------------------------------------------------------------- |
+| `index.org`        | Lane description, routing guidance and the lane format marker.   |
+| `next/`, `active/` | Symlinks to open cards, kept in step with card state.            |
+| `archive-log.org`  | One dated line per completed or cancelled card.                  |
 
 `c` maintains the symlinks and the archive log itself; don't edit them by
-hand. With several lanes, pass `--lane NAME` to lane-wide commands.
-`c lanes rename OLD NEW` renames a lane together with its cards' metadata.
+hand. The lane's `index.org` declares `SCHEDULING_SCHEMA: 1` in its meta
+drawer; `c init` writes it, and `c` refuses a lane without it. With several
+lanes, pass `--lane NAME` to lane-wide commands. `c lanes rename OLD NEW`
+renames a lane together with its cards' metadata.
 
 ### Anatomy of a card
 
@@ -190,8 +192,10 @@ path = "../my-project-notes"
 mode = "shared"
 ```
 
-The commands are the same either way. The reference covers adoption, worktree
-attachment and the `--notes-dir` override.
+The commands are the same either way. Before the store holds cards, run
+`c worktree init` in the project's primary checkout to create the store's
+`_meta_c_state` (or attach another project to an existing store). The reference
+covers adoption, worktree attachment and the `--notes-dir` override.
 
 ## Viewer and filesystem resources
 

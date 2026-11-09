@@ -7,7 +7,6 @@ use crate::{
     coordination,
     model::{self, Card, CardId, Priority},
     packet::{self, BriefOptions, PacketOutput},
-    scheduling,
 };
 use anyhow::{Context, bail};
 use serde_json::Value;
@@ -48,11 +47,9 @@ pub fn brief(
 ) -> Result<PacketOutput> {
     let mut cards = selected_cards(context, subjects)?;
     for card in &mut cards {
-        if scheduling::enabled_lane(&context.project.notes.join(&card.lane))? {
-            *card = context.card(card.id)?.clone();
-        }
-        // Problems come from the snapshot in every lane, so an agent reading
-        // only its card learns of a broken reference and its repair.
+        *card = context.card(card.id)?.clone();
+        // Problems come from the snapshot, so an agent reading only its card
+        // learns of a broken reference and its repair.
         card.problems = context.graph()?.problem_notes(card.id);
     }
     let routes = coordination::routes(&context.project, &cards)?;
@@ -66,16 +63,12 @@ pub fn brief(
             .map(|card| {
                 Ok(BriefRecord {
                     card: card.into(),
-                    annotations: card.scheduling.then(|| card.into()),
+                    annotations: card.into(),
                     state: packet::lifecycle_label(&context.project, card)?,
                     active: card.todo == crate::model::Lifecycle::Started
                         && card.activity.active(now),
                     routing: card.routing.as_ref(),
-                    scheduling: if card.scheduling {
-                        Some(context.graph()?.detail(card.id)?)
-                    } else {
-                        None
-                    },
+                    scheduling: context.graph()?.detail(card.id)?,
                 })
             })
             .collect::<Result<Vec<_>>>()?;

@@ -163,6 +163,22 @@ pub fn snapshot(project: &Project) -> Result<Option<Value>> {
     }
     Ok(Some(data))
 }
+/// The coordination snapshot, which allocation and receipts require.
+pub fn require(project: &Project) -> Result<Value> {
+    snapshot(project)?.ok_or_else(|| missing(project))
+}
+/// Why a project without `_meta_c_state` cannot allocate, and what to run.
+pub fn missing(project: &Project) -> anyhow::Error {
+    if project.mode.is_shared() {
+        anyhow::anyhow!(
+            "shared notes store has no _meta_c_state; run c worktree init from the primary application checkout"
+        )
+    } else {
+        anyhow::anyhow!(
+            "no _meta_c_state branch in this repository; run c init to start a new project, or fetch _meta_c_state from the repository that issued its cards"
+        )
+    }
+}
 pub fn valid_cid(cid: &str) -> bool {
     cid.strip_prefix('C')
         .is_some_and(|s| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit()))
@@ -216,7 +232,7 @@ pub fn update_locked<T>(
     message: &str,
     change: impl FnOnce(&mut Value) -> Result<T>,
 ) -> Result<T> {
-    let mut data=snapshot(project)?.context("coordination not migrated; upgrade all checkout tools, then run c worktree init in primary")?;
+    let mut data = require(project)?;
     let result = change(&mut data)?;
     write(project, &data, message)?;
     Ok(result)
@@ -273,74 +289,56 @@ pub(crate) fn backend_repo(project: &Project) -> Result<Option<&GitRepo>> {
         project.code_repo()
     }
 }
+/// `c worktree init`: create or attach a shared notes store. A store with no
+/// `_meta_c_state` gets fresh coordination whose first reservation is C1;
+/// an existing store registers this application project. Checkout-local
+/// projects receive their coordination from `c init` instead.
 pub fn initialize(project: &Project) -> Result<()> {
     let code = primary_only(project)?;
+    if project.mode != NotesMode::Shared {
+        bail!(
+            "c worktree init attaches a shared notes store; checkout-local projects get _meta_c_state from c init"
+        )
+    }
     project.mutation_ready()?;
     let repo = backend(project)?;
-    let _cli = store::lock_file(&repo.common.join("c-allocate-commit.lock"), true)?;
-    let _allocator = store::lock_file(&repo.common.join("codex-task-id-allocations.lock"), true)?;
-    let _coord = store::lock_file(&repo.common.join("c-coordination.lock"), true)?;
-    let ledger = project.notes.join(allocator::LEDGER);
+    let _coord = lock(project)?;
     let mut data = if let Some(mut data) = snapshot(project)? {
-        if project.mode == NotesMode::Shared && data["projects"].get(&project.project_id).is_none()
-        {
+        if data["projects"].get(&project.project_id).is_none() {
             data["projects"][&project.project_id] = json!(code.common.to_string_lossy());
             write(project, &data, "Attach application project to notes store")?;
         }
         data
     } else {
-        let relative = ledger.strip_prefix(&repo.root)?.to_string_lossy();
-        if !repo
-            .run(&["status", "--porcelain", "--", &relative])?
-            .trim()
-            .is_empty()
-        {
-            bail!("commit the legacy allocation ledger before migration")
-        }
-        let committed = repo.try_run(&["show", &format!("HEAD:{relative}")])?;
-        if committed.as_deref() != Some(fs::read_to_string(&ledger)?.as_str()) {
-            bail!("allocation ledger must be tracked and committed in the notes repository")
-        }
-        let allocator: Value =
-            serde_json::from_str(committed.as_deref().context("legacy ledger missing")?)?;
-        allocator::validate(&allocator)?;
-        if allocator::migrated(&allocator) {
-            // Never seed a second orphan branch from a retired ledger.
-            bail!("{}", allocator::MIGRATED_MISSING)
-        }
-        allocator::ensure_ahead(&project.notes, &allocator, "allocation ledger")?;
-        let mut data = json!({"schema":"c-coordination-v1","allocator":allocator,"owners":{}});
-        if project.mode == NotesMode::Shared {
-            data["schema"] = json!("c-coordination-v2");
-            data["store_id"] = json!(uuid::Uuid::new_v4().to_string());
-            data["notes_prefix"] = json!(project.prefix()?);
-            data["projects"] = json!({project.project_id.clone():code.common.to_string_lossy()});
-        }
-        write(
-            project,
-            &data,
-            "Initialize shared C coordination from legacy ledger",
-        )?;
+        let allocator = allocator::empty_state();
+        allocator::ensure_ahead(&project.notes, &allocator)?;
+        let data = json!({
+            "schema": "c-coordination-v2",
+            "allocator": allocator,
+            "owners": {},
+            "store_id": uuid::Uuid::new_v4().to_string(),
+            "notes_prefix": project.prefix()?,
+            "projects": {project.project_id.clone(): code.common.to_string_lossy()},
+        });
+        write(project, &data, "Initialize shared C coordination")?;
         data
     };
-    // Idempotent: also retires the stale ledger of an already-migrated repo.
-    allocator::mark_migrated(repo, &ledger)?;
-    if project.mode == NotesMode::Shared {
-        store::atomic_text(
-            &code.common.join("c-notes-binding.json"),
-            &serde_json::to_string(&json!({
-                "project": project.project_id,
-                "store": data["store_id"].take(),
-                "location": [repo.common.to_string_lossy(), project.prefix()?],
-            }))?,
-        )?;
-    }
-    Ok(())
+    store::atomic_text(
+        &code.common.join("c-notes-binding.json"),
+        &serde_json::to_string(&json!({
+            "project": project.project_id,
+            "store": data["store_id"].take(),
+            "location": [repo.common.to_string_lossy(), project.prefix()?],
+        }))?,
+    )
 }
-/// Publish fresh checkout-local coordination with no allocations, for a
-/// project that never had a legacy ledger (`c init`).
+/// Publish fresh checkout-local coordination with no allocations (`c init`).
 pub fn initialize_fresh(project: &Project) -> Result<()> {
     primary_only(project)?;
+    publish_fresh(project)
+}
+/// Write empty checkout-local coordination unless some already exists.
+pub(crate) fn publish_fresh(project: &Project) -> Result<()> {
     if project.mode != NotesMode::CheckoutLocal {
         bail!("fresh coordination supports checkout-local notes only")
     }
@@ -356,15 +354,28 @@ pub fn initialize_fresh(project: &Project) -> Result<()> {
     write(project, &data, "Initialize C coordination")
 }
 pub fn reserve(project: &Project, count: u64, lane: &str, purpose: &str) -> Result<Value> {
-    update(project, &format!("Reserve {count} C IDs for {lane}"), |d| {
-        allocator::ensure_allocatable(
-            &project.notes,
-            &d["allocator"],
-            count,
-            "_meta_c_state allocator",
-        )?;
-        allocator::record(&mut d["allocator"], count, lane, purpose)
-    })
+    primary_only(project)?;
+    project.mutation_ready()?;
+    let held = lock(project)?;
+    reserve_locked(project, &held, count, lane, purpose)
+}
+/// `reserve` for a caller that already holds `lock`.
+pub(crate) fn reserve_locked(
+    project: &Project,
+    held: &store::Lock,
+    count: u64,
+    lane: &str,
+    purpose: &str,
+) -> Result<Value> {
+    update_locked(
+        project,
+        held,
+        &format!("Reserve {count} C IDs for {lane}"),
+        |d| {
+            allocator::ensure_allocatable(&project.notes, &d["allocator"], count)?;
+            allocator::record(&mut d["allocator"], count, lane, purpose)
+        },
+    )
 }
 pub fn ownership(project: &Project) -> Result<Option<Value>> {
     let Some(repo) = project.code_repo()? else {

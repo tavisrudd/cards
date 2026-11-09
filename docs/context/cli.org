@@ -111,10 +111,10 @@ every edit in memory before writing any card.
 Each project command holds the per-store graph lock (=scheduling::lock=)
 for its execution, not its presentation. =app::is_mutation= classifies every
 command exhaustively: anything that may write a card, lane file, journal,
-ledger, ref or =_meta_c_state= (including =allocator reserve= and any
+ref or =_meta_c_state= (including =allocator reserve= and any
 unrecognized allocator action) holds it exclusively; reads (views, packets,
 =check=, =go=, =route=, =related=, =worktree list=, =allocator
-peek/check/self-test=, scheduling queries, the migration preview and
+peek/check/self-test=, scheduling queries and
 =lanes rename --dry-run=) hold it
 shared and run in parallel. =c fs= providers take no graph lock, so a
 long-lived mount or viewer never holds off writers; =c agent= and
@@ -148,29 +148,26 @@ line endings and metadata; historical card-path mentions never deduplicate them.
 The existing transactional writes, reopen rules and assigned-card restrictions
 still apply.
 
-Before migration, =c allocator= and the committed ledger supply the ID
-bootstrap. The protected legacy range remains C1-C124. After an explicit
-=c worktree init=, =_meta_c_state= owns the allocator state and owner mappings;
-branch-local ledgers remain historical bootstrap snapshots and are ignored.
-The primary-only reserve path serializes under a common Git-directory lock,
-creates blob/tree/commit objects and updates the orphan ref with compare-and-
-swap, without touching HEAD, the working tree or index. Initialization holds
-both legacy allocator locks as well as the new coordination lock. Upgrade
-all installed allocation entry points before migrating; old binaries cannot
-interpret the new source of truth and must not be used for reservations.
+=_meta_c_state= owns the allocator state and owner mappings. =c init=
+publishes it through =coordination::initialize_fresh= (checkout-local);
+=c worktree init= (=coordination::initialize=) creates or attaches it for a
+shared notes store only and refuses in checkout-local mode. Allocation without
+the ref fails with =coordination::missing=, which names =c init= or, for a
+shared store, =c worktree init=; =coordination::require= wraps snapshot reads
+that need it. The protected synthetic range C1-C124 is this repository's
+=legacy-bootstrap= allocation, which =allocator::validate= accepts as data.
+=c= never reads =notes/codex-task-id-allocations.json=; a retired copy may remain.
 
-=allocator::mark_migrated= (called by idempotent init, also when
-=_meta_c_state= already exists) adds the optional ledger field
-=migrated_to: "_meta_c_state"= and commits only the ledger with
-=-c commit.gpgsign=false commit --no-verify --only=. Ledger validation accepts
-the field and rejects any other value. Without the orphan ref, a marked ledger makes reserve/peek/allocator check fail with
-=allocator::MIGRATED_MISSING=, and init refuses it; =allocator::check= (called
-once from =c check=) skips a retired ledger. =ensure_allocatable= runs under
-the allocator or coordination lock: retired ledger, existing target card
-directory, then =ensure_ahead= (next ID must exceed every =C<number>=
-directory in the notes store). The legacy reserve re-checks the orphan ref
-inside =reserve_legacy_with= and publishes its commit while still holding the
-lock, restoring the ledger before-image if the commit fails.
+=coordination::reserve= runs primary-only, takes the common Git-directory
+coordination lock and calls =reserve_locked=, which creates blob/tree/commit
+objects and updates the orphan ref with compare-and-swap, without touching
+HEAD, the working tree or index. =allocator::ensure_allocatable= runs under
+that lock: existing target card directory, then =ensure_ahead= (next ID must
+exceed every =C<number>= directory in the notes store). =allocator::check=
+(called once from =c check=) applies =ensure_ahead= when the ref exists and
+leaves a project without it readable. =allocator::self_test= builds a scratch
+repository and reserves concurrently through =coordination::lock= and
+=reserve_locked=, then exercises the stale guards and state validation.
 
 Native =coordination::guard= checks caller checkout and effective root before
 mutation/provenance/viewer dispatch. Linked worktrees need explicit matching
@@ -327,17 +324,17 @@ the same rule applies to query groups, packet/route labels and routing.
 The =stale= report covers STARTED cards without that activity; unknown dates
 sort last and remain explicit. Test time is injectable to cover expiry and
 boundary conditions. Status captures one time for consistent lane counts.
-=active/= remains legacy STARTED storage; query labels use =started= and
-mutation =set started= is preferred (=set active= remains compatible).
+=active/= is the STARTED storage directory; query labels use =started= and
+mutation =set started= is preferred (=set active= is an alias).
 
-The backlog lifecycle UI uses =TODO= rather than the legacy storage name:
+The backlog lifecycle UI uses =TODO= rather than the storage directory name:
 =c set CID TODO= and =c list --state TODO= also accept lowercase =todo=.
 Status/list headings, counts and route/packet states use lowercase =todo=.
 =next/= remains the storage directory for TODO/NEXT/WAITING; =c next= remains
 the status alias. The state argument =next= sets the distinct NEXT keyword.
 
 Stale rows include both last-work and creation dates. Creation uses the
-card metadata ADDED timestamp; legacy cards use the card heading's ADDED.
+card metadata ADDED timestamp; cards with bottom =* meta= use the card heading's ADDED.
 Date-only records stay date-only, and missing/invalid values show unknown.
 Creation dates do not contribute to recent activity or stale ordering.
 
@@ -521,8 +518,7 @@ steps share one idempotent =apply= toward a target name, so an ordinary error
 rolls back by applying toward OLD and =--recover= applies toward whichever
 name the caller gives. =app::execute_coherent= refuses every other command
 while the journal exists. Lane lock files keyed by the old path stay behind as
-unused empty files; legacy allocation ledgers are historical and keep the old
-name. =tests/lane_rename_contract.rs= covers the rename, preview,
+unused empty files. =tests/lane_rename_contract.rs= covers the rename, preview,
 refusals, rollback and both recovery directions.
 
 =c next=, =c status= and =c list= omit activity/lifecycle section headings
@@ -683,17 +679,14 @@ The ownership guard is repeated inside the critical section. Graph capture
 checks file size/mtime/ctime before and after reading and retries up to three
 times when outside editors change a generation. Viewers run after release.
 
-Migration activates only an explicit lane schema and preserves every card state;
-sequenced TODO cards are never promoted to NEXT. New plans edit only the lane
-entry. Recovery retains support for older journal receipts that also edited
-cards. Durable before-images live
-in the owning common-Git c-scheduling directory; activation is written last.
-Recovery validates destination bindings and restores atomically. Migrated
-lane checks require index/archive, not sequence. Existing sequence bytes are
-retained as context by default. =c sequence enable|disable= sets lane
-=SEQUENCE_MODE: active|context= through a primary-only atomic Org edit with
-provenance. =scheduling::active_sequence= preserves legacy semantics and defaults
-migrated lanes to context. Active plans participate in lifecycle pruning and
+=scheduling::ensure_lane= requires =SCHEDULING_SCHEMA: 1= in a lane's meta
+drawer and names the lane otherwise; =ensure_lanes= applies it to every lane
+and runs from =scheduling::snapshot=, =app::execute_coherent=, =lifecycle::check=
+and =lifecycle::lane_from=, so reads, mutations and =c check= refuse a lane
+without the marker. Lane checks require index/archive, not sequence.
+=c sequence enable|disable= sets lane =SEQUENCE_MODE: active|context= through
+a primary-only atomic Org edit with provenance. =scheduling::active_sequence=
+defaults to context. Active plans participate in lifecycle pruning and
 strict sequence checks; missing files remain optional. =capture_graph= reads
 active sequence IDs once per lane and sets =Card::sequence_position= before
 annotation. Sequence positions affect ordering only; =Graph::annotate= derives
@@ -707,12 +700,12 @@ the zero-based position in JSON. =tests/sequence_contract.rs= exercises
 native enable/disable, independent sequence/NEXT/group semantics, authored outline display,
 manual precedence, blockers, lifecycle pruning, activation failures, shared
 notes, assigned-checkout boundaries and NEXT-to-TODO demotion while retaining
-sequence membership in plain/rich state sections, plus migration preserving
-card bytes and existing NEXT/STARTED selection.
+sequence membership in plain/rich state sections.
 Graph validation uses iterative cycle traversal over prerequisite and container
 completion edges; reverse membership is built once per graph snapshot.
-Legacy assigned next/status views retain their focused-card read boundary;
-migrated views read graph prerequisites from their checkout snapshot. Shared
+Assigned next/status views read graph prerequisites from their checkout
+snapshot; =overview::render_focused= gives a completed, integrated or released
+task checkout only its return-to-primary route. Shared
 notes instead resolve the canonical shared store. Neither returns sibling
 work as dispatch candidates in an assigned checkout.
 
@@ -720,8 +713,8 @@ Native =scheduling::snapshot= is tolerant: =model::read_card= loads cards
 without rejecting unstamped headings, and load failures, stray card
 directories, unstamped headings and graph violations become =Graph::problems=
 (=Problem= names card, file, lane, message, fix and involved cards).
-=Graph::new= and =Graph::ensure_valid= remain strict for =c check=, migration
-and fixtures. Edits call =Graph::check_edit= on a cloned post-edit graph,
+=Graph::new= and =Graph::ensure_valid= remain strict for =c check= and
+fixtures. Edits call =Graph::check_edit= on a cloned post-edit graph,
 rejecting problems that are new or involve the edited card; =Graph::editable=
 refuses cards with load problems. =overview::render= appends the problems
 section. Invalid =next/= status entries report their diagnostics on stderr without
@@ -746,7 +739,7 @@ and =packet::card_header= emits them as a fixed-tier =** Problems= part.
 
 =tests/org_contract.rs=, =overview_contract.rs=, =store_contract.rs=
 and the executable contracts cover scheduling, graph guards, ownership,
-relocated/shared stores, transactions and migration recovery.
+relocated/shared stores and transactions.
 
 Native =overview= uses graph row summaries
 for an inline suffix:
@@ -765,8 +758,8 @@ Incomplete agent contexts and explicit integration overrides remain strict.
 identity, incomplete agent context and native shell mutations.
 
 Short receipts and reports print directly on terminals: set, new, allocate,
-clock-in/out, todo, stamp, worktree, repair, route, lane rename and scheduling
-migration.
+clock-in/out, todo, stamp, worktree, repair, route, lane rename and sequence
+mode changes.
 Group inspection (=c CID groups=) and group edits print directly.
 Priority/dependency edits also print; their read-only views retain viewer
 presentation. These direct commands ignore --pretty for viewer dispatch.
@@ -774,7 +767,7 @@ Card reads, list/status/next, nonempty stale reports, members and related
 collections retain normal pere navigation. Existing check failure diagnostics
 retain their explicit viewer behavior.
 
-=overview_groups= collapses migrated default pending selection into next,
+=overview_groups= collapses default pending selection into next,
 excluding STARTED cards and removing pending members from backlog sections.
 Explicit state filters retain the original graph projections. Lane summaries
 for list/status/next omit zero state counts; lanes retains its exhaustive counts.

@@ -341,7 +341,7 @@ fn sequence_text(lane: &Path, id: CardId) -> Result<Option<String>> {
         return Ok(None);
     }
     let path = lane.join("sequence.org");
-    if !path.exists() && scheduling::enabled_lane(lane)? {
+    if !path.exists() {
         return Ok(None);
     }
     let text = fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
@@ -600,18 +600,9 @@ fn validate_state_change(
     if state == Lifecycle::Done {
         validate_completion(&card.document, id, &card.org_id)?;
     }
-    if card.scheduling
-        || !card.deps.is_empty()
-        || !card.groups.is_empty()
-        || !card.members.is_empty()
-    {
-        graph.ensure_transition(id, state)?;
-        if card.scheduling
-            && state == Lifecycle::Waiting
-            && note.is_none_or(|n| n.trim().is_empty())
-        {
-            bail!("WAITING requires a reason");
-        }
+    graph.ensure_transition(id, state)?;
+    if state == Lifecycle::Waiting && note.is_none_or(|n| n.trim().is_empty()) {
+        bail!("WAITING requires a reason");
     }
     Ok(())
 }
@@ -717,8 +708,7 @@ fn validate_clock_card(
     if card.todo.terminal() {
         bail!("{id}: closed card cannot be clocked");
     }
-    if action == "clock-in" && (card.scheduling || !card.deps.is_empty() || !card.groups.is_empty())
-    {
+    if action == "clock-in" {
         graph.ensure_start(id)?;
     }
     let properties = crate::model::meta_properties(&card.document)?;
@@ -835,6 +825,7 @@ pub fn lane_from(project: &Project, requested: Option<&str>) -> Result<(String, 
         lanes[0].clone()
     };
     let path = project.notes.join(&name);
+    scheduling::ensure_lane(&path)?;
     Ok((name, path))
 }
 
@@ -1015,7 +1006,7 @@ fn validate_foreign_lane_card(project: &Project, id: CardId, lane: &str) -> Resu
 }
 
 pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> Result<String> {
-    scheduling::assert_clean(project)?;
+    scheduling::ensure_lanes(project)?;
     graph.ensure_valid()?;
     coordination::snapshot(project)?;
     crate::allocator::check(project)?;
@@ -1023,7 +1014,7 @@ pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> 
     let lanes = requested_lane.map_or_else(|| lane_names(project), |name| Ok(vec![name.into()]))?;
     if lanes.is_empty() {
         bail!(
-            "no lanes found in {}; create or adopt a lane with index.org, active/, next/ and archive-log.org (plus sequence.org for a legacy lane)",
+            "no lanes found in {}; create a lane with c init, or one with index.org, active/, next/ and archive-log.org",
             project.notes.display()
         );
     }
@@ -1031,14 +1022,9 @@ pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> 
     for name in lanes {
         let lane = project.notes.join(&name);
         store::assert_clean(&lane)?;
-        let scheduled = scheduling::enabled_lane(&lane)?;
-        let required: &[&str] = if scheduled {
-            &["index.org", "archive-log.org"]
-        } else {
-            &["index.org", "sequence.org", "archive-log.org"]
-        };
-        let mut files: Vec<_> = required.iter().map(|name| lane.join(name)).collect();
-        if scheduled && scheduling::active_sequence(&lane)? && lane.join("sequence.org").is_file() {
+        scheduling::ensure_lane(&lane)?;
+        let mut files = vec![lane.join("index.org"), lane.join("archive-log.org")];
+        if scheduling::active_sequence(&lane)? && lane.join("sequence.org").is_file() {
             files.push(lane.join("sequence.org"));
         }
         files.extend(graph.cards.iter().map(|c| c.path.clone()));
@@ -1074,16 +1060,14 @@ pub fn check(project: &Project, graph: &Graph, requested_lane: Option<&str>) -> 
             {
                 continue;
             }
-            if scheduled {
-                let c = graph.get(*id)?;
-                if c.lane != name
-                    || !matches!(
-                        c.todo,
-                        Lifecycle::Todo | Lifecycle::Next | Lifecycle::Waiting
-                    )
-                {
-                    bail!("{id}: active sequence requires a TODO/NEXT/WAITING card in lane {name}");
-                }
+            let c = graph.get(*id)?;
+            if c.lane != name
+                || !matches!(
+                    c.todo,
+                    Lifecycle::Todo | Lifecycle::Next | Lifecycle::Waiting
+                )
+            {
+                bail!("{id}: active sequence requires a TODO/NEXT/WAITING card in lane {name}");
             }
             if links.get(id).map(String::as_str) != Some("next") {
                 bail!("sequenced card is not in next/: {id}");

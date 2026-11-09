@@ -1,6 +1,8 @@
 //! Parked cards: the `parked` file tag, its own group in the overviews, and
 //! the park and unpark commands.
 
+mod common;
+
 use anyhow::Result;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -23,7 +25,11 @@ impl Fixture {
         let stamp = |name: &str| {
             format!("* {name}\n:PROPERTIES:\n:ID: org:{name}\n:ADDED: [2026-10-04 Sun]\n:END:\n")
         };
-        fs::write(notes.join("main/index.org"), stamp("Main"))?;
+        // The sequence is the authored order these overview tests assert.
+        fs::write(
+            notes.join("main/index.org"),
+            common::active_sequence_lane_index("main", &stamp("Main")),
+        )?;
         fs::write(
             notes.join("main/sequence.org"),
             stamp("Rows")
