@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C217
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request 2026-11-08: only the current card-owned scheduling for the public release; no legacy and no mention of migration
 :CREATED_BY: opus-5.5-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-11-08 Sun 22:20]
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+- Card state STARTED → DONE [2026-11-08 Sun 22:20]
+  Note: Legacy scheduling, migration and ledger paths removed in db36b2f; 209 tests and all checks pass; migrated real projects read unchanged
   Agent: opus-5.5-medium
   Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
 :END:
