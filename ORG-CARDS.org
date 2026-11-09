@@ -8,13 +8,14 @@
 #+title: Org C cards and lane queues
 #+date: 2026-09-25
 
-This profile supersedes Markdown card and lane routing filename examples in
-the general workflow guide for projects adopting the Org CLI. The broader
-evidence and research principles remain applicable.
+This document specifies =c=, the CLI for project-local Org cards, and the
+on-disk layout it maintains. It supersedes the Markdown card and lane routing
+examples in the archived research workflow guide under
+=notes/research-workflow/=.
 
-The CLI is implemented in Rust under =cards/=, using clap and the existing
-on-disk formats. See =cards/README.md= for build and installation instructions.
-Root Nix packaging installs the same Rust implementation.
+The CLI is implemented in Rust at the repository root, using clap. See
+=README.md= for build and installation instructions. Root Nix packaging
+installs the same Rust implementation.
 
 
 * Card-owned scheduling
@@ -246,12 +247,12 @@ independent =c new= and explicit =c go CID= remain available.
 Install the CLI as one Nix profile element:
 
 #+begin_src sh
-nix profile add "path:$HOME/src/agentic-workflow#c"
+nix profile add github:tavisrudd/cards#c
 #+end_src
 
 The package supplies native Rust =c= and Git for repository operations.
 Heading IDs are generated internally. Build directly with =cargo build --locked
---release --manifest-path cards/Cargo.toml=, or enter =nix develop .= for the Rust
+--release=, or enter =nix develop .= for the Rust
 development tools. =c --help= shows the work loop and command overview.
 =c help= also shows the overview. =c help COMMAND= (or =c COMMAND --help=)
 explains when to use a command and gives an example. Help works outside a project.

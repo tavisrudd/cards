@@ -9,7 +9,8 @@
 
 =ORG-CARDS.org= is the shared Org profile. =AGENTS.md= defines this repo's
 session loop. The only live lane is =notes/main/=; the older Markdown lanes
-and C123/C124 cards are synthetic examples and stay outside the live queue.
+and C123/C124 cards are archived synthetic examples under
+=notes/research-workflow/notes/= and stay outside the live queue.
 
 A live card is =notes/C<ID>/index.org= with top =* COMMENT meta= properties
 =CARD_ID=, =LANE=, =TODO_STATE=, =MODE=, and origin/provenance. File settings

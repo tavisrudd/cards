@@ -58,7 +58,7 @@ or terminal-emulator painting time. Run after builds finish:
 
 ```sh
 flock -w 3600 ~/.cache/peregrine/measurement.lock choom -n 1000 -- \
-  python3 cards/bench/startup_ab.py \
+  python3 bench/startup_ab.py \
   --control-c /path/to/retained/c --candidate-c /path/to/candidate/c \
   --control-pere /path/to/retained/peregrine --candidate-pere /path/to/candidate/peregrine \
   --root /path/to/project --marker C154 --cpu 18 \

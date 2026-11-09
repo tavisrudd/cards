@@ -3,3 +3,5 @@ __pycache__/
 *~
 result
 .direnv/
+/target/
+/bench-results/

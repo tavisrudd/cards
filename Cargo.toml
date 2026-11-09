@@ -3,7 +3,10 @@ name = "org-cards"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
-description = "Standalone native CLI for project-local Org cards"
+description = "CLI for project-local Org task cards shared by people and coding agents"
+license = "MIT"
+repository = "https://github.com/tavisrudd/cards"
+readme = "README.md"
 
 [lib]
 name = "cards"

@@ -1,5 +1,5 @@
 #+title: CLI implementation and validation
-#+routes: cards/* flake.nix flake.lock notes/codex-task-id-allocations.json
+#+routes: src/* tests/* bench/* Cargo.toml Cargo.lock README.md CONTRIBUTING.md LICENSE flake.nix flake.lock notes/codex-task-id-allocations.json
 
 * Module map
 :PROPERTIES:
@@ -7,11 +7,11 @@
 :ADDED: [2026-10-01 Thu 13:07]
 :END:
 
-The standalone Rust implementation lives in =cards/=. Its Cargo project can
-be extracted without sibling crates, Python sources or repository templates.
-=cards/README.md= documents build and installation. Nix =c/default= packages
+The Rust implementation is the Cargo project at the repository root; it
+builds without sibling crates or anything under =notes/=.
+=README.md= documents build and installation. Nix =c/default= packages
 install Rust; =c-fuse= enables the native feature and preserves its executable
-name. Packaging builds cards/ only with Cargo.lock and runs native contracts.
+name. Packaging builds the root crate with Cargo.lock, excluding notes/ and docs/, and runs native contracts.
 Git is supplied at the process boundary; pere remains resolved from PATH.
 Nix =c/default= is available for Linux and macOS without FUSE, retaining
 socket control of pere. =c-fuse= is exposed only on Linux; the development shell
@@ -75,10 +75,10 @@ notes bindings, transactions and ownership; =lane_rename= renames a lane. =packe
 views; =provider*= owns resources and viewer protocols. =clock_window= owns
 the bounded tmux adapter.
 
-Rust contracts run with =cargo test --manifest-path cards/Cargo.toml
+Rust contracts run with =cargo test
 --all-features=. Formatting and strict Clippy complement architecture review.
 Retained-control tests use =C_TEST_CONTROL= as an optional retained Rust
-executable for comparison. =cards/tests/= owns native contract fixtures,
+executable for comparison. =tests/= owns native contract fixtures,
 including Emacs-generated Org receipt examples. =flake.nix= packages Rust
 =c= and =c-fuse= and supplies the Rust development shell.
 
@@ -234,18 +234,18 @@ the freed worktree path.
 :END:
 
 #+begin_src sh
-cargo test --locked --manifest-path cards/Cargo.toml --all-features
-cargo fmt --manifest-path cards/Cargo.toml -- --check
-cargo clippy --manifest-path cards/Cargo.toml --all-features --all-targets -- -D warnings
-cards/target/debug/c allocator check
-cards/target/debug/c check
+cargo test --locked --all-features
+cargo fmt -- --check
+cargo clippy --all-features --all-targets -- -D warnings
+target/debug/c allocator check
+target/debug/c check
 #+end_src
 
 The native suite covers the shipped CLI in temporary projects. Allocator changes
-also run =cards/target/debug/c allocator self-test=. All CLI tests exercise the
+also run =target/debug/c allocator self-test=. All CLI tests exercise the
 native executable or Rust APIs against temporary projects.
 
-=cards/target/debug/c= runs built Rust source; installed =c= runs the packaged
+=target/debug/c= runs built Rust source; installed =c= runs the packaged
 snapshot. Test before committing, then upgrade and smoke-test =c check=,
 =c status= and affected commands. Nix builds use the shared host lock and bounded
 jobs command in =AGENTS.md=. =pere= is installed separately and resolved on PATH;
@@ -520,7 +520,7 @@ rolls back by applying toward OLD and =--recover= applies toward whichever
 name the caller gives. =app::execute_coherent= refuses every other command
 while the journal exists. Lane lock files keyed by the old path stay behind as
 unused empty files; legacy allocation ledgers are historical and keep the old
-name. =cards/tests/lane_rename_contract.rs= covers the rename, preview,
+name. =tests/lane_rename_contract.rs= covers the rename, preview,
 refusals, rollback and both recovery directions.
 
 =c next=, =c status= and =c list= omit activity/lifecycle section headings
@@ -600,7 +600,7 @@ is optional. Native =provider= owns the read-only project-scoped namespace,
 captured bytes, aliases, retained revisions, origins and bounded watches.
 =provider_socket= owns JSONL framing and the viewer controller; =provider_fuse=
 owns the optional native mount.
-=CardFilesystem::render_list= (=cards/src/provider.rs=) backs the live
+=CardFilesystem::render_list= (=src/provider.rs=) backs the live
 =cards:list= document: each read re-renders =overview::render= with
 =OverviewKind::List= into the generated map with the project root as cwd, so
 watches report card changes and links resolve to real files. Socket launches
@@ -701,7 +701,7 @@ membership independently of selection. Snapshot
 generation checks include lane entries and sequence files. =overview= orders by
 explicit or inherited group position before priority/CID and keeps explicit
 members out of group nesting. =commands::card_record::SchedulingRecord= exposes
-the zero-based position in JSON. =cards/tests/sequence_contract.rs= exercises
+the zero-based position in JSON. =tests/sequence_contract.rs= exercises
 native enable/disable, independent sequence/NEXT/group semantics, authored outline display,
 manual precedence, blockers, lifecycle pruning, activation failures, shared
 notes, assigned-checkout boundaries and NEXT-to-TODO demotion while retaining
@@ -727,7 +727,7 @@ blocking overviews; CID membership still renders canonical graph cards, never
 content through the invalid entry. Declared symlink targets are resolved even
 when dangling. =c check= retains strict lane-link validation. The provider
 catalog skips cards that fail to parse, and FUSE
-=opendir= reports listing failures as EIO. =cards/tests/snapshot_fixes_contract.rs= covers these paths.
+=opendir= reports listing failures as EIO. =tests/snapshot_fixes_contract.rs= covers these paths.
 
 =model::reference_tokens= reads DEPENDS_ON/GROUPS leniently and stores a
 =MalformedProperty= (raw value, non-ID tokens, respelled IDs) on the card;
@@ -740,9 +740,9 @@ lines (own problems plus unreadable referenced cards); =Graph::detail= and
 =commands::query::brief= (which fills =Card::problems= in every lane) use it,
 and =packet::card_header= emits them as a fixed-tier =** Problems= part.
 =Card::unmet_labels= carries "missing"/"unreadable" labels for blockers.
-=cards/tests/single_card_problems_contract.rs= covers these paths.
+=tests/single_card_problems_contract.rs= covers these paths.
 
-=cards/tests/org_contract.rs=, =overview_contract.rs=, =store_contract.rs=
+=tests/org_contract.rs=, =overview_contract.rs=, =store_contract.rs=
 and the executable contracts cover scheduling, graph guards, ownership,
 relocated/shared stores, transactions and migration recovery.
 
@@ -759,7 +759,7 @@ model or effort. =AgentContext::clock_session= supplies a stable human:USER key 
 ownership. =AgentContext::log_lines= emits
 User alone for human events; card creation records USER instead of SESSION_ID.
 Incomplete agent contexts and explicit integration overrides remain strict.
-=cards/tests/provenance_contract.rs= and =cli_contract.rs= cover human
+=tests/provenance_contract.rs= and =cli_contract.rs= cover human
 identity, incomplete agent context and native shell mutations.
 
 Short receipts and reports print directly on terminals: set, new, allocate,

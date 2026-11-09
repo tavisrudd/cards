@@ -1,5 +1,5 @@
 #+title: Repository documentation and examples
-#+routes: AGENTS.md docs/context/* README.md ORG-CARDS.org notes/README.md notes/lanes.md notes/_templates/* notes/lean-formalization/* notes/research-repro/* notes/C123/* notes/C124/* lean.md research-writing.md performance-discipline.md literature-audit.md export-and-mirror.md formal-annotations.tex workflow.svg
+#+routes: AGENTS.md docs/context/* README.md ORG-CARDS.org CONTRIBUTING.md LICENSE notes/research-workflow/*
 
 * Purpose and sources
 :PROPERTIES:
@@ -7,37 +7,29 @@
 :ADDED: [2026-10-01 Thu 13:07]
 :END:
 
-This repository holds a reproducible research workflow and its card CLI.
-=README.md= explains durable claims, boundaries, replayable checks and lane
-continuity. =ORG-CARDS.org= is the current implementation profile and overrides
-Markdown card/routing filename examples for users of =c=.
+This repository is the =c= card CLI, published as =tavisrudd/cards= under the
+MIT license. =README.md= is the user-facing overview: build, install, a command
+tour and the code structure. =ORG-CARDS.org= is the full specification of the
+card layout and CLI behavior. =CONTRIBUTING.md= holds implementation standards.
+Implementation routes are in =docs/context/cli.org=.
 
-=cards/README.md= documents the extractable Rust CLI, external tools and
-verification. Rust is the only CLI implementation; root Nix installation packages it. Its implementation routes are in
-=docs/context/cli.org=.
-
-Topic guides deepen the research contract: =lean.md= covers formalization,
-=research-writing.md= scholarly prose, =literature-audit.md= literature review,
-=performance-discipline.md= measurement, and =export-and-mirror.md= public
-artifact boundaries. =formal-annotations.tex= and =workflow.svg= support the
-published presentation.
-
-* Live work versus demonstrations
+* Live work versus archived material
 :PROPERTIES:
 :ID: org:01a0f914-6d74-79ac-8de0-12c371fca38d
 :ADDED: [2026-10-01 Thu 13:07]
 :END:
 
-=notes/main/= and new =notes/C<ID>/index.org= cards track actual work here.
-=notes/README.md=, =notes/lanes.md=, Markdown lane directories,
-=notes/C123/=, =notes/C124/= and =notes/_templates/= illustrate the older
-research workflow. C123 and C124 are fictional examples, not verified research
-results or live tasks. Do not migrate or relabel them as completed real work.
+=notes/main/= and =notes/C<ID>/index.org= cards track the development of =c=
+itself and double as a working example of the layout.
 
-The newer Org profile already explains that its layout supersedes those
-examples. Preserve this boundary when editing prose: updates to actual CLI
-behavior go in =ORG-CARDS.org= and the current README command reference;
-examples should stay internally consistent and explicitly synthetic.
+=notes/research-workflow/= archives the original research workflow guide that
+=c= grew out of: its topic guides (Lean, research writing, literature audit,
+performance, export), templates, Markdown lanes and the synthetic C123 and
+C124 examples. It mirrors that guide's former repository layout so its relative
+links still resolve. C123 and C124 are fictional, not verified results or live
+tasks; do not migrate or relabel them. The allocator ledger keeps their IDs
+reserved. Update archived prose only to repair links; CLI behavior belongs in
+=ORG-CARDS.org= and =README.md=.
 
 * Maintaining context
 :PROPERTIES:

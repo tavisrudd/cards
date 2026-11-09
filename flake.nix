@@ -1,5 +1,5 @@
 {
-  description = "Project-local Org C-card CLI";
+  description = "c: project-local Org task cards for people and coding agents";
 
   inputs.nixpkgs.url = "nixpkgs";
   # Nixpkgs 26.11 removed Intel macOS; keep that platform on 26.05.
@@ -23,10 +23,11 @@
       packages = forAllSystems (pkgs:
         let
           source = pkgs.lib.cleanSourceWith {
-            src = ./cards;
+            src = ./.;
             filter = path: type:
-              !(type == "directory" && builtins.elem (baseNameOf path)
-                [ "target" "bench-results" "__pycache__" ]);
+              !(type == "directory" && (builtins.elem (baseNameOf path)
+                [ "target" "bench-results" "__pycache__" ]
+                || builtins.elem path (map toString [ ./notes ./docs ./.direnv ])));
           };
           # buildFeatures adds to the crate's default features (which include
           # socket-viewer); buildNoDefaultFeatures stays false.
@@ -34,7 +35,7 @@
             pname = name;
             version = "0.1.0";
             src = source;
-            cargoLock.lockFile = ./cards/Cargo.lock;
+            cargoLock.lockFile = ./Cargo.lock;
             buildFeatures = features;
             nativeBuildInputs = [ pkgs.makeWrapper ];
             nativeCheckInputs = [ pkgs.git ];
@@ -43,7 +44,10 @@
               wrapProgram "$out/bin/${name}" \
                 --prefix PATH : "${pkgs.lib.makeBinPath [ pkgs.git ]}"
             '';
-            meta.mainProgram = name;
+            meta = {
+              mainProgram = name;
+              license = pkgs.lib.licenses.mit;
+            };
           };
           c = mkCards "c" [];
         in {

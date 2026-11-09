@@ -1,10 +1,18 @@
-# agentic-workflow agent guide
+# cards agent guide
 
-This repository documents reproducible research workflows and implements the
-project-local `c` CLI for Org cards. `README.md` explains the broader workflow;
-`ORG-CARDS.org` specifies the current CLI and supersedes the older Markdown
-card and routing layouts in the examples. Keep the tool and its documented
-contract in agreement.
+This repository is `c`, the CLI for project-local Org cards (published as
+`tavisrudd/cards`, MIT). `README.md` is the user overview; `ORG-CARDS.org`
+specifies the CLI and card layout. Keep the tool and its documented contract
+in agreement. `notes/research-workflow/` archives the original research
+workflow guide and is not part of the tool.
+
+## Repository boundary
+
+Keep task work confined to this repository unless the user explicitly grants
+permission to work elsewhere. Ask before inspecting, modifying, committing or
+deploying another repository or changing its installed tools. A card's scope,
+a dependency or another repository's instructions do not grant that permission.
+This rule also applies to delegated work.
 
 ## Context routes
 
@@ -12,12 +20,12 @@ Read the context for each area you change before editing. Update it when your
 change makes it inaccurate. Org context files declare their paths with
 `#+routes:`; find them with `rg -n '^#\+routes:' docs/context`.
 
-| Area | Read |
-| --- | --- |
-| Cards, lane files, task lifecycle, Org links | docs/context/cards.org |
-| Rust CLI, packets, mutations, provenance, related records, tests, Nix package, allocator | docs/context/cli.org |
-| Workflow prose, research guides, templates, synthetic examples | docs/context/repository.org |
-| This guide or context routing | All three context docs |
+| Area                                                                                     | Read                        |
+| ---------------------------------------------------------------------------------------- | --------------------------- |
+| Cards, lane files, task lifecycle, Org links                                             | docs/context/cards.org      |
+| Rust CLI, packets, mutations, provenance, related records, tests, Nix package, allocator | docs/context/cli.org        |
+| README, spec prose, license, archived research workflow                                  | docs/context/repository.org |
+| This guide or context routing                                                            | All three context docs      |
 
 ## Session workflow
 
@@ -102,22 +110,23 @@ instruction. End a work session with its outcome and the next route, usually
   effort, or agent identity. `c agent` inspects the observed signature.
 - Keep notes in the card. Use `report--<slug>.org` in its directory only when
   a substantial report would bury the task. Link to content, never metadata.
-- `notes/C123/`, `notes/C124/`, and the Markdown lane examples are synthetic
-  documentation, not live tasks. Their IDs are protected by the allocator.
+- `notes/research-workflow/` (including its C123 and C124 examples and Markdown
+  lanes) is archived synthetic documentation, not live tasks. The allocator
+  ledger keeps those IDs reserved.
 
 ## Checks and implementation
 
 ```sh
-cargo test --locked --manifest-path cards/Cargo.toml --all-features
-cargo fmt --manifest-path cards/Cargo.toml -- --check
-cargo clippy --manifest-path cards/Cargo.toml --all-features --all-targets -- -D warnings
-cards/target/debug/c allocator check
+cargo test --locked --all-features
+cargo fmt -- --check
+cargo clippy --all-features --all-targets -- -D warnings
+target/debug/c allocator check
 c check
 ```
 
-For allocator changes, also run `cards/target/debug/c allocator self-test`.
+For allocator changes, also run `target/debug/c allocator self-test`.
 For CLI changes, exercise the affected command against a temporary project or fixture; avoid
-mutating unrelated real cards. Use `cards/target/debug/c ...` after building to test the
+mutating unrelated real cards. Use `target/debug/c ...` after building to test the
 working tree: installed `c` runs a Nix snapshot. After committed tool changes,
 upgrade and verify the installed command. The Nix Rust build does not use
 `guarded-cargo`; serialize it with the host-wide lock and cap it:

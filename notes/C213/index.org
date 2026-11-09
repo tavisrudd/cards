@@ -1,0 +1,58 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C213
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request 2026-11-08: repo becomes just the c tool (GitHub tavisrudd/cards); move workflow and math docs under notes/
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+:ID: org:01a1be84-fa12-70b8-9e25-7bf5af74f135
+:ADDED: [2026-11-08 Sun 21:15]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-11-08 Sun 21:19]
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+:END:
+#+title: C213 — Reorganize the repository as the standalone c tool for MIT release
+#+date: 2026-11-08
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1be84-fa12-70b8-9e25-7bf45c4f2100
+:ADDED: [2026-11-08 Sun 21:15]
+:END:
+
+The repository began as a reproducible research workflow guide for
+machine-checked mathematics, with =c= built in =cards/= as its card tool. It is
+being prepared for initial public release as =tavisrudd/cards= under the MIT
+license, so the root should present only the tool.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1be84-fa12-70b8-9e25-7bf32231e807
+:ADDED: [2026-11-08 Sun 21:15]
+:END:
+
+Allowed: hoist the =cards/= crate to the repository root; move the workflow
+guide, topic guides, templates, Markdown lanes and the C123/C124 examples into
+=notes/research-workflow/= with their relative layout intact; add LICENSE and
+crate metadata; update README, ORG-CARDS.org, CONTRIBUTING, AGENTS.md, the
+context docs and the flake for the new paths. No CLI behavior changes.
+
+Gate: tests, fmt, clippy, allocator check, =c check= and =nix build .#c= pass
+from the new layout.
+
+* TODO Hoist the crate, archive the workflow material and license the tool
+:PROPERTIES:
+:ID: org:01a1be84-fa12-70b8-9e25-7bf27b59dfe9
+:ADDED: [2026-11-08 Sun 21:15]
+:END:
+
+Test binaries embed =CARGO_BIN_EXE_c= at compile time, so moving =target/=
+left them pointing at =cards/target/=; touching the test sources forced a
+rebuild. Fresh-project bootstrapping turned out to be manual and fragile (no
+=c init=; =c worktree init= fails on a missing ledger); that is recorded as a
+separate release card rather than fixed here.

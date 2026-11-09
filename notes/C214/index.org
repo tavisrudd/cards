@@ -1,0 +1,52 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C214
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   Found during C213 release prep 2026-11-08: a fresh repo has no supported path to a working lane and ledger
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+:ID: org:01a1be88-4f4d-7276-8169-751a587827a3
+:ADDED: [2026-11-08 Sun 21:19]
+:END:
+#+title: C214 — Add c init to bootstrap a new project
+#+date: 2026-11-08
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1be88-4f4d-7276-8169-7519f0450662
+:ADDED: [2026-11-08 Sun 21:19]
+:END:
+
+Public release (C213) needs a supported way to start using =c= in a new
+repository. Probing a fresh Git repo on 2026-11-08: =c check= names the lane
+files to create, but a hand-made =notes/main/= then fails on missing heading IDs
+in =index.org=; =c new= refuses with "allocation ledger must be tracked and
+committed"; and =c worktree init= fails with "No such file or directory".
+There is no command that produces a valid lane, ledger and =_meta_c_state=.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1be88-4f4d-7276-8169-751833d9268e
+:ADDED: [2026-11-08 Sun 21:19]
+:END:
+
+Add a =c init= (or equivalent) that creates =AGENTS.md= guidance if absent, a
+stamped =notes/main/= lane and the allocator state, and leaves the repo so
+=c check= passes and =c new= works. Gate: a contract test from an empty Git
+repo through =c new= and =c check=; README and ORG-CARDS.org document it.
+
+* TODO Add c init to bootstrap a new project
+:PROPERTIES:
+:ID: org:01a1be88-4f4d-7276-8169-75171fb38fdc
+:ADDED: [2026-11-08 Sun 21:19]
+:END:
+
+Refine this headline into a short, concrete outcome or unit of work before
+dispatch. Put dependencies in Context and detailed steps and the stopping
+condition in this task body.
+
+Keep task notes under the relevant TODO heading. Add reports and pinned
+=file-rev:= links here as work proceeds.
