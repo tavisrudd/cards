@@ -143,10 +143,9 @@ means a prerequisite isn't done yet or the card is WAITING. `c next` lists
 selected work first, sorted by priority and then ID, with blockers shown
 inline. Starting a card with unmet prerequisites fails.
 
-Lanes created by `c init` have scheduling enabled. Lanes created by older
-versions keep an authored `sequence.org` order until you run
-`c migrate-scheduling --apply`. You can also keep an authored plan alongside
-priorities with `c sequence enable`; see the reference for details.
+To fix an order by hand as well, `c sequence enable` lets a lane's
+`sequence.org` list cards in a preferred order alongside priorities; see the
+reference for details.
 
 ## Linking
 

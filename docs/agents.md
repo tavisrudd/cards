@@ -138,14 +138,10 @@ c worktree integrate 42 --commit "$(git rev-parse HEAD)"
 ```
 
 Completed work stays visible in `c next` until its integration receipt is
-recorded.
+recorded. `c worktree reassign 42 --path ../task-C42-b` moves unfinished work
+to a fresh checkout and keeps the old assignment in the history.
 
 Known limitation in 0.1: after integration, the primary checkout's lane still
 has the card's status symlink and no archive line, so `c check` reports
 "closed card has status link". A fix that reconciles these on
-`c worktree integrate` is planned. `c worktree reassign 42 --path ../task-C42-b` moves unfinished work
-to a fresh checkout and keeps the old assignment in the history.
-
-A project created by an older version of `c`, with a ledger file committed on
-its branches, migrates once with `c worktree init` from the primary checkout.
-Projects created with `c init` start on `_meta_c_state` directly.
+`c worktree integrate` is planned.

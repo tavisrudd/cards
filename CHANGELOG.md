@@ -8,8 +8,8 @@ First public release.
   validated lifecycle: TODO, NEXT, STARTED, WAITING, DONE and CANCELLED.
 - `c init` sets up a new project with a `main` lane and ID allocation.
 - Bounded, token-budgeted card packets for agents (`c ID`, `c peek`).
-- Card-owned scheduling with priorities, prerequisites and groups, plus an
-  optional authored sequence.
+- Scheduling with card priorities, prerequisites and groups, plus an optional
+  authored sequence.
 - Logged provenance for humans and for Claude Code and Codex sessions,
   including subagents.
 - Atomic ID allocation and worktree ownership on the `_meta_c_state` branch.
