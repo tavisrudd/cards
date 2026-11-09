@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C215
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request 2026-11-08: continue getting c ready for public consumption: readme, docs, etc
 :CREATED_BY: opus-5.5-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-11-08 Sun 21:36]
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+- Card state STARTED → DONE [2026-11-08 Sun 21:38]
+  Note: Docs in 6ff34b9 and 422d9de: README front page, docs/guide.md, docs/agents.md, CHANGELOG; documented commands verified in a fresh c init project; worktree gap filed as C216
   Agent: opus-5.5-medium
   Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
 :END:

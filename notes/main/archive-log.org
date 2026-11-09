@@ -79,6 +79,7 @@
 - [2026-10-30 Fri 14:51] [[file:../C212/index.org][C212]] — landed 1b22494..b95621c
 - [2026-11-08 Sun 21:24] [[file:../C213/index.org][C213]] — Repository reorganized as the standalone c tool in 962d090 and d82a3d8; tests, fmt, clippy, allocator check, c check and nix build .#c pass
 - [2026-11-08 Sun 21:36] [[file:../C214/index.org][C214]] — c init in 3ab51f2: fresh lane, starter AGENTS.md and _meta_c_state starting at C1; 212 tests, clippy, allocator self-test and c check pass
+- [2026-11-08 Sun 21:38] [[file:../C215/index.org][C215]] — Docs in 6ff34b9 and 422d9de: README front page, docs/guide.md, docs/agents.md, CHANGELOG; documented commands verified in a fresh c init project; worktree gap filed as C216
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
