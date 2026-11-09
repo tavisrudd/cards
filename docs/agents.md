@@ -40,9 +40,10 @@ change state only through `c`, and close with a note that names the evidence.
 
 ## What agents get from c
 
-- **Bounded packets.** `c 42` prints the card's contract, its current task and
-  one level of linked context within an estimated-token budget (`--tokens`,
-  default 1500). Long cards don't flood the context window.
+- **Bounded packets.** `c 42` prints the card's Context and Scope and gate,
+  its current task and one level of linked material within an
+  estimated-token budget (`--tokens`, default 1500). Long cards don't flood
+  the context window.
 - **Plain output.** When stdout is not a terminal, every command prints lean
   Org text. Agents never need the interactive viewer.
 - **Refusals with repair commands.** Invalid transitions fail before writing
@@ -55,10 +56,10 @@ change state only through `c`, and close with a note that names the evidence.
 ## Provenance
 
 Every logged change records who made it. Human shells are identified by
-`$USER`. Inside an agent harness, `c` records the harness, session ID and,
-where available, the model, effort and subagent ID. Mutations from an agent
-fail if that context is incomplete, rather than silently logging them as a
-human. Run `c agent` to see the signature `c` observes, or `c agent --json` for
+`$USER`. Inside an agent harness, `c` detects the harness and records the
+session ID and, where available, the model, effort and subagent ID. Mutations
+from an agent fail if that context is incomplete, rather than silently logging
+them as a human. Run `c agent` to see the signature `c` observes, or `c agent --json` for
 the details.
 
 ### Claude Code

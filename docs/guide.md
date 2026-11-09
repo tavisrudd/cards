@@ -62,8 +62,9 @@ Notes and evidence for this task.
 - The **meta** heading holds the card's state, origin and scheduling
   properties, plus a `LOGBOOK` of every logged change. It is bookkeeping, so
   `c` hides it from views and nothing should link to it.
-- **Context** and **Scope and gate** are the card's contract. `c new` seeds
-  them with placeholders, and the card can't be closed as DONE until you
+- **Context** says why the work exists; **Scope and gate** says what may
+  change and what evidence means it is done. `c new` seeds both with
+  placeholders, and the card can't be closed as DONE until you
   replace them.
 - **Task headings** are the actual work, done in order. Keep each task's notes
   and evidence under it. Change a task's state with
@@ -115,17 +116,18 @@ c set 42 done --note "Result in abc1234; tests pass"
 c check                   # validate the whole queue before committing
 ```
 
-`c 42` is the main way to read a card. It shows the header, Scope and gate,
-Context, the current task with its notes, and an outline of the other open
+`c 42` is the main way to read a card. It shows the header, Context, Scope
+and gate, the current task with its notes, and an outline of the other open
 tasks, all within an estimated-token budget (1500 by default). Completed-task
 bodies in long cards are omitted, and linked Org sections are expanded one
 level deep. This is meant for agents but works well for people too.
 
-`c` opens rich views in the `pere` viewer from
-[peregrine](https://github.com/tavisrudd/peregrine) when you're at a terminal and it is
-installed. `--print` (or `--plain`) always prints Org text instead, and output
-piped to another program is plain automatically. Mutations print a one-line
-receipt such as `- C42 → started`.
+`c` opens rich views in the
+[peregrine](https://github.com/tavisrudd/peregrine) viewer (commands `p` and
+`pere`) when you're at a terminal and it is installed. `--print` (or
+`--plain`) always prints Org text instead, and output piped to another program
+is plain automatically. Mutations print a one-line receipt such as
+`- C42 → started`.
 
 ## Scheduling
 
@@ -160,10 +162,11 @@ when it builds packets.
 ## Git and committing
 
 `c new` reserves the ID and commits that reservation immediately. The new card
-itself is left uncommitted, so you can fill in its contract first. Everything
-else `c` writes is an ordinary working-tree change: commit card files with your
-code, ideally with the card ID in the commit message. `c related 42 commits`
-then finds those commits, and `c related 42 files` the files they touched.
+itself is left uncommitted, so you can fill in its context and scope first.
+Everything else `c` writes is an ordinary working-tree change: commit card
+files with your code, ideally with the card ID in the commit message.
+`c related 42 commits` then finds those commits, and `c related 42 files` the
+files they touched.
 `c related 42 sessions` lists the agent sessions that worked on the card; it
 needs [asg](https://github.com/tavisrudd/asg) (coming soon) and reports
 nothing without it.
@@ -199,7 +202,7 @@ covers adoption, worktree attachment and the `--notes-dir` override.
 
 ## Viewer and filesystem resources
 
-With `pere` installed, `c fs view cards:C42 cards:waiting/` opens a live,
+With peregrine installed, `c fs view cards:C42 cards:waiting/` opens a live,
 read-only view of cards that updates as files change. `c fs read`, `c fs list`
 and `c fs resolve` return the same resources as JSON for scripts. On Linux, the
 `c-fuse` build can mount them as a filesystem with `c-fuse fs mount DIR`.

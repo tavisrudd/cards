@@ -9,7 +9,8 @@
 
 This repository is the =c= card CLI, published as =tavisrudd/cards= under the
 MIT license. Public documentation has three layers: =README.md= introduces
-the tool, install and quick start; =docs/guide.md= explains concepts and
+the project (=cards=, with =c= as its CLI and shorthand name), why it exists,
+its design choices, the =notes/= layout, install and quick start; =docs/guide.md= explains concepts and
 everyday use; =docs/agents.md= covers agent instructions, provenance setup and
 worktrees. =ORG-CARDS.org= is the complete reference for layout and command
 behavior. =CHANGELOG.md= records user-visible changes; =CONTRIBUTING.md= holds
