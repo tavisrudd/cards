@@ -78,6 +78,7 @@
 - [2026-10-21 Wed 15:48] [[file:../C210/index.org][C210]] — Deployed 21aa77d: sequencing independent of NEXT; migration preserves states; 192 tests and installed regression fixture passed
 - [2026-10-30 Fri 14:51] [[file:../C212/index.org][C212]] — landed 1b22494..b95621c
 - [2026-11-08 Sun 21:24] [[file:../C213/index.org][C213]] — Repository reorganized as the standalone c tool in 962d090 and d82a3d8; tests, fmt, clippy, allocator check, c check and nix build .#c pass
+- [2026-11-08 Sun 21:36] [[file:../C214/index.org][C214]] — c init in 3ab51f2: fresh lane, starter AGENTS.md and _meta_c_state starting at C1; 212 tests, clippy, allocator self-test and c check pass
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

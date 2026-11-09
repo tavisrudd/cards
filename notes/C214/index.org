@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C214
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   Found during C213 release prep 2026-11-08: a fresh repo has no supported path to a working lane and ledger
 :CREATED_BY: opus-5.5-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-11-08 Sun 21:29]
+  Agent: opus-5.5-medium
+  Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
+- Card state STARTED → DONE [2026-11-08 Sun 21:36]
+  Note: c init in 3ab51f2: fresh lane, starter AGENTS.md and _meta_c_state starting at C1; 212 tests, clippy, allocator self-test and c check pass
   Agent: opus-5.5-medium
   Session-ID: c0ada7a6-2e3a-401b-a2b4-e179504707e0
 :END:
