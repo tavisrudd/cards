@@ -171,9 +171,6 @@ pub enum Command {
     #[command(
         after_help = "Example: c peek file:notes/C125/index.org::*Context --from README.md --print"
     )]
-    #[command(
-        after_help = "Example: c peek file:notes/C125/index.org::*Context --from README.md --print"
-    )]
     Peek {
         #[arg(required = true)]
         targets: Vec<String>,
