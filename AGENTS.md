@@ -119,6 +119,7 @@ instruction. End a work session with its outcome and the next route, usually
 ```sh
 cargo test --locked --all-features
 cargo fmt -- --check
+cargo deny check advisories bans sources
 cargo clippy --all-features --all-targets -- -D warnings
 target/debug/c allocator check
 c check

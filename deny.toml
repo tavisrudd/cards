@@ -1,0 +1,58 @@
+# cargo-deny supply-chain checks. Run: cargo deny check advisories bans sources
+# (licenses are not checked). Cargo's release-age window lives in
+# ~/.cargo/config.toml (registry.global-min-publish-age); this file catches
+# what a cooldown cannot: disclosed advisories, foreign sources, and new
+# crates that run code at build time.
+
+[graph]
+all-features = true
+# The hosts these crates are built for; Windows-only crates drop out.
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+]
+
+[advisories]
+# RustSec vulnerabilities, unmaintained and unsound crates fail the check;
+# so do yanked versions.
+yanked = "deny"
+ignore = []
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[bans.build]
+# Build scripts run arbitrary code during cargo build. Every crate in the
+# graph with one must be listed here, so a new one fails the check until
+# reviewed. Prebuilt native executables in crate sources are denied.
+include-dependencies = true
+executables = "deny"
+allow-build-scripts = [
+    "anyhow",
+    "fuser",
+    "generic-array",
+    "getrandom",
+    "libc",
+    "memoffset",
+    "nix",
+    "num-traits",
+    "parking_lot_core",
+    "proc-macro2",
+    "quote",
+    "ref-cast",
+    "rustix",
+    "rustversion",
+    "serde",
+    "serde_core",
+    "serde_json",
+    "zerocopy",
+    "zmij",
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
