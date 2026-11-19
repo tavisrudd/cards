@@ -359,9 +359,11 @@ remain visible independently of these groups.
 
 Status defaults to five cards per section in plain and rich output, for an
 agent's next-work overview. List defaults to 20 per section in plain output
-and 2000 in rich output. Rich list output begins with a hidden
-=* COMMENT meta= heading holding a =# Local Variables:= block that sets
-=fill-column: 120=; pere applies it and caps fill-column at the viewport. =--limit= overrides each section's cap. Counts show
+and 2000 in rich output. List output for the interactive pere TUI, including the live
+=cards:list= view, ends with a hidden =* COMMENT local variables= heading
+holding a =# Local Variables:= block that sets =fill-column: 120=; pere
+applies it and caps fill-column at the viewport. Static =--pretty=, plain
+and JSON output omit it. =--limit= overrides each section's cap. Counts show
 full totals; truncated sections show the number omitted. =list --state= selects
 one view (including stale); =--state started= includes every durable STARTED
 card. The dated =c stale= report retains the same stale membership rule.

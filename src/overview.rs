@@ -31,6 +31,8 @@ pub struct OverviewOptions {
     pub state: String,
     pub limit: Option<usize>,
     pub pretty: bool,
+    /// Rendered for the interactive pere TUI rather than a static view.
+    pub tui: bool,
     pub now: Option<NaiveDateTime>,
 }
 impl Default for OverviewOptions {
@@ -41,6 +43,7 @@ impl Default for OverviewOptions {
             state: "all".into(),
             limit: None,
             pretty: false,
+            tui: false,
             now: None,
         }
     }
@@ -96,9 +99,9 @@ pub fn lane_names(project: &Project) -> Result<Vec<String>> {
 
 /// Filesystem, Git and graph discovery finish before any row formatting.
 /// Snapshot problems follow the views so one bad card never hides the rest.
-/// Preferred paragraph width for rich list views; pere caps fill-column at
-/// its viewport. A Local Variables block under a leading COMMENT heading
-/// applies it while staying hidden.
+/// Preferred paragraph width for TUI list views; pere caps fill-column at
+/// its viewport. A Local Variables block belongs near the end of the file;
+/// a trailing COMMENT heading keeps it hidden.
 pub const LIST_FILL_COLUMN: usize = 120;
 
 pub fn render(project: &Project, graph: &Graph, options: &OverviewOptions) -> Result<String> {
@@ -109,9 +112,10 @@ pub fn render(project: &Project, graph: &Graph, options: &OverviewOptions) -> Re
         (true, false) => problems,
         (false, false) => format!("{views}\n\n{problems}"),
     };
-    Ok(if options.kind == OverviewKind::List && options.pretty {
+    Ok(if options.kind == OverviewKind::List && options.tui {
+        let separator = if text.ends_with('\n') { "" } else { "\n" };
         format!(
-            "* COMMENT meta\n# Local Variables:\n# fill-column: {LIST_FILL_COLUMN}\n# End:\n{text}"
+            "{text}{separator}* COMMENT local variables\n# Local Variables:\n# fill-column: {LIST_FILL_COLUMN}\n# End:\n"
         )
     } else {
         text

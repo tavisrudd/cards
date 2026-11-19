@@ -261,22 +261,27 @@ fn closed_sections_list_newest_closeout_first() {
 }
 
 #[test]
-fn rich_list_views_declare_a_wide_fill_column() {
+fn tui_list_views_declare_a_wide_fill_column() {
     let (_temp, project) = fixture();
     let graph = Graph::new(vec![card(&project, 1, "TODO")]).unwrap();
     let mut list = options(OverviewKind::List);
     list.pretty = true;
+    let pretty = overview::render(&project, &graph, &list).unwrap();
+    assert!(!pretty.contains("fill-column"), "{pretty}");
+    list.tui = true;
     let text = overview::render(&project, &graph, &list).unwrap();
-    let first = format!(
-        "* COMMENT meta\n# Local Variables:\n# fill-column: {}\n# End:\n",
+    let last = format!(
+        "\n* COMMENT local variables\n# Local Variables:\n# fill-column: {}\n# End:\n",
         overview::LIST_FILL_COLUMN
     );
-    assert!(text.starts_with(&first), "{text}");
+    assert!(text.ends_with(&last), "{text}");
     list.pretty = false;
+    list.tui = false;
     let plain = overview::render(&project, &graph, &list).unwrap();
     assert!(!plain.contains("fill-column"), "{plain}");
     let mut status = options(OverviewKind::Status);
     status.pretty = true;
+    status.tui = true;
     let status = overview::render(&project, &graph, &status).unwrap();
     assert!(!status.contains("fill-column"), "{status}");
 }

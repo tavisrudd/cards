@@ -453,6 +453,8 @@ fn overview_packet(
         state: state.into(),
         limit,
         pretty: output.rich(),
+        // Rich output without --pretty opens the interactive viewer.
+        tui: output.rich() && !output.pretty,
         now: None,
     };
     output.overview = Some(options.clone());

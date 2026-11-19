@@ -977,6 +977,7 @@ fn list_view_renders_c_list_live_and_links_open_real_files() -> anyhow::Result<(
             &cards::overview::OverviewOptions {
                 kind: cards::overview::OverviewKind::List,
                 pretty: true,
+                tui: true,
                 ..Default::default()
             },
         )?))
@@ -994,6 +995,12 @@ fn list_view_renders_c_list_live_and_links_open_real_files() -> anyhow::Result<(
         })
     );
     assert!(first["text"].as_str().unwrap().contains("C149"));
+    assert!(
+        first["text"]
+            .as_str()
+            .unwrap()
+            .contains("* COMMENT local variables\n# Local Variables:\n# fill-column: 120\n")
+    );
     // A card change re-renders the view and is reported to watchers.
     let text = std::fs::read_to_string(&card.path)?
         .replace("#+title: C149 — Fixture", "#+title: C149 — Renamed");

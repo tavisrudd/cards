@@ -489,6 +489,7 @@ impl CardFilesystem {
                 live: Some(crate::overview::OverviewOptions {
                     kind: crate::overview::OverviewKind::List,
                     pretty: true,
+                    tui: true,
                     ..Default::default()
                 }),
                 launch_pending: false,

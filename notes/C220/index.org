@@ -76,3 +76,9 @@ Follow-up: replaced the one-line form with a =# Local Variables:= /
 =# fill-column: 120= / =# End:= block nested under the leading
 =* COMMENT meta= heading. pere applies it there (116 columns under
 =--width 200=) and hides it; a bare block at the end applies but shows.
+
+Follow-up: Local Variables belong near the end of a file, so the block now
+ends the page under =* COMMENT local variables=. pere applies and hides it
+there, including after a 400-entry list. Only TUI list views (interactive
+=c list= and =cards:list=) carry it; =--pretty=, plain and JSON output do
+not, through a separate =OverviewOptions.tui= flag.
