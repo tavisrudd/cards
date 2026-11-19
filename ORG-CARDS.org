@@ -706,7 +706,9 @@ for Last work, Created and Inactive (=term :: value=). Dates use Org active
 sections, with nonzero counts and CID/title list entries. =c list= additionally
 includes done and cancelled; =c status= omits both terminal groups and links to =sequence.org=
 whenever that file exists, including an empty sequence. Todo cards retain
-sequenced-first order. Each card appears in one default state section. Started contains mutually
+sequenced-first order. Done and cancelled list the most recently closed card
+first, by its latest closing LOGBOOK transition; cards without one follow by
+CID. Each card appears in one default state section. Started contains mutually
 exclusive active/stale children, omitting empty children and parents. Explicit
 activity filters remain available.
 WAITING cards appear only in waiting among these groups, even with recent work

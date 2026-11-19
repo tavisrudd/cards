@@ -141,6 +141,9 @@ pub struct Card {
     #[serde(skip)]
     pub document: OrgDocument,
     pub activity: Activity,
+    /// The latest recorded transition to DONE or CANCELLED.
+    #[serde(skip)]
+    pub closed: Option<chrono::NaiveDateTime>,
     /// Zero-based position in an explicitly active lane sequence.
     pub sequence_position: Option<usize>,
     pub selected: bool,
@@ -270,6 +273,11 @@ fn parse_card_lenient(path: &Path, text: String) -> Result<(Card, Vec<String>)> 
         None
     };
     let activity = activity::activity(&document)?;
+    let closed = if matches!(identity.todo, Lifecycle::Done | Lifecycle::Cancelled) {
+        activity::card_closed_time(&document)?
+    } else {
+        None
+    };
     let (deps, malformed_deps) = reference_tokens(
         props.get("DEPENDS_ON").map_or("", String::as_str),
         "DEPENDS_ON",
@@ -305,6 +313,7 @@ fn parse_card_lenient(path: &Path, text: String) -> Result<(Card, Vec<String>)> 
                 }),
             document,
             activity,
+            closed,
             sequence_position: None,
             selected: false,
             selected_by: Vec::new(),

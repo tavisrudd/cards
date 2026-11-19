@@ -120,7 +120,8 @@ pub fn activity(doc: &OrgDocument) -> Result<Activity> {
     }
     Ok(work)
 }
-pub fn card_start_time(doc: &OrgDocument) -> Result<Option<NaiveDateTime>> {
+/// Meta LOGBOOK lifecycle transitions to STARTED, DONE or CANCELLED.
+fn lifecycle_events(doc: &OrgDocument) -> Result<Vec<(NaiveDateTime, String)>> {
     let mut events = Vec::new();
     for h in &doc.headings {
         if !["meta", "COMMENT meta"].contains(&doc.title(h)) {
@@ -136,6 +137,18 @@ pub fn card_start_time(doc: &OrgDocument) -> Result<Option<NaiveDateTime>> {
         }
     }
     events.sort();
+    Ok(events)
+}
+/// The latest transition to DONE or CANCELLED, if any was recorded.
+pub fn card_closed_time(doc: &OrgDocument) -> Result<Option<NaiveDateTime>> {
+    Ok(lifecycle_events(doc)?
+        .into_iter()
+        .filter(|(_, state)| state == "DONE" || state == "CANCELLED")
+        .map(|(t, _)| t)
+        .max())
+}
+pub fn card_start_time(doc: &OrgDocument) -> Result<Option<NaiveDateTime>> {
+    let events = lifecycle_events(doc)?;
     let mut start = None;
     let mut closed = false;
     for (t, state) in events {

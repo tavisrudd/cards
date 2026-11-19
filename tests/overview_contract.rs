@@ -204,6 +204,62 @@ fn rich_section_links_are_stable_and_resolve_to_drawers() {
     )));
 }
 
+/// A closed card whose meta LOGBOOK records the given lifecycle transitions.
+fn closed_card(project: &Project, id: u64, state: &str, events: &[(&str, &str)]) -> Card {
+    let directory = project.notes.join(format!("C{id}"));
+    fs::create_dir(&directory).unwrap();
+    let logbook: String = events
+        .iter()
+        .map(|(to, at)| format!("- Card state STARTED → {to} [{at}]\n"))
+        .collect();
+    let text = format!(
+        "* COMMENT meta\n:PROPERTIES:\n:CARD_ID: C{id}\n:LANE: main\n:TODO_STATE: {state}\n:END:\n:LOGBOOK:\n{logbook}:END:\n#+title: C{id} — Card {id}\n* Context\nTest\n"
+    );
+    let mut document = OrgDocument::parse(text).unwrap();
+    document.stamp(None, date("2026-10-01 10:00")).unwrap();
+    let path = directory.join("index.org");
+    fs::write(&path, &document.text).unwrap();
+    model::parse_card(&path, document.text).unwrap()
+}
+
+#[test]
+fn closed_sections_list_newest_closeout_first() {
+    let (_temp, project) = fixture();
+    let mut early = closed_card(&project, 1, "DONE", &[("DONE", "2026-10-01 Thu 09:00")]);
+    early.priority = model::Priority::A;
+    // Reopened and closed again: the latest closeout counts.
+    let reclosed = closed_card(
+        &project,
+        2,
+        "DONE",
+        &[
+            ("DONE", "2026-09-01 Tue 09:00"),
+            ("DONE", "2026-10-03 Sat 09:00"),
+        ],
+    );
+    let middle = closed_card(&project, 3, "DONE", &[("DONE", "2026-10-02 Fri 09:00")]);
+    let unrecorded = closed_card(&project, 4, "DONE", &[]);
+    let dropped = closed_card(
+        &project,
+        5,
+        "CANCELLED",
+        &[("CANCELLED", "2026-10-01 Thu 08:00")],
+    );
+    let later = closed_card(
+        &project,
+        6,
+        "CANCELLED",
+        &[("CANCELLED", "2026-10-02 Fri 08:00")],
+    );
+    let graph = Graph::new(vec![early, reclosed, middle, unrecorded, dropped, later]).unwrap();
+    let text = overview::render(&project, &graph, &options(OverviewKind::List)).unwrap();
+    let position = |id: &str| text.find(&format!("- {id} ")).unwrap();
+    assert!(position("C2") < position("C3"), "{text}");
+    assert!(position("C3") < position("C1"), "{text}");
+    assert!(position("C1") < position("C4"), "{text}");
+    assert!(position("C6") < position("C5"), "{text}");
+}
+
 #[test]
 fn stale_dates_are_oldest_first_with_unknown_last() {
     let (_temp, project) = fixture();

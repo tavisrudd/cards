@@ -1,0 +1,68 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C218
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request: in c list, list done cards in descending order of when they were done
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 7f8b62d9-94d8-45ba-9a3f-eef444c9d15a
+:ID: org:01a1f4dd-4661-7420-9167-ffbcc8911c96
+:ADDED: [2026-11-19 Thu 10:31]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-11-19 Thu 10:32]
+  Agent: opus-5.5-medium
+  Session-ID: 7f8b62d9-94d8-45ba-9a3f-eef444c9d15a
+:END:
+#+title: C218 — List done cards newest closed first
+#+date: 2026-11-19
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1f4dd-4661-7420-9167-ffbb7297c542
+:ADDED: [2026-11-19 Thu 10:31]
+:END:
+
+=c list= orders the done and cancelled sections like open work: sequence
+position, then priority, then CID. Closed work is easier to scan by recency:
+the most recently closed card first. Each card's meta LOGBOOK records its
+closeout as =- Card state X → DONE [timestamp]= (or =→ CANCELLED=).
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1f4dd-4660-73df-8e1c-06ae14339f07
+:ADDED: [2026-11-19 Thu 10:31]
+:END:
+
+Paths: =src/activity.rs=, =src/model.rs=, =src/overview.rs=, tests, the
+=c list= ordering prose in =ORG-CARDS.org= and =docs/context/cli.org=.
+Gate: done and cancelled sections list cards by their latest closing
+transition, newest first, cards without one last by CID; a test covers it
+and all checks pass.
+
+* DONE Order terminal sections by closing time, newest first
+:PROPERTIES:
+:ID: org:01a1f4dd-4660-73df-8e1c-06ada1621a13
+:ADDED: [2026-11-19 Thu 10:31]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-11-19 Thu 10:33] \\
+  Agent: opus-5.5-medium
+  Session-ID: 7f8b62d9-94d8-45ba-9a3f-eef444c9d15a
+:END:
+
+Read the latest DONE/CANCELLED lifecycle event from the meta LOGBOOK into
+the card model and sort the done and cancelled sections by it, descending.
+
+Added =activity::card_closed_time= (latest DONE/CANCELLED meta LOGBOOK
+transition), stored on terminal cards as =Card.closed=, and sorted the done
+and cancelled overview sections by it, newest first, with unrecorded cards
+last by CID. Priority and sequence position no longer order closed work.
+
+Evidence: =closed_sections_list_newest_closeout_first= covers reclosure,
+priority, unrecorded and cancelled cases. Full tests, fmt, clippy, allocator
+check and =c check= pass. =cargo deny= advisories fails only on the new
+RUSTSEC-2026-0543 chrono advisory, recorded as C219. =target/debug/c list=
+on this lane now starts done with C217, C215, C214.

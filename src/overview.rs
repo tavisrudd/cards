@@ -301,6 +301,15 @@ fn lane_sections(graph: &Graph, lane: &LaneSnapshot, now: NaiveDateTime) -> Vec<
         });
     }
     for section in &mut sections {
+        if matches!(section.label, "done" | "cancelled") {
+            // Closed work reads by recency: newest closeout first, then
+            // cards without a recorded closeout by CID.
+            section.cards.sort_by_key(|id| {
+                let c = &graph.cards[graph.index[id]];
+                (c.closed.is_none(), std::cmp::Reverse(c.closed), c.id)
+            });
+            continue;
+        }
         section.cards.sort_by_key(|id| {
             let c = &graph.cards[graph.index[id]];
             let position = c.sequence_position.or_else(|| {
