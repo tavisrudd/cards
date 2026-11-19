@@ -71,3 +71,8 @@ Follow-up: lowered to 120 and moved onto the first-line heading
 inside a COMMENT meta subtree is hidden but ignored, since pere reads
 file-local variables only from the first line. Under =--width 200= the
 heading form wraps at 116 columns (default 96) and no longer shows.
+
+Follow-up: replaced the one-line form with a =# Local Variables:= /
+=# fill-column: 120= / =# End:= block nested under the leading
+=* COMMENT meta= heading. pere applies it there (116 columns under
+=--width 200=) and hides it; a bare block at the end applies but shows.

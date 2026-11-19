@@ -268,7 +268,7 @@ fn rich_list_views_declare_a_wide_fill_column() {
     list.pretty = true;
     let text = overview::render(&project, &graph, &list).unwrap();
     let first = format!(
-        "* COMMENT meta -*- fill-column: {} -*-\n",
+        "* COMMENT meta\n# Local Variables:\n# fill-column: {}\n# End:\n",
         overview::LIST_FILL_COLUMN
     );
     assert!(text.starts_with(&first), "{text}");
