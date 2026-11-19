@@ -65,3 +65,9 @@ the commented form wraps a paragraph at 146 columns under =--width 200= with
 fill-column 150 versus 96 by default; the bare =-*-= form renders as text.
 pere's static =--pretty= output shows the comment line. Test
 =rich_list_views_declare_a_wide_fill_column=; all tests and clippy pass.
+
+Follow-up: lowered to 120 and moved onto the first-line heading
+=* COMMENT meta -*- fill-column: 120 -*-=, which pere hides. A =-*-= line
+inside a COMMENT meta subtree is hidden but ignored, since pere reads
+file-local variables only from the first line. Under =--width 200= the
+heading form wraps at 116 columns (default 96) and no longer shows.

@@ -96,9 +96,10 @@ pub fn lane_names(project: &Project) -> Result<Vec<String>> {
 
 /// Filesystem, Git and graph discovery finish before any row formatting.
 /// Snapshot problems follow the views so one bad card never hides the rest.
-/// Preferred paragraph width for rich list views. pere caps fill-column at
-/// its viewport, so a wide value fills wide screens and still fits narrow ones.
-pub const LIST_FILL_COLUMN: usize = 200;
+/// Preferred paragraph width for rich list views; pere caps fill-column at
+/// its viewport. pere reads file-local variables only from the first line,
+/// so they ride on a hidden COMMENT heading there.
+pub const LIST_FILL_COLUMN: usize = 120;
 
 pub fn render(project: &Project, graph: &Graph, options: &OverviewOptions) -> Result<String> {
     let views = render_views(project, graph, options)?;
@@ -109,7 +110,7 @@ pub fn render(project: &Project, graph: &Graph, options: &OverviewOptions) -> Re
         (false, false) => format!("{views}\n\n{problems}"),
     };
     Ok(if options.kind == OverviewKind::List && options.pretty {
-        format!("# -*- fill-column: {LIST_FILL_COLUMN} -*-\n{text}")
+        format!("* COMMENT meta -*- fill-column: {LIST_FILL_COLUMN} -*-\n{text}")
     } else {
         text
     })

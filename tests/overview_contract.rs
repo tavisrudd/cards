@@ -267,7 +267,10 @@ fn rich_list_views_declare_a_wide_fill_column() {
     let mut list = options(OverviewKind::List);
     list.pretty = true;
     let text = overview::render(&project, &graph, &list).unwrap();
-    let first = format!("# -*- fill-column: {} -*-\n", overview::LIST_FILL_COLUMN);
+    let first = format!(
+        "* COMMENT meta -*- fill-column: {} -*-\n",
+        overview::LIST_FILL_COLUMN
+    );
     assert!(text.starts_with(&first), "{text}");
     list.pretty = false;
     let plain = overview::render(&project, &graph, &list).unwrap();

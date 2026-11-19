@@ -359,9 +359,9 @@ remain visible independently of these groups.
 
 Status defaults to five cards per section in plain and rich output, for an
 agent's next-work overview. List defaults to 20 per section in plain output
-and 2000 in rich output. Rich list output begins with an Org file-local
-=# -*- fill-column: N -*-= line set wide; pere caps it at the viewport, so
-list views fill wide screens. =--limit= overrides each section's cap. Counts show
+and 2000 in rich output. Rich list output begins with a hidden
+=* COMMENT meta -*- fill-column: 120 -*-= heading; pere reads file-local
+variables only from the first line and caps fill-column at the viewport. =--limit= overrides each section's cap. Counts show
 full totals; truncated sections show the number omitted. =list --state= selects
 one view (including stale); =--state started= includes every durable STARTED
 card. The dated =c stale= report retains the same stale membership rule.
