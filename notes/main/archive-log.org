@@ -81,6 +81,7 @@
 - [2026-11-08 Sun 21:36] [[file:../C214/index.org][C214]] — c init in 3ab51f2: fresh lane, starter AGENTS.md and _meta_c_state starting at C1; 212 tests, clippy, allocator self-test and c check pass
 - [2026-11-08 Sun 21:38] [[file:../C215/index.org][C215]] — Docs in 6ff34b9 and 422d9de: README front page, docs/guide.md, docs/agents.md, CHANGELOG; documented commands verified in a fresh c init project; worktree gap filed as C216
 - [2026-11-08 Sun 22:20] [[file:../C217/index.org][C217]] — Legacy scheduling, migration and ledger paths removed in db36b2f; 209 tests and all checks pass; migrated real projects read unchanged
+- [2026-11-19 Thu 10:33] [[file:../C218/index.org][C218]] — Done and cancelled sections sort by latest closeout, newest first, in 569b111; all checks pass except the unrelated chrono advisory (C219)
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

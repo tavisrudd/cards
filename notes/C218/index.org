@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C218
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: in c list, list done cards in descending order of when they were done
 :CREATED_BY: opus-5.5-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-11-19 Thu 10:32]
+  Agent: opus-5.5-medium
+  Session-ID: 7f8b62d9-94d8-45ba-9a3f-eef444c9d15a
+- Card state STARTED → DONE [2026-11-19 Thu 10:33]
+  Note: Done and cancelled sections sort by latest closeout, newest first, in 569b111; all checks pass except the unrelated chrono advisory (C219)
   Agent: opus-5.5-medium
   Session-ID: 7f8b62d9-94d8-45ba-9a3f-eef444c9d15a
 :END:
