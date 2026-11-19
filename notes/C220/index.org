@@ -1,0 +1,63 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C220
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request 2026-11-19: give c list views in pere their own fill-column, wider when c starts on a wide screen; pere now honors -*- fill-column: N -*-
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 7f8b62d9-94d8-45ba-9a3f-eef444c9d15a
+:ID: org:01a1f522-e1f8-723d-a003-9968f6e16828
+:ADDED: [2026-11-19 Thu 11:47]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-11-19 Thu 11:48]
+  Agent: opus-5.5-medium
+  Session-ID: 7f8b62d9-94d8-45ba-9a3f-eef444c9d15a
+:END:
+#+title: C220 — Fill c list views to the terminal width in pere
+#+date: 2026-11-19
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a1f522-e1f8-723d-a003-99678e92a041
+:ADDED: [2026-11-19 Thu 11:47]
+:END:
+
+pere honors an Org file-local =-*- fill-column: N -*-= line and caps
+fill-column at its viewport. =c list= rich output had no width hint, so it
+used pere's narrower default on wide screens.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a1f522-e1f8-723d-a003-99667f710b2e
+:ADDED: [2026-11-19 Thu 11:47]
+:END:
+
+Paths: =src/overview.rs=, tests, =ORG-CARDS.org=, =docs/context/cli.org=.
+Gate: rich =c list= output (TUI, =--pretty=, the live =cards:list= view)
+starts with a wide fill-column line; plain, JSON and other overviews do not;
+checks pass.
+
+* DONE Declare a wide fill-column in rich list output
+:PROPERTIES:
+:ID: org:01a1f522-e1f8-723d-a003-9965f4226e31
+:ADDED: [2026-11-19 Thu 11:47]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-11-19 Thu 11:48] \\
+  Agent: opus-5.5-medium
+  Session-ID: 7f8b62d9-94d8-45ba-9a3f-eef444c9d15a
+:END:
+
+Prefix rich list renders with =# -*- fill-column: 200 -*-=. Because pere
+caps the value at the viewport, no terminal measurement is needed and live
+resizes follow.
+
+Done in =overview::render= (shared by the stdin, socket and live
+=cards:list= paths) with =LIST_FILL_COLUMN=. Checked against installed pere:
+the commented form wraps a paragraph at 146 columns under =--width 200= with
+fill-column 150 versus 96 by default; the bare =-*-= form renders as text.
+pere's static =--pretty= output shows the comment line. Test
+=rich_list_views_declare_a_wide_fill_column=; all tests and clippy pass.

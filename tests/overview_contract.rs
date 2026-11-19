@@ -261,6 +261,24 @@ fn closed_sections_list_newest_closeout_first() {
 }
 
 #[test]
+fn rich_list_views_declare_a_wide_fill_column() {
+    let (_temp, project) = fixture();
+    let graph = Graph::new(vec![card(&project, 1, "TODO")]).unwrap();
+    let mut list = options(OverviewKind::List);
+    list.pretty = true;
+    let text = overview::render(&project, &graph, &list).unwrap();
+    let first = format!("# -*- fill-column: {} -*-\n", overview::LIST_FILL_COLUMN);
+    assert!(text.starts_with(&first), "{text}");
+    list.pretty = false;
+    let plain = overview::render(&project, &graph, &list).unwrap();
+    assert!(!plain.contains("fill-column"), "{plain}");
+    let mut status = options(OverviewKind::Status);
+    status.pretty = true;
+    let status = overview::render(&project, &graph, &status).unwrap();
+    assert!(!status.contains("fill-column"), "{status}");
+}
+
+#[test]
 fn stale_dates_are_oldest_first_with_unknown_last() {
     let (_temp, project) = fixture();
     let mut a = card(&project, 1, "STARTED");
