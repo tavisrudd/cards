@@ -82,6 +82,7 @@
 - [2026-11-08 Sun 21:38] [[file:../C215/index.org][C215]] — Docs in 6ff34b9 and 422d9de: README front page, docs/guide.md, docs/agents.md, CHANGELOG; documented commands verified in a fresh c init project; worktree gap filed as C216
 - [2026-11-08 Sun 22:20] [[file:../C217/index.org][C217]] — Legacy scheduling, migration and ledger paths removed in db36b2f; 209 tests and all checks pass; migrated real projects read unchanged
 - [2026-11-19 Thu 10:33] [[file:../C218/index.org][C218]] — Done and cancelled sections sort by latest closeout, newest first, in 569b111; all checks pass except the unrelated chrono advisory (C219)
+- [2026-11-19 Thu 11:48] [[file:../C220/index.org][C220]] — Rich list output declares fill-column 200, capped by pere at the viewport; committed 26c020a
 * COMMENT meta
 :PROPERTIES:
 :LANE: main

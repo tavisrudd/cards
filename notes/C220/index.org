@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C220
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request 2026-11-19: give c list views in pere their own fill-column, wider when c starts on a wide screen; pere now honors -*- fill-column: N -*-
 :CREATED_BY: opus-5.5-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-11-19 Thu 11:48]
+  Agent: opus-5.5-medium
+  Session-ID: 7f8b62d9-94d8-45ba-9a3f-eef444c9d15a
+- Card state STARTED → DONE [2026-11-19 Thu 11:48]
+  Note: Rich list output declares fill-column 200, capped by pere at the viewport; committed 26c020a
   Agent: opus-5.5-medium
   Session-ID: 7f8b62d9-94d8-45ba-9a3f-eef444c9d15a
 :END:
