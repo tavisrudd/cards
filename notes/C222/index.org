@@ -1,0 +1,61 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C222
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User request 2026-11-23 (Tavis): suggestions from another agent after heavy c use across many cards
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 4e6876c9-4ef2-4dfc-881b-ddcd608b03d5
+:ID: org:01a20aa9-be49-72ea-813e-909de506bdf2
+:ADDED: [2026-11-23 Mon 16:07]
+:END:
+#+title: C222 — Point c next readers to the ready list
+#+date: 2026-11-23
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a20aa9-be49-72ea-813e-909cc7c3957f
+:ADDED: [2026-11-23 Mon 16:07]
+:END:
+
+Where: =c next= (alias of =c status=), its help text, and the README's work
+loop.
+
+An agent using =c= across many cards asked for a =c next --eligible= flag
+that shows only cards it can dispatch now, without cross-checking =c next=,
+group members and =:parked:= tags by hand. That view already exists:
+=c list --state ready= shows selected TODO/NEXT cards whose prerequisites are
+all met, and parked cards are already excluded from ready (=ORG-CARDS.org=,
+the parked section). Nothing in =c next= output or help mentions it, so
+agents do not find it.
+
+Target: an agent reading =c next= or =c next --help= learns that
+=c list --state ready= (and =blocked=) exist. No new flag or state.
+
+Origin: suggestions from another agent after heavy =c= use, relayed by
+Tavis on 2026-11-23.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a20aa9-be49-72ea-813e-909b112a7ec7
+:ADDED: [2026-11-23 Mon 16:07]
+:END:
+
+Allowed paths: =src/cli.rs=, the overview renderer in =src/=, =tests/=,
+=README.md=, =ORG-CARDS.org= and this card.
+
+Done when: =c next --help= names =c list --state ready= and
+=c list --state blocked=; =c next= output carries a one-line hint to them
+when the lane has selected or blocked cards (and stays quiet otherwise);
+existing overview tests are updated for the hint.
+
+* TODO Name the ready and blocked lists in c next help and output
+:PROPERTIES:
+:ID: org:01a20aa9-be49-72ea-813e-909a88c8508c
+:ADDED: [2026-11-23 Mon 16:07]
+:END:
+
+Keep the hint short and outside the card rows so it does not disturb list
+parsing or the bounded =--limit= output.

@@ -85,3 +85,17 @@ condition in this task body.
 
 Keep task notes under the relevant TODO heading. Add reports and pinned
 =file-rev:= links here as work proceeds.
+
+* TODO Accept card body text when creating a card
+:PROPERTIES:
+:ID: org:01a20aaa-6dd7-7622-9347-3ce2f8d0ce26
+:ADDED: [2026-11-23 Mon 16:07]
+:END:
+
+Creating a card today takes three steps: =c new=, read the placeholder
+stub, then edit =index.org=. An agent filing many cards on 2026-11-23 asked
+for =c new --context TEXT --gate TEXT= or Org body text on stdin, so a crisp
+card is one command. Supplied text replaces the template's Context and Scope
+and gate prompts rather than sitting beside them, because =c set ... done=
+refuses cards that still hold placeholder text. Settle the flag versus stdin
+shape together with the template's field and placeholder design above.

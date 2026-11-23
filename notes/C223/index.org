@@ -1,0 +1,115 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C223
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User request 2026-11-23 (Tavis): suggestions from another agent after heavy c use across many cards
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 4e6876c9-4ef2-4dfc-881b-ddcd608b03d5
+:ID: org:01a20aa9-be66-7725-b99a-dec43005b552
+:ADDED: [2026-11-23 Mon 16:07]
+:DEPENDS_ON: C216
+:END:
+:LOGBOOK:
+- DEPENDS_ON (none) → C216 [2026-11-23 Mon 16:07]
+  Agent: opus-5.5-medium
+  Session-ID: 4e6876c9-4ef2-4dfc-881b-ddcd608b03d5
+:END:
+#+title: C223 — Land a worktree card through a project-configured script
+#+date: 2026-11-23
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a20aa9-be66-7725-b99a-dec3a224fb25
+:ADDED: [2026-11-23 Mon 16:07]
+:END:
+
+Where: the worktree closeout run from the primary checkout, today
+=c worktree complete= then a manual merge then
+=c worktree integrate ID --commit SHA= then removing the worktree and branch.
+
+Today closing a worktree card takes six or seven manual commands (detach,
+move the branch, complete, integrate, =git worktree remove=,
+=git branch -D=). An agent using =c= heavily wrapped them in its own
+=land-worktree.sh= (in another repository, not inspected here) and asked for
+=c worktree land ID=. The Git half cannot be one fixed sequence in =c=:
+projects differ on merge, rebase or squash, which checks must pass first,
+whether to push, and whether to delete the branch and worktree.
+
+Target: =c worktree land ID= splits the work.
+- =c= does its own bookkeeping: verify the card is DONE or CANCELLED and
+  committed on its branch, record =complete=, reconcile the lane, and record
+  =integrate= with the landed commit.
+- The project supplies the Git part as a script named in =.c.toml=, for
+  example =[worktree] land = "scripts/land-worktree.sh"=. =c= runs it from
+  primary with the card ID, branch, worktree path and primary path in the
+  environment. The script merges, checks and cleans up as the project wants,
+  and prints the landed commit SHA on stdout.
+- With no script configured, =land= stops after =complete= and prints the
+  manual integrate route, matching today's behaviour.
+- Rerunning is safe: existing complete and integrate receipts mark finished
+  steps; the script reruns only while no integrate receipt exists, so it
+  must itself tolerate a rerun after partial failure.
+- Running =c worktree land= is the explicit authorization for the Git
+  operations in the project's script, which keeps AGENTS.md's rule that
+  integration is an explicitly authorized Git operation. =c= itself never
+  merges, pushes or deletes branches.
+
+Depends on [[file:../C216/index.org][C216]]: until integration reconciles
+the lane, =land= would end with =c check= failing.
+
+Origin: suggestions from another agent after heavy =c= use, relayed by
+Tavis on 2026-11-23; the per-project script design is Tavis's.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a20aa9-be66-7725-b99a-dec2f54a6482
+:ADDED: [2026-11-23 Mon 16:07]
+:END:
+
+Allowed paths: =src/=, =tests/=, =ORG-CARDS.org=, =README.md=,
+=docs/context/=, =docs/agents.md=, =CHANGELOG.md= and this card. Out of
+scope: writing or copying other repositories' scripts.
+
+Done when: a contract test in a scratch repository with a configured
+fixture script runs assign → DONE in the worktree → =c worktree land= and
+ends with the integrate receipt, the lane reconciled and =c check= PASS; a
+second run is a no-op; a failing script leaves the card completed but not
+integrated with a clear rerun hint; the unconfigured case stops after
+=complete= with the manual route; the =.c.toml= key and script contract
+(environment variables, stdout SHA, exit status) are documented in the spec.
+
+Stop and ask if the design needs =c= to run Git mutations itself.
+
+* TODO Define the land script contract in .c.toml and the spec
+:PROPERTIES:
+:ID: org:01a20aa9-be66-7725-b99a-dec11b6274bd
+:ADDED: [2026-11-23 Mon 16:07]
+:END:
+
+Fix the configuration key, the environment variable names, how the landed
+SHA is returned and validated (it must contain the card branch's tip), and
+the timeout and output bounds for the script.
+
+* TODO Implement c worktree land with resumable steps
+:PROPERTIES:
+:ID: org:01a20aaa-6dc9-7781-ac17-41955a31c0ee
+:ADDED: [2026-11-23 Mon 16:07]
+:END:
+
+Reuse the existing complete and integrate handlers and their journaled
+transactions; =land= only sequences them around the script.
+
+* TODO Give clear recovery hints for detached or removed worktrees
+:PROPERTIES:
+:ID: org:01a20aaa-6dc9-7781-ac17-4194068f0114
+:ADDED: [2026-11-23 Mon 16:07]
+:END:
+
+When the assigned worktree or branch is already gone, or already detached,
+=complete=, =integrate= and =land= should name the state they found and the
+exact next command (often =c worktree release= or =integrate=), instead of a
+raw Git or path error. Decide here whether a separate =c worktree prune= for
+stale assignments is still needed once C216 and =land= exist.
