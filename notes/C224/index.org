@@ -1,0 +1,67 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C224
+:LANE:     main
+:TODO_STATE: TODO
+:MODE:     CONTRACT
+:ORIGIN:   User request 2026-12-08 (Tavis)
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 5e44d525-2765-48f1-9516-3fed6043f35f
+:ID: org:01a2573c-0e2f-7269-8174-8c8db09c746e
+:ADDED: [2026-12-08 Tue 12:58]
+:END:
+#+title: C224 — Make c and c list work in multi-lane projects without --lane
+#+date: 2026-12-08
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a2573c-0e2f-7269-8174-8c8c30ac22a4
+:ADDED: [2026-12-08 Tue 12:58]
+:END:
+
+Where: =render_views= in =src/overview.rs=, which bails with
+"select a lane with --lane" for =OverviewKind::List= when the project has
+more than one lane and no =--lane= was given. Bare =c= runs =c list=, so it
+fails the same way.
+
+=c next= / =c status= already iterate every lane from =lane_names= in the
+same function; only the list view refuses. Card packets already add the lane
+after the CID in multi-lane projects (=ORG-CARDS.org=, the packet header
+paragraph), so there is an existing convention for showing which lane a row
+belongs to.
+
+Out of scope: commands that must target one lane to mutate or allocate
+(=c new=, =c allocate=, =c sequence=, =c repair=, =c check --lane= via
+=lifecycle::lane_from=). Those keep requiring =--lane= when several lanes
+exist. =--lane NAME= on =c list= keeps restricting to that lane.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a2573c-0e2f-7269-8174-8c8bea899081
+:ADDED: [2026-12-08 Tue 12:58]
+:END:
+
+Allowed paths: =src/overview.rs= and the list renderer it calls, =src/cli.rs=
+help text, =tests/=, =README.md=, =ORG-CARDS.org= and this card.
+
+Done when: in a temporary project with two lanes, bare =c= and =c list=
+(with and without =--state= filters, =--limit= and =--json=) succeed without
+=--lane= and show cards from every lane, each row naming its lane; a
+single-lane project's output is unchanged; =c list --lane NAME= shows only
+that lane; tests cover the multi-lane and single-lane cases; the
+=ORG-CARDS.org= sentence "Pass =--lane NAME= for lane-wide commands when
+several lanes exist" is narrowed to the commands that still need it.
+
+* TODO Make c and c list work in multi-lane projects without --lane
+:PROPERTIES:
+:ID: org:01a2573c-0e2f-7269-8174-8c8a8c3de218
+:ADDED: [2026-12-08 Tue 12:58]
+:END:
+
+Reproduce the refusal first in a two-lane fixture. Then drop the
+single-lane bail for the list view, collect rows across all lanes, and add a
+lane field to each row only when more than one lane is shown (match the
+packet-header convention). Decide ordering: group by lane in =lane_names=
+order, keeping the existing per-lane sort within each group. Check that
+=--limit= bounds the combined output, not each lane.
