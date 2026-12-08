@@ -491,6 +491,9 @@ wrong roots/aliases, pinned context, notes-only results, integration, concurrent
 reservation and crash recovery. Existing fixtures retain checkout-local v1.
 
 =c list= starts with its lane heading, never an unlabelled routing dump.
+Without =--lane= it renders every lane under its own heading, as =c status=
+does; there is no cross-lane row merge, so =--limit= bounds each lane's
+sections.
 Assigned started work and pending completion show compact branch/worktree
 routing beneath their card rows (with a linked worktree path in rich output).
 The existing =** Branch work= section from =c next= also follows the list's

@@ -30,7 +30,8 @@ the `main` lane that `c init` creates. A lane holds:
 `c` maintains the symlinks and the archive log itself; don't edit them by
 hand. The lane's `index.org` declares `SCHEDULING_SCHEMA: 1` in its meta
 drawer; `c init` writes it, and `c` refuses a lane without it. With several
-lanes, pass `--lane NAME` to lane-wide commands. `c lanes rename OLD NEW`
+lanes, `c` and `c list` show every lane under its own heading (`--lane NAME`
+narrows them), while `c new`, `c sequence` and `c repair` need `--lane NAME`. `c lanes rename OLD NEW`
 renames a lane together with its cards' metadata.
 
 ### Anatomy of a card

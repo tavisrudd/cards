@@ -423,7 +423,10 @@ card viewing opens physical files directly. Non-TTY output is lean Org text.
 =--plain= is an alias for =--print= and forces text, before or after the
 subcommand; both conflict with =--pretty= except for =check=, whose success
 always prints. Plain values, JSON and mutation receipts bypass the viewer.
-Pass =--lane NAME= for lane-wide commands when several lanes exist.
+Overviews (bare =c=, =c list=, =c next=, =c status=, =c stale=) cover every
+lane, each under its own lane heading, unless =--lane NAME= restricts them.
+Commands that write to one lane (=c new=, =c allocate=, =c sequence=,
+=c repair=) need =--lane NAME= when several lanes exist.
 
 For the stdin path, generated brief, peek and pretty full viewer packets from
 exactly one live original pass =pere --source-context PATH= with a temporary JSON sidecar:

@@ -163,14 +163,12 @@ fn render_views(project: &Project, graph: &Graph, options: &OverviewOptions) -> 
     {
         return render_owned(project, graph, options, &owner, now);
     }
+    // Without --lane every lane renders under its own heading.
     let mut names = if let Some(name) = &options.lane {
         vec![name.clone()]
     } else {
         lane_names(project)?
     };
-    if options.kind == OverviewKind::List && names.len() != 1 {
-        bail!("select a lane with --lane");
-    }
     let mut lanes = Vec::with_capacity(names.len());
     for name in names.drain(..) {
         let path = project.notes.join(&name);

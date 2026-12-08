@@ -2,13 +2,18 @@
 :PROPERTIES:
 :CARD_ID:  C224
 :LANE:     main
-:TODO_STATE: TODO
+:TODO_STATE: STARTED
 :MODE:     CONTRACT
 :ORIGIN:   User request 2026-12-08 (Tavis)
 :CREATED_BY: opus-5.5-medium
 :SESSION_ID: 5e44d525-2765-48f1-9516-3fed6043f35f
 :ID: org:01a2573c-0e2f-7269-8174-8c8db09c746e
 :ADDED: [2026-12-08 Tue 12:58]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-12-08 Tue 12:59]
+  Agent: opus-5.5-medium
+  Session-ID: 5e44d525-2765-48f1-9516-3fed6043f35f
 :END:
 #+title: C224 — Make c and c list work in multi-lane projects without --lane
 #+date: 2026-12-08
@@ -53,10 +58,15 @@ that lane; tests cover the multi-lane and single-lane cases; the
 =ORG-CARDS.org= sentence "Pass =--lane NAME= for lane-wide commands when
 several lanes exist" is narrowed to the commands that still need it.
 
-* TODO Make c and c list work in multi-lane projects without --lane
+* DONE Make c and c list work in multi-lane projects without --lane
 :PROPERTIES:
 :ID: org:01a2573c-0e2f-7269-8174-8c8a8c3de218
 :ADDED: [2026-12-08 Tue 12:58]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-12-08 Tue 13:00] \\
+  Agent: opus-5.5-medium
+  Session-ID: 5e44d525-2765-48f1-9516-3fed6043f35f
 :END:
 
 Reproduce the refusal first in a two-lane fixture. Then drop the
@@ -65,3 +75,32 @@ lane field to each row only when more than one lane is shown (match the
 packet-header convention). Decide ordering: group by lane in =lane_names=
 order, keeping the existing per-lane sort within each group. Check that
 =--limit= bounds the combined output, not each lane.
+
+** Result
+:PROPERTIES:
+:ID: org:01a2573e-c85a-7224-8dd6-8773ba30b0c2
+:ADDED: [2026-12-08 Tue 13:01]
+:END:
+
+The only blocker was the =OverviewKind::List= bail in =render_views=
+(=src/overview.rs=). Removing it makes =c list= render each lane under its
+own =* lane :: ...= heading, the same way =c status= already did. That
+heading names the lane for every row beneath it, so no per-row lane field
+was added. =--limit= keeps its documented meaning (per section, per lane),
+matching =c status= and =c stale=, rather than bounding the combined output
+as first sketched. =c list= has no =--json=; that part of the gate does not
+apply.
+
+Evidence: new test =list_without_lane_shows_every_lane_under_its_heading=
+in =tests/overview_contract.rs= (all lanes without =--lane=, one lane with
+it); the existing single-lane tests are unchanged and pass. In a scratch
+two-lane project built with =target/debug/c init= plus a copied =other= lane,
+bare =c=, =c list --state todo --limit 1= and =c list --lane other= gave the
+expected output, and =c new= without =--lane= still refuses.
+
+Checks: cargo test, clippy, fmt and =c allocator check= pass.
+=cargo deny check advisories= fails on pre-existing advisories: chrono
+(C219) and serde_json, filed as C225.
+
+Docs: =ORG-CARDS.org= lane sentence narrowed to the commands that write to
+one lane; =docs/guide.md= and =docs/context/cli.org= updated.

@@ -287,6 +287,39 @@ fn tui_list_views_declare_a_wide_fill_column() {
 }
 
 #[test]
+fn list_without_lane_shows_every_lane_under_its_heading() {
+    let (_temp, project) = fixture();
+    let other = project.notes.join("other");
+    fs::create_dir_all(other.join("active")).unwrap();
+    fs::create_dir(other.join("next")).unwrap();
+    fs::write(
+        other.join("index.org"),
+        common::lane_index("other", "* Other\n"),
+    )
+    .unwrap();
+    let main_card = card(&project, 1, "TODO");
+    let mut other_card = card(&project, 2, "TODO");
+    fs::remove_file(project.notes.join("main/next/C2")).unwrap();
+    std::os::unix::fs::symlink("../../C2", other.join("next/C2")).unwrap();
+    other_card.lane = "other".into();
+    let graph = Graph::new(vec![main_card, other_card]).unwrap();
+    let text = overview::render(&project, &graph, &options(OverviewKind::List)).unwrap();
+    let main = text.find("* main").expect(&text);
+    let lane = text.find("* other").expect(&text);
+    let position = |id: &str| text.find(&format!("- {id} ")).expect(&text);
+    assert!(main < position("C1") && position("C1") < lane, "{text}");
+    assert!(lane < position("C2"), "{text}");
+    let mut selected = options(OverviewKind::List);
+    selected.lane = Some("other".into());
+    let text = overview::render(&project, &graph, &selected).unwrap();
+    assert!(
+        !text.contains("* main") && !text.contains("- C1 "),
+        "{text}"
+    );
+    assert!(text.contains("- C2 "), "{text}");
+}
+
+#[test]
 fn stale_dates_are_oldest_first_with_unknown_last() {
     let (_temp, project) = fixture();
     let mut a = card(&project, 1, "STARTED");
