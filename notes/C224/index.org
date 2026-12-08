@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C224
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request 2026-12-08 (Tavis)
 :CREATED_BY: opus-5.5-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-12-08 Tue 12:59]
+  Agent: opus-5.5-medium
+  Session-ID: 5e44d525-2765-48f1-9516-3fed6043f35f
+- Card state STARTED → DONE [2026-12-08 Tue 13:01]
+  Note: c list renders every lane under its own heading without --lane (ec37b61); serde_json advisories filed as C225
   Agent: opus-5.5-medium
   Session-ID: 5e44d525-2765-48f1-9516-3fed6043f35f
 :END:
