@@ -31,7 +31,7 @@ the `main` lane that `c init` creates. A lane holds:
 hand. The lane's `index.org` declares `SCHEDULING_SCHEMA: 1` in its meta
 drawer; `c init` writes it, and `c` refuses a lane without it. With several
 lanes, `c` and `c list` show every lane under its own heading (`--lane NAME`
-narrows them), while `c new`, `c sequence` and `c repair` need `--lane NAME`. `c lanes rename OLD NEW`
+narrows them), `main` or else the lane named after the repository first, while `c new`, `c sequence` and `c repair` need `--lane NAME`. `c lanes rename OLD NEW`
 renames a lane together with its cards' metadata.
 
 ### Anatomy of a card

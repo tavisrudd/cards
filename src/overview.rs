@@ -94,7 +94,27 @@ pub fn lane_names(project: &Project) -> Result<Vec<String>> {
         }
     }
     names.sort();
+    let lead = if names.iter().any(|n| n == "main") {
+        Some("main".to_owned())
+    } else {
+        project_name(project)?
+    };
+    if let Some(lead) = lead
+        && let Some(at) = names.iter().position(|n| *n == lead)
+    {
+        let name = names.remove(at);
+        names.insert(0, name);
+    }
     Ok(names)
+}
+
+/// The project's name for lane ordering: the primary checkout's directory,
+/// so a linked worktree still names its repository.
+fn project_name(project: &Project) -> Result<Option<String>> {
+    let dir = project
+        .code_repo()?
+        .map_or(project.root.as_path(), |repo| repo.primary.as_path());
+    Ok(dir.file_name().map(|n| n.to_string_lossy().into_owned()))
 }
 
 /// Filesystem, Git and graph discovery finish before any row formatting.

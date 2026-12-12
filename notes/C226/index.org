@@ -1,0 +1,59 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C226
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User request 2026-12-12: list main lane, else the lane named after the project, first in c list/next
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 756ed912-e5a4-446c-a523-7f16b7109df3
+:ID: org:01a26b9e-4108-71a4-bed0-c30345a03d50
+:ADDED: [2026-12-12 Sat 11:57]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-12-12 Sat 11:57]
+  Agent: opus-5.5-medium
+  Session-ID: 756ed912-e5a4-446c-a523-7f16b7109df3
+:END:
+#+title: C226 — Lead multi-lane overviews with main or the project-named lane
+#+date: 2026-12-12
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a26b9e-4108-71a4-bed0-c30262b08f36
+:ADDED: [2026-12-12 Sat 11:57]
+:END:
+
+Without =--lane=, =c=, =c list=, =c next=, =c status= and =c stale= render
+every lane (C224), sorted alphabetically. The user wants the primary lane on
+top: =main= when present, otherwise the lane named after the project/repo.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a26b9e-4108-71a4-bed0-c30198c100f0
+:ADDED: [2026-12-12 Sat 11:57]
+:END:
+
+=src/overview.rs= lane ordering, an overview contract test, and the spec,
+guide and CLI context prose. Gate: =main= leads when present, else the lane
+named after the primary checkout directory, rest alphabetical; checks pass.
+
+* DONE Lead multi-lane overviews with main or the project-named lane
+:PROPERTIES:
+:ID: org:01a26b9e-4108-71a4-bed0-c3000624e1f6
+:ADDED: [2026-12-12 Sat 11:57]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-12-12 Sat 11:57] \\
+  Agent: opus-5.5-medium
+  Session-ID: 756ed912-e5a4-446c-a523-7f16b7109df3
+:END:
+
+=overview::lane_names= moves =main= (or else the lane matching the primary
+checkout's directory name, so linked worktrees still resolve the repo name)
+to the front of the sorted list. =lifecycle::lane_names= is unchanged: it
+serves write paths and checks, where order does not matter.
+
+Evidence: =lane_order_leads_with_main_or_the_project_named_lane= in
+=tests/overview_contract.rs=; full =cargo test=, fmt and clippy pass.

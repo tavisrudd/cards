@@ -320,6 +320,33 @@ fn list_without_lane_shows_every_lane_under_its_heading() {
 }
 
 #[test]
+fn lane_order_leads_with_main_or_the_project_named_lane() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().join("zproject");
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("AGENTS.md"), "fixture").unwrap();
+    let lane = |name: &str| {
+        let path = root.join("notes").join(name);
+        fs::create_dir_all(path.join("active")).unwrap();
+        fs::create_dir(path.join("next")).unwrap();
+        fs::write(path.join("index.org"), common::lane_index(name, "* Lane\n")).unwrap();
+    };
+    for name in ["alpha", "zproject", "zzz"] {
+        lane(name);
+    }
+    let project = Project::new(&root, None).unwrap();
+    assert_eq!(
+        overview::lane_names(&project).unwrap(),
+        ["zproject", "alpha", "zzz"]
+    );
+    lane("main");
+    assert_eq!(
+        overview::lane_names(&project).unwrap(),
+        ["main", "alpha", "zproject", "zzz"]
+    );
+}
+
+#[test]
 fn stale_dates_are_oldest_first_with_unknown_last() {
     let (_temp, project) = fixture();
     let mut a = card(&project, 1, "STARTED");
