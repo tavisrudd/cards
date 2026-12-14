@@ -370,13 +370,13 @@ fn repo_for(path: &Path) -> Option<PathBuf> {
         .ok()
         .map(|s| PathBuf::from(s.trim()))
 }
+/// Link a file shown from the working tree by path: the excerpt came from the
+/// live file, so that is what the link should open. Only an explicit revision
+/// or a file missing from the checkout needs a pinned `file-rev:` link, and
+/// only the missing file costs a history lookup.
 pub fn file_target(project: &Project, path: &Path, revision: Option<&str>) -> Option<String> {
     let path = absolute(path).ok()?;
-    if revision.is_none()
-        && path.file_name()?.to_str()? == "index.org"
-        && path.parent()?.parent()? == project.notes
-        && path.parent()?.file_name()?.to_str()?.starts_with('C')
-    {
+    if revision.is_none() && path.exists() {
         return Some(format!(
             "file:{}",
             path.strip_prefix(&project.root).unwrap_or(&path).display()

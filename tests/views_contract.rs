@@ -1421,7 +1421,7 @@ fn retained_control_packet_and_provider_output_parity() -> anyhow::Result<()> {
 }
 
 #[test]
-fn rich_brief_references_pin_noncard_history_and_keep_card_entries_live() -> anyhow::Result<()> {
+fn rich_brief_references_link_present_files_live_and_pin_missing_ones() -> anyhow::Result<()> {
     let (directory, _project, card) = fixture()?;
     let root = directory.path();
     git_fixture(root, &["init", "-q"])?;
@@ -1430,7 +1430,9 @@ fn rich_brief_references_pin_noncard_history_and_keep_card_entries_live() -> any
         &report,
         "* Finding\n:PROPERTIES:\n:ID: org:report\n:END:\nEvidence\n",
     )?;
-    git_fixture(root, &["add", "report.org"])?;
+    let gone = root.join("gone.org");
+    std::fs::write(&gone, "* Gone\n")?;
+    git_fixture(root, &["add", "report.org", "gone.org"])?;
     git_fixture(
         root,
         &[
@@ -1448,9 +1450,11 @@ fn rich_brief_references_pin_noncard_history_and_keep_card_entries_live() -> any
         ],
     )?;
     let revision = git_fixture(root, &["rev-parse", "--short", "HEAD"])?;
+    std::fs::remove_file(&gone)?;
     let text = card.document.text.replace(
         "Old text",
-        "Old text [[file:../../report.org][Report]] [[file:../C149/index.org][Card]]",
+        "Old text [[file:../../report.org][Report]] [[file:../../gone.org][Gone]] \
+         [[file:../C149/index.org][Card]]",
     ) + &"\n".repeat(60);
     std::fs::write(&card.path, text)?;
     let project = Project::new(root, None)?;
@@ -1465,10 +1469,11 @@ fn rich_brief_references_pin_noncard_history_and_keep_card_entries_live() -> any
         },
     )?;
     let references = output.text.split("** References:").nth(1).unwrap();
+    assert!(references.contains(&format!("- [[file:{}][Report]]", report.display())));
     assert!(references.contains(&format!(
-        "- [[file-rev:{}:{}][Report]]",
+        "- [[file-rev:{}:{}][Gone]]",
         revision.trim(),
-        report.display()
+        gone.display()
     )));
     assert!(references.contains(&format!(
         "- [[file:{}][Card]]",

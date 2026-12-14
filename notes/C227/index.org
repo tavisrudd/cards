@@ -1,0 +1,82 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C227
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: c <id> very slow in ~/src/othello (c 1447 ~1.5s) while c list is fast
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 1087c44e-5ce4-4a59-bf0d-9455e58076b4
+:ID: org:01a275c2-fcfe-74c5-b963-7f9667e3a02d
+:ADDED: [2026-12-14 Mon 11:14]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-12-14 Mon 11:18]
+  Agent: opus-5.5-medium
+  Session-ID: 1087c44e-5ce4-4a59-bf0d-9455e58076b4
+:END:
+#+title: C227 — Speed up c ID revision lookups in long histories
+#+date: 2026-12-14
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a275c2-fcfe-74c5-b963-7f9503ed6dbb
+:ADDED: [2026-12-14 Mon 11:14]
+:END:
+
+In ~/src/othello (15k commits, 6.6k cards) =c 1447= took ~1.5s while
+=c list= took 0.08s. strace showed three =git log -1 --format=%h -- FILE=
+calls, one per linked report file in the card's expansion headers, each
+walking ~1,250 commits (~0.45s each) because the repository's commit-graph
+has no changed-path Bloom filters.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a275c2-fcfe-74c5-b963-7f9447311acf
+:ADDED: [2026-12-14 Mon 11:14]
+:END:
+
+Allowed paths: =src/packet.rs=, =tests/views_contract.rs=, =ORG-CARDS.org=,
+=docs/context/cli.org=, =notes/C227/=.
+
+Gate: =c 1447= in othello runs no =git log= and shows the same excerpts; a
+test shows a present file links live and a missing one is still pinned; the
+standard checks pass.
+
+* DONE Speed up c ID revision lookups in long histories
+:PROPERTIES:
+:ID: org:01a275c2-fcfe-74c5-b963-7f93e7c1a6c2
+:ADDED: [2026-12-14 Mon 11:14]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-12-14 Mon 11:18] \\
+  Agent: opus-5.5-medium
+  Session-ID: 1087c44e-5ce4-4a59-bf0d-9455e58076b4
+:END:
+
+Generated file links use =file:= for files present in the working tree:
+without an explicit revision the excerpt is read from the live file, so a
+commit pin added nothing and could point at older content than shown. Only
+a linked file missing from the checkout is looked up with =git log -1= and
+pinned. User decision in session: only run =git log= when the linked file
+is not present.
+
+A batched, early-exiting =git log= was tried first (one walk per packet,
+0.67s); it was dropped once the lookup became unnecessary for present files.
+
+Evidence (othello, =c 1447=):
+- installed build: 1.47s, three =git log= walks of ~1,250 commits each;
+- release build after the change: 0.13s, no =git log= (=c list=: 0.09s).
+- The output differs only in excerpt-header links, now =file:=, and in one
+  excerpt that the shorter links leave room to show in full.
+- In a =--shared= scratch clone, =git commit-graph write --reachable
+  --changed-paths= cut a single-file =git log -1= from 0.44s to 0.007s;
+  that would also speed up the remaining missing-file lookups and other
+  history queries in othello, and is left to the user.
+
+Checks: =cargo test= (updated
+=rich_brief_references_link_present_files_live_and_pin_missing_ones=), fmt,
+clippy and =c allocator check= pass. =cargo deny= advisories fail on the
+existing chrono and serde_json advisories already tracked by C218, C219 and
+C225.

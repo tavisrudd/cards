@@ -361,8 +361,9 @@ and context files. Generated =L:= source locators retain their direct targets
 in plain peek output. Literal blocks and ID/URL links are preserved.
 This formatting belongs to c; pretty output retains complete links.
 Additional files use linked headings; rich output uses, for example
-=** [[file-rev:REV:notes/C208/index.org][C208]]= or
-=** [[file-rev:REV:notes/C123/report.org][C123/report.org]]=. The initial card title
+=** [[file:notes/C208/index.org][C208]]= or
+=** [[file-rev:REV:notes/C123/report.org][C123/report.org]]= for an excerpt
+read at a pinned revision. The initial card title
 establishes its file, so no extra file heading is emitted for it. Switching
 files (including returning to the card) starts a new file heading; excerpts
 are its children so folding and the outline follow file boundaries. The path
@@ -375,9 +376,12 @@ without a source-file argument. Raw UUIDs and =org:UUID= are normalized to
 =file-rev:SHA:path::#name= scopes it to a file. Duplicate destinations are
 ambiguous. Peek shows the containing file at level 1, followed by the target's
 outline parents and body at their source levels plus one. Parent bodies and
-sibling branches are omitted. Generated links to card indices use =file:=;
-other files use their latest containing commit in =file-rev:=. Files without
-a containing commit are shown as labels until they can be pinned.
+sibling branches are omitted. Generated links to files present in the
+working tree use =file:=, since the excerpt was read from that live file; an
+excerpt read at an explicit revision keeps that =file-rev:= pin. Only a
+linked file missing from the checkout is looked up in history and pinned to
+its latest commit with =file-rev:=; one without such a commit is shown as a
+label.
 Several links share a budget (default 6000);
 =--from FILE= supplies the base for relative file links. No links are opened
 in an editor or browser. =c route 123= and

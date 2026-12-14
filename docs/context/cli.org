@@ -306,6 +306,11 @@ The builder retains original card text for explicit self links, independently
 of the selected rendering. Each bounded source-preparation pass caches Git
 repository discovery and revision paths; Project and long-lived providers
 retain none of that discovery cache.
+Generated file links (expansion headers and References) use =file:= for
+files present in the working tree and run no Git query; only a missing file
+is looked up with =git log -1= and pinned with =file-rev:=. A per-file
+history walk costs hundreds of milliseconds in a long history, so keep it
+off the path of files that exist.
 Native queries in mixed/historical stdin packets are explicitly rejected by
 pere's missing-context diagnostic. Use =--no-links= for an eligible brief or
 open an individual original with =show-full=. Per-node link bases remain
