@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C227
 :LANE:     main
-:TODO_STATE: STARTED
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User: c <id> very slow in ~/src/othello (c 1447 ~1.5s) while c list is fast
 :CREATED_BY: opus-5.5-medium
@@ -12,6 +12,10 @@
 :END:
 :LOGBOOK:
 - Card state TODO → STARTED [2026-12-14 Mon 11:18]
+  Agent: opus-5.5-medium
+  Session-ID: 1087c44e-5ce4-4a59-bf0d-9455e58076b4
+- Card state STARTED → DONE [2026-12-14 Mon 11:22]
+  Note: Present linked files use file: links; c 1447 in othello 1.47s -> 0.13s (e36a5f7)
   Agent: opus-5.5-medium
   Session-ID: 1087c44e-5ce4-4a59-bf0d-9455e58076b4
 :END:
