@@ -293,10 +293,10 @@ provides reservations and validation directly.
 and =notes/= or =.c.toml=. Pass =--root PATH= to select that exact project
 explicitly; an invalid explicit root never falls back to an ancestor. Bare =c= runs =c list=
 on a terminal and in scripts. =c show-brief 123= or =c 123=
-prints a bounded working packet. Its header is =* CID | state | activity | title=;
-activity is active/inactive, with any file tags between state and activity.
-Projects with multiple lanes add the lane after CID, including
-when only one card is requested. The packet contains: scope and gate, Context, the current
+prints a bounded working packet. Its header is
+=* CID | lane | state | activity | title=; activity is active/inactive, with
+any file tags between state and activity. The lane is always shown, so a
+reader can tell where the card lives without a separate lookup. The packet contains: scope and gate, Context, the current
 STARTED task (otherwise the first open task), nested notes, and an outline of
 other open tasks. Bookkeeping drawers, metadata subtrees (=* COMMENT meta=) and completed-task
 bodies are omitted for cards with at least 50 lines. Shorter =index.org= files

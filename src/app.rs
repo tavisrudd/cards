@@ -242,7 +242,7 @@ fn execute(
                     tokens: *tokens as usize,
                     expand: !no_links,
                     pretty: output.rich(),
-                    include_lane: false,
+                    include_lane: true,
                 },
                 *json,
             )?

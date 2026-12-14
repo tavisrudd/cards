@@ -381,6 +381,17 @@ fn explicit_go_retains_a_relocated_notes_directory() -> Result<()> {
 }
 
 #[test]
+fn brief_header_names_the_card_lane() -> Result<()> {
+    let fixture = Fixture::new("notes")?;
+    for args in [&["149", "--plain"][..], &["show-brief", "149", "--plain"]] {
+        let text = successful(fixture.run(args)?)?;
+        let header = text.lines().next().unwrap_or_default();
+        assert!(header.starts_with("* C149 | main | todo |"), "{header}");
+    }
+    Ok(())
+}
+
+#[test]
 fn json_packets_expose_records_without_runtime_engine_fields() -> Result<()> {
     let fixture = Fixture::new("notes")?;
     let record = json(fixture.run(&["show-brief", "149", "--json"])?)?;

@@ -1,0 +1,58 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C228
+:LANE:     main
+:TODO_STATE: STARTED
+:MODE:     CONTRACT
+:ORIGIN:   User: in the brief view of the card also display what lane it is in
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 1087c44e-5ce4-4a59-bf0d-9455e58076b4
+:ID: org:01a275ca-57da-774d-bbee-43e3889bda06
+:ADDED: [2026-12-14 Mon 11:22]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-12-14 Mon 11:23]
+  Agent: opus-5.5-medium
+  Session-ID: 1087c44e-5ce4-4a59-bf0d-9455e58076b4
+:END:
+#+title: C228 — Show the lane in the brief card view
+#+date: 2026-12-14
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a275ca-57da-774d-bbee-43e20a8c6337
+:ADDED: [2026-12-14 Mon 11:22]
+:END:
+
+The brief view (=c ID=, =c show-brief ID=) never showed the card's lane:
+the spec promised it for multi-lane projects, but the CLI always passed
+=include_lane: false=.
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a275ca-57da-774d-bbee-43e1316ded2f
+:ADDED: [2026-12-14 Mon 11:22]
+:END:
+
+Allowed paths: =src/app.rs=, =tests/cli_contract.rs=, =ORG-CARDS.org=,
+=notes/C228/=.
+
+Gate: the brief header reads =* CID | lane | state | activity | title=,
+covered by a CLI test; the standard checks pass.
+
+* DONE Show the lane in the brief card view
+:PROPERTIES:
+:ID: org:01a275ca-57da-774d-bbee-43e015ba935a
+:ADDED: [2026-12-14 Mon 11:22]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-12-14 Mon 11:23] \\
+  Agent: opus-5.5-medium
+  Session-ID: 1087c44e-5ce4-4a59-bf0d-9455e58076b4
+:END:
+
+Always show the lane in the brief header (user decision: display what
+lane the card is in). Always-on needs no lane scan of the notes directory.
+=c 1447= in othello now starts =* C1447 | gem-mining | started |=.
+Test: =brief_header_names_the_card_lane=. Full suite, fmt and clippy pass.
