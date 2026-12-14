@@ -86,6 +86,7 @@
 - [2026-12-08 Tue 13:01] [[file:../C224/index.org][C224]] — c list renders every lane under its own heading without --lane (ec37b61); serde_json advisories filed as C225
 - [2026-12-12 Sat 11:57] [[file:../C226/index.org][C226]] — Lane ordering in overview::lane_names, commit 8568725
 - [2026-12-14 Mon 11:22] [[file:../C227/index.org][C227]] — Present linked files use file: links; c 1447 in othello 1.47s -> 0.13s (e36a5f7)
+- [2026-12-14 Mon 11:23] [[file:../C228/index.org][C228]] — Brief header shows lane: * CID | lane | state | ... (9c1333a)
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
