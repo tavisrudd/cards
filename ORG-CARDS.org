@@ -124,11 +124,17 @@ members; they never persist a second membership list. Viewer/plain behavior
 matches other c views. Native member output supplies canonical membership;
 optional authored pere queries remain generic property queries.
 
-A =pere-query= block with =:scope ".."= scans the whole notes tree, and pere
-rejects a scope above 10,000 files, counting attachments as well as cards.
-Do not generate an index to avoid this: it is a second membership list. Use
-=c <ID> members=, which has no such limit, or name bulky data directories in
-an =.ignore= file, which also hides them from ordinary =rg= searches.
+A group card can also list its members live in the viewer with this block:
+
+#+begin_example
+,#+BEGIN: pere-query :scope ".." :files "C*/index.org" :entries files :query "(contains GROUPS $CARD_ID)" :format list :columns "@title,TODO_STATE" :sort "CARD_ID" :limit 100
+,#+END:
+#+end_example
+
+Keep =:files "C*/index.org"=: it limits the scan to card files. Without it,
+pere counts every file in the notes tree, attachments included, and rejects
+more than 10,000. Do not generate an index to avoid that limit; it is a second
+membership list that can go stale. =c <ID> members= has no such limit.
 
 Starting or clocking into unmet prerequisites or a manual WAITING hold fails
 without editing the card. A reopened prerequisite may block STARTED work;

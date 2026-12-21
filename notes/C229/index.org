@@ -2,7 +2,7 @@
 :PROPERTIES:
 :CARD_ID:  C229
 :LANE:     main
-:TODO_STATE: WAITING
+:TODO_STATE: DONE
 :MODE:     CONTRACT
 :ORIGIN:   User request: another agent worked around pere's 10,000-file query limit with a generated index; avoid that
 :CREATED_BY: opus-5.5-medium
@@ -16,6 +16,17 @@
   Session-ID: 11886ba6-2ee8-4398-94e6-ba2bab5d379a
 - Card state STARTED → WAITING [2026-12-20 Sun 18:10]
   Note: Needs user permission to add a :files glob to pere-query in the peregrine repository
+  Agent: opus-5.5-medium
+  Session-ID: 11886ba6-2ee8-4398-94e6-ba2bab5d379a
+- Card state WAITING → TODO [2026-12-20 Sun 18:15]
+  Note: User granted permission to change peregrine
+  Agent: opus-5.5-medium
+  Session-ID: 11886ba6-2ee8-4398-94e6-ba2bab5d379a
+- Card state TODO → STARTED [2026-12-20 Sun 18:15]
+  Agent: opus-5.5-medium
+  Session-ID: 11886ba6-2ee8-4398-94e6-ba2bab5d379a
+- Card state STARTED → DONE [2026-12-20 Sun 18:24]
+  Note: peregrine 30a418843 adds :files; C154 and ORG-CARDS.org use it
   Agent: opus-5.5-medium
   Session-ID: 11886ba6-2ee8-4398-94e6-ba2bab5d379a
 :END:
@@ -84,13 +95,18 @@ Evidence from the installed pere against synthetic projects with the C154 block:
 - A =.ignore= naming the bulky data directory restores the query (0.02 s), but
   also hides that directory from ordinary =rg= searches and the file picker.
 
-* TODO Add a :files glob to pere-query
+* DONE Add a :files glob to pere-query
 :PROPERTIES:
 :ID: org:01a29626-13d3-75f0-8626-13e45d3e8bcc
 :ADDED: [2026-12-20 Sun 18:10]
 :END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-12-20 Sun 18:24] \\
+  Agent: opus-5.5-medium
+  Session-ID: 11886ba6-2ee8-4398-94e6-ba2bab5d379a
+:END:
 
-Blocked on permission to edit peregrine. Requirements:
+Implemented in peregrine as its card C1496, commit 30a418843. Requirements:
 
 - Filter before the 10,000-file count and before reading any file.
 - Prune by depth: a pattern without =**= bounds the walk to its own depth.
@@ -107,4 +123,7 @@ Listing measurements, 300 cards among 130,803 files, warm cache:
 | rg --files -g '/C*/index.org'         | 301          | 0.02 s |
 | rg --files --max-depth 2, then filter | 301          | 0.01 s |
 
-Afterwards, update the C154 block and the ORG-CARDS.org example.
+Result with the new pere: the 130,000-file tree lists its members in 0.05 s
+(debug build), directly and through =c=. The C154 block and ORG-CARDS.org use
+=:files=. The error names the budget but not the count, because the scan stops
+once the budget is passed.

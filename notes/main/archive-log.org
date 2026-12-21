@@ -87,6 +87,7 @@
 - [2026-12-12 Sat 11:57] [[file:../C226/index.org][C226]] — Lane ordering in overview::lane_names, commit 8568725
 - [2026-12-14 Mon 11:22] [[file:../C227/index.org][C227]] — Present linked files use file: links; c 1447 in othello 1.47s -> 0.13s (e36a5f7)
 - [2026-12-14 Mon 11:23] [[file:../C228/index.org][C228]] — Brief header shows lane: * CID | lane | state | ... (9c1333a)
+- [2026-12-20 Sun 18:24] [[file:../C229/index.org][C229]] — peregrine 30a418843 adds :files; C154 and ORG-CARDS.org use it
 * COMMENT meta
 :PROPERTIES:
 :LANE: main
