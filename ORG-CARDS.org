@@ -124,6 +124,12 @@ members; they never persist a second membership list. Viewer/plain behavior
 matches other c views. Native member output supplies canonical membership;
 optional authored pere queries remain generic property queries.
 
+A =pere-query= block with =:scope ".."= scans the whole notes tree, and pere
+rejects a scope above 10,000 files, counting attachments as well as cards.
+Do not generate an index to avoid this: it is a second membership list. Use
+=c <ID> members=, which has no such limit, or name bulky data directories in
+an =.ignore= file, which also hides them from ordinary =rg= searches.
+
 Starting or clocking into unmet prerequisites or a manual WAITING hold fails
 without editing the card. A reopened prerequisite may block STARTED work;
 its lifecycle is retained and clock-out and corrective graph edits remain

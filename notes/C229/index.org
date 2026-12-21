@@ -1,0 +1,110 @@
+* COMMENT meta
+:PROPERTIES:
+:CARD_ID:  C229
+:LANE:     main
+:TODO_STATE: WAITING
+:MODE:     CONTRACT
+:ORIGIN:   User request: another agent worked around pere's 10,000-file query limit with a generated index; avoid that
+:CREATED_BY: opus-5.5-medium
+:SESSION_ID: 11886ba6-2ee8-4398-94e6-ba2bab5d379a
+:ID: org:01a29625-d35d-753a-9297-f0570f617e2b
+:ADDED: [2026-12-20 Sun 18:09]
+:END:
+:LOGBOOK:
+- Card state TODO → STARTED [2026-12-20 Sun 18:09]
+  Agent: opus-5.5-medium
+  Session-ID: 11886ba6-2ee8-4398-94e6-ba2bab5d379a
+- Card state STARTED → WAITING [2026-12-20 Sun 18:10]
+  Note: Needs user permission to add a :files glob to pere-query in the peregrine repository
+  Agent: opus-5.5-medium
+  Session-ID: 11886ba6-2ee8-4398-94e6-ba2bab5d379a
+:END:
+#+title: C229 — Keep group member queries fast and under pere's file limit
+#+date: 2026-12-20
+#+TODO: TODO NEXT STARTED WAITING | DONE CANCELLED
+
+* Context
+:PROPERTIES:
+:ID: org:01a29625-d35d-753a-9297-f056fb6e697d
+:ADDED: [2026-12-20 Sun 18:09]
+:END:
+
+A group card can list its members with an authored block (C154 has one):
+
+#+begin_example
+#+BEGIN: pere-query :scope ".." :entries files :query "(contains GROUPS $CARD_ID)" :format list :columns "@title,TODO_STATE" :sort "CARD_ID" :limit 100
+#+END:
+#+end_example
+
+=:scope ".."= hands pere the whole notes tree. Pere lists it with =rg=, then
+fails the query above 10,000 files. The count covers every listed file:
+reports, data and other attachments, whatever their type. Card count is
+rarely the problem. Another agent worked around this with a generated index,
+which is a second membership record that can go stale.
+
+Preferred fix, in pere: a =:files= option holding a glob relative to =:scope=,
+applied before the file count.
+
+#+begin_example
+#+BEGIN: pere-query :scope ".." :files "C*/index.org" :entries files :query "(contains GROUPS $CARD_ID)" ...
+#+end_example
+
+* Scope and gate
+:PROPERTIES:
+:ID: org:01a29625-d35d-753a-9297-f055ca699501
+:ADDED: [2026-12-20 Sun 18:09]
+:END:
+
+Allowed here: this card, ORG-CARDS.org and docs/context. The pere change is in
+the peregrine repository and needs explicit user permission first.
+
+Gate: the member query succeeds without a generated index in a notes tree
+above 10,000 files, opened directly and through =c <ID>=; it still honours
+ignore rules; ORG-CARDS.org documents the recommended block.
+
+* DONE Document the file limit and the ignore-file stopgap
+:PROPERTIES:
+:ID: org:01a29625-d35d-753a-9297-f054ac587859
+:ADDED: [2026-12-20 Sun 18:09]
+:END:
+:LOGBOOK:
+- State "DONE"       from "TODO" [2026-12-20 Sun 18:10] \\
+  Agent: opus-5.5-medium
+  Session-ID: 11886ba6-2ee8-4398-94e6-ba2bab5d379a
+:END:
+
+Evidence from the installed pere against synthetic projects with the C154 block:
+
+- 300 cards: correct members in 0.02 s. With 8,000 small extra Org files: correct, 0.27 s.
+- 300 cards plus 10,500 extra files, either =.org= or =.txt=: =Query error ...
+  scope scan failed:= with an empty reason.
+- =:scope= accepts one directory only; a glob or a file fails. =:files= and
+  =:glob= are unknown options. A directory of symlinks to cards gives no matches.
+- =c 1 members= takes 0.01 s in a 130,806-file tree and lists the same members.
+- A =.ignore= naming the bulky data directory restores the query (0.02 s), but
+  also hides that directory from ordinary =rg= searches and the file picker.
+
+* TODO Add a :files glob to pere-query
+:PROPERTIES:
+:ID: org:01a29626-13d3-75f0-8626-13e45d3e8bcc
+:ADDED: [2026-12-20 Sun 18:10]
+:END:
+
+Blocked on permission to edit peregrine. Requirements:
+
+- Filter before the 10,000-file count and before reading any file.
+- Prune by depth: a pattern without =**= bounds the walk to its own depth.
+- Filter =rg='s listing rather than passing the pattern as =rg --glob=, which
+  overrode a per-directory =.ignore= in the test below.
+- Apply the same filter to the two-second directory-membership check.
+- Name the limit and the count in the error; the reason is now blank.
+
+Listing measurements, 300 cards among 130,803 files, warm cache:
+
+| Method                                | Files listed | Time   |
+|---------------------------------------+--------------+--------|
+| rg --files (pere-like full listing)   | 130,803      | 0.05 s |
+| rg --files -g '/C*/index.org'         | 301          | 0.02 s |
+| rg --files --max-depth 2, then filter | 301          | 0.01 s |
+
+Afterwards, update the C154 block and the ORG-CARDS.org example.
